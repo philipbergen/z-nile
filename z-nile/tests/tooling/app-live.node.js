@@ -649,5 +649,83 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
       !spRev().querySelector('[data-gp-act="back-to-walkthrough"]'));
   }
 
+  // 17. f0757: Actions drawer pure helpers (buildActions, corner45Path, renderActionsDrawer), child mouseleave, and drawer scroll redraw.
+  {
+    const gApi = h.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => NOW_MS }).god;
+    const mAct = gApi.buildModel({
+      unitsResp: sampleFacts()["/api/units"],
+      themesResp: sampleFacts()["/api/themes"],
+      approvalsResp: sampleFacts()["/api/approvals"],
+      stateResp: sampleFacts()["/api/state"],
+      layout: "grand-plan",
+      nowMs: NOW_MS,
+    });
+    const apWithStaged = {
+      themes: [{
+        id: "ui", project: "z-nile",
+        rafts: [
+          { id: "R0991", title: "Staged ready", staged: { state: "staged", ready: true, why: "ok" }, tickets: [{ id: "f0020", hash: "hh1" }] },
+          { id: "R0992", title: "Unstaged skip", staged: { state: "unstaged", ready: false, why: "no" }, tickets: [] },
+        ],
+      }],
+    };
+    const acts = gApi.buildActions(mAct, apWithStaged);
+    check("f0757: buildActions emits staged landing and omits unstaged",
+      acts.items.some(x => x.kind === "landing" && x.item === "R0991" && x.approveTicket && x.approveTicket.id === "f0020") &&
+      !acts.items.some(x => x.item === "R0992"));
+    check("f0757: corner45Path returns fixed 18px 45-degree stub",
+      gApi.corner45Path(240, 170, 340, 160) === "M240,170 L322,142 L340,160");
+    const emptyDrawer = gApi.renderActionsDrawer(acts, { open: true, filter: "question", owner: false });
+    check("f0757: renderActionsDrawer shows explicit empty filter state and zero owner buttons in read-only",
+      emptyDrawer.includes("No matching actions waiting.") && !emptyDrawer.includes("data-owner-act"));
+
+    // F1 & F2 regressions on mounted God View
+    const hOv = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: sampleFacts() }));
+    await hOv.flush();
+    const riverEl = hOv.elOf(".gv-river");
+    const drawerEl = hOv.elOf('[data-region="actions-drawer"]');
+    const actCard = hOv.elOf('.gp-act-card[data-trib="ui"]');
+    const actTitle = actCard.querySelector(".gp-act-title");
+    const tribUi = hOv.elOf('.gp-trib-card[data-col-trib="ui"]');
+    let cardTop = 140;
+    riverEl.getBoundingClientRect = () => ({ left: 280, top: 60, right: 1100, bottom: 800, width: 820, height: 740, x: 280, y: 60 });
+    drawerEl.getBoundingClientRect = () => ({ left: 10, top: 80, right: 260, bottom: 400, width: 250, height: 320, x: 10, y: 80 });
+    actCard.getBoundingClientRect = () => ({ left: 10, top: cardTop, right: 240, bottom: cardTop + 60, width: 230, height: 60, x: 10, y: cardTop });
+    tribUi.getBoundingClientRect = () => ({ left: 340, top: 160, right: 620, bottom: 320, width: 280, height: 160, x: 340, y: 160 });
+
+    // F1: leaving a child inside .gp-act-card keeps data-active="true" and connector path
+    hOv.fire("mouseenter", actCard);
+    await hOv.flush();
+    check("f0757 F1: mouseenter activates card and draws connector",
+      actCard.getAttribute("data-active") === "true" &&
+      hOv.all("svg.gp-overlay-svg path.gp-ov-line").length === 1);
+    hOv.fire("mouseleave", actTitle);
+    await hOv.flush();
+    check("f0757 F1: mouseleave on child keeps card active and connector rendered",
+      actCard.getAttribute("data-active") === "true" &&
+      hOv.all("svg.gp-overlay-svg path.gp-ov-line").length === 1);
+
+    // F2: scrolling .gp-actions-drawer redraws connector path coordinates and skips off-screen cards
+    cardTop = 200;
+    hOv.fire("scroll", drawerEl);
+    await hOv.flush();
+    const scrolledPath = hOv.all("svg.gp-overlay-svg path.gp-ov-line")[0];
+    check("f0757 F2: scrolling actions drawer updates connector origin coordinates",
+      !!scrolledPath && scrolledPath.getAttribute("d") === "M240,230 L322,142 L340,160",
+      scrolledPath ? scrolledPath.getAttribute("d") : "none");
+    cardTop = 500;
+    hOv.fire("scroll", drawerEl);
+    await hOv.flush();
+    check("f0757 F2: scrolling card outside drawer viewport omits connector path",
+      hOv.all("svg.gp-overlay-svg path.gp-ov-line").length === 0);
+
+    // F1: leaving .gp-act-card itself clears active state and connector
+    hOv.fire("mouseleave", actCard);
+    await hOv.flush();
+    check("f0757 F1: mouseleave on card itself clears active state and connector",
+      actCard.getAttribute("data-active") === "false" &&
+      hOv.all("svg.gp-overlay-svg path.gp-ov-line").length === 0);
+  }
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

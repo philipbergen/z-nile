@@ -3050,9 +3050,159 @@
       return phaseHtml + cfdHtml;
     }
 
-    function renderGrandPlanCard(c, selectedId, sixRungs) {
+    function buildActions(model, apFacts) {
+      const items = [];
+      const seen = new Set();
+      const out = (model && model.outbox) || { questions: [], blocking: [], opportunistic: [] };
+      const apTickets = model && model.approvalTickets ? model.approvalTickets : new Map();
+      const idx = model && model.indexById ? model.indexById : new Map();
+      const addApproval = it => {
+        if (!it || !it.id || it.kind === "question") return;
+        const key = "approval:" + it.id;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const apEntry = apTickets.get(it.id) || null;
+        const hash = apEntry && apEntry.ticket ? S(apEntry.ticket.hash) : "";
+        const trib = S(it.tributary || (apEntry && apEntry.theme && apEntry.theme.id) || "");
+        items.push({
+          id: key,
+          kind: "approval",
+          item: it.id,
+          trib,
+          project: S(it.project || ""),
+          title: S(it.title || it.id),
+          detail: S(it.why || ""),
+          hash,
+          ready: true,
+          stagedState: "",
+          approveTicket: { id: it.id, hash },
+        });
+      };
+      for (const it of (Array.isArray(out.blocking) ? out.blocking : [])) addApproval(it);
+      for (const it of (Array.isArray(out.opportunistic) ? out.opportunistic : [])) addApproval(it);
+      for (const it of (Array.isArray(out.questions) ? out.questions : [])) {
+        if (!it || !it.id) continue;
+        const key = "question:" + it.id;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          id: key,
+          kind: "question",
+          item: it.id,
+          trib: S(it.tributary || ""),
+          project: S(it.project || ""),
+          title: S(it.title || it.id),
+          detail: S(it.why || ""),
+          hash: "",
+          ready: false,
+          stagedState: "",
+          approveTicket: null,
+        });
+      }
+      const themes = apFacts && Array.isArray(apFacts.themes) ? apFacts.themes : [];
+      for (const th of themes) {
+        if (!isObj(th) || !Array.isArray(th.rafts)) continue;
+        for (const rf of th.rafts) {
+          if (!isObj(rf) || !rf.id || !isObj(rf.staged)) continue;
+          const st = rf.staged;
+          if (st.state !== "staged" && st.state !== "stale" && st.state !== "invalid") continue;
+          const key = "landing:" + rf.id;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const u = idx.get(rf.id) || null;
+          const trib = S((u && u.tributary) || th.id || (Array.isArray(rf.themes) && rf.themes[0]) || "");
+          const tickets = Array.isArray(rf.tickets) ? rf.tickets : [];
+          const ready = st.state === "staged" && st.ready === true;
+          const singleTk = tickets.length === 1 && isObj(tickets[0]) && tickets[0].id ? tickets[0] : null;
+          const approveTicket = ready && singleTk ? { id: S(singleTk.id), hash: S(singleTk.hash || "") } : null;
+          items.push({
+            id: key,
+            kind: "landing",
+            item: rf.id,
+            trib,
+            project: S((u && u.project) || th.project || ""),
+            title: S(rf.title || rf.id),
+            detail: S(st.why || (ready ? "staged ready to land" : st.state)),
+            hash: approveTicket ? approveTicket.hash : "",
+            ready,
+            stagedState: st.state,
+            approveTicket,
+          });
+        }
+      }
+      const countsByTrib = Object.create(null);
+      for (const it of items) {
+        if (it.trib) countsByTrib[it.trib] = (countsByTrib[it.trib] || 0) + 1;
+      }
+      return { items, countsByTrib, total: items.length };
+    }
+
+    function corner45Path(sx, sy, tx, ty) {
+      return "M" + sx + "," + sy + " L" + (tx - 18) + "," + (ty - 18) + " L" + tx + "," + ty;
+    }
+
+    function renderActionsDrawer(actions, opts) {
+      opts = opts || {};
+      const act = actions || { items: [], countsByTrib: {}, total: 0 };
+      const allItems = Array.isArray(act.items) ? act.items : [];
+      const open = opts.open !== false;
+      const filter = opts.filter === "approval" || opts.filter === "question" || opts.filter === "landing" ? opts.filter : "all";
+      const owner = !!opts.owner;
+      const hoverAction = S(opts.hoverAction || "");
+      const visible = filter === "all" ? allItems : allItems.filter(it => it.kind === filter);
+      const pill = (k, label, cnt) =>
+        '<button type="button" class="gv-ctl-btn" data-gv-act="act-filter" data-act-filter="' + k + '" aria-pressed="' + (filter === k ? "true" : "false") + '">' + esc(label) + " (" + cnt + ")</button>";
+      const nAp = allItems.filter(it => it.kind === "approval").length;
+      const nQ = allItems.filter(it => it.kind === "question").length;
+      const nL = allItems.filter(it => it.kind === "landing").length;
+      const cardsHtml = visible.length
+        ? visible.map(it => {
+            const href = it.item[0] === "R" ? "#/raft/" + encodeURIComponent(it.item) : "#/approvals/" + encodeURIComponent(it.item);
+            const linkKind = it.item[0] === "R" ? "raft" : "ticket";
+            const kindCls = it.kind === "landing" && it.ready ? "gp-act-kind-staged" : "gp-act-kind-" + esc(it.kind);
+            const kindLabel = it.kind === "landing" ? (it.ready ? "Staged" : (it.stagedState || "Landing")) : (it.kind === "question" ? "Question" : "Approval");
+            let btnHtml = "";
+            if (owner) {
+              if (it.kind === "approval" && it.approveTicket) {
+                btnHtml = '<button type="button" class="owner-btn gp-act-btn" data-owner-act="approve" data-owner-id="' + esc(it.approveTicket.id) + '" data-owner-hash="' + esc(it.approveTicket.hash || "") + '">Approve</button>';
+              } else if (it.kind === "landing" && it.approveTicket) {
+                btnHtml = '<button type="button" class="owner-btn gp-act-btn" data-owner-act="approve" data-owner-id="' + esc(it.approveTicket.id) + '" data-owner-hash="' + esc(it.approveTicket.hash || "") + '">Approve &amp; land</button>';
+              } else if (it.kind === "question") {
+                btnHtml = '<button type="button" class="btn sm gp-act-btn" data-owner-act="question-open" data-owner-id="' + esc(it.item) + '">Answer</button>';
+              }
+            }
+            return '<div class="gp-act-card" data-act-id="' + esc(it.id) + '" data-act-item="' + esc(it.item) + '" data-kind="' + esc(it.kind) + '" data-trib="' + esc(it.trib) + '" data-active="' + (hoverAction && hoverAction === it.id ? "true" : "false") + '">' +
+              '<div class="gp-act-meta">' +
+                '<span class="gp-act-kind ' + kindCls + '">' + esc(kindLabel) + "</span>" +
+                '<a class="lk mono" href="' + esc(href) + '" data-gv-link="' + linkKind + '">' + esc(it.item) + "</a>" +
+                (it.trib ? '<span class="chip c-trib">' + esc(it.trib) + "</span>" : "") +
+              "</div>" +
+              '<div class="gp-act-title">' + esc(md.visible(it.title)) + "</div>" +
+              (it.detail ? '<div class="gp-act-detail">' + esc(md.visible(it.detail)) + "</div>" : "") +
+              (btnHtml ? '<div class="gp-act-actions">' + btnHtml + "</div>" : "") +
+            "</div>";
+          }).join("")
+        : '<p class="gp-act-empty muted">No matching actions waiting.</p>';
+      return '<aside class="gp-actions-drawer" data-region="actions-drawer" data-open="' + (open ? "true" : "false") + '" aria-label="Actions needed from you">' +
+        '<header class="gp-actions-h"><h2>Actions Needed</h2><button type="button" class="btn ghost sm" data-gv-act="close-actions" data-k="gp-act-close">Hide</button></header>' +
+        '<div class="gp-actions-filters" role="group" aria-label="Action filters">' +
+          pill("all", "All", act.total) +
+          pill("approval", "Approvals", nAp) +
+          pill("question", "Questions", nQ) +
+          pill("landing", "Landings", nL) +
+        "</div>" +
+        '<div class="gp-actions-list">' + cardsHtml + "</div>" +
+      "</aside>";
+    }
+
+    function renderGrandPlanCard(c, selectedId, sixRungs, countsByTrib) {
       const cs = c.stats || {};
+      const actCount = countsByTrib && countsByTrib[c.tributary] ? countsByTrib[c.tributary] : 0;
+      const actBadge = actCount > 0
+        ? '<span class="gp-trib-act-badge" data-trib-act-count="' + actCount + '" title="' + actCount + ' pending user action(s)">' + actCount + " act</span>"
+        : "";
       const pills = '<span class="gv-col-pills">' +
+        actBadge +
         (c.projects || []).map(p => projBadgeLink(p)).join("") +
         (c.isDone ? '<span class="chip c-ok">Done</span>' : "") +
         (cs.run ? '<span class="chip c-ok">' + cs.run + " run</span>" : "") +
@@ -3104,13 +3254,13 @@
       "</section>";
     }
 
-    function renderGrandPlanSection(secKey, label, cols, selectedId, sixRungs) {
+    function renderGrandPlanSection(secKey, label, cols, selectedId, sixRungs, countsByTrib) {
       if (!cols || !cols.length) return "";
       const countTxt = cols.length + " trib" + (cols.length === 1 ? "" : "s");
       const axisState = GV_AXIS_STATE[secKey] || "upcoming";
       return '<section class="gp-band gp-band-' + secKey + '" data-gp-section="' + secKey + '" data-axis-state="' + axisState + '">' +
         '<header class="gp-band-h"><span class="gp-band-title">' + esc(label) + '</span><span class="gp-band-cnt mono">' + esc(countTxt) + "</span></header>" +
-        '<div class="gp-grid">' + cols.map(c => renderGrandPlanCard(c, selectedId, sixRungs)).join("") + "</div>" +
+        '<div class="gp-grid">' + cols.map(c => renderGrandPlanCard(c, selectedId, sixRungs, countsByTrib)).join("") + "</div>" +
       "</section>";
     }
 
@@ -3118,6 +3268,9 @@
       opts = opts || {};
       const layoutMode = opts.layout === "elk" ? "elk" : opts.layout === "columns" ? "columns" : "grand-plan";
       const isGrandPlan = layoutMode === "grand-plan";
+      const actions = opts.actions || buildActions(model, opts.apFacts || null);
+      const actionsOpen = opts.actionsOpen !== false;
+      const linesMode = opts.linesMode === "bus" ? "bus" : "hover";
       const zoom = typeof opts.zoom === "number" && opts.zoom > 0 ? Math.max(0.35, Math.min(1.6, opts.zoom)) : 1;
       const zoomPct = Math.round(zoom * 100);
       const wrapW = Math.ceil(model.svgW * zoom);
@@ -3137,16 +3290,17 @@
         const gp = model.grandPlan || { running: [], blocked: [], blocking: [], ready: [], recent: [], done: [] };
         const gridCols = Math.max(1, Math.min(3, model.columns.length));
         const parts = [];
-        if (gp.running.length) parts.push(renderGrandPlanSection("running", GV_PLACEMENT_LABEL.running, gp.running, model.selectedId, model.sixRungs));
-        if (gp.blocked.length) parts.push(renderGrandPlanSection("blocked", GV_PLACEMENT_LABEL.blocked, gp.blocked, model.selectedId, model.sixRungs));
-        if (gp.blocking.length) parts.push(renderGrandPlanSection("blocking", GV_PLACEMENT_LABEL.blocking, gp.blocking, model.selectedId, model.sixRungs));
-        if (gp.ready.length) parts.push(renderGrandPlanSection("ready", GV_PLACEMENT_LABEL.ready, gp.ready, model.selectedId, model.sixRungs));
+        const cbt = actions.countsByTrib;
+        if (gp.running.length) parts.push(renderGrandPlanSection("running", GV_PLACEMENT_LABEL.running, gp.running, model.selectedId, model.sixRungs, cbt));
+        if (gp.blocked.length) parts.push(renderGrandPlanSection("blocked", GV_PLACEMENT_LABEL.blocked, gp.blocked, model.selectedId, model.sixRungs, cbt));
+        if (gp.blocking.length) parts.push(renderGrandPlanSection("blocking", GV_PLACEMENT_LABEL.blocking, gp.blocking, model.selectedId, model.sixRungs, cbt));
+        if (gp.ready.length) parts.push(renderGrandPlanSection("ready", GV_PLACEMENT_LABEL.ready, gp.ready, model.selectedId, model.sixRungs, cbt));
         if (gp.recent.length || gp.done.length) {
           parts.push('<div class="gp-now-divider"><span class="gp-now-label">' + esc(GV_PLACEMENT_LABEL.recent) + " · Ordered by last run ↓</span></div>");
-          if (gp.recent.length) parts.push(renderGrandPlanSection("recent", GV_PLACEMENT_LABEL.recent, gp.recent, model.selectedId, model.sixRungs));
+          if (gp.recent.length) parts.push(renderGrandPlanSection("recent", GV_PLACEMENT_LABEL.recent, gp.recent, model.selectedId, model.sixRungs, cbt));
           if (gp.done.length) {
             parts.push('<div class="gp-done-divider" id="done-divider" data-gp-divider="done"><span class="gp-done-label">Done</span></div>');
-            parts.push(renderGrandPlanSection("done", "Done", gp.done, model.selectedId, model.sixRungs));
+            parts.push(renderGrandPlanSection("done", "Done", gp.done, model.selectedId, model.sixRungs, cbt));
           }
         }
         colsHtml = '<div class="gv-canvas" data-layout-mode="grand-plan" data-grid-cols="' + gridCols + '"><div class="gp-wrap" data-gp-axis="vertical">' + parts.join("") + "</div></div>";
@@ -3208,6 +3362,12 @@
               '<button type="button" class="gv-ctl-btn" data-gv-act="layout-elk" data-k="gv-lay-elk" aria-pressed="' + (layoutMode === "elk" ? "true" : "false") + '">ELK</button>' +
             "</div>" +
             '<button type="button" class="gv-ctl-btn gp-walk-open-btn" data-gp-act="open-walkthrough" data-k="gp-walk-open">Walkthrough</button>' +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="toggle-actions" data-k="gp-act-toggle" aria-expanded="' + (actionsOpen ? "true" : "false") + '">Actions <span class="gp-act-badge" data-act-total>' + actions.total + "</span></button>" +
+            (isGrandPlan
+              ? '<button type="button" class="gv-ctl-btn" data-gv-act="gp-lines-toggle" data-k="gp-lines-tog" aria-pressed="' + (linesMode === "bus" ? "true" : "false") + '">' +
+                  (linesMode === "bus" ? "Lines: Bus" : "Lines: Hover") +
+                "</button>"
+              : "") +
             (model.sixRungs && !isGrandPlan
               ? '<div class="gv-ctl-group" role="group" aria-label="Cross-tributary links">' +
                   '<button type="button" class="gv-ctl-btn" data-gv-act="cross-toggle" data-k="gv-cross-tog" aria-pressed="' + (crossMode === "all" ? "true" : "false") + '">' +
@@ -4008,12 +4168,17 @@
       if (model.themesState !== "ok") {
         banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
       }
-      return '<div class="gv-shell">' +
+      const actions = opts.actions || buildActions(model, opts.apFacts || null);
+      const actionsOpen = opts.actionsOpen !== false;
+      const linesMode = opts.linesMode === "bus" ? "bus" : "hover";
+      return '<div class="gv-shell" data-actions-open="' + (actionsOpen ? "true" : "false") + '">' +
+        renderActionsDrawer(actions, { open: actionsOpen, filter: opts.actionFilter, owner: opts.owner, hoverAction: opts.hoverAction }) +
         '<div class="gv-main">' +
           (banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "") +
-          renderRiver(model, opts) +
+          renderRiver(model, Object.assign({}, opts, { actions, actionsOpen, linesMode })) +
         "</div>" +
         renderOutbox(model, opts) +
+        '<svg class="gp-overlay-svg" id="gp-overlay-svg" data-lines-mode="' + linesMode + '" aria-hidden="true"></svg>' +
         renderSidepane(model, Object.assign({}, opts, { open: !!opts.sidepaneOpen })) +
         '<aside class="gv-stats-pane" data-open="' + (opts.statsOpen ? "true" : "false") + '" aria-label="On-Screen Stats Pane">' +
           '<header class="gv-pane-h"><h2>On-Screen Stats</h2><button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats-close">Close</button></header>' +
@@ -4030,7 +4195,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildActions, corner45Path, renderActionsDrawer, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -4107,6 +4272,14 @@
     { sel: ".gv-proj-3", color: "--proj-3", bg: "--proj-3-bg", min: 4.5, css: "border:1px solid currentColor", mark: "square symbol" },
     { sel: ".gv-proj-4", color: "--proj-4", bg: "--proj-4-bg", min: 4.5, css: "border:1px solid currentColor", mark: "star symbol" },
     { sel: ".gv-proj-5", color: "--proj-5", bg: "--proj-5-bg", min: 4.5, css: "border:1px solid currentColor", mark: "hexagon symbol" },
+    { sel: ".gp-actions-drawer", color: "--text", bg: "--surface", min: 4.5, css: "border:1px solid var(--line)", mark: "left drawer border and text" },
+    { sel: ".gp-act-badge", color: "--risky", bg: "--risky-bg", min: 4.5, css: "border:1px solid var(--risky)", mark: "pending actions count" },
+    { sel: ".gp-trib-act-badge", color: "--risky", bg: "--risky-bg", min: 4.5, css: "border:1px solid var(--risky)", mark: "tributary pending action badge" },
+    { sel: ".gp-act-kind-approval", color: "--risky", bg: "--risky-bg", min: 4.5, css: "border:1px solid var(--risky)", mark: "approval pill" },
+    { sel: ".gp-act-kind-question", color: "--back", bg: "--back-bg", min: 4.5, css: "border:1px solid var(--back)", mark: "question pill" },
+    { sel: ".gp-act-kind-landing", color: "--land", bg: "--land-bg", min: 4.5, css: "border:1px solid var(--land)", mark: "landing pill" },
+    { sel: ".gp-act-kind-staged", color: "--ok", bg: "--ok-bg", min: 4.5, css: "border:1px solid var(--ok)", mark: "staged ready pill" },
+    { sel: ".gp-ov-line", color: "--accent", bg: "--surface", min: 3, prop: "stroke", css: "fill:none;stroke-width:2", mark: "hover/bus connector line" },
   ];
   const GV_CSS = GV_RULES.map(r => r.sel + "{" + (r.prop ? r.prop + ":var(" + r.color + ");" : "color:var(" + r.color + ");background:var(" + r.bg + ");") + r.css + "}").join("");
 
@@ -4587,6 +4760,10 @@
       statsOpen: false,
       setupOpen: false,
       coverageOpen: false,
+      actionsOpen: true,
+      actionFilter: "all",
+      linesMode: "hover",
+      hoverAction: null,
       appliedRouteKey: "",
     };
     const ITEM_CACHE = new Map(); // id -> { status: "loading"|"ok"|"absent"|"error", etag, data }
@@ -5298,10 +5475,72 @@
       const stEl = qs(".gv-stats-pane");
       if (stEl) stEl.setAttribute("data-open", GV.statsOpen ? "true" : "false");
     }
+    function apFactsNow() {
+      return AP.resp && AP.resp.state === "ok" && AP.resp.facts && typeof AP.resp.facts === "object" && !Array.isArray(AP.resp.facts) ? AP.resp.facts : null;
+    }
+    function updateActionsOverlay() {
+      function measureSvgOverlayLines(riverEl, drawerEl, cards, mode, hoverId) {
+        const vr = riverEl.getBoundingClientRect();
+        const dr = drawerEl && typeof drawerEl.getBoundingClientRect === "function" ? drawerEl.getBoundingClientRect() : null;
+        const clipDrawer = !!(dr && dr.height > 24);
+        const out = [];
+        for (const card of cards) {
+          const aid = card.getAttribute("data-act-id") || "";
+          if (mode === "hover" && (!hoverId || aid !== hoverId)) continue;
+          const trib = card.getAttribute("data-trib") || "";
+          if (!trib) continue;
+          const target = doc.querySelector('.gp-trib-card[data-col-trib="' + trib + '"]');
+          if (!target || typeof target.getBoundingClientRect !== "function" || typeof card.getBoundingClientRect !== "function") continue;
+          const cr = card.getBoundingClientRect();
+          if (clipDrawer && (cr.bottom < dr.top + 4 || cr.top > dr.bottom - 4)) continue;
+          const tr = target.getBoundingClientRect();
+          if (!(tr.right >= vr.left + 4 && tr.left <= vr.right - 4)) continue;
+          const sx = Math.round(cr.right);
+          const sy = Math.round((cr.top + cr.bottom) / 2);
+          const tx = Math.round(tr.left);
+          const ty = Math.round(Math.max(vr.top + 12, Math.min(vr.bottom - 12, tr.top)));
+          out.push({
+            id: aid,
+            kind: card.getAttribute("data-kind") || "",
+            trib,
+            hi: !!hoverId && aid === hoverId,
+            d: R.god.corner45Path(sx, sy, tx, ty),
+          });
+        }
+        return out;
+      }
+      const svg = typeof doc.querySelector === "function" ? doc.querySelector("#gp-overlay-svg") : null;
+      if (!svg) return;
+      const mode = GV.linesMode === "bus" ? "bus" : "hover";
+      svg.setAttribute("data-lines-mode", mode);
+      if (!GV.actionsOpen || GV.layout !== "grand-plan") {
+        svg.innerHTML = "";
+        return;
+      }
+      const riverEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-river") : null;
+      if (!riverEl) {
+        svg.innerHTML = "";
+        return;
+      }
+      const drawerEl = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="actions-drawer"]') : null;
+      const cards = typeof doc.querySelectorAll === "function"
+        ? Array.from(doc.querySelectorAll('[data-region="actions-drawer"] .gp-act-card'))
+        : [];
+      if (!cards.length) {
+        svg.innerHTML = "";
+        return;
+      }
+      const segs = measureSvgOverlayLines(riverEl, drawerEl, cards, mode, GV.hoverAction);
+      svg.innerHTML = segs.map(s =>
+        '<path class="gp-ov-line" data-kind="' + esc(s.kind) + '" data-trib="' + esc(s.trib) + '" data-act-id="' + esc(s.id) + '" data-hi="' + (s.hi ? "true" : "false") + '" d="' + esc(s.d) + '"></path>'
+      ).join("");
+    }
     function paintGod(keepSlots) {
       if (!LIVE.on) return;
       ensurePage("god-live");
       const model = godModel();
+      const apFacts = apFactsNow();
+      const actions = R.god.buildActions(model, apFacts);
       const mockApi = typeof MOCK !== "undefined" ? MOCK : g.MOCK;
       if (mockApi && typeof mockApi.set === "function") mockApi.set({ scope: model.statsScope });
       paintGodTop(model);
@@ -5309,6 +5548,12 @@
       const qs = s => (typeof doc.querySelector === "function" ? doc.querySelector(s) : null);
       const existingShell = bodyEl && typeof bodyEl.querySelector === "function" ? bodyEl.querySelector(".gv-shell") : null;
       if (keepSlots && existingShell) {
+        existingShell.setAttribute("data-actions-open", GV.actionsOpen ? "true" : "false");
+        const oldActDrawer = existingShell.querySelector('[data-region="actions-drawer"]');
+        const freshActHtml = R.god.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: !!ownerToken, hoverAction: GV.hoverAction });
+        if (oldActDrawer) {
+          oldActDrawer.outerHTML = freshActHtml;
+        }
         const mainEl = existingShell.querySelector(".gv-main");
         const outEl = existingShell.querySelector(".gv-outbox");
         const spEl = existingShell.querySelector(".gv-sidepane");
@@ -5317,7 +5562,7 @@
           if (model.unitsStatus !== "ok") banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
           if (model.themesState !== "ok") banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
           const riverEl = mainEl.querySelector(".gv-river");
-          const freshRiverHtml = R.god.renderRiver(model, { layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines });
+          const freshRiverHtml = R.god.renderRiver(model, { layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines, actions, actionsOpen: GV.actionsOpen, linesMode: GV.linesMode });
           const freshBanners = banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "";
           const tmp = doc.createElement("div");
           tmp.innerHTML = freshRiverHtml;
@@ -5346,6 +5591,24 @@
               if (bOld && bNew) {
                 bOld.setAttribute("aria-pressed", bNew.getAttribute("aria-pressed"));
                 bOld.textContent = bNew.textContent;
+              }
+            }
+            const oldActTog = oldTb.querySelector('[data-gv-act="toggle-actions"]');
+            const newActTog = newTb.querySelector('[data-gv-act="toggle-actions"]');
+            if (oldActTog && newActTog) {
+              oldActTog.setAttribute("aria-expanded", newActTog.getAttribute("aria-expanded"));
+              oldActTog.innerHTML = newActTog.innerHTML;
+            }
+            const oldLines = oldTb.querySelector('[data-gv-act="gp-lines-toggle"]');
+            const newLines = newTb.querySelector('[data-gv-act="gp-lines-toggle"]');
+            if (oldLines && newLines) {
+              oldLines.setAttribute("aria-pressed", newLines.getAttribute("aria-pressed"));
+              oldLines.textContent = newLines.textContent;
+            } else if (oldLines && !newLines) {
+              if (oldLines.remove) oldLines.remove();
+            } else if (!oldLines && newLines) {
+              if (oldActTog && typeof oldActTog.insertAdjacentHTML === "function") {
+                oldActTog.insertAdjacentHTML("afterend", newLines.outerHTML);
               }
             }
             const oldCross = oldTb.querySelector('[data-gv-act="cross-toggle"]');
@@ -5431,6 +5694,7 @@
         paintGodDrawers();
         paintOwnerSlot();
         paintGodSidepaneOwner();
+        updateActionsOverlay();
         return;
       }
       withFocus(() => {
@@ -5441,6 +5705,12 @@
           zoom: GV.zoom,
           crossLines: GV.crossLines,
           outboxTab: GV.outboxTab,
+          actions,
+          actionsOpen: GV.actionsOpen,
+          actionFilter: GV.actionFilter,
+          linesMode: GV.linesMode,
+          hoverAction: GV.hoverAction,
+          owner: !!ownerToken,
           sidepaneOpen: GV.sidepaneOpen,
           sidepaneView: GV.sidepaneView,
           selectedTrib: GV.selectedTrib,
@@ -5465,6 +5735,7 @@
       if (qs(".gv-sidepane")) paintGodDrawers();
       paintOwnerSlot();
       paintGodSidepaneOwner();
+      updateActionsOverlay();
     }
     function applyGodRoute() {
       const key = String(g.location.hash || "") || "#/god";
@@ -5867,6 +6138,11 @@
       }
       paintOwnerSlot();
       paintGodSidepaneOwner();
+      const actDrawer = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="actions-drawer"]') : null;
+      if (actDrawer) {
+        const actions = R.god.buildActions(godModel(), apFactsNow());
+        actDrawer.outerHTML = R.god.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: false, hoverAction: GV.hoverAction });
+      }
     }
     function postOwnerJSON(url, payload, onOK) {
       if (!ownerToken) {
@@ -6293,6 +6569,30 @@
             clearDrawerRoute();
             GV.coverageOpen = !GV.coverageOpen; GV.setupOpen = false;
             paintGodDrawers();
+            return;
+          }
+          if (act === "toggle-actions") {
+            GV.actionsOpen = !GV.actionsOpen;
+            if (!GV.actionsOpen) GV.hoverAction = null;
+            paintGod(true);
+            return;
+          }
+          if (act === "close-actions") {
+            GV.actionsOpen = false;
+            GV.hoverAction = null;
+            paintGod(true);
+            return;
+          }
+          if (act === "act-filter") {
+            const k = actBtn.getAttribute("data-act-filter") || "all";
+            GV.actionFilter = k === "approval" || k === "question" || k === "landing" ? k : "all";
+            GV.hoverAction = null;
+            paintGod(true);
+            return;
+          }
+          if (act === "gp-lines-toggle") {
+            GV.linesMode = GV.linesMode === "bus" ? "hover" : "bus";
+            paintGod(true);
             return;
           }
           if (act === "close-coverage") { GV.coverageOpen = false; clearDrawerRoute(); paintGodDrawers(); return; }
@@ -6905,7 +7205,40 @@
     });
     /* the reader's place: the scroll position of the route on show is remembered as it moves, and given back when Back returns to the
        route (the page's own router resets it to the top, and its listener ran first). Kept in page memory only. */
-    doc.addEventListener("scroll", e => { if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; } }, true);
+    doc.addEventListener("mouseenter", e => {
+      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      const card = e.target.closest('[data-region="actions-drawer"] .gp-act-card[data-act-id]');
+      if (!card) return;
+      const aid = card.getAttribute("data-act-id") || "";
+      if (aid && GV.hoverAction !== aid) {
+        if (typeof doc.querySelectorAll === "function") {
+          for (const prev of doc.querySelectorAll('[data-region="actions-drawer"] .gp-act-card[data-active="true"]')) {
+            if (prev !== card) prev.setAttribute("data-active", "false");
+          }
+        }
+        GV.hoverAction = aid;
+        card.setAttribute("data-active", "true");
+        updateActionsOverlay();
+      }
+    }, true);
+    doc.addEventListener("mouseleave", e => {
+      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      const card = e.target.closest('[data-region="actions-drawer"] .gp-act-card[data-act-id]');
+      if (!card || e.target !== card) return;
+      const aid = card.getAttribute("data-act-id") || "";
+      if (aid && GV.hoverAction === aid) {
+        GV.hoverAction = null;
+        card.setAttribute("data-active", "false");
+        updateActionsOverlay();
+      }
+    }, true);
+    doc.addEventListener("scroll", e => {
+      if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; }
+      if (LIVE.on && isGodPage() && e && e.target && e.target.classList && (e.target.classList.contains("gv-river") || e.target.classList.contains("gp-actions-drawer"))) updateActionsOverlay();
+    }, true);
+    if (typeof g.addEventListener === "function") {
+      g.addEventListener("resize", () => { if (LIVE.on && isGodPage()) updateActionsOverlay(); });
+    }
     g.addEventListener("hashchange", () => {
       if (captureTokenFromHash() && st.view !== "setup") applyRoute();
       if (isGodPage()) { applyGodRoute(); paintGod(true); }
