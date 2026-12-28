@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0833"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: TestWriteRightAfterShutdown and TestAppKeepsItsPortAcrossRestart use ZN_LIVE_CALL_BUDGET=20" \
+  bash -c 'grep -q "ZN_LIVE_CALL_BUDGET=20" go/cmd/znlive/review3_test.go && grep -q "ZN_LIVE_CALL_BUDGET=20" go/cmd/znlive/app_test.go'
+check "AC2: livecmd default budget remains 2s and budget_test still uses r.zn" \
+  bash -c 'grep -q "return 2 \* time.Second" go/internal/livecmd/client.go && grep -q "r\.zn(r\.dir, \"claims\")" go/cmd/znlive/budget_test.go'
 
 finish
