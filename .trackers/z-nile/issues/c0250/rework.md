@@ -9,3 +9,8 @@
 - guess: none
 - rejected: a677f3ad7198f8f9a8c8a48e01fc835a356b86ce920e65b37c23b7fa53e87b20
 - owner: Run one hash-quoted design review round for staged Go prep and land it
+
+## W3 (design, 2026-12-28T15:30:13Z)
+- guess: none
+- rejected: a677f3ad7198f8f9a8c8a48e01fc835a356b86ce920e65b37c23b7fa53e87b20
+- owner: Run one hash-quoted design review round for staged Go prep and land it
