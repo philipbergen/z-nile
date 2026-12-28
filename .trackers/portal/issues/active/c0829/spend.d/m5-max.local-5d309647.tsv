@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 06:16	1 spec	0	0	test			25.771	4.682		25.771	tokens,ai
+2026-12-28 06:17	1 spec	0	0	test			33.392	4.867		33.392	tokens,ai
+2026-12-28 06:17	2 specs	0	0	test			22.300	4.900		22.300	tokens,ai
+2026-12-28 06:18	3 specs	0	0	test			49.589	5.587		49.589	tokens,ai
+2026-12-28 06:19	2 specs	0	0	test			12.759	4.956		12.759	tokens,ai
+2026-12-28 06:19	1 spec	0	0	test			16.101	7.728		16.101	tokens,ai
+2026-12-28 06:19	1 spec	0	0	test			6.948	1.850		6.948	tokens,ai
+2026-12-28 06:19	1 spec	0	0	test			4.919	1.776		4.919	tokens,ai
+2026-12-28 06:20	2 specs	0	0	test			31.390	5.018		31.390	tokens,ai
+2026-12-28 06:20	3 specs	0	0	test			28.581	4.877		28.581	tokens,ai
+2026-12-28 06:25	7 specs	0	0	test			298.754	7.474		298.754	tokens,ai
+2026-12-28 06:26	c0829: deploy main dispatch edits and handoff (blocked on red main)	7	5	build							tokens,wall,cpu,ai
+2026-12-28 06:30	1 spec	0	0	test			7.378	4.961		7.378	tokens,ai
+2026-12-28 06:30	1 spec	0	0	test			7.302	4.959		7.302	tokens,ai
+2026-12-28 06:30	2 specs	0	0	test			8.112	5.453		8.112	tokens,ai
+2026-12-28 06:30	3 specs	0	0	test			8.051	5.351		8.051	tokens,ai
+2026-12-28 06:34	7 specs	0	0	test			244.160	7.875		244.160	tokens,ai
+2026-12-28 06:39	static	0	0	test			22.654	41.021		22.654	tokens,ai
+2026-12-28 06:39	1 spec	0	0	test			8.482	5.701		8.482	tokens,ai
+2026-12-28 06:39	1 spec	0	0	test			1.609	1.400		1.609	tokens,ai
+2026-12-28 06:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
