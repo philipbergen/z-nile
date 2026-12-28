@@ -1,0 +1,5 @@
+raft: R0565
+main: 8bc445477537351c619ff270ffbc085298c6d4e7
+tree: bdf6ed84d236b784cf79f92e519ac37e7938be6374d0ceb20a7c6b7e2228cfed
+gate: affected
+when: 2026-12-28T06:41:09Z
