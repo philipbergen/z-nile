@@ -316,19 +316,19 @@ func TestAppKeepsItsPortAcrossRestart(t *testing.T) {
 	r := newRig(t)
 	t.Cleanup(func() { r.stopAutostarted(r.dir) })
 	page := r.pagefile()
-	_, out, errb := r.zn(r.dir, "app", "--page", page)
+	_, out, errb := r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "app", "--page", page)
 	first := strings.TrimSpace(out)
 	if first == "" {
 		t.Fatalf("app: %s", errb)
 	}
 	r.stopAutostarted(r.dir)
-	_, out, _ = r.zn(r.dir, "app", "--page", page)
+	_, out, _ = r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "app", "--page", page)
 	if strings.TrimSpace(out) != first {
 		t.Fatalf("after a restart: %q, want %q", out, first)
 	}
 	// an auto-started daemon still opens nothing
 	r.stopAutostarted(r.dir)
-	r.zn(r.dir, "emit", "review-filed")
+	r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "emit", "review-filed")
 	if _, err := os.Stat(filepath.Join(r.dir, "http")); err == nil {
 		t.Fatal("an auto-started daemon opened the remembered port")
 	}
@@ -339,7 +339,7 @@ func TestAppKeepsItsPortAcrossRestart(t *testing.T) {
 		t.Skipf("the port was taken meanwhile: %v", err)
 	}
 	defer busy.Close()
-	code, out, errb := r.zn(r.dir, "app", "--page", page)
+	code, out, errb := r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "app", "--page", page)
 	if code != 0 || strings.TrimSpace(out) == first || !strings.HasPrefix(out, "http://127.0.0.1:") {
 		t.Fatalf("with the old port busy: %d %q %s", code, out, errb)
 	}

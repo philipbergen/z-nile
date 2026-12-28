@@ -164,10 +164,10 @@ func TestWriteRightAfterShutdown(t *testing.T) {
 	me := fmt.Sprint(os.Getpid())
 	t.Cleanup(func() { r.stopAutostarted(r.dir) })
 	for i := 0; i < 50; i++ {
-		if code, _, e := r.zn(r.dir, "register", "--worker", "w", "--cli", "t", "--pid", me, "--idle-exit", "60s"); code != 0 {
+		if code, _, e := r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "register", "--worker", "w", "--cli", "t", "--pid", me, "--idle-exit", "60s"); code != 0 {
 			t.Fatalf("iteration %d: register exited %d: %s", i, code, e)
 		}
-		r.zn(r.dir, "shutdown")
+		r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=20"}, "shutdown")
 	}
 }
 
