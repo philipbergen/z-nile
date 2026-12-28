@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"znile/internal/cmd/stateutil"
 )
 
 func TestOwnFolderRefusesALiteralPath(t *testing.T) {
@@ -116,5 +118,48 @@ func TestTypedefsSetUpOnlyWhenMissing(t *testing.T) {
 	}
 	if err := luneTypedefs(context.Background(), []string{"HOME=" + t.TempDir()}, scratch, failing); err == nil {
 		t.Error("a failed lune setup passed")
+	}
+}
+
+func TestPromoteTempDirUsesCacheTmp(t *testing.T) {
+	t.Parallel()
+	mainRoot := t.TempDir()
+	dir, err := promoteTempDir(stateutil.Staged{Main: mainRoot}, "c0182")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	wantParent := filepath.Join(mainRoot, ".cache", ".tmp")
+	if filepath.Dir(dir) != wantParent {
+		t.Fatalf("promoteTempDir parent = %q, want %q", filepath.Dir(dir), wantParent)
+	}
+	if !strings.HasPrefix(filepath.Base(dir), "zn-promote-check-c0182-") {
+		t.Fatalf("promoteTempDir base = %q, want zn-promote-check-c0182-*", filepath.Base(dir))
+	}
+}
+
+func TestWithoutOverlappingScratch(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	repo := filepath.Join(base, "tmp", "zn-promote-check-c0182-1", "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(base, "other")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"HOME=/tmp/h", "ZN_SCRATCH_DIR=" + base}
+	got := withoutOverlappingScratch(env, repo)
+	if slices.Contains(got, "ZN_SCRATCH_DIR="+base) {
+		t.Fatalf("expected overlapping ZN_SCRATCH_DIR to be stripped, got %v", got)
+	}
+	if !slices.Contains(got, "HOME=/tmp/h") {
+		t.Fatalf("expected unrelated env var to be kept, got %v", got)
+	}
+	envOther := []string{"HOME=/tmp/h", "ZN_SCRATCH_DIR=" + other}
+	gotOther := withoutOverlappingScratch(envOther, repo)
+	if !slices.Contains(gotOther, "ZN_SCRATCH_DIR="+other) {
+		t.Fatalf("expected non-overlapping ZN_SCRATCH_DIR to be kept, got %v", gotOther)
 	}
 }
