@@ -4,12 +4,16 @@ package affected
 
 import (
 	"context"
+	"flag"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
+	"znile/internal/goaffected"
 	"znile/internal/projects"
 	"znile/internal/watchmap"
 )
@@ -20,6 +24,61 @@ type options struct {
 	touches     []string
 	static, own bool
 	files       []string
+}
+
+func hasGoFlag(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			return false
+		}
+		switch a {
+		case "--base", "--touches", "--project", "--go-dir", "--go-prefix", "--repo-root":
+			i++
+		case "--go", "-go":
+			return true
+		}
+	}
+	return false
+}
+
+func runGo(ctx context.Context, e guardutil.Env, args []string) int {
+	fs := flag.NewFlagSet("goaffected", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Bool("go", false, "select Go packages affected by changed paths")
+	base := fs.String("base", "", "the ref the change is measured against")
+	root := fs.String("repo-root", e.RepoRoot, "the repository's top folder")
+	goDir := fs.String("go-dir", "", "the module's folder (default <repo-root>/<go-prefix>)")
+	prefix := fs.String("go-prefix", "z-nile/go", "the module's repository-relative folder")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintf(e.Stderr, "goaffected: %v\nusage: goaffected [--base <ref>] [--repo-root <dir>] [--go-dir <dir>] [--go-prefix <rel>] [--] [changed ...]\n", err)
+		return 2
+	}
+	if *goDir == "" {
+		*goDir = filepath.Join(*root, filepath.FromSlash(*prefix))
+	}
+	environ := e.Environ
+	if environ == nil {
+		environ = os.Environ()
+	}
+	changed := fs.Args()
+	if len(changed) == 0 {
+		changed = watchmap.ChangedFiles(ctx, *root, environ, *base)
+	}
+	g, err := goaffected.LoadGraph(ctx, *goDir, environ)
+	if err != nil {
+		fmt.Fprintf(e.Stderr, "goaffected: %v\n", err)
+		return 1
+	}
+	r := goaffected.Select(g, *prefix, changed)
+	if r.All {
+		fmt.Fprintln(e.Stdout, "./...")
+		return 0
+	}
+	for _, p := range r.Packages {
+		fmt.Fprintln(e.Stdout, p)
+	}
+	return 0
 }
 
 func parse(args []string) (options, error) {
@@ -57,6 +116,9 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	e := env.Normalized()
+	if hasGoFlag(args) {
+		return runGo(ctx, e, args)
+	}
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(e.Stderr, "affected: "+format+"\n", a...)
 		return 2

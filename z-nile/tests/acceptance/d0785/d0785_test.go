@@ -185,6 +185,12 @@ case "$1" in
     exit 0
     ;;
   affected)
+    for a in "$@"; do
+      if [ "$a" = --go ]; then
+        printf './internal/alpha\n\n./internal/beta\n.\n./internal/glob/*\n'
+        exit 0
+      fi
+    done
     echo no
     exit 0
     ;;

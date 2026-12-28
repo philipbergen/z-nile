@@ -1,0 +1,7 @@
+z-nile/check.sh
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/cmd/affected/affected.go
+z-nile/go/internal/cmd/affected/affected_test.go
+z-nile/tests/acceptance/d0724/d0724_test.go
+z-nile/tests/acceptance/d0785/d0785_test.go
+z-nile/tests/acceptance/f0615/ac2_gate_test.go

@@ -30,7 +30,7 @@ func gateRepo(t *testing.T) string {
 	must(t, tmp, nil, "rsync", "-a", "--delete", "--exclude", "/.cache/", filepath.Join(top(t), "z-nile")+"/", filepath.Join(main, "z-nile")+"/")
 	must(t, tmp, nil, "cp", filepath.Join(top(t), "zn"), filepath.Join(main, "zn"))
 	// stages this test does not look at, as the gate fixtures of d0603 and f0424 drop them
-	for _, rel := range []string{"z-nile/skills", ".agents", "z-nile/app"} {
+	for _, rel := range []string{"z-nile/skills", ".agents", "z-nile/app", "z-nile/lib/repo-hooks/reference-transaction"} {
 		if err := os.RemoveAll(filepath.Join(main, rel)); err != nil {
 			t.Fatal(err)
 		}
@@ -158,14 +158,20 @@ func TestF0615AC2_TheGateNarrowsGoTests(t *testing.T) {
 	restore(t, main)
 
 	// 7. no selector: the old rule, both ways
-	if err := os.RemoveAll(filepath.Join(main, "z-nile", "go", "cmd", "goaffected")); err != nil {
+	znBin := filepath.Join(t.TempDir(), "zn")
+	must(t, main, nil, "cp", filepath.Join(main, ".cache", "bin", "zn"), znBin)
+	gateNoMod := func(args ...string) result {
+		argv := append([]string{"z-nile/check.sh", "--project", "z-nile"}, args...)
+		return run(t, main, []string{"ZN_PROOF_CACHE=off", "ZN_LIVE=off", "PICKMAN_WATCH_NET=off", "ZN_GO_BIN=" + znBin}, "bash", argv...)
+	}
+	if err := os.Remove(filepath.Join(main, "z-nile", "go", "go.mod")); err != nil {
 		t.Fatal(err)
 	}
 	must(t, main, gitEnv, gitBin(), "commit", "-q", "-am", "f0615 fixture: no selector")
 	must(t, main, gitEnv, gitBin(), "push", "-q", "origin", "main")
 	edit(t, filepath.Join(main, fix, "leaf", "leaf.go"), "\n// edited\n")
 	stage(t, main)
-	r = gate(t, main, "--affected", "--plan")
+	r = gateNoMod("--affected", "--plan")
 	want("no selector, a change under z-nile/go", r, "go test: pickman_signal_jail -- go test ./... in z-nile/go")
 	if strings.Contains(r.all(), "goaffected failed") {
 		t.Errorf("an absent selector is not a failure and prints nothing about it, got:\n%s", r.all())
@@ -173,5 +179,5 @@ func TestF0615AC2_TheGateNarrowsGoTests(t *testing.T) {
 	restore(t, main)
 	write(t, filepath.Join(main, "z-nile", "f0615-notes.md"), "unrelated\n")
 	stage(t, main)
-	want("no selector, a change elsewhere in z-nile", gate(t, main, "--affected", "--plan"), "")
+	want("no selector, a change elsewhere in z-nile", gateNoMod("--affected", "--plan"), "")
 }

@@ -221,7 +221,7 @@ const usage = `usage: zn <command> ...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
   doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)
-  affected [--static | --touches <path>... | --project <name> | ...]
+  affected [--go | --static | --touches <path>... | --project <name> | ...]
                                                 the specs and stages a change reaches (the gate's selector)
   roots [--projects | --luau-dirs [<name>...] | --place-dirs <home>]  every project root, the registry's rows, the folders the format and lint stages read, or the src/ folders only another place of a home maps
   specs run|scope ...                           the spec runner's selection and scope (the gate's)

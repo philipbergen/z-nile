@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 07:02	c0838: add --go flag to zn affected and update check.sh (blocked on sequestered check.sh)	96	3	build							tokens,wall,cpu,ai
+2026-12-28 07:23	static	0	0	test			1068.652	31.321		1068.652	tokens,ai
+2026-12-28 07:23	1 spec	0	0	test			8.010	5.626		8.010	tokens,ai
+2026-12-28 07:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 17:43	c0838: wire zn affected --go into check.sh and override gate specs	142	64	build							tokens,wall,cpu,ai
+2026-12-28 17:49	static	0	0	test			99.192	10.853		99.192	tokens,ai
+2026-12-28 17:49	1 spec	0	0	test			3.315	2.558		3.315	tokens,ai
+2026-12-28 17:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 17:50	R0579: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 17:54	R0579: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 17:56	R0579: bind c0838	158	5	deliver	38189941	gemini-helium-medium					wall,cpu,ai

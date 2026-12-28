@@ -163,3 +163,94 @@ func TestTouchesMultipleAndExactFileAndMissingValue(t *testing.T) {
 		}
 	}
 }
+
+func TestGoFlag(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	gitEnv := gittest.Env(t)
+
+	// Missing flag values and unknown/non---go flags exit 2 with empty stdout and goaffected: on stderr.
+	for _, args := range [][]string{
+		{"--go", "--go-dir"},
+		{"--go", "--go-prefix"},
+		{"--go", "--repo-root"},
+		{"--go", "--bogus"},
+		{"--go", "--project", "z-nile"},
+		{"--go", "--touches", "z-nile/go"},
+		{"--go", "--static"},
+		{"--go", "--own-acceptance"},
+	} {
+		code, out, errOut := runAffected(t, root, gitEnv, args...)
+		if code != 2 || out != "" || !strings.Contains(errOut, "goaffected:") {
+			t.Errorf("%v: exit %d out %q stderr %q", args, code, out, errOut)
+		}
+	}
+
+	// Missing go.mod (LoadGraph failure) exits 1 with empty stdout and goaffected: on stderr.
+	emptyRoot := t.TempDir()
+	code, out, errOut := runAffected(t, emptyRoot, gitEnv, "--go", "--repo-root", emptyRoot, "z-nile/go/pkg/a/a.go")
+	if code != 1 || out != "" || !strings.Contains(errOut, "goaffected:") {
+		t.Errorf("missing go.mod: exit %d out %q stderr %q", code, out, errOut)
+	}
+
+	// Build a minimal Go module inside the temp root.
+	put(t, root, "z-nile/go/go.mod", "module example.com/testmod\n\ngo 1.24\n")
+	put(t, root, "z-nile/go/pkg/a/a.go", "package a\nfunc A() int { return 1 }\n")
+	put(t, root, "z-nile/go/pkg/a/a_test.go", "package a\nimport \"testing\"\nfunc TestA(t *testing.T) {}\n")
+	put(t, root, "z-nile/go/pkg/b/b.go", "package b\nimport \"example.com/testmod/pkg/a\"\nfunc B() int { return a.A() }\n")
+	put(t, root, "z-nile/go/pkg/b/b_test.go", "package b\nimport \"testing\"\nfunc TestB(t *testing.T) {}\n")
+
+	// 1. go.mod change selects ./...
+	code, out, errOut = runAffected(t, root, gitEnv, "--go", "--repo-root", root, "z-nile/go/go.mod")
+	if code != 0 || strings.TrimSpace(out) != "./..." || errOut != "" {
+		t.Errorf("go.mod change: exit %d out=%q err=%q", code, out, errOut)
+	}
+
+	// 2. Package change selects affected packages (reverse closure).
+	code, out, errOut = runAffected(t, root, gitEnv, "--go", "--repo-root", root, "z-nile/go/pkg/a/a.go")
+	if code != 0 || errOut != "" {
+		t.Errorf("pkg/a change: exit %d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "./pkg/a") || !strings.Contains(out, "./pkg/b") {
+		t.Errorf("pkg/a change: expected ./pkg/a and ./pkg/b, got %q", out)
+	}
+
+	// 3. Unrelated file prints empty output.
+	code, out, errOut = runAffected(t, root, gitEnv, "--go", "--repo-root", root, "docs/readme.md")
+	if code != 0 || out != "" || errOut != "" {
+		t.Errorf("unrelated change: exit %d out=%q err=%q", code, out, errOut)
+	}
+
+	// 4. Explicit --go-dir and --go-prefix work with --flag=value and -- separator.
+	code, out, errOut = runAffected(t, root, gitEnv, "--go-dir="+filepath.Join(root, "z-nile/go"), "--go-prefix=z-nile/go", "--go", "--", "z-nile/go/pkg/b/b.go")
+	if code != 0 || strings.TrimSpace(out) != "./pkg/b" || errOut != "" {
+		t.Errorf("explicit go-dir/go-prefix: exit %d out=%q err=%q", code, out, errOut)
+	}
+
+	// 5. nil Environ falls back safely to os.Environ().
+	var nilOut, nilErr bytes.Buffer
+	code = Run(context.Background(), guardutil.Env{RepoRoot: root, Environ: nil, Stdout: &nilOut, Stderr: &nilErr}, []string{"--go", "--repo-root", root, "z-nile/go/pkg/b/b.go"})
+	if code != 0 || strings.TrimSpace(nilOut.String()) != "./pkg/b" || nilErr.String() != "" {
+		t.Errorf("nil Environ: exit %d out=%q err=%q", code, nilOut.String(), nilErr.String())
+	}
+
+	// 6. --base git-diff mode with no positional file args invokes watchmap.ChangedFiles.
+	gittest.Run(t, root, gitEnv, "init", "-q", "-b", "main")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "seed")
+	baseSHA := strings.TrimSpace(gittest.Run(t, root, gitEnv, "rev-parse", "HEAD"))
+	put(t, root, "z-nile/go/pkg/a/a.go", "package a\nfunc A() int { return 2 }\n")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "change a")
+	code, out, errOut = runAffected(t, root, gitEnv, "--go", "--repo-root", root, "--base", baseSHA)
+	if code != 0 || errOut != "" || !strings.Contains(out, "./pkg/a") || !strings.Contains(out, "./pkg/b") {
+		t.Errorf("--base git-diff mode: exit %d out=%q err=%q", code, out, errOut)
+	}
+
+	// 7. -- --go stays in normal affected mode (treats --go as a filename).
+	put(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	code, out, errOut = runAffected(t, root, gitEnv, "--touches", "z-nile/go", "--", "--go")
+	if code != 0 || strings.TrimSpace(out) != "no" || errOut != "" {
+		t.Errorf("-- --go passthrough: exit %d out=%q err=%q", code, out, errOut)
+	}
+}
