@@ -561,3 +561,32 @@ func TestUnitsSanitizesAssignees(t *testing.T) {
 		t.Errorf("dropped = %v, want 4", facts["dropped"])
 	}
 }
+
+func TestUnitsSanitizesWorkedByAndDecisions(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
+ {"id":"f0001","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"worked_by":[" bot ","bot","","bad\u0007"],"decisions_count":-2,"decisions_none":true},
+ {"id":"f0002","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"worked_by":["","   "],"decisions_count":3}]}`)
+	facts := unitsOf(t, r)["facts"].(map[string]any)
+	us := facts["units"].([]any)
+	a, b := us[0].(map[string]any), us[1].(map[string]any)
+	if got := a["worked_by"].([]any); len(got) != 1 || got[0] != "bot" {
+		t.Errorf("f0001 worked_by = %v, want [bot]", got)
+	}
+	if _, has := a["decisions_count"]; has {
+		t.Errorf("f0001 negative decisions_count should be clamped to 0 and omitted: %v", a["decisions_count"])
+	}
+	if a["decisions_none"] != true {
+		t.Errorf("f0001 decisions_none = %v, want true", a["decisions_none"])
+	}
+	if _, has := b["worked_by"]; has {
+		t.Errorf("f0002 worked_by should be omitted when all dropped: %v", b["worked_by"])
+	}
+	if b["decisions_count"] != float64(3) {
+		t.Errorf("f0002 decisions_count = %v, want 3", b["decisions_count"])
+	}
+	if facts["dropped"] != float64(6) {
+		t.Errorf("dropped = %v, want 6", facts["dropped"])
+	}
+}

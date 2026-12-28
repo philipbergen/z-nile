@@ -359,3 +359,110 @@ func TestThemesAndUnitsOwnershipViews(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkedByOverlayZeroTokensAndDecisionsStates(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	gitRun(t, repo, "init", "-q", "-b", "main")
+	gitRun(t, repo, "config", "user.name", "Idx Tester")
+	gitRun(t, repo, "config", "user.email", "idx@example.invalid")
+
+	wf := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wf("z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	wf("z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n")
+	wf(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\npurpose = \"UI\"\n")
+	// Open issue with provenance actors covering delivered, unblocked, rafted, confirmed, ranked, approved (excluded), unknown (excluded), and git suffixes.
+	wf(".trackers/z-nile/issues/f0010/f0010.md", "---\nid: f0010\ntype: feature\ntitle: Zero token overlay\nslug: zero-tok\nraft: \ndepends_on: []\ntributary: ui\nrisk: normal\ndesign: ready\ncreated: 2026-06-10\nstatus: new-a-b-c\n---\n\n# f0010: Zero token overlay\n\n## Problem\nP\n\n## Solution\nS\n")
+	wf(".trackers/z-nile/issues/f0010/provenance.md", "# Provenance: f0010\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-06-10 10:00 | approved | human:Approver | ok |\n| 2026-06-10 10:05 | delivered | unknown | legacy |\n| 2026-06-10 10:10 | unblocked | human:Unblocker (from git) | ok |\n| 2026-06-10 10:15 | rafted | human:Rafter (from git, first add) | ok |\n| 2026-06-10 10:20 | confirmed | human:Confirmer | ok |\n| 2026-06-10 10:25 | ranked | human:Ranker | ok |\n")
+	// Retired issue with decisions.md.
+	wf(".trackers/z-nile/issues/retired/c0099/c0099.md", "---\nid: c0099\ntype: chore\ntitle: Retired decisions\nslug: ret-dec\nraft: \ndepends_on: []\ntributary: ui\nrisk: easy\ndesign: draft\ncreated: 2026-06-01\nstatus: retired-a-b-c\n---\n\n# c0099: Retired decisions\n")
+	wf(".trackers/z-nile/issues/retired/c0099/decisions.md", "# decisions\n\nNo interesting choices.\n")
+	// Empty 0-byte decisions.md must fail closed through decisions.Parse.
+	wf(".trackers/z-nile/issues/c0098/c0098.md", "---\nid: c0098\ntype: chore\ntitle: Empty decisions\nslug: empty-dec\nraft: \ndepends_on: []\ntributary: ui\nrisk: easy\ndesign: draft\ncreated: 2026-06-02\nstatus: new-a-b-c\n---\n\n# c0098: Empty decisions\n")
+	wf(".trackers/z-nile/issues/c0098/decisions.md", "")
+	gitRun(t, repo, "add", "-A")
+	gitRun(t, repo, "commit", "-qm", "seed worked_by and retired decisions")
+
+	bus := &statebus.Bus{RepoRoot: repo}
+	ctx := context.Background()
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: repo, Bus: bus})
+
+	// Prime snapshot before bus spend write.
+	snap1, _, err := idx.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got1 := snap1.Items["f0010"].WorkedBy
+	want1 := []string{"human:Confirmer", "human:Rafter", "human:Ranker", "human:Unblocker"}
+	if !slices.Equal(got1, want1) {
+		t.Fatalf("initial worked_by = %v, want %v", got1, want1)
+	}
+	if snap1.Items["c0099"].Decisions == nil || !snap1.Items["c0099"].Decisions.None {
+		t.Fatalf("retired c0099 should load sentinel decisions.md, got %+v", snap1.Items["c0099"].Decisions)
+	}
+	if len(snap1.Items["c0098"].DecisionsErrs) == 0 {
+		t.Fatalf("empty 0-byte decisions.md on c0098 must fail closed with DecisionsErrs")
+	}
+	ib98, _, ok := idx.ItemJSON(ctx, "c0098")
+	if !ok {
+		t.Fatal("ItemJSON c0098 not ok")
+	}
+	var env98 map[string]any
+	if err := json.Unmarshal(ib98, &env98); err != nil {
+		t.Fatal(err)
+	}
+	d98, _ := env98["item"].(map[string]any)["decisions"].(map[string]any)
+	errs98, _ := d98["errors"].([]any)
+	if len(errs98) == 0 {
+		t.Fatalf("empty 0-byte decisions.md on c0098 must emit decisions.errors in ItemJSON: %s", string(ib98))
+	}
+
+	// Write a bus spend row with zero tokens/minutes and no active claim, plus a pre-lifeCut row that must be ignored.
+	tsv := "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n" +
+		"2026-06-01\told\t0\t0\tdeliver\t0\tpre-created-bot\t0.000\t0.000\t0.000\t0.000\t\n" +
+		"2026-06-11\tbuild-step\t0\t0\tbuild\t0\tzero-tok-build-bot\t0.000\t0.000\t0.000\t0.000\t\n"
+	if _, err := bus.AppendLocalSpend(ctx, map[string]map[string]string{"f0010": {"mac-a": tsv}}, "test zero-tok spend"); err != nil {
+		t.Fatal(err)
+	}
+	idx.Invalidate()
+	snap2, _, err := idx.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got2 := snap2.Items["f0010"].WorkedBy
+	want2 := []string{"human:Confirmer", "human:Rafter", "human:Ranker", "human:Unblocker", "zero-tok-build-bot"}
+	if !slices.Equal(got2, want2) {
+		t.Fatalf("overlay worked_by with zero-token bus spend = %v, want %v", got2, want2)
+	}
+	if slices.Contains(got2, "pre-created-bot") {
+		t.Fatalf("pre-lifeCut bus spend leaked into worked_by: %v", got2)
+	}
+	if slices.Contains(got2, "human:Approver") || slices.Contains(got2, "unknown") {
+		t.Fatalf("approved or unknown leaked into worked_by: %v", got2)
+	}
+
+	// Verify active claim worker triggers overlay copy too.
+	now := float64(time.Now().Unix())
+	if _, err := bus.WriteLocalClaims(ctx, "mac-a", statebus.HostClaims{
+		Host:   "mac-a",
+		Claims: []statebus.ClaimEntry{{Unit: "f0010", Activity: "build", Worker: "active-worker@mac-a", Since: now}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	idx.Invalidate()
+	snap3, _, err := idx.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(snap3.Items["f0010"].WorkedBy, "active-worker@mac-a") {
+		t.Fatalf("active claim worker missing from worked_by: %v", snap3.Items["f0010"].WorkedBy)
+	}
+}

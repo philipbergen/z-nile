@@ -288,33 +288,36 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		Size    int    `json:"size"`
 	}
 	type wireUnit struct {
-		ID           string     `json:"id"`
-		Kind         string     `json:"kind"`
-		Title        string     `json:"title"`
-		Project      string     `json:"project"`
-		State        string     `json:"state"`
-		Tributary    string     `json:"tributary"`
-		Themes       []string   `json:"themes"`
-		Raft         string     `json:"raft"`
-		Members      []string   `json:"members"`
-		DependsOn    []string   `json:"depends_on"`
-		Problem      string     `json:"problem,omitempty"`
-		Solution     string     `json:"solution,omitempty"`
-		ProblemSize  int        `json:"problem_size,omitempty"`
-		SolutionSize int        `json:"solution_size,omitempty"`
-		Design       []wirePart `json:"design,omitempty"`
-		Clipped      bool       `json:"clipped,omitempty"`
-		When         string     `json:"when,omitempty"`
-		Subject      string     `json:"subject,omitempty"`
-		Fate         string     `json:"fate,omitempty"`
-		To           string     `json:"to,omitempty"`
-		Risk         string     `json:"risk,omitempty"`
-		Since        *float64   `json:"since,omitempty"`
-		DesignStage  string     `json:"design_stage,omitempty"`
-		HasQuestions bool       `json:"has_questions,omitempty"`
-		HasOpenHuman bool       `json:"has_open_human,omitempty"`
-		OpenHuman    []string   `json:"open_human,omitempty"`
-		Assignees    []string   `json:"assignees,omitempty"`
+		ID             string     `json:"id"`
+		Kind           string     `json:"kind"`
+		Title          string     `json:"title"`
+		Project        string     `json:"project"`
+		State          string     `json:"state"`
+		Tributary      string     `json:"tributary"`
+		Themes         []string   `json:"themes"`
+		Raft           string     `json:"raft"`
+		Members        []string   `json:"members"`
+		DependsOn      []string   `json:"depends_on"`
+		Problem        string     `json:"problem,omitempty"`
+		Solution       string     `json:"solution,omitempty"`
+		ProblemSize    int        `json:"problem_size,omitempty"`
+		SolutionSize   int        `json:"solution_size,omitempty"`
+		Design         []wirePart `json:"design,omitempty"`
+		Clipped        bool       `json:"clipped,omitempty"`
+		When           string     `json:"when,omitempty"`
+		Subject        string     `json:"subject,omitempty"`
+		Fate           string     `json:"fate,omitempty"`
+		To             string     `json:"to,omitempty"`
+		Risk           string     `json:"risk,omitempty"`
+		Since          *float64   `json:"since,omitempty"`
+		DesignStage    string     `json:"design_stage,omitempty"`
+		HasQuestions   bool       `json:"has_questions,omitempty"`
+		HasOpenHuman   bool       `json:"has_open_human,omitempty"`
+		OpenHuman      []string   `json:"open_human,omitempty"`
+		Assignees      []string   `json:"assignees,omitempty"`
+		WorkedBy       []string   `json:"worked_by,omitempty"`
+		DecisionsCount int        `json:"decisions_count,omitempty"`
+		DecisionsNone  bool       `json:"decisions_none,omitempty"`
 	}
 	type wireUnitsFacts struct {
 		Version      int        `json:"version"`
@@ -385,6 +388,20 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		}
 		if it.Kind == "issue" && len(it.Assignees) > 0 {
 			wu.Assignees = slices.Clone(it.Assignees)
+		}
+		if it.Kind == "issue" {
+			if len(it.WorkedBy) > 0 {
+				wu.WorkedBy = slices.Clone(it.WorkedBy)
+			}
+			if len(it.DecisionsErrs) > 0 {
+				wu.DecisionsCount = len(it.DecisionsErrs)
+			} else if it.Decisions != nil {
+				if it.Decisions.None {
+					wu.DecisionsNone = true
+				} else if len(it.Decisions.Entries) > 0 {
+					wu.DecisionsCount = len(it.Decisions.Entries)
+				}
+			}
 		}
 		if state == "backlog" || state == "active" {
 			wu.Problem = it.Preview.Problem
@@ -479,6 +496,15 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 			keptA, dropA := trackerfmt.SanitizeAssignees(u.Assignees)
 			u.Assignees = keptA
 			dropped += dropA
+		}
+		if len(u.WorkedBy) > 0 {
+			keptW, dropW := trackerfmt.SanitizeAssignees(u.WorkedBy)
+			u.WorkedBy = keptW
+			dropped += dropW
+		}
+		if u.DecisionsCount < 0 {
+			u.DecisionsCount = 0
+			dropped++
 		}
 		units = append(units, u)
 	}

@@ -3,9 +3,11 @@ package trackerindex
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
+	"znile/internal/decisions"
 	"znile/internal/trackerfmt"
 )
 
@@ -77,56 +79,65 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Owner    string `json:"owner,omitempty"`
 		Rejected string `json:"rejected,omitempty"`
 	}
+	type wireDecisions struct {
+		None    bool              `json:"none"`
+		Entries []decisions.Entry `json:"entries"`
+		Errors  []string          `json:"errors,omitempty"`
+	}
 	type wireMember struct {
-		ID            string        `json:"id"`
-		Title         string        `json:"title"`
-		State         string        `json:"state"`
-		Risk          string        `json:"risk,omitempty"`
-		Assignees     []string      `json:"assignees,omitempty"`
-		DesignStage   string        `json:"design_stage,omitempty"`
-		Problem       string        `json:"problem,omitempty"`
-		Solution      string        `json:"solution,omitempty"`
-		Design        []wireSection `json:"design"`
-		Extra         []wireSection `json:"extra"`
-		HasCheckSh    bool          `json:"has_check_sh"`
-		CheckSh       string        `json:"check_sh,omitempty"`
-		SpecCount     int           `json:"spec_count"`
-		ApprovalState string        `json:"approval_state,omitempty"`
-		ApprovalWhy   string        `json:"approval_why,omitempty"`
+		ID            string         `json:"id"`
+		Title         string         `json:"title"`
+		State         string         `json:"state"`
+		Risk          string         `json:"risk,omitempty"`
+		Assignees     []string       `json:"assignees,omitempty"`
+		WorkedBy      []string       `json:"worked_by,omitempty"`
+		Decisions     *wireDecisions `json:"decisions,omitempty"`
+		DesignStage   string         `json:"design_stage,omitempty"`
+		Problem       string         `json:"problem,omitempty"`
+		Solution      string         `json:"solution,omitempty"`
+		Design        []wireSection  `json:"design"`
+		Extra         []wireSection  `json:"extra"`
+		HasCheckSh    bool           `json:"has_check_sh"`
+		CheckSh       string         `json:"check_sh,omitempty"`
+		SpecCount     int            `json:"spec_count"`
+		ApprovalState string         `json:"approval_state,omitempty"`
+		ApprovalWhy   string         `json:"approval_why,omitempty"`
 	}
 	type wireItem struct {
-		ID          string        `json:"id"`
-		Kind        string        `json:"kind"`
-		Title       string        `json:"title"`
-		Project     string        `json:"project"`
-		State       string        `json:"state"`
-		Status      string        `json:"status,omitempty"`
-		Tributary   string        `json:"tributary"`
-		Raft        string        `json:"raft,omitempty"`
-		Members     []string      `json:"members"`
-		DependsOn   []string      `json:"depends_on"`
-		Risk        string        `json:"risk,omitempty"`
-		Assignees   []string      `json:"assignees,omitempty"`
-		DesignStage string        `json:"design_stage,omitempty"`
-		Created     string        `json:"created,omitempty"`
-		Since       *float64      `json:"since,omitempty"`
-		Problem     string        `json:"problem,omitempty"`
-		NonGoals    string        `json:"non_goals,omitempty"`
-		Solution    string        `json:"solution,omitempty"`
-		Theme       string        `json:"theme,omitempty"`
-		Design      []wireSection `json:"design"`
-		Extra       []wireSection `json:"extra"`
-		CheckSh     string        `json:"check_sh,omitempty"`
-		Specs       []wireFile    `json:"specs"`
-		Guesses     []GuessFact   `json:"guesses"`
-		Reviews     []wireReview  `json:"reviews"`
-		Refutes     []wireFile    `json:"refutes"`
-		OpenHuman   []string      `json:"open_human"`
-		Approval    *wireApproval `json:"approval,omitempty"`
-		Rework      []wireRework  `json:"rework"`
-		Cost        *CostFact     `json:"cost,omitempty"`
-		Links       LinksFact     `json:"links"`
-		MemberItems []wireMember  `json:"member_items,omitempty"`
+		ID          string         `json:"id"`
+		Kind        string         `json:"kind"`
+		Title       string         `json:"title"`
+		Project     string         `json:"project"`
+		State       string         `json:"state"`
+		Status      string         `json:"status,omitempty"`
+		Tributary   string         `json:"tributary"`
+		Raft        string         `json:"raft,omitempty"`
+		Members     []string       `json:"members"`
+		DependsOn   []string       `json:"depends_on"`
+		Risk        string         `json:"risk,omitempty"`
+		Assignees   []string       `json:"assignees,omitempty"`
+		WorkedBy    []string       `json:"worked_by,omitempty"`
+		Decisions   *wireDecisions `json:"decisions,omitempty"`
+		DesignStage string         `json:"design_stage,omitempty"`
+		Created     string         `json:"created,omitempty"`
+		Since       *float64       `json:"since,omitempty"`
+		Problem     string         `json:"problem,omitempty"`
+		NonGoals    string         `json:"non_goals,omitempty"`
+		Solution    string         `json:"solution,omitempty"`
+		Theme       string         `json:"theme,omitempty"`
+		Design      []wireSection  `json:"design"`
+		Extra       []wireSection  `json:"extra"`
+		CheckSh     string         `json:"check_sh,omitempty"`
+		Specs       []wireFile     `json:"specs"`
+		Guesses     []GuessFact    `json:"guesses"`
+		Reviews     []wireReview   `json:"reviews"`
+		Refutes     []wireFile     `json:"refutes"`
+		OpenHuman   []string       `json:"open_human"`
+		Approval    *wireApproval  `json:"approval,omitempty"`
+		Rework      []wireRework   `json:"rework"`
+		Cost        *CostFact      `json:"cost,omitempty"`
+		Links       LinksFact      `json:"links"`
+		MemberItems []wireMember   `json:"member_items,omitempty"`
 	}
 	type wireEnv struct {
 		State string   `json:"state"`
@@ -264,6 +275,25 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 	deps := make([]string, 0, len(it.DependsOn))
 	deps = append(deps, it.DependsOn...)
 
+	decisionsOf := func(src *IndexedItem) *wireDecisions {
+		if src == nil || (src.Decisions == nil && len(src.DecisionsErrs) == 0) {
+			return nil
+		}
+		if len(src.DecisionsErrs) > 0 {
+			return &wireDecisions{
+				None:    false,
+				Entries: []decisions.Entry{},
+				Errors:  slices.Clone(src.DecisionsErrs),
+			}
+		}
+		entries := make([]decisions.Entry, 0, len(src.Decisions.Entries))
+		entries = append(entries, src.Decisions.Entries...)
+		return &wireDecisions{
+			None:    src.Decisions.None,
+			Entries: entries,
+		}
+	}
+
 	var memberItems []wireMember
 	if it.Kind == "raft" && len(it.Issues) > 0 {
 		memberItems = make([]wireMember, 0, len(it.Issues))
@@ -288,6 +318,8 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 				State:         mState,
 				Risk:          mRisk,
 				Assignees:     mi.Assignees,
+				WorkedBy:      slices.Clone(mi.WorkedBy),
+				Decisions:     decisionsOf(mi),
 				DesignStage:   mi.Design,
 				Problem:       trackerfmt.ClipAt(mProb, itemFileClipCap),
 				Solution:      trackerfmt.ClipAt(mSol, itemFileClipCap),
@@ -315,6 +347,8 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		DependsOn:   deps,
 		Risk:        risk,
 		Assignees:   it.Assignees,
+		WorkedBy:    slices.Clone(it.WorkedBy),
+		Decisions:   decisionsOf(it),
 		DesignStage: it.Design,
 		Created:     it.Created,
 		Since:       it.Since,

@@ -47,13 +47,16 @@ type unit struct {
 	To           string         `json:"to,omitempty"`
 	// f0588: the ticket's risk (a raft's: its riskiest member's) and when it entered its current state (UTC epoch seconds); each
 	// is left out when the engine does not know it
-	Risk         string       `json:"risk,omitempty"`
-	Since        *float64     `json:"since,omitempty"`
-	DesignStage  string       `json:"design_stage,omitempty"`
-	HasQuestions bool         `json:"has_questions,omitempty"`
-	HasOpenHuman bool         `json:"has_open_human,omitempty"`
-	OpenHuman    list[string] `json:"open_human,omitempty"`
-	Assignees    list[string] `json:"assignees,omitempty"`
+	Risk           string       `json:"risk,omitempty"`
+	Since          *float64     `json:"since,omitempty"`
+	DesignStage    string       `json:"design_stage,omitempty"`
+	HasQuestions   bool         `json:"has_questions,omitempty"`
+	HasOpenHuman   bool         `json:"has_open_human,omitempty"`
+	OpenHuman      list[string] `json:"open_human,omitempty"`
+	Assignees      list[string] `json:"assignees,omitempty"`
+	WorkedBy       list[string] `json:"worked_by,omitempty"`
+	DecisionsCount int          `json:"decisions_count,omitempty"`
+	DecisionsNone  bool         `json:"decisions_none,omitempty"`
 }
 type unitFacts struct {
 	Version      int        `json:"version"`
@@ -199,6 +202,15 @@ func (h *Handler) readUnits() (unitsView, string) {
 			keptA, dropA := trackerfmt.SanitizeAssignees(u.Assignees)
 			u.Assignees = keptA
 			fs.Dropped += dropA
+		}
+		if len(u.WorkedBy) > 0 {
+			keptW, dropW := trackerfmt.SanitizeAssignees(u.WorkedBy)
+			u.WorkedBy = keptW
+			fs.Dropped += dropW
+		}
+		if u.DecisionsCount < 0 {
+			u.DecisionsCount = 0
+			fs.Dropped++
 		}
 		kept = append(kept, u)
 	}

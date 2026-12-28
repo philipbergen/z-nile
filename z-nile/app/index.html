@@ -373,6 +373,37 @@ svg.gv-edges[data-has-focus="true"] path.gv-edge[data-highlight="down"]{stroke:v
 .gp-ticket-title{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
 .gp-dep-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .gp-card-h{cursor:pointer}
+/* Temporal God View vertical axis, deadlines, ownership, and Approval Walkthrough (f0745): gold-e tokens only */
+.gp-wrap[data-gp-axis="vertical"] .gp-band{border-left:3px solid var(--line-ui);padding-left:10px}
+.gp-wrap[data-gp-axis="vertical"] .gp-band[data-axis-state="active"]{border-left-color:var(--easy)}
+.gp-wrap[data-gp-axis="vertical"] .gp-band[data-axis-state="upcoming"]{border-left-color:var(--normal)}
+.gp-wrap[data-gp-axis="vertical"] .gp-band[data-axis-state="completed"]{border-left-color:var(--ok)}
+.gp-band-ready .gp-band-h{border-color:var(--tint-line);background:var(--tint);color:var(--accent)}
+.gp-band-recent .gp-band-h{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.gp-deadline{display:inline-flex;align-items:center;border:1px solid var(--line-ui);border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.gp-deadline-overdue{border-color:var(--risky);background:var(--risky-bg);color:var(--risky)}
+.gp-deadline-urgent{border-color:var(--back);background:var(--back-bg);color:var(--back)}
+.gp-deadline-soon{border-color:var(--normal);background:var(--normal-bg);color:var(--normal)}
+.gp-deadline-on-track{border-color:var(--easy);background:var(--easy-bg);color:var(--easy)}
+.gp-deadline-done{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.gp-owner-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px;border-bottom:1px solid var(--line-soft);background:var(--surface)}
+.gp-poc-pill{border-color:var(--accent);color:var(--accent);font-weight:650}
+.gp-owner-chip,.gp-worked-chip{font-size:10.5px}
+.gp-node-owners{align-items:center}
+.gp-walk-open-btn,.gp-walk-btn{white-space:nowrap}
+.gp-walk-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gp-walk-queue{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface-2)}
+.gp-walk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gp-walk-cnt{font-size:12px;font-weight:700;color:var(--text-2)}
+.gp-walk-nav{display:flex;gap:6px}
+.gp-walk-step{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--bg)}
+.gp-walk-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 10px;margin:0;font-size:12.5px}
+.gp-walk-kv dt{font-weight:700;color:var(--text-2)}
+.gp-walk-kv dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+.gp-walk-links{display:flex;flex-wrap:wrap;gap:6px}
+.gp-walk-link,.gp-walk-ref,.gp-walk-back{cursor:pointer}
+.gp-walk-err{border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);border-radius:8px;padding:8px 10px}
+.gp-walk-err ul{margin:6px 0 0;padding-left:18px}
 @media (max-width:1120px){
   .gp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
