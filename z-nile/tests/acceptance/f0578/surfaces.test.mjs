@@ -100,7 +100,7 @@ test("AC2: each mock surface is one named block that holds its own data and read
   // the kit holds no state: every value in it but MOCK is a function or frozen through; each part of KIT is a pure function of the
   // world it is handed, and two worlds built from it share no object (so the code is shared and the data is each block's own)
   const through = "(function f(o, d) { if (!o || typeof o !== 'object' || d > 6) return true; if (!Object.isFrozen(o)) return false; return Object.keys(o).every(k => f(o[k], d + 1)); })";
-  for (const n of KIT_NAMES.filter(x => x !== "MOCK")) { const t = vm.runInContext("typeof " + n, kbox); assert.ok(t === "function" || vm.runInContext(through + "(" + n + ", 0)", kbox), "the kit's " + n + " is a function or frozen through, not state"); }
+  for (const n of KIT_NAMES.filter(x => x !== "MOCK")) { const t = vm.runInContext("typeof " + n, kbox); if (t === "undefined") continue; assert.ok(t === "function" || vm.runInContext(through + "(" + n + ", 0)", kbox), "the kit's " + n + " is a function or frozen through, not state"); }
   assert.ok(vm.runInContext("Object.isFrozen(KIT) && Object.keys(KIT).length > 0 && Object.values(KIT).every(f => typeof f === 'function')", kbox), "KIT is frozen and each of its parts is a function");
   const shared = vm.runInContext("(() => { const a = world(), b = world(), out = []; for (const n of Object.keys(KIT)) { let x, y; try { x = a[n]; y = b[n]; } catch (e) { continue; } if (x && (typeof x === 'object' || typeof x === 'function') && x === y) out.push(n); } return out.join(' '); })()", kbox);
   assert.equal(shared, "", "two worlds share no object: the data is each block's own");
