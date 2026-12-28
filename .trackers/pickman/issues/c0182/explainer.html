@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="ffc81c18b8d65d4282cd26bae09e811b9eb8baabed77345d5f2a925765f4aac3">
+<title>c0182: Narrow the touch pins d0149's circles replace</title>
+<style>
+  :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+  .page { max-width:980px; margin:0 auto; padding:2rem 1.25rem 3rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "idea idea" "before after" "changes changes" "choices choices" "foot foot"; gap:1rem; }
+  section,header,footer { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.5rem; }
+  header.hero { grid-area:hero; border-top:3px solid var(--accent-line); }
+  #idea { grid-area:idea; } #before { grid-area:before; } #changes { grid-area:changes; } #after { grid-area:after; } #choices { grid-area:choices; } footer { grid-area:foot; font-size:.85rem; color:var(--text-2); }
+  code.path { font-family:ui-monospace,monospace; background:var(--surface-2); padding:.1rem .35rem; border-radius:4px; font-size:.86em; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+  h1 { margin:.25rem 0 .4rem; font-size:1.4rem; } h2 { margin:0 0 .5rem; font-size:1.05rem; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero"><div>c0182 &middot; chore &middot; pickman &middot; risk: normal</div><h1>Narrow the touch pins d0149's circles replace</h1><p>Removes 4 obsolete promoted touch specs and narrows 18 others so <code>d0149</code> (touch circles) can land cleanly while every surviving rule stays pinned.</p></header>
+  <section id="idea"><h2>What problem this solves</h2><p>22 promoted acceptance specs pinned the old swipe/drag/snap touch controls that <code>d0149</code> replaces. This chore narrows or removes them in its own raft and pins all 18 kept files whole by SHA-256 on current <code>main</code> (post-<code>c0489</code> and <code>c0649</code>).</p></section>
+  <section id="before"><h2>Before</h2><svg viewBox="0 0 420 120" role="img" aria-label="Before: 22 old touch specs block d0149"><rect x="30" y="34" width="160" height="52" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="110" y="64" text-anchor="middle" font-size="12" fill="#2c2723">22 old touch specs</text><rect x="230" y="34" width="160" height="52" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="310" y="64" text-anchor="middle" font-size="12" fill="#7a5a18">d0149 blocked</text></svg></section>
+  <section id="changes"><h2>Touched modules</h2><ul>
+    <li><code class="path">pickman/tests/acceptance/f0027/*</code></li><li><code class="path">pickman/tests/acceptance/f0028/*</code></li>
+    <li><code class="path">pickman/tests/acceptance/f0029/*</code></li><li><code class="path">pickman/tests/acceptance/f0110/*</code></li>
+    <li><code class="path">pickman/tests/acceptance/f0126/*</code></li><li><code class="path">pickman/tests/acceptance/f0143/*</code></li>
+    <li><code class="path">pickman/tests/acceptance/f0158/clear.spec.luau</code></li><li><code class="path">pickman/tests/acceptance/c0155/narrowed.spec.luau</code></li>
+  </ul></section>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: 4 removed, 18 narrowed and SHA-256 pinned"><rect x="18" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="77" y="64" text-anchor="middle" font-size="11" fill="#146c34">4 obsolete gone</text><rect x="150" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="209" y="64" text-anchor="middle" font-size="11" fill="#146c34">18 pinned whole</text><rect x="282" y="34" width="120" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="342" y="64" text-anchor="middle" font-size="11" fill="#146c34">d0149 unblocked</text></svg></section>
+  <section id="choices"><h2>Design &amp; verification</h2><p>Refreshed on <code>origin/main</code> keeping <code>c0489</code> (<code>../.trackers/pickman/issues/done/</code>) and <code>c0649</code> (<code>@tests/lib/moved</code>). Verified in a scratch clone: AC1 (<code>narrowed.spec.luau</code>) 20/20 passed, AC2 (all 18 narrowed specs with <code>F0158_EXACT=1</code>) 82/82 passed, <code>selene</code> 0 errors/warnings.</p></section>
+  <footer>No runtime code under <code>pickman/src/</code> changes. Prepared for re-readying <code>R0147</code>.</footer>
+</main>
+</body>
+</html>
