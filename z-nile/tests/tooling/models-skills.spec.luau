@@ -124,7 +124,11 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 
 	it("c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one", function()
 		local rules = skill("zz-rules")
-		has(rules, "(modes `design`, `raft`, `final`; c0458: no `code` or `stream` mode)", "zz-rules")
+		has(
+			rules,
+			"(modes `design`, `raft`, `final`, plus `code` only for `risk: risky` layers on a raft readied with `layers: reviewed`; no `stream` mode)",
+			"zz-rules"
+		)
 		absent(rules, "(modes `design`, `raft`, `code`, `stream`)", "zz-rules")
 		absent(rules, "design-review, raft-review, code-review, final-review", "zz-rules")
 		absent(rules, "a code or stream review's as the", "zz-rules")

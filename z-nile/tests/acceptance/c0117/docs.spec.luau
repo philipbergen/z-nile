@@ -158,7 +158,7 @@ return t.spec("c0117 docs", function(it)
 		at(skill("z-idea"), "Under the dispatcher, land without asking (the user started it)", "z-idea")
 		at(
 			skill("zz-execute"),
-			"There is no review of a layer or of a ticket on its own (c0458)",
+			"there is no review of a layer or of a ticket on its own (c0458)",
 			"zz-execute"
 		)
 	end)
