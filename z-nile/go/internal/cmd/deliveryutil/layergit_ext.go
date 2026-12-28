@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -92,9 +93,16 @@ func Order(dir string, tracker *store.Tracker, raft store.Item) ([]store.Item, e
 	return out, nil
 }
 
-// OrderedMembers returns raft's members in its declared Order & dependencies sequence.
+// OrderedMembers returns raft's members in execution order (with added issues placed by before:/last).
 func OrderedMembers(dir string, tracker *store.Tracker, raft store.Item) ([]store.Item, error) {
-	return Order(dir, tracker, raft)
+	items, _, err := query.OrderedRaftMembers(context.Background(), dir, nil, tracker, raft)
+	return items, err
+}
+
+// OrderedMembersWithFacts returns raft's members and their added.Fact metadata in execution order.
+func OrderedMembersWithFacts(ctx context.Context, env guardutil.Env, tracker *store.Tracker, raft store.Item) ([]store.Item, []added.Fact, error) {
+	e := env.Normalized()
+	return query.OrderedRaftMembers(ctx, e.RepoRoot, e.Environ, tracker, raft)
 }
 
 // NotePushed updates refs/zn/pushed/<branch> to sha when branch is a valid layer branch.
@@ -198,10 +206,10 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 	tipByID := make(map[string]string, len(unlanded)+1)
 	for _, onID := range unlanded {
 		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID)
-		if len(layers) == 0 {
+		top, ok := guardutil.OrderedTopLayer(ctx, e.RepoRoot, e.Environ, nil, onID, layers)
+		if !ok {
 			return "", nil
 		}
-		top := layers[len(layers)-1]
 		tip, okTip := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top)
 		if !okTip || tip == "" {
 			return "", stateutil.CLIFailf("%s has no tip", top.Name)
@@ -340,19 +348,22 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 	if why := OldShapeRefusal(ctx, e, raft); why != "" {
 		return store.Item{}, 0, "", "", "", stateutil.CLIFail(why)
 	}
-	issues, err := OrderedMembers(e.RepoRoot, tracker, raft)
+	issues, facts, err := OrderedMembersWithFacts(ctx, e, tracker, raft)
 	if err != nil {
 		return store.Item{}, 0, "", "", "", err
 	}
 	if len(issues) == 0 {
 		return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s has no issues", raft.ID)
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, layer := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID) {
-		have[layer.Position] = layer
+	factByID := make(map[string]added.Fact, len(facts))
+	for _, f := range facts {
+		factByID[f.ID] = f
 	}
+	allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	byIssue := guardutil.LayersByIssue(allLayers)
+	nextPos := guardutil.NextLayerPos(allLayers)
 	firstTip := ""
-	if l1, ok := have[1]; ok {
+	if l1, ok := byIssue[issues[0].ID]; ok {
 		firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l1)
 	}
 	baseTip, basePR, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, firstTip, "")
@@ -362,9 +373,9 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
 	curOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "--show-current")
 	if cur, ok := guardutil.ParseLayer(strings.TrimSpace(curOut)); ok && cur.Raft == raft.ID {
-		if _, exists := have[cur.Position]; exists && cur.Position >= 1 && cur.Position <= len(issues) {
+		if _, exists := byIssue[cur.Issue]; exists {
 			if !guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, cur.Issue) {
-				below, pb, bErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, cur.Position, mainSHA)
+				below, pb, bErr := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, cur.Issue, mainSHA)
 				if bErr == nil && below != "" && !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, cur, below) {
 					iss, gerr := tracker.Get(cur.Issue)
 					if gerr != nil {
@@ -375,57 +386,48 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 			}
 		}
 	}
-	for idx, iss := range issues {
-		i := idx + 1
+	waitingID := ""
+	var prevBuilt *guardutil.Layer
+	var prevBuiltIssue *store.Item
+	for i := range issues {
+		iss := issues[i]
 		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
 			continue
 		}
-		if _, exists := have[i]; exists {
+		if existing, exists := byIssue[iss.ID]; exists {
+			lCopy := existing
+			iCopy := iss
+			prevBuilt = &lCopy
+			prevBuiltIssue = &iCopy
 			continue
 		}
-		if i > 1 {
-			prevIss := issues[i-2]
-			if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, prevIss.ID) {
-				baseTip, basePR, bErr := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID)
-				if bErr != nil {
-					return store.Item{}, 0, "", "", "", stateutil.CLIFail(bErr.Error())
-				}
-				if basePR != "main" {
-					return iss, i, guardutil.Branch(raft.ID, i, iss.ID), baseTip, basePR, nil
-				}
-				st := ""
-				if _, okOM := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); okOM {
-					st = "origin/main"
-				} else if _, okM := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "main"); okM {
-					st = "main"
-				} else {
-					st = mainSHA
-				}
-				return iss, i, guardutil.Branch(raft.ID, i, iss.ID), st, "main", nil
+		if added.IsWaiting(factByID[iss.ID]) {
+			if waitingID == "" {
+				waitingID = iss.ID
 			}
-			below, okBelow := have[i-1]
-			if !okBelow {
-				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is missing layer %d", raft.ID, i-1)
-			}
+			continue
+		}
+		if prevBuilt != nil {
+			below := *prevBuilt
 			belowTip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, below)
 			if !okT || belowTip == "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s has no tip", below.Name)
 			}
-			belowBase, _, bbErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, i-1, mainSHA)
+			belowBase, _, bbErr := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, below.Issue, mainSHA)
 			if bbErr != nil || belowBase == "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is not finished: zn finish %s", below.Issue, below.Issue)
 			}
-			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, prevIss, below, belowBase, belowTip); why != "" {
+			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, *prevBuiltIssue, below, belowBase, belowTip); why != "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFail(why)
 			}
 			st := below.Name
 			if _, okRem := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/"+below.Name); okRem {
 				st = "origin/" + below.Name
 			}
-			return iss, i, guardutil.Branch(raft.ID, i, iss.ID), st, below.Name, nil
+			return iss, nextPos, guardutil.Branch(raft.ID, nextPos, iss.ID), st, below.Name, nil
 		}
 		if basePR != "main" {
-			return iss, 1, guardutil.Branch(raft.ID, 1, iss.ID), baseTip, basePR, nil
+			return iss, nextPos, guardutil.Branch(raft.ID, nextPos, iss.ID), baseTip, basePR, nil
 		}
 		st := ""
 		if _, okOM := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); okOM {
@@ -439,7 +441,10 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 			}
 			st = mt
 		}
-		return iss, 1, guardutil.Branch(raft.ID, 1, iss.ID), st, "main", nil
+		return iss, nextPos, guardutil.Branch(raft.ID, nextPos, iss.ID), st, "main", nil
+	}
+	if waitingID != "" {
+		return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s waits for the user: ./zn approve %s, or ./zn reject %s", raft.ID, waitingID, waitingID)
 	}
 	return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is already active", raft.ID)
 }
@@ -521,7 +526,7 @@ func LayerReworkState(ctx context.Context, env guardutil.Env, tracker *store.Tra
 		return "backlog", ""
 	}
 	e := env.Normalized()
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
+	layers := guardutil.OrderedLayers(ctx, e.RepoRoot, e.Environ, tracker, raftID, guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID))
 	if len(layers) == 0 {
 		return "backlog", ""
 	}

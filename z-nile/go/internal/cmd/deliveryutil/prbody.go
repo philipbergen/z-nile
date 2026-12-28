@@ -27,11 +27,9 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 	if err != nil || len(issues) == 0 {
 		return
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID) {
-		have[l.Position] = l
-	}
-	if len(have) == 0 {
+	allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	byIssue := guardutil.LayersByIssue(allLayers)
+	if len(byIssue) == 0 {
 		return
 	}
 	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
@@ -56,7 +54,8 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 		prLabel := "-"
 		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
 			state = "landed"
-		} else if layer, ok := have[pos]; ok {
+		} else if layer, ok := byIssue[iss.ID]; ok {
+			branch = layer.Name
 			out, _, code, gerr := CaptureCommand(ctx, e.RepoRoot, e.Environ,
 				"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number,body")
 			if raw := strings.TrimSpace(out); gerr == nil && code == 0 && raw != "" && raw != "null" {
@@ -75,7 +74,7 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 				}
 			}
 			tip, _ := guardutil.LocalOrOriginTip(ctx, e.RepoRoot, e.Environ, layer)
-			base, _, berr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, pos, mainSHA)
+			base, _, berr := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, iss.ID, mainSHA)
 			if berr == nil && base != "" && tip != "" {
 				if guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, iss, layer, base, tip) == "" {
 					state = "complete"

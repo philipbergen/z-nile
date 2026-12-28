@@ -4,15 +4,13 @@ package stack
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
-	"znile/internal/frontmatter"
 	"znile/internal/gitx"
 	"znile/internal/optstack"
 	"znile/internal/store"
@@ -48,41 +46,10 @@ func Order(raftID, section string, members []MemberSpec) ([]string, error) {
 	return query.OrderMembers(raftID, section, qMembers)
 }
 
-// OrderedMembers returns raft's member issues in layer order.
+// OrderedMembers returns raft's member issues in execution order (with added issues placed by before:/last).
 func OrderedMembers(dir string, tracker *store.Tracker, raft *store.Item) ([]store.Item, error) {
-	members, err := tracker.Members(raft.ID)
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[string]store.Item, len(members))
-	specs := make([]MemberSpec, 0, len(members))
-	for _, m := range members {
-		byID[m.ID] = m
-		raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(m.Doc)))
-		if rerr != nil {
-			return nil, rerr
-		}
-		fm := cli.LenientFront(string(raw))
-		specs = append(specs, MemberSpec{
-			ID:        m.ID,
-			DependsOn: frontmatter.IDList(fm["depends_on"]),
-		})
-	}
-	raftRaw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
-	if err != nil {
-		return nil, err
-	}
-	ids, err := Order(raft.ID, trackerfmt.OrderSection(string(raftRaw)), specs)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]store.Item, 0, len(ids))
-	for _, id := range ids {
-		if item, ok := byID[id]; ok {
-			out = append(out, item)
-		}
-	}
-	return out, nil
+	items, _, err := query.OrderedRaftMembers(context.Background(), dir, nil, tracker, *raft)
+	return items, err
 }
 
 // Run executes `./zn stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop` and returns its exit code.
@@ -165,15 +132,17 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		return fail(fmt.Sprintf("%s is not a raft", raftID))
 	}
 
-	issues, err := OrderedMembers(dir, tracker, raft)
+	issues, facts, err := query.OrderedRaftMembers(ctx, dir, e.Environ, tracker, *raft)
 	if err != nil {
 		return fail(err.Error())
 	}
-
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, dir, e.Environ, raftID) {
-		have[l.Position] = l
+	factByID := make(map[string]added.Fact, len(facts))
+	for _, f := range facts {
+		factByID[f.ID] = f
 	}
+
+	allLayers := guardutil.LayersOf(ctx, dir, e.Environ, raftID)
+	byIssue := guardutil.LayersByIssue(allLayers)
 
 	mainSHA, _ := guardutil.MainTip(ctx, dir, e.Environ)
 	builtOn := ""
@@ -185,8 +154,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		rec := guardutil.ReadyRecordOf(ctx, dir, e.Environ, raftID)
 		onLayers := guardutil.LayersOf(ctx, dir, e.Environ, rec.On)
 		onName := "no layer"
-		if len(onLayers) > 0 {
-			onName = onLayers[len(onLayers)-1].Name
+		if top, ok := guardutil.OrderedTopLayer(ctx, dir, e.Environ, tracker, rec.On, onLayers); ok {
+			onName = top.Name
 		}
 		optTag := ""
 		if rec.Optimistic {
@@ -202,7 +171,9 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		state := "missing"
 		sha := "-"
 		isLanded := guardutil.Landed(ctx, dir, e.Environ, tracker, issue.ID)
-		if layer, ok := have[posNum]; ok {
+		if layer, ok := byIssue[issue.ID]; ok {
+			posNum = layer.Position
+			name = layer.Name
 			tip, _ := guardutil.LocalOrOriginTip(ctx, dir, e.Environ, layer)
 			if tip != "" {
 				if len(tip) >= 12 {
@@ -214,7 +185,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 			if isLanded {
 				state = "landed"
 			} else {
-				base, _, bErr := guardutil.BaseFor(ctx, dir, e.Environ, tracker, raftID, issues, have, posNum, mainSHA)
+				base, _, bErr := guardutil.LayerBelow(ctx, dir, e.Environ, tracker, raftID, issues, allLayers, issue.ID, mainSHA)
 				if bErr == nil && tip != "" && base != "" {
 					if guardutil.Marked(ctx, dir, e.Environ, *raft) && guardutil.CompleteReason(ctx, dir, e.Environ, tracker, *raft, issue, layer, base, tip) == "" {
 						state = "complete"
@@ -229,6 +200,9 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 			}
 		} else if isLanded {
 			state = "landed"
+		} else if added.IsWaiting(factByID[issue.ID]) {
+			state = "waits"
+			name = "-"
 		}
 		rows = append(rows, guardutil.StackRow{
 			Position: posNum,

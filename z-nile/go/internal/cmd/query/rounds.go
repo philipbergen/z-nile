@@ -20,6 +20,9 @@ import (
 // Finding describes one review finding ID and lowercased severity from a review markdown file.
 type Finding = trackerfmt.Finding
 
+// AnswerChecks supplies repository lookups for validating dropped, added, and legacy deferred review answers.
+type AnswerChecks = trackerfmt.AnswerChecks
+
 // JudgedReview supplies the review, refute, and document texts for openlist evaluation.
 type JudgedReview = trackerfmt.JudgedReview
 
@@ -84,9 +87,17 @@ func LevelForMembers(risks []string, unreadable int) (string, error) {
 	return trackerfmt.LevelForMembers(risks, unreadable)
 }
 
+// HasDeferred reports whether refute text contains any legacy deferred finding answer.
+func HasDeferred(refute string) bool { return trackerfmt.HasDeferred(refute) }
+
 // LatestRound evaluates the highest 3-digit review round of kind present in files, or nil when none exists.
 func LatestRound(files map[string]string, kind, doc string, isBacklog func(string) bool) *RoundInfo {
 	return trackerfmt.LatestRound(files, kind, doc, isBacklog)
+}
+
+// LatestRoundWith evaluates the highest 3-digit review round of kind using full AnswerChecks and targetID.
+func LatestRoundWith(files map[string]string, kind, doc, targetID string, checks AnswerChecks) *RoundInfo {
+	return trackerfmt.LatestRoundWith(files, kind, doc, targetID, checks)
 }
 
 // VerdictOf returns the word of a review's Verdict line, "" when it has none.
@@ -202,6 +213,11 @@ func ItemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string
 	return LevelForMembers(risks, unreadable)
 }
 
+// AnswerChecksFor builds AnswerChecks for item from disk/origin/main.
+func AnswerChecksFor(dir string, tracker *store.Tracker, item *store.Item) AnswerChecks {
+	return guardutil.AnswerChecksFor(context.Background(), dir, nil, tracker, *item)
+}
+
 // StepFor returns the step that item's reviews of a kind stand at, and the latest round, with the item's files read under dir. limitsOf gives
 // the rounds allowed in the item's folder. A bad risk: is an error.
 func StepFor(dir string, tracker *store.Tracker, item *store.Item, kind string, limitsOf func(itemDir string) (RoundLimits, error)) (RoundStep, *RoundInfo, error) {
@@ -242,10 +258,8 @@ func StepForSince(dir string, tracker *store.Tracker, item *store.Item, kind str
 			files[name] = text
 		}
 	}
-	latest := LatestRound(files, kind, doc, func(issueID string) bool {
-		found, err := tracker.Find(issueID)
-		return err == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
-	})
+	checks := AnswerChecksFor(dir, tracker, item)
+	latest := LatestRoundWith(files, kind, doc, item.ID, checks)
 	step := NextRoundStep(latest, most+(minRound-1))
 	if latest == nil && step.Number < minRound {
 		step.Number = minRound

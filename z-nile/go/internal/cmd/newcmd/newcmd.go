@@ -237,6 +237,10 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		"--fixes":      true,
 		"--approval":   true,
 		"--cohort":     true,
+		"--wait":       false,
+		"--found":      true,
+		"--before":     true,
+		"--with":       true,
 		"--single":     false,
 		"--solo":       false,
 		"--help":       false,
@@ -262,7 +266,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	// f0618: a backlog issue and a raft are published to origin/main from the main checkout (a raft's edits then go
 	// to its stage); an emergent issue, or one made with publishing off, is still written in a worktree.
 	ownerIdea := len(opts["--owner-idea"]) > 0
-	fromMain := (what == "raft" || (what == "issue" && len(opts["--raft"]) == 0)) &&
+	fromMain := (what == "raft" || (what == "issue" && (len(opts["--raft"]) == 0 || len(opts["--wait"]) > 0))) &&
 		stateutil.Publishing(ctx, e.RepoRoot, e.Environ, io.Discard)
 	if !fromMain && !ownerIdea {
 		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
@@ -368,6 +372,33 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	if vals := opts["--raft"]; len(vals) > 0 {
 		raftID = vals[0]
 	}
+	waitFlag := len(opts["--wait"]) > 0
+	foundVal := ""
+	if vals := opts["--found"]; len(vals) > 0 {
+		foundVal = strings.TrimSpace(vals[len(vals)-1])
+	}
+	beforeVal := ""
+	if vals := opts["--before"]; len(vals) > 0 {
+		beforeVal = strings.TrimSpace(vals[len(vals)-1])
+	}
+	withVal := ""
+	if vals := opts["--with"]; len(vals) > 0 {
+		withVal = strings.TrimSpace(vals[len(vals)-1])
+	}
+	if waitFlag && withVal != "" {
+		return stateutil.CLIFail("new issue: --wait and --with cannot be combined")
+	}
+	if waitFlag {
+		if raftID == "" {
+			return stateutil.CLIFail("new issue --wait requires --raft <R-id>")
+		}
+		if foundVal == "" {
+			return stateutil.CLIFail("new issue --wait requires --found \"<where>\"")
+		}
+	}
+	if withVal != "" && foundVal == "" {
+		return stateutil.CLIFail("new issue --with requires --found \"<where>\"")
+	}
 	if ownerIdea && raftID != "" {
 		return ownerErr(2, "new issue --owner-idea cannot be used with --raft")
 	}
@@ -376,7 +407,7 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	hasProjectFlag := len(opts["--project"]) > 0
 	root := ""
-	if raftID == "" || hasProjectFlag {
+	if (raftID == "" && withVal == "") || hasProjectFlag {
 		var err error
 		if ownerIdea && !hasProjectFlag {
 			if reg, lerr := projects.Load(e.RepoRoot); lerr == nil && len(reg.Projects) == 1 {
@@ -399,6 +430,36 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	if err != nil {
 		return stateutil.EngineErr(err)
 	}
+	if withVal != "" {
+		parent, gerr := tracker.Find(withVal)
+		if gerr != nil {
+			return stateutil.EngineErr(gerr)
+		}
+		if parent == nil || parent.Kind != store.KindIssue {
+			return stateutil.CLIFailf("--with %s: not an issue", withVal)
+		}
+		if hasProjectFlag && root != parent.Root {
+			return stateutil.CLIFailf("--with %s: --project must match the issue's project (%s)", withVal, parent.Root)
+		}
+		root = parent.Root
+		if pub {
+			originFiles, _ := stateutil.OriginTree(ctx, e.RepoRoot, e.Environ)
+			pp := stateutil.DocPath(originFiles, withVal)
+			if pp == "" {
+				return stateutil.CLIFailf("--with %s: not on origin/main", withVal)
+			}
+			pt, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+pp)
+			curBus, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, false, false)
+			blob := ""
+			if bOut, _, bCode, bErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "origin/main:"+pp); bErr == nil && bCode == 0 {
+				blob = strings.TrimSpace(bOut)
+			}
+			st, _, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(pt), string(stateutil.StateOfPath(pp)), blob, curBus, withVal)
+			if st != "preparing" {
+				return stateutil.CLIFailf("--with %s: parent issue must be preparing on origin/main (is %s)", withVal, st)
+			}
+		}
+	}
 	if raftID != "" {
 		raft, gerr := tracker.Get(raftID)
 		if gerr != nil {
@@ -408,12 +469,47 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			return stateutil.CLIFailf("--raft %s is in %s: an emergent issue is made in its raft's project", raftID, raft.Root)
 		}
 		root = raft.Root
-		curRaft, cerr := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
-		if cerr != nil {
-			return cerr
-		}
-		if curRaft == nil || curRaft.ID != raftID {
-			return stateutil.CLIFailf("--raft %s: an emergent issue is made on the raft's own branch, in its worktree (zn worktree %s)", raftID, raftID)
+		if waitFlag {
+			if raft.State != store.StateActive {
+				return stateutil.CLIFailf("--raft %s --wait requires an active raft (is %s)", raftID, raft.State)
+			}
+			if beforeVal != "" {
+				members, merr := tracker.Members(raftID)
+				if merr != nil {
+					return stateutil.EngineErr(merr)
+				}
+				okMember := false
+				for _, m := range members {
+					if m.ID == beforeVal && !guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, m.ID) {
+						okMember = true
+						break
+					}
+				}
+				if !okMember && pub {
+					originFiles, _ := stateutil.OriginTree(ctx, e.RepoRoot, e.Environ)
+					bp := stateutil.DocPath(originFiles, beforeVal)
+					if bp != "" && stateutil.StateOfPath(bp) == store.StateActive {
+						bt, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+bp)
+						if cli.LenientFront(bt)["raft"] == raftID {
+							okMember = true
+						}
+					}
+				}
+				if !okMember {
+					return stateutil.CLIFailf("--before %s is not an unlanded member of %s", beforeVal, raftID)
+				}
+			}
+			if pub {
+				return publishAddedInRaft(ctx, e, tracker, *raft, prefix, issueType, slug, customTitle, foundVal, beforeVal, approvalMode, cohort, opts)
+			}
+		} else {
+			curRaft, cerr := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
+			if cerr != nil {
+				return cerr
+			}
+			if curRaft == nil || curRaft.ID != raftID {
+				return stateutil.CLIFailf("--raft %s: an emergent issue is made on the raft's own branch, in its worktree (zn worktree %s)", raftID, raftID)
+			}
 		}
 	}
 
@@ -481,9 +577,34 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			if serr != nil {
 				return nil, serr
 			}
-			doc, derr = stateutil.WithFront(doc, "idea", "unchallenged")
-			if derr != nil {
-				return nil, derr
+			if withVal != "" {
+				doc, derr = stateutil.WithFront(doc, "with", withVal)
+				if derr != nil {
+					return nil, derr
+				}
+				doc, derr = stateutil.WithFront(doc, "waits", "approval")
+				if derr != nil {
+					return nil, derr
+				}
+				doc, derr = stateutil.WithFront(doc, "found", foundVal)
+				if derr != nil {
+					return nil, derr
+				}
+				doc, derr = stateutil.WithFront(doc, "idea", "finding")
+				if derr != nil {
+					return nil, derr
+				}
+				if beforeVal != "" {
+					doc, derr = stateutil.WithFront(doc, "before", beforeVal)
+					if derr != nil {
+						return nil, derr
+					}
+				}
+			} else {
+				doc, derr = stateutil.WithFront(doc, "idea", "unchallenged")
+				if derr != nil {
+					return nil, derr
+				}
 			}
 			doc, derr = stateutil.WithFront(doc, "status", stamp)
 			if derr != nil {
@@ -628,9 +749,36 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	if err != nil {
 		return err
 	}
-	doc, err = stateutil.WithFront(doc, "idea", "unchallenged")
-	if err != nil {
-		return err
+	if waitFlag || withVal != "" {
+		if withVal != "" {
+			doc, err = stateutil.WithFront(doc, "with", withVal)
+			if err != nil {
+				return err
+			}
+		}
+		doc, err = stateutil.WithFront(doc, "waits", "approval")
+		if err != nil {
+			return err
+		}
+		doc, err = stateutil.WithFront(doc, "found", foundVal)
+		if err != nil {
+			return err
+		}
+		doc, err = stateutil.WithFront(doc, "idea", "finding")
+		if err != nil {
+			return err
+		}
+		if beforeVal != "" {
+			doc, err = stateutil.WithFront(doc, "before", beforeVal)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		doc, err = stateutil.WithFront(doc, "idea", "unchallenged")
+		if err != nil {
+			return err
+		}
 	}
 	if approvalMode != "" {
 		doc, err = stateutil.WithFront(doc, "approval", approvalMode)
@@ -786,7 +934,14 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			changes := make([]publish.Change, 0)
 			kinds := make(map[string]bool)
 			solo := ""
-			tribLines := make([]string, 0, len(ids))
+			idSet := make(map[string]bool, len(ids))
+			for _, id := range ids {
+				idSet[id] = true
+			}
+			withOf := make(map[string]string, len(ids))
+			hasWithChild := make(map[string]bool, len(ids))
+			parsedDocs := make(map[string]map[string]string, len(ids))
+			parsedPaths := make(map[string]string, len(ids))
 			for _, id := range ids {
 				p := stateutil.DocPath(snap.Paths, id)
 				if p == "" {
@@ -797,6 +952,19 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					return nil, fmt.Errorf("%s is not on origin/main", id)
 				}
 				fm := cli.LenientFront(text)
+				parsedDocs[id] = fm
+				parsedPaths[id] = p
+				if w := fm["with"]; w != "" {
+					withOf[id] = w
+					if idSet[w] {
+						hasWithChild[w] = true
+					}
+				}
+			}
+			tribLines := make([]string, 0, len(ids))
+			for _, id := range ids {
+				p := parsedPaths[id]
+				fm := parsedDocs[id]
 				tribLines = append(tribLines, fm["tributary"])
 				if owner := fm["raft"]; owner != "" {
 					return nil, fmt.Errorf("%s already belongs to %s", id, owner)
@@ -825,7 +993,8 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					solo = id
 				}
 				tName, _ := store.TypeForPrefix(id[:1])
-				if !store.CanRaftContain(rtype, tName) {
+				isBoundInRaft := (withOf[id] != "" && idSet[withOf[id]]) || hasWithChild[id]
+				if !isBoundInRaft && !store.CanRaftContain(rtype, tName) {
 					if rtype == "chore" {
 						return nil, fmt.Errorf("%s is a %s; a chore raft cannot contain it", id, tName)
 					}
@@ -842,7 +1011,31 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 				return nil, fmt.Errorf("a raft is made of new issues (claimed with it) or of prepared ones (z-raft), not both")
 			}
 			if solo != "" && len(ids) > 1 {
-				return nil, fmt.Errorf("%s is solo: true (a recorded user decision): it is rafted alone", solo)
+				allBoundToSolo := true
+				for _, id := range ids {
+					if id == solo {
+						continue
+					}
+					cur := id
+					seen := map[string]bool{}
+					ok := false
+					for cur != "" && !seen[cur] {
+						seen[cur] = true
+						p := withOf[cur]
+						if p == solo {
+							ok = true
+							break
+						}
+						cur = p
+					}
+					if !ok {
+						allBoundToSolo = false
+						break
+					}
+				}
+				if !allBoundToSolo {
+					return nil, fmt.Errorf("%s is solo: true (a recorded user decision): it is rafted alone", solo)
+				}
 			}
 			projName, perr := stateutil.ProjectNameOf(e.RepoRoot, root)
 			if perr != nil {
@@ -993,27 +1186,51 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 	if err := slugTakenHere(e.RepoRoot, tracker.Registry, "raft", slug); err != nil {
 		return stateutil.CLIFail("new raft: " + err.Error())
 	}
-	members := make([]store.Item, 0)
+	localIDSet := make(map[string]bool, len(pos))
+	for i := 3; i < len(pos); i++ {
+		localIDSet[pos[i]] = true
+	}
+	localHasWithChild := make(map[string]bool, len(pos))
+	localIssues := make([]*store.Item, 0, len(pos))
+	localFronts := make(map[string]map[string]string, len(pos))
 	for i := 3; i < len(pos); i++ {
 		issue, gerr := tracker.Get(pos[i])
 		if gerr != nil {
 			return stateutil.EngineErr(gerr)
 		}
+		fm, ferr := tracker.ReadFront(issue.Doc)
+		if ferr != nil {
+			return stateutil.EngineErr(ferr)
+		}
+		fmMap := make(map[string]string, 2)
+		if w, _ := fm.Get("with"); w != "" {
+			fmMap["with"] = w
+			if localIDSet[w] {
+				localHasWithChild[w] = true
+			}
+		}
+		if cur, _ := fm.Get("raft"); cur != "" {
+			fmMap["raft"] = cur
+		}
+		localIssues = append(localIssues, issue)
+		localFronts[issue.ID] = fmMap
+	}
+	members := make([]store.Item, 0)
+	for _, issue := range localIssues {
 		itType, terr := tracker.TypeOf(*issue)
 		if terr != nil {
 			return stateutil.EngineErr(terr)
 		}
-		if !store.CanRaftContain(rtype, itType) {
+		fmMap := localFronts[issue.ID]
+		withID := fmMap["with"]
+		isBoundInRaft := (withID != "" && localIDSet[withID]) || localHasWithChild[issue.ID]
+		if !isBoundInRaft && !store.CanRaftContain(rtype, itType) {
 			if rtype == "chore" {
 				return stateutil.CLIFailf("%s is a %s; a chore raft cannot contain it", issue.ID, itType)
 			}
 			return stateutil.CLIFailf("%s is a %s; a %s raft cannot contain it (only supporting chores may join a %s raft)", issue.ID, itType, rtype, rtype)
 		}
-		fm, ferr := tracker.ReadFront(issue.Doc)
-		if ferr != nil {
-			return stateutil.EngineErr(ferr)
-		}
-		if cur, _ := fm.Get("raft"); cur != "" {
+		if cur := fmMap["raft"]; cur != "" {
 			return stateutil.CLIFailf("%s already belongs to %s", issue.ID, cur)
 		}
 		members = append(members, *issue)

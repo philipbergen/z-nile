@@ -455,6 +455,13 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 
 		treeChanges := make([]gitx.TreeChange, 0, len(changes)*2)
 		for _, c := range changes {
+			if c.Delete {
+				treeChanges = append(treeChanges, gitx.TreeChange{
+					Path:   c.Path,
+					Delete: true,
+				})
+				continue
+			}
 			mode := c.Mode
 			if c.From != "" {
 				if mode == "" {

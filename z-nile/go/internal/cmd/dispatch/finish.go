@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -85,8 +86,19 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 		return false, nil, nil
 	}
 	skipReview := prof != nil && prof.ReviewRounds == 0
-	if !skipReview && strings.TrimSpace(raftFiles["trace.md"]) == "" {
-		return false, nil, nil
+	if !skipReview {
+		hasTrace := strings.TrimSpace(raftFiles["trace.md"]) != ""
+		if !hasTrace && strings.TrimSpace(cli.LenientFront(raftDoc)["layers"]) == "reviewed" {
+			for name, body := range raftFiles {
+				if strings.HasPrefix(name, "trace-") && strings.HasSuffix(name, ".md") && strings.TrimSpace(body) != "" {
+					hasTrace = true
+					break
+				}
+			}
+		}
+		if !hasTrace {
+			return false, nil, nil
+		}
 	}
 
 	reg, regOK := d.registryAt(d.mainRef())
@@ -98,7 +110,41 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 		return false, nil, nil
 	}
 
+	tr, trErr := store.OpenTracker(d.main)
+	var rItem *store.Item
+	if trErr == nil && tr != nil {
+		rItem, _ = tr.Find(id)
+	}
 	members := frontmatter.IDList(o.front["issues"])
+	if tr != nil && rItem != nil {
+		if ordItems, facts, oerr := query.OrderedRaftMembers(d.ctx, d.main, d.env.Environ, tr, *rItem); oerr == nil && len(ordItems) > 0 {
+			orderedIDs := make([]string, len(ordItems))
+			factByID := make(map[string]added.Fact, len(facts))
+			for _, f := range facts {
+				factByID[f.ID] = f
+			}
+			for i, it := range ordItems {
+				orderedIDs[i] = it.ID
+			}
+			waitID, waitBelow := added.Blocker(orderedIDs, facts)
+			if waitID != "" && waitBelow == "" {
+				return false, nil, nil
+			}
+			prefix := make([]string, 0, len(ordItems))
+			for _, it := range ordItems {
+				if waitID != "" && it.ID == waitID {
+					break
+				}
+				if factByID[it.ID].Landed {
+					continue
+				}
+				prefix = append(prefix, it.ID)
+			}
+			if len(prefix) > 0 {
+				members = prefix
+			}
+		}
+	}
 	if len(members) == 0 {
 		return false, nil, nil
 	}
@@ -145,7 +191,16 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 			return doc != "" && stateutil.StateOfPath(doc) == "backlog"
 		}
 
-		latest := query.LatestRound(raftFiles, "final", raftDoc, isBacklog)
+		var checks query.AnswerChecks
+		checks.IsBacklog = isBacklog
+		if tr != nil && rItem != nil {
+			checks = guardutil.AnswerChecksFor(d.ctx, d.main, d.env.Environ, tr, *rItem)
+			checks.IsBacklog = isBacklog
+		}
+		checks.HasNotWorthDoingLesson = func(lessonID string) bool {
+			return guardutil.HasNotWorthDoingLessonAt(d.ctx, d.main, d.env.Environ, reg, topSHA, lessonID)
+		}
+		latest := query.LatestRoundWith(raftFiles, "final", raftDoc, "", checks)
 		step := query.NextRoundStep(latest, maxRounds)
 		if latest == nil || latest.Malformed != "" || latest.Open != "" || !query.VerdictApproves(latest.Verdict) || step.Kind != "settled" {
 			return false, nil, nil

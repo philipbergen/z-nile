@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
@@ -719,6 +720,9 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 		return fmt.Sprintf("%s is not design: ready (run z-design first)", r.ID), true
 	}
 	for _, m := range r.Members {
+		if cli.LenientFront(m.Doc)["waits"] == "approval" {
+			continue
+		}
 		if m.Design != "ready" {
 			return fmt.Sprintf("%s is not design: ready (run z-design first)", m.ID), true
 		}
@@ -738,13 +742,29 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 			}
 		}
 	}
+	addedFacts := make([]added.Fact, 0, len(r.Members))
 	specs := make([]query.OrderMember, 0, len(r.Members))
 	for _, m := range r.Members {
+		mf := cli.LenientFront(m.Doc)
+		addedFacts = append(addedFacts, added.Fact{
+			ID:       m.ID,
+			Waits:    mf["waits"],
+			Before:   mf["before"],
+			Approved: m.HasApproval,
+		})
+		if mf["waits"] == "approval" {
+			continue
+		}
 		deps := make([]string, 0, len(m.Deps))
 		for _, dep := range m.Deps {
 			deps = append(deps, dep.ID)
 		}
 		specs = append(specs, query.OrderMember{ID: m.ID, DependsOn: deps})
+	}
+	for _, f := range addedFacts {
+		if prob := added.Problem(f, addedFacts); prob != "" {
+			return fmt.Sprintf("%s: %s", r.ID, prob), true
+		}
 	}
 	if oerr := query.OrderProblem(r.ID, trackerfmt.OrderSection(r.Doc), specs); oerr != nil {
 		return fmt.Sprintf("%s's Order & dependencies: %s: %s", r.ID, oerr.Error(), OrderFix), true
@@ -783,7 +803,9 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 			resolved = trackerfmt.EffectiveApprovalFloor(m.OriginApproval, resolved)
 		}
 		memberModes[m.ID] = resolved
-		modeList = append(modeList, resolved)
+		if mf["waits"] != "approval" {
+			modeList = append(modeList, resolved)
+		}
 	}
 	raftMode := trackerfmt.StrictestApproval(modeList)
 	if len(memberModes) > 0 {
@@ -796,11 +818,14 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 		}
 	}
 	for _, m := range r.Members {
-		if prob := trackerfmt.PreparedReadProblem(m.Files, stateutil.DesignRecord(m.ID, m.Files)); prob != "" {
-			return fmt.Sprintf("%s is prepared on origin/main but %s", m.ID, prob), true
-		}
-		if memberGap := rcDesignAndCheck(m.ID, m.Design, m.Doc, m.Files); memberGap != "" {
-			return memberGap, true
+		isWaiting := cli.LenientFront(m.Doc)["waits"] == "approval"
+		if !isWaiting {
+			if prob := trackerfmt.PreparedReadProblem(m.Files, stateutil.DesignRecord(m.ID, m.Files)); prob != "" {
+				return fmt.Sprintf("%s is prepared on origin/main but %s", m.ID, prob), true
+			}
+			if memberGap := rcDesignAndCheck(m.ID, m.Design, m.Doc, m.Files); memberGap != "" {
+				return memberGap, true
+			}
 		}
 		if r.HarvestOn {
 			harvestText, hasHarvest := m.Files["harvest.md"]
@@ -860,12 +885,12 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s: %s does not parse: %s", m.ID, query.ApprovalFile, aErr.Error()), true
 			}
 		}
-		needsApproval := !r.UnapprovedGuesses && (raftMode == "pre-code" || raftMode == "both" || (!anyExplicit && !r.PreCodeApprovalOff && r.RequireApproval))
+		needsApproval := !isWaiting && !r.UnapprovedGuesses && (raftMode == "pre-code" || raftMode == "both" || (!anyExplicit && !r.PreCodeApprovalOff && r.RequireApproval))
 		if needsApproval {
 			if changed := ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, m.HasApproval, true); changed != "" {
 				return changed, true
 			}
-		} else if m.HasApproval && !r.UnapprovedGuesses {
+		} else if !isWaiting && m.HasApproval && !r.UnapprovedGuesses {
 			if ApprovalStanding(m.Approval, parts) == "stale" {
 				return ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, true, true), true
 			}
@@ -1448,8 +1473,8 @@ func LightGitOfSince(ctx context.Context, dir string, env []string, tracker *sto
 	members, _ := tracker.Members(raft.ID)
 	layers := guardutil.LayersOf(ctx, dir, env, raft.ID)
 	tip, base := "", ""
-	if len(layers) > 0 {
-		tip, _ = guardutil.LayerTip(ctx, dir, env, layers[len(layers)-1])
+	if top, ok := guardutil.OrderedTopLayer(ctx, dir, env, tracker, raft.ID, layers); ok {
+		tip, _ = guardutil.LayerTip(ctx, dir, env, top)
 		base, _, _ = guardutil.RaftBase(ctx, dir, env, tracker, raft.ID)
 	}
 	finals := make([]string, 0)

@@ -464,8 +464,10 @@ type unitLayers struct {
 }
 
 func (u *unitLayers) layerOf(id string) string {
-	if n := u.at[id]; n > 0 && n <= len(u.layers) {
-		return u.layers[n-1].Name
+	for _, l := range u.layers {
+		if l.Issue == id {
+			return l.Name
+		}
 	}
 	return ""
 }
@@ -547,11 +549,11 @@ func (g *gatherer) loadUnit(t ticket) error {
 					raft:   store.Item{ID: t.unit, Kind: store.KindRaft, State: store.StateActive, Dir: dir, Doc: docPath, Root: raftRoot},
 					front:  cli.LenientFront(text),
 					at:     make(map[string]int),
-					layers: guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit),
+					layers: guardutil.OrderedLayers(g.ctx, g.env.RepoRoot, g.env.Environ, g.tracker, t.unit, guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit)),
 					lands:  guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands,
 				}
-				for _, l := range u.layers {
-					u.at[l.Issue] = l.Position
+				for i, l := range u.layers {
+					u.at[l.Issue] = i + 1
 				}
 				if len(u.layers) == 0 {
 					n := 0
@@ -588,7 +590,7 @@ func (g *gatherer) loadUnit(t ticket) error {
 	for n, m := range members {
 		u.at[m.ID] = n + 1
 	}
-	u.layers = guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit)
+	u.layers = guardutil.OrderedLayers(g.ctx, g.env.RepoRoot, g.env.Environ, g.tracker, t.unit, guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit))
 	u.lands = guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands
 	return nil
 }

@@ -14,6 +14,14 @@ type Finding struct {
 	Severity string
 }
 
+// AnswerChecks supplies repository lookups for validating dropped, added, and legacy deferred review answers.
+type AnswerChecks struct {
+	IsBacklog              func(string) bool
+	HasNotWorthDoingLesson func(string) bool
+	IsAddedOfRaft          func(string) bool
+	IsInFrontOfTarget      func(addedID, targetID string) bool
+}
+
 // JudgedReview supplies the review, refute, and document texts for openlist evaluation.
 type JudgedReview struct {
 	Review     string
@@ -21,7 +29,9 @@ type JudgedReview struct {
 	Doc        string
 	ReviewName string
 	RefuteName string
+	TargetID   string
 	IsBacklog  func(string) bool
+	Checks     AnswerChecks
 }
 
 // RoundLimits holds the maximum review rounds per stage and risk level.
@@ -81,6 +91,10 @@ var (
 	conseqRe         = regexp.MustCompile(`consequences:[ \t]*\S`)
 	deferStartRe     = regexp.MustCompile(`^deferred[ \t]`)
 	deferTargetRe    = regexp.MustCompile(`^deferred[ \t]+([fdc][0-9]{4}):[ \t]*\S`)
+	dropStartRe      = regexp.MustCompile(`^dropped[ \t]`)
+	dropTargetRe     = regexp.MustCompile(`^dropped[ \t]+([A-Za-z0-9-]+/[a-z0-9-]+):[ \t]*\S`)
+	addStartRe       = regexp.MustCompile(`^added[ \t]`)
+	addTargetRe      = regexp.MustCompile(`^added[ \t]+([fdc][0-9]{4}):[ \t]*\S`)
 	threeDigitMdRe   = regexp.MustCompile(`^([0-9]{3})\.md$`)
 	anyDigitMdRe     = regexp.MustCompile(`^[0-9]+\.md$`)
 	ideaKeyNLRe      = regexp.MustCompile(`\nidea:\s*([A-Za-z0-9-]+)`)
@@ -221,7 +235,7 @@ func matchRefuteLine(refute, id string) (string, bool) {
 	return m[1], true
 }
 
-// AnswerKind classifies the refute line for finding id as "fixed", "refuted", "deferred", "other", or "".
+// AnswerKind classifies the refute line for finding id as "fixed", "refuted", "dropped", "added", "deferred", "other", or "".
 func AnswerKind(refute, id string) string {
 	line, ok := matchRefuteLine(refute, id)
 	if !ok {
@@ -233,21 +247,55 @@ func AnswerKind(refute, id string) string {
 	if strings.HasPrefix(line, "refuted") {
 		return "refuted"
 	}
+	if line == "dropped" || dropStartRe.MatchString(line) {
+		return "dropped"
+	}
+	if line == "added" || addStartRe.MatchString(line) {
+		return "added"
+	}
 	if line == "deferred" || deferStartRe.MatchString(line) {
 		return "deferred"
 	}
 	return "other"
 }
 
-func openNeedsHuman(review, refute string) []string {
+func checksOf(p JudgedReview) AnswerChecks {
+	c := p.Checks
+	if c.IsBacklog == nil {
+		c.IsBacklog = p.IsBacklog
+	}
+	return c
+}
+
+func isFinalReviewName(name string) bool {
+	return strings.HasPrefix(name, "final-review-")
+}
+
+func openNeedsHuman(p JudgedReview) []string {
+	c := checksOf(p)
 	out := make([]string, 0)
-	for _, f := range ParseFindings(review) {
-		kind := AnswerKind(refute, f.ID)
-		if kind == "refuted" || (f.Severity == "high" && kind != "fixed") {
+	for _, f := range ParseFindings(p.Review) {
+		kind := AnswerKind(p.Refute, f.ID)
+		if kind == "refuted" {
+			out = append(out, f.ID)
+			continue
+		}
+		if f.Severity == "high" {
+			if kind == "fixed" {
+				continue
+			}
+			if kind == "added" && !isFinalReviewName(p.ReviewName) && p.TargetID != "" {
+				line, _ := matchRefuteLine(p.Refute, f.ID)
+				if am := addTargetRe.FindStringSubmatch(line); am != nil {
+					if c.IsInFrontOfTarget != nil && c.IsInFrontOfTarget(am[1], p.TargetID) {
+						continue
+					}
+				}
+			}
 			out = append(out, f.ID)
 		}
 	}
-	out = append(out, ParseJudgedFails(review)...)
+	out = append(out, ParseJudgedFails(p.Review)...)
 	return out
 }
 
@@ -363,21 +411,25 @@ func OpenWaiting(doc string) []string {
 
 // OpenProblem returns a refusal when review/refute has a finding needing the human that is missing or waiting in doc.
 func OpenProblem(review, refute, doc, reviewName string) string {
-	need := openNeedsHuman(review, refute)
+	return openProblemFor(JudgedReview{Review: review, Refute: refute, Doc: doc, ReviewName: reviewName})
+}
+
+func openProblemFor(p JudgedReview) string {
+	need := openNeedsHuman(p)
 	if len(need) == 0 {
 		return ""
 	}
-	section, _ := openSectionOf(doc, "Open to the human")
+	section, _ := openSectionOf(p.Doc, "Open to the human")
 	have := bulletSet(section)
 	unruled := make(map[string]bool)
-	for _, id := range OpenWaiting(doc) {
+	for _, id := range OpenWaiting(p.Doc) {
 		unruled[id] = true
 	}
 	missing := make([]string, 0)
 	for _, id := range need {
-		key := openKeyFor(have, reviewName, id)
+		key := openKeyFor(have, p.ReviewName, id)
 		if key == "" || unruled[key] {
-			missing = append(missing, openLabelFor(reviewName, id))
+			missing = append(missing, openLabelFor(p.ReviewName, id))
 		}
 	}
 	if len(missing) == 0 {
@@ -388,6 +440,7 @@ func OpenProblem(review, refute, doc, reviewName string) string {
 
 // Unresponded returns a refusal message if any finding in p.Review lacks a valid answer, or "" when responded.
 func Unresponded(p JudgedReview) string {
+	c := checksOf(p)
 	humanSection := ""
 	if s, ok := openSectionOf(p.Doc, "Open to the human"); ok {
 		if strings.HasPrefix(s, "\n") {
@@ -421,6 +474,30 @@ func Unresponded(p JudgedReview) string {
 		if hasLine && strings.HasPrefix(line, "refuted") {
 			continue
 		}
+		rating := "unrated"
+		if sm := severityTagRe.FindStringSubmatch(rest); sm != nil {
+			rating = strings.ToLower(sm[1])
+		}
+		if hasLine && (line == "dropped" || dropStartRe.MatchString(line)) {
+			tm := dropTargetRe.FindStringSubmatch(line)
+			if tm == nil {
+				invalid = append(invalid, fmt.Sprintf(`%s: dropped needs "<lesson-id>: <why>"`, id))
+			} else if rating != "medium" && rating != "low" {
+				invalid = append(invalid, fmt.Sprintf("%s is %s: only a medium or low finding can be dropped", id, rating))
+			} else if c.HasNotWorthDoingLesson == nil || !c.HasNotWorthDoingLesson(tm[1]) {
+				invalid = append(invalid, fmt.Sprintf("%s: %s is not a lesson tagged not-worth-doing", id, tm[1]))
+			}
+			continue
+		}
+		if hasLine && (line == "added" || addStartRe.MatchString(line)) {
+			tm := addTargetRe.FindStringSubmatch(line)
+			if tm == nil {
+				invalid = append(invalid, fmt.Sprintf(`%s: added needs "<issue id>: <why>"`, id))
+			} else if c.IsAddedOfRaft == nil || !c.IsAddedOfRaft(tm[1]) {
+				invalid = append(invalid, fmt.Sprintf("%s: %s is not a waiting/added issue of this raft", id, tm[1]))
+			}
+			continue
+		}
 		key := openKeyFor(inHuman, p.ReviewName, id)
 		if key != "" && !pendingSet[key] {
 			continue
@@ -432,16 +509,12 @@ func Unresponded(p JudgedReview) string {
 			missing = append(missing, id)
 			continue
 		}
-		rating := "unrated"
-		if sm := severityTagRe.FindStringSubmatch(rest); sm != nil {
-			rating = strings.ToLower(sm[1])
-		}
 		tm := deferTargetRe.FindStringSubmatch(line)
 		if tm == nil {
 			invalid = append(invalid, fmt.Sprintf(`%s: deferred needs "<issue id>: <why>"`, id))
 		} else if rating != "medium" && rating != "low" {
 			invalid = append(invalid, fmt.Sprintf("%s is %s: only a medium or low finding can be deferred", id, rating))
-		} else if p.IsBacklog == nil || !p.IsBacklog(tm[1]) {
+		} else if c.IsBacklog == nil || !c.IsBacklog(tm[1]) {
 			invalid = append(invalid, fmt.Sprintf("%s: %s is not a backlog issue", id, tm[1]))
 		}
 	}
@@ -461,7 +534,7 @@ func Unanswered(p JudgedReview) string {
 	}
 	verdict := VerdictOf(p.Review)
 	findings := ParseFindings(p.Review)
-	if gap := OpenProblem(p.Review, p.Refute, p.Doc, p.ReviewName); gap != "" {
+	if gap := openProblemFor(p); gap != "" {
 		return fmt.Sprintf("%s %s", p.ReviewName, gap)
 	}
 	if len(findings) == 0 && len(ParseJudgedFails(p.Review)) == 0 {
@@ -473,6 +546,22 @@ func Unanswered(p JudgedReview) string {
 		}
 	}
 	return ""
+}
+
+// HasDeferred reports whether refute text contains any legacy deferred finding answer.
+func HasDeferred(refute string) bool {
+	for _, line := range strings.Split("\n"+refute, "\n") {
+		if !strings.HasPrefix(line, "-") {
+			continue
+		}
+		if _, rest, ok := strings.Cut(line, ":"); ok {
+			trimmed := strings.TrimSpace(rest)
+			if trimmed == "deferred" || deferStartRe.MatchString(trimmed) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ParseRiskLevel validates a risk frontmatter string, defaulting empty to "normal".
@@ -529,6 +618,11 @@ func VerdictPasses(verdict string) bool { return verdict == verdictPassWord }
 
 // LatestRound evaluates the highest 3-digit review round of kind present in files, or nil when none exists.
 func LatestRound(files map[string]string, kind, doc string, isBacklog func(string) bool) *RoundInfo {
+	return LatestRoundWith(files, kind, doc, "", AnswerChecks{IsBacklog: isBacklog})
+}
+
+// LatestRoundWith evaluates the highest 3-digit review round of kind using full AnswerChecks and targetID.
+func LatestRoundWith(files map[string]string, kind, doc, targetID string, checks AnswerChecks) *RoundInfo {
 	prefixes, ok := roundKinds[kind]
 	if !ok {
 		return nil
@@ -588,7 +682,9 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 		Doc:        doc,
 		ReviewName: bestName,
 		RefuteName: refuteName,
-		IsBacklog:  isBacklog,
+		TargetID:   targetID,
+		IsBacklog:  checks.IsBacklog,
+		Checks:     checks,
 	}
 	open := Unanswered(judged)
 	return &RoundInfo{
@@ -659,7 +755,7 @@ func IdeaDesignRefusal(doc, review string, hasReview bool, id string) string {
 			key = m[1]
 		}
 	}
-	if key == "" {
+	if key == "" || key == "finding" {
 		return ""
 	}
 	if key != "challenged" || !hasReview || strings.TrimSpace(review) == "" {

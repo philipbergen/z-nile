@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="397182022aa6f1bb18f7e4b4f39d9b84283dedea55ef1dbc4d55bcfcfafbe2c7">
+<meta name="zn-contract" content="8515add8d626069d95410ec2989e417c4fa4776055340adc0ed26d514de111d4">
 <title>c0394: Findings stay in their raft</title>
 <style>
   :root {
@@ -128,6 +128,36 @@
     </ul>
     <ul class="cons">
       <li>Live SPA rendering of the badge can follow separately when needed.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4 (G5–G8): Minimal fixture adaptations in <code>acceptance/c0394_test.go</code></h3>
+    <ul class="pros">
+      <li>Exercises real publishing, <code>c0455</code> staging (<code>ZN_LESSONS_HARVEST=run</code>), explainer validation, <code>approve</code>, <code>reject</code>, and multi-landing flows end-to-end without weakening any guard or assertion.</li>
+      <li>Fixes unexecuted prep fixture omissions (<code>fence.sh</code>/<code>gitpath.sh</code>, git identity and <code>.gitignore</code>, pull before push, <code>trace.md</code> write, <code>c0020</code> backlog seed, distinct SVGs and <code>div.choice</code>, AC11 push, AC12 <code>f0100</code> ID, AC8 round numbering).</li>
+    </ul>
+    <ul class="cons">
+      <li>Changes a sequestered file under <code>acceptance/</code>, so the final reviewer must audit the diff against <code>origin/main</code> and emit an <code>Acceptance audit:</code> line.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 5 (G9): Fix <code>review-004</code> F1–F2 (upstream <code>f0562</code>) and settle code review at round 4 of 3</h3>
+    <ul class="pros">
+      <li>Restores AC5/AC6/AC8 invariants across <code>deliveryutil.ReadStagedStatus</code>, <code>approve.CollectLandFact</code>, and <code>trackerindex</code> (added-issue order, partial-landing prefixes, front blockers, and <code>trace-NNN.md</code>).</li>
+      <li>Verified red-then-green with new unit tests, 16/16 ACs, and all Go packages passing in <code>zn finish c0394</code> (<code>396b56dbef</code>), with <code>refute-004.md</code> stamped on <code>396b56dbef</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Settles per-layer code review above the risky round cap of 3 with no round 5 reviewer pass (<code>zn dispatch zz-review</code> refuses while <code>review-004.md</code> + <code>refute-004.md</code> are current for <code>396b56dbef</code>).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 6 (G10): Fix <code>review-005</code> F1 (<code>mainSHA</code> reads in <code>trackerindex</code>) and settle code review at round 5 of 3</h3>
+    <ul class="pros">
+      <li><code>raftLandingLayerState</code> now reads <code>&lt;raftID&gt;.md</code>, member docs, and <code>approval.md</code> from <code>mainSHA</code> via <code>gitx.ReaderFor</code> (mirroring <code>query.OrderedRaftMembers</code>) so staged <code>c0394</code> worktrees agree with <code>done --stage</code> and <code>deliveryutil.ReadStagedStatus</code> after <code>--raft --wait</code>, <code>approve</code>, <code>reject</code>, or partial <code>done</code> publish to <code>main</code>.</li>
+      <li>Verified red-then-green by 3 new subtests in <code>TestEvalWorktreeStaged_AddedOrderAndNumberedTrace</code> (all 8 tests pass in <code>1.11s</code>), 16/16 ACs, and all Go packages passing in <code>zn finish c0394</code> (<code>33bdc29972</code>), with <code>refute-005.md</code> stamped on <code>33bdc29972</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Settles per-layer code review above the risky round cap of 3 with no round 6 reviewer pass (<code>zn dispatch zz-review</code> refuses while <code>review-005.md</code> + <code>refute-005.md</code> are current for <code>33bdc29972</code>).</li>
     </ul>
   </div>
 </section>

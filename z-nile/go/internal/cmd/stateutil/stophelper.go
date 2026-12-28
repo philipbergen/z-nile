@@ -334,10 +334,11 @@ func ApprovalRaisedBy(reviews []string, currentModes map[string]string) (map[str
 // RaisedOf reads final-review-NNN.md files from raft's top layer tip and returns any tickets raised by Level: lines.
 func RaisedOf(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft store.Item) (map[string]string, string) {
 	layers := guardutil.LayersOf(ctx, dir, env, raft.ID)
-	if len(layers) == 0 {
+	top, ok := guardutil.OrderedTopLayer(ctx, dir, env, tracker, raft.ID, layers)
+	if !ok {
 		return nil, ""
 	}
-	tip, okTip := guardutil.LayerTip(ctx, dir, env, layers[len(layers)-1])
+	tip, okTip := guardutil.LayerTip(ctx, dir, env, top)
 	if !okTip || tip == "" {
 		return nil, ""
 	}
@@ -550,11 +551,13 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 	tipSHA := ""
 	stopEscape := false
 	if raft.State == store.StateActive && len(layers) > 0 {
-		if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[len(layers)-1]); ok && len(tip) == 40 {
-			if tip != strings.TrimSpace(raftFM["stopped_tip"]) {
-				newStops = prevStops + 1
-				tipSHA = tip
-				stopEscape = true
+		if top, okTop := guardutil.OrderedTopLayer(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, layers); okTop {
+			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top); ok && len(tip) == 40 {
+				if tip != strings.TrimSpace(raftFM["stopped_tip"]) {
+					newStops = prevStops + 1
+					tipSHA = tip
+					stopEscape = true
+				}
 			}
 		}
 	}

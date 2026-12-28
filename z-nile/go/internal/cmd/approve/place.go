@@ -33,6 +33,7 @@ type Copy struct {
 	HasDesignHash     bool   // false when the 5-section design-rework contract cannot be built
 	Active            bool   // the copy is in its root's issues/active/
 	Raft              string
+	Waits             string
 	Guesses           int
 	HasGuesses        bool
 	Changed           []string          // the contract parts that differ from the last approval row
@@ -155,6 +156,9 @@ func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice
 	if main != nil && main.holds() {
 		return &Choice{Kind: "approved", Name: originMain}, ""
 	}
+	if main != nil && main.Active && main.Ready && main.Waits == "approval" {
+		return &Choice{Kind: "main", Name: originMain, Record: true}, ""
+	}
 	return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine (and no origin layer branch exists): run zn worktree %s, then zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
 }
 
@@ -210,7 +214,7 @@ func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, stri
 // not there.
 func CopyOf(doc string, parts map[string]string, approval, guesses *string, active bool) Copy {
 	front := cli.LenientFront(doc)
-	c := Copy{Ready: front["design"] == "ready", Slug: front["slug"], State: "none", Active: active, Raft: front["raft"], Risk: front["risk"]}
+	c := Copy{Ready: front["design"] == "ready", Slug: front["slug"], State: "none", Active: active, Raft: front["raft"], Waits: front["waits"], Risk: front["risk"]}
 	if parts != nil {
 		c.Hash, c.HasHash, c.PartHashes = query.HashContract(parts), true, query.PartHashes(parts)
 	}
@@ -587,10 +591,11 @@ func (r *reader) held(base, id, hash string) (bool, error) {
 // topLayer is the name of a raft's top layer and a ref that reads it (the local branch, else origin's), "" when it has none.
 func (r *reader) topLayer(raft string) (name, ref string) {
 	layers := guardutil.LayersOf(r.ctx, r.env.RepoRoot, r.env.Environ, raft)
-	if len(layers) == 0 {
+	top, okTop := guardutil.OrderedTopLayer(r.ctx, r.env.RepoRoot, r.env.Environ, nil, raft, layers)
+	if !okTop {
 		return "", ""
 	}
-	name = layers[len(layers)-1].Name
+	name = top.Name
 	if _, ok := r.git("rev-parse", "-q", "--verify", "refs/heads/"+name); ok {
 		return name, name
 	}
@@ -648,7 +653,7 @@ func (r *reader) isBuiltLayerRef(raftID, issueID string) bool {
 	if raftID == "" || issueID == "" {
 		return false
 	}
-	layers := guardutil.LayersOf(r.ctx, r.env.RepoRoot, r.env.Environ, raftID)
+	layers := guardutil.OrderedLayers(r.ctx, r.env.RepoRoot, r.env.Environ, nil, raftID, guardutil.LayersOf(r.ctx, r.env.RepoRoot, r.env.Environ, raftID))
 	idx := slices.IndexFunc(layers, func(l guardutil.Layer) bool { return l.Issue == issueID })
 	if idx < 0 {
 		return false
@@ -864,7 +869,7 @@ func (r *reader) loadOriginLayers() {
 		return
 	}
 	r.mu.Unlock()
-	layers := make(map[string]guardutil.Layer)
+	byRaft := make(map[string][]guardutil.Layer)
 	if out, ok := r.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin"); ok {
 		for _, line := range gitLines(out) {
 			short, ok := strings.CutPrefix(line, "refs/remotes/origin/")
@@ -875,11 +880,25 @@ func (r *reader) loadOriginLayers() {
 			if !ok {
 				continue
 			}
-			prev, exists := layers[l.Raft]
-			if !exists || l.Position > prev.Position || (l.Position == prev.Position && l.Name > prev.Name) {
-				layers[l.Raft] = l
+			byRaft[l.Raft] = append(byRaft[l.Raft], l)
+		}
+	}
+	layers := make(map[string]guardutil.Layer, len(byRaft))
+	tr, _ := store.OpenTracker(r.env.RepoRoot)
+	for raft, list := range byRaft {
+		if tr != nil {
+			if top, ok := guardutil.OrderedTopLayer(r.ctx, r.env.RepoRoot, r.env.Environ, tr, raft, list); ok {
+				layers[raft] = top
+				continue
 			}
 		}
+		best := list[0]
+		for _, l := range list[1:] {
+			if l.Position > best.Position || (l.Position == best.Position && l.Name > best.Name) {
+				best = l
+			}
+		}
+		layers[raft] = best
 	}
 	r.mu.Lock()
 	if !r.originLayersLoaded {

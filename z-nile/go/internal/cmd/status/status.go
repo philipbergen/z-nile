@@ -524,7 +524,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 			tf := cli.LenientFront(tt)
 			tWhere := stateutil.StateOfPath(tp)
-			if tWhere == store.StateActive {
+			if tWhere == store.StateActive && (store.IsRaftID(t) || tf["waits"] == "" || (to != "preparing" && to != "prepared")) {
 				raftID := tf["raft"]
 				if store.IsRaftID(id) {
 					raftID = id
@@ -571,7 +571,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				originHashes[t] = stateutil.RecordHash(t, stateutil.TreeFolderFiles(listed, readOrigin, tDir))
 			}
 
-			if t == id && !store.IsRaftID(id) && to == "preparing" && tf["raft"] != "" && !(rwState != nil && rwState.Open) {
+			if t == id && !store.IsRaftID(id) && to == "preparing" && tf["raft"] != "" && tf["waits"] == "" && !(rwState != nil && rwState.Open) {
 				return nil, fmt.Errorf("%s is in %s on origin/main: z-raft takes it out first (zn unfold %s %s), then z-design claims it", id, tf["raft"], tf["raft"], id)
 			}
 

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/added"
 	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -101,6 +102,7 @@ type reader struct {
 	docs       map[string]string // a path on origin/main -> its text, "" when it has none
 	refs       []refRow
 	tips       map[string]map[int]tip       // active raft -> position -> layer
+	order      map[string][]string          // active raft -> ordered member IDs (added.Place)
 	onLayers   map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
 	promoted   map[string]map[string]string // issue folder -> promoted spec -> text
 	holders    map[string]holder
@@ -246,11 +248,133 @@ func (r *reader) tipsOf(raft string) map[int]tip {
 	return out
 }
 
-func topOf(tips map[int]tip) (tip, bool) {
+func topOf(tips map[int]tip, order ...[]string) (tip, bool) {
 	if len(tips) == 0 {
 		return tip{}, false
 	}
+	if len(order) > 0 && len(order[0]) > 0 {
+		byIssue := make(map[string]tip, len(tips))
+		for _, t := range tips {
+			byIssue[t.layer.Issue] = t
+		}
+		for i := len(order[0]) - 1; i >= 0; i-- {
+			if t, ok := byIssue[order[0][i]]; ok {
+				return t, true
+			}
+		}
+	}
 	return tips[slices.Max(slices.Collect(maps.Keys(tips)))], true
+}
+
+func (r *reader) orderOf(id string, a at) []string {
+	if r.order == nil {
+		r.order = make(map[string][]string)
+	}
+	if cached, ok := r.order[id]; ok {
+		return cached
+	}
+	text := r.docs[a.path]
+	if text == "" {
+		// loadLayers runs before r.fetch(want); read directly from origin/main so multi-layer rafts order properly.
+		if raw, ok := r.git("show", originMain+":"+a.path); ok {
+			text = raw
+		}
+	}
+	if text == "" {
+		return nil
+	}
+	front := cli.LenientFront(text)
+	listed := frontmatter.IDList(front["issues"])
+	if len(listed) == 0 {
+		return nil
+	}
+	specs := make([]query.OrderMember, 0, len(listed))
+	addedFacts := make([]added.Fact, 0, len(listed))
+	for _, member := range listed {
+		m, ok := r.byID[member]
+		doc := r.docs[m.path]
+		if ok && doc == "" {
+			if raw, okShow := r.git("show", originMain+":"+m.path); okShow {
+				doc = raw
+			} else if raw, err := os.ReadFile(r.at(m.path)); err == nil {
+				doc = string(raw)
+			}
+		}
+		mf := cli.LenientFront(doc)
+		waits := mf["waits"]
+		addedFacts = append(addedFacts, added.Fact{
+			ID:       member,
+			Landed:   r.landed(member),
+			Waits:    waits,
+			Before:   mf["before"],
+			Approved: ok && r.inTree[m.dir+"/"+query.ApprovalFile],
+		})
+		if waits == "" {
+			specs = append(specs, query.OrderMember{ID: member, DependsOn: frontmatter.IDList(mf["depends_on"])})
+		}
+	}
+	baseOrder := make([]string, 0, len(specs))
+	for _, sp := range specs {
+		baseOrder = append(baseOrder, sp.ID)
+	}
+	if ordered, err := query.OrderMembers(id, trackerfmt.OrderSection(text), specs); err == nil && len(ordered) > 0 {
+		baseOrder = ordered
+	}
+	res := added.Place(baseOrder, addedFacts)
+	r.order[id] = res
+	return res
+}
+
+func (r *reader) answerChecks(raftID string, issues []string, landingIssues ...[]string) trackerfmt.AnswerChecks {
+	memberSet := make(map[string]bool, len(issues))
+	for _, mid := range issues {
+		memberSet[mid] = true
+	}
+	topSHA := ""
+	if top, ok := topOf(r.tips[raftID], landingIssues...); ok {
+		topSHA = top.sha
+	}
+	return trackerfmt.AnswerChecks{
+		IsBacklog: r.isBacklog,
+		HasNotWorthDoingLesson: func(lessonID string) bool {
+			return guardutil.HasNotWorthDoingLessonAt(r.ctx, r.env.RepoRoot, r.env.Environ, r.reg, topSHA, lessonID)
+		},
+		IsAddedOfRaft: func(candID string) bool {
+			if !memberSet[candID] {
+				return false
+			}
+			m, ok := r.byID[candID]
+			if !ok {
+				return false
+			}
+			fm := cli.LenientFront(r.docs[m.path])
+			return fm["waits"] == "approval" || fm["found"] != "" || fm["idea"] == "finding"
+		},
+		IsInFrontOfTarget: func(candID, targetID string) bool {
+			if targetID == "" || !memberSet[candID] {
+				return false
+			}
+			m, ok := r.byID[candID]
+			if !ok {
+				return false
+			}
+			return cli.LenientFront(r.docs[m.path])["before"] == targetID
+		},
+	}
+}
+
+func landingPrefix(issues []string, blocker, below string) []string {
+	if blocker == "" {
+		return issues
+	}
+	if below == "" {
+		return nil
+	}
+	idx := slices.Index(issues, below)
+	if idx < 0 {
+		return issues
+	}
+	return issues[:idx+1]
 }
 
 func shasOf(tips map[int]tip) map[int]string {
@@ -368,14 +492,31 @@ func (r *reader) loadPromoted(dirs map[string]string) error {
 	return nil
 }
 
-// loadLayers reads an active raft's layers and the files they hold of its folder, the highest layer's copy of each.
+// loadLayers reads an active raft's layers and the files they hold of its folder, the highest ordered layer's copy of each.
 func (r *reader) loadLayers(id string, a at) error {
 	tips := r.tipsOf(id)
 	r.tips[id] = tips
 	files := make(map[string]string)
 	r.onLayers[id] = files
 	var specs []string
-	positions := slices.Sorted(maps.Keys(tips))
+	ordered := r.orderOf(id, a)
+	positions := make([]int, 0, len(tips))
+	seen := make(map[int]bool, len(tips))
+	byIssue := make(map[string]tip, len(tips))
+	for _, t := range tips {
+		byIssue[t.layer.Issue] = t
+	}
+	for _, iss := range ordered {
+		if t, ok := byIssue[iss]; ok && !seen[t.layer.Position] {
+			positions = append(positions, t.layer.Position)
+			seen[t.layer.Position] = true
+		}
+	}
+	for _, position := range slices.Sorted(maps.Keys(tips)) {
+		if !seen[position] {
+			positions = append(positions, position)
+		}
+	}
 	nameOf := make(map[string]string)
 	for _, position := range positions {
 		sha := tips[position].sha
@@ -430,15 +571,23 @@ func (r *reader) readHolders() {
 
 // layerFacts returns the layers of a raft whose branches are there, and the commit the first is judged from.
 func (r *reader) layerFacts(raftItem store.Item, marked bool, issues []string, tips map[int]tip, base string) []LayerFact {
-	if first, ok := tips[1]; ok {
+	byIssue := make(map[string]tip, len(tips))
+	for _, t := range tips {
+		byIssue[t.layer.Issue] = t
+	}
+	if len(issues) > 0 {
+		if first, ok := byIssue[issues[0]]; ok {
+			base = r.mainFork(first.sha, base)
+		}
+	} else if first, ok := tips[1]; ok {
 		base = r.mainFork(first.sha, base)
 	}
 	var out []LayerFact
 	prevLanded := false
 	for i, issue := range issues {
 		landed := r.landed(issue)
-		t, ok := tips[i+1]
-		if !ok || t.layer.Issue != issue {
+		t, ok := byIssue[issue]
+		if !ok {
 			if landed {
 				out = append(out, LayerFact{Position: i + 1, Issue: issue, Name: guardutil.Branch(raftItem.ID, i+1, issue), Landed: true})
 				prevLanded = true
@@ -492,18 +641,24 @@ func (r *reader) stacked(issues []string, layers []LayerFact, tips map[int]tip, 
 	if len(layers) < len(issues) || base == "" || len(issues) == 0 {
 		return false
 	}
+	byIssue := make(map[string]tip, len(tips))
+	for _, t := range tips {
+		byIssue[t.layer.Issue] = t
+	}
 	onto := base
-	if first, ok := tips[1]; ok {
+	if first, ok := byIssue[issues[0]]; ok {
+		onto = r.mainFork(first.sha, base)
+	} else if first, ok := tips[1]; ok {
 		onto = r.mainFork(first.sha, base)
 	}
 	prevLanded := false
-	for i, issue := range issues {
+	for _, issue := range issues {
 		if r.landed(issue) {
 			prevLanded = true
 			continue
 		}
-		t, ok := tips[i+1]
-		if !ok || t.layer.Issue != issue {
+		t, ok := byIssue[issue]
+		if !ok {
 			return false
 		}
 		layerBase := onto
@@ -591,8 +746,13 @@ func (r *reader) restackStopped(id string) *RestackStop {
 }
 
 // reviewState is where the final review is: its state as RaftFact names it, the latest round and a note.
-func reviewState(sides map[string]string, doc string, isBacklog func(string) bool, most int) (state string, round int, note string) {
-	latest := query.LatestRound(sides, "final", doc, isBacklog)
+func reviewState(sides map[string]string, doc string, isBacklog func(string) bool, most int, checks ...trackerfmt.AnswerChecks) (state string, round int, note string) {
+	var latest *query.RoundInfo
+	if len(checks) > 0 {
+		latest = query.LatestRoundWith(sides, "final", doc, "", checks[0])
+	} else {
+		latest = query.LatestRound(sides, "final", doc, isBacklog)
+	}
 	step := query.NextRoundStep(latest, most)
 	switch {
 	case step.Kind == "settled":
@@ -643,7 +803,18 @@ func (r *reader) onTopLayer(raft string) bool {
 	if !ok {
 		return true // a raft worktree with no layer branch: nothing says it is below the top
 	}
-	top, _ := topOf(r.tips[raft])
+	order := r.order[raft]
+	top, okTop := topOf(r.tips[raft], order)
+	if !okTop {
+		return true
+	}
+	if len(order) > 0 {
+		curIdx := slices.Index(order, layer.Issue)
+		topIdx := slices.Index(order, top.layer.Issue)
+		if curIdx >= 0 && topIdx >= 0 {
+			return curIdx >= topIdx
+		}
+	}
 	return layer.Position >= top.layer.Position
 }
 
@@ -704,6 +875,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	listed := frontmatter.IDList(front["issues"])
 	docs := make(map[string]string, len(listed))
 	specs := make([]query.OrderMember, 0, len(listed))
+	addedFacts := make([]added.Fact, 0, len(listed))
 	for _, member := range listed {
 		m, ok := r.byID[member]
 		docs[member] = r.docs[m.path]
@@ -712,12 +884,41 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 				docs[member] = string(raw)
 			}
 		}
-		specs = append(specs, query.OrderMember{ID: member, DependsOn: frontmatter.IDList(cli.LenientFront(docs[member])["depends_on"])})
+		mf := cli.LenientFront(docs[member])
+		waits := mf["waits"]
+		approved := ok && r.inTree[m.dir+"/"+query.ApprovalFile]
+		landed := r.landed(member)
+		addedFacts = append(addedFacts, added.Fact{
+			ID:       member,
+			Landed:   landed,
+			Waits:    waits,
+			Before:   mf["before"],
+			Approved: approved,
+		})
+		if added.IsWaiting(addedFacts[len(addedFacts)-1]) {
+			if fact.Waiting == nil {
+				fact.Waiting = make(map[string]string)
+			}
+			fact.Waiting[member] = mf["found"]
+		}
+		if waits == "" {
+			specs = append(specs, query.OrderMember{ID: member, DependsOn: frontmatter.IDList(mf["depends_on"])})
+		}
 	}
-	fact.Issues = listed
+	baseOrder := make([]string, 0, len(specs))
+	for _, sp := range specs {
+		baseOrder = append(baseOrder, sp.ID)
+	}
 	if ordered, err := query.OrderMembers(id, trackerfmt.OrderSection(text), specs); err == nil && len(ordered) > 0 {
-		fact.Issues = ordered
+		baseOrder = ordered
 	}
+	fact.Issues = added.Place(baseOrder, addedFacts)
+	if r.order == nil {
+		r.order = make(map[string][]string)
+	}
+	r.order[id] = fact.Issues
+	blocker, below := added.Blocker(fact.Issues, addedFacts)
+	landingIssues := landingPrefix(fact.Issues, blocker, below)
 	var layers []guardutil.ModelsLayer
 	if a.state == "active" {
 		layers, err = guardutil.WalkLayersAt(a.dir, func(rel string) (string, bool) { return r.docs[rel], r.docs[rel] != "" }, func(string) bool { return false })
@@ -728,7 +929,9 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	var levels []string
 	for _, member := range fact.Issues {
 		mf := cli.LenientFront(docs[member])
-		fact.DesignReady = fact.DesignReady && mf["design"] == "ready"
+		if mf["waits"] != "approval" {
+			fact.DesignReady = fact.DesignReady && mf["design"] == "ready"
+		}
 		for _, dep := range frontmatter.IDList(mf["depends_on"]) {
 			if slices.Contains(fact.Issues, dep) {
 				continue
@@ -784,7 +987,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	if fact.CodeMax > 0 {
 		fact.FinalMax = fact.CodeMax + (minRound - 1)
 	}
-	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(landingSides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.FinalMax)
+	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(landingSides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.FinalMax, r.answerChecks(id, fact.Issues, landingIssues))
 	fact.TraceName = "trace.md"
 	if fact.Marked {
 		local := guardutil.Rounds(r.ctx, r.env.RepoRoot, r.env.Environ, "", a.dir, "trace-")
@@ -854,7 +1057,17 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 		}
 		raftStoreItem := store.Item{ID: id, Dir: a.dir, Doc: a.path, Root: a.root()}
 		fact.Layers = r.layerFacts(raftStoreItem, fact.Marked, fact.Issues, tips, base)
-		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, len(fact.UnlandedOn) == 0) && r.unlandedBasesStacked(fact.UnlandedOn, tips)
+		if len(landingIssues) > 0 {
+			landingLayers := make([]LayerFact, 0, len(landingIssues))
+			for _, lf := range fact.Layers {
+				if slices.Contains(landingIssues, lf.Issue) {
+					landingLayers = append(landingLayers, lf)
+				}
+			}
+			fact.Stacked = r.stacked(landingIssues, landingLayers, tips, base, len(fact.UnlandedOn) == 0) && r.unlandedBasesStacked(fact.UnlandedOn, tips)
+		} else {
+			fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, len(fact.UnlandedOn) == 0) && r.unlandedBasesStacked(fact.UnlandedOn, tips)
+		}
 		fact.RestackStopped = r.restackStopped(id)
 		if _, isClosing, cerr := trackerfmt.ParseCloses(text); cerr != nil {
 			fact.ClosesProblem = fmt.Sprintf("%s: invalid Closes: line: %s", id, cerr.Error())
@@ -873,8 +1086,9 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	if marked {
 		fact.LightWhy = "it is not active"
 		if a.state == "active" {
-			in := deliveryutil.LightGitInput{Single: front["single"] == "true", Base: base, Tip: tips[len(fact.Issues)].sha, Finals: finals}
-			for _, member := range fact.Issues {
+			top, _ := topOf(tips, landingIssues)
+			in := deliveryutil.LightGitInput{Single: front["single"] == "true", Base: base, Tip: top.sha, Finals: finals}
+			for _, member := range landingIssues {
 				m := r.byID[member]
 				in.Members = append(in.Members, store.Item{ID: member, Dir: m.dir, Doc: m.path, Root: m.root()})
 			}
@@ -1090,16 +1304,37 @@ func (r *reader) rework(id string) string { return r.docs[r.byID[id].dir+"/"+gua
 // not hold in the tree that would land.
 func (r *reader) activeApprovals(fact *RaftFact) {
 	tips := r.tips[fact.ID]
-	top, built := topOf(tips)
+	landingIssues := fact.Issues
+	if len(fact.Waiting) > 0 {
+		addedFacts := make([]added.Fact, 0, len(fact.Issues))
+		for _, mid := range fact.Issues {
+			_, isW := fact.Waiting[mid]
+			waits := ""
+			if isW {
+				waits = "approval"
+			}
+			addedFacts = append(addedFacts, added.Fact{
+				ID:       mid,
+				Landed:   r.landed(mid),
+				Waits:    waits,
+				Approved: false,
+			})
+		}
+		blocker, below := added.Blocker(fact.Issues, addedFacts)
+		if blocker != "" && below != "" {
+			landingIssues = landingPrefix(fact.Issues, blocker, below)
+		}
+	}
+	top, built := topOf(tips, landingIssues)
 	ref := originMain
 	if built {
 		ref = top.sha
 	}
-	memberModes := make(map[string]string, len(fact.Issues))
-	modeList := make([]string, 0, len(fact.Issues))
+	memberModes := make(map[string]string, len(landingIssues))
+	modeList := make([]string, 0, len(landingIssues))
 	anyExplicit := len(fact.ApprovalRaised) > 0
-	copies := make(map[string]memberCopy, len(fact.Issues))
-	for _, id := range fact.Issues {
+	copies := make(map[string]memberCopy, len(landingIssues))
+	for _, id := range landingIssues {
 		c := r.memberAt(ref, fact.Root, id)
 		copies[id] = c
 		originDoc := r.docs[r.byID[id].path]
@@ -1255,8 +1490,8 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	} else {
 		if raftEntry, okR := r.byID[fact.ID]; okR {
 			raftItem := store.Item{ID: fact.ID, Kind: store.KindRaft, State: store.StateActive, Root: fact.Root, Dir: raftEntry.dir, Doc: raftEntry.path}
-			bindItems := make([]store.Item, 0, len(fact.Issues))
-			for _, id := range fact.Issues {
+			bindItems := make([]store.Item, 0, len(landingIssues))
+			for _, id := range landingIssues {
 				if e, okE := r.byID[id]; okE {
 					bindItems = append(bindItems, store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Root: e.root(), Dir: e.dir, Doc: e.path})
 				}
@@ -1296,7 +1531,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		}
 	}
 	legacy := !anyExplicit && !r.preCodeOff && !fact.Lands
-	for _, id := range fact.Issues {
+	for _, id := range landingIssues {
 		rework := r.rework(id)
 		c := copies[id]
 		if legacy {
@@ -1337,7 +1572,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	fact.AgentCanFinishDone = r.profile != nil && r.profile.AgentCanFinishDone()
 	fact.HumanOnlyMerge = r.profile != nil && r.profile.Merge.Who == "human"
 	if fact.TraceOK {
-		s := r.stagedOf(*fact, r.byID[fact.ID].dir, tips)
+		s := r.stagedOf(*fact, r.byID[fact.ID].dir, tips, landingIssues)
 		fact.Staged = &s
 	}
 }
@@ -1401,8 +1636,8 @@ func (r *reader) evalMemberApproval(raftID, id string, c memberCopy, rework stri
 	return v, guessCount, appState, rwOpen, rwSince
 }
 
-func (r *reader) stagedOf(fact RaftFact, raftDir string, tips map[int]tip) bool {
-	top, ok := topOf(tips)
+func (r *reader) stagedOf(fact RaftFact, raftDir string, tips map[int]tip, order ...[]string) bool {
+	top, ok := topOf(tips, order...)
 	if !ok {
 		return false
 	}

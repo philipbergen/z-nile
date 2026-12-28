@@ -38,6 +38,7 @@ type Change struct {
 	Content string
 	Mode    string
 	From    string
+	Delete  bool
 }
 
 // Snapshot is the read-only view of origin/main at Base passed to a BuildFunc.
@@ -65,6 +66,10 @@ type GuardOptions struct {
 	ValidateDocEdit func(path, id, existing, content string) (handled bool, err error)
 	// ValidatePlan validates a write to <root>/plans/<tributary>.toml (fails closed when nil).
 	ValidatePlan func(path, root, tributary, existing string, hasExisting bool, content string) error
+	// AllowDelete authorizes removing an existing item file in one publish (fails closed when nil).
+	AllowDelete func(path string) bool
+	// AllowDoneRaft authorizes moving an emptied active raft to done/ in one publish (fails closed when nil).
+	AllowDoneRaft func(src, dst string) bool
 	// ValidateApprovalRules validates a write to <root>/approval-rules.toml (fails closed when nil).
 	ValidateApprovalRules func(path, root, existing string, hasExisting bool, content string) error
 }
@@ -623,7 +628,9 @@ func ValidateChanges(
 			return fmt.Errorf("%s -> %s: a move changes the directory", c.From, c.Path)
 		}
 		if strings.Contains(src+"/", "/done/") || strings.Contains(dst+"/", "/done/") {
-			return fmt.Errorf("%s -> %s: published moves never touch done/", c.From, c.Path)
+			if opts.AllowDoneRaft == nil || !opts.AllowDoneRaft(src, dst) {
+				return fmt.Errorf("%s -> %s: published moves never touch done/", c.From, c.Path)
+			}
 		}
 		if (srcOf[fid] != "" && srcOf[fid] != src) || (dirs[fid] != "" && dirs[fid] != dst) {
 			return fmt.Errorf("%s is moved between different directories in one publish", fid)
@@ -779,6 +786,15 @@ func ValidateChanges(
 	// Validate all remaining non-move writes.
 	for _, c := range changes {
 		if c.From != "" || strings.HasSuffix(c.Path, "/rework.md") {
+			continue
+		}
+		if c.Delete {
+			if c.Mode != "" || c.Content != "" {
+				return fmt.Errorf("%s: a delete carries no content or mode", c.Path)
+			}
+			if opts.AllowDelete == nil || !opts.AllowDelete(c.Path) {
+				return fmt.Errorf("%s: deleting files is not allowed in this publish", c.Path)
+			}
 			continue
 		}
 		if !Allowed(c.Path, roots, counter) {

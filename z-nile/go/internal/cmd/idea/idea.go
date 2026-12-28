@@ -396,7 +396,16 @@ Findings:
 
 // ChallengePrompt asks a challenger for one review of the idea.
 func ChallengePrompt(doc string) string {
-	return `Challenge this idea once. Is each Problem and Solution sentence something a reader could find true or false? Is the solution the smallest that solves the problem? Are non-goals real fences? Should the issue's approval: mode be escalated (never downgraded)? Reply in exactly this shape:
+	return ChallengePromptFor(doc, "")
+}
+
+// ChallengePromptFor asks a challenger for one review of the idea, adding the z-nile first-incident rule when applicable.
+func ChallengePromptFor(doc, project string) string {
+	extra := ""
+	if project == "z-nile" && FrontKey(doc) != "finding" {
+		extra = "\nFor z-nile issues not created from a finding: if ## Problem neither quotes a user ask nor cites two incidents, raise a finding saying not a ticket: a first incident is a lesson (zz-rules, Findings).\n"
+	}
+	return `Challenge this idea once. Is each Problem and Solution sentence something a reader could find true or false? Is the solution the smallest that solves the problem? Are non-goals real fences? Should the issue's approval: mode be escalated (never downgraded)?` + extra + ` Reply in exactly this shape:
 
 ## Findings
 - F1: <one disputed point, or the single word none>

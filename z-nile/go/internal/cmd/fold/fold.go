@@ -52,7 +52,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if raft.Kind != store.KindRaft || raft.State != store.StateBacklog {
 		return stateutil.CLIFailf("%s is in %s: fold takes a backlog raft", raftID, raft.Dir)
 	}
-	ids := pos[1:]
+	ids, err := stateutil.ExpandBound(tracker, pos[1:])
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
 	members, err := tracker.Members(raftID)
 	if err != nil {
 		return stateutil.EngineErr(err)

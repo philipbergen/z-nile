@@ -48,7 +48,7 @@ func raftAllLayersFinished(ctx context.Context, e guardutil.Env, tracker *store.
 	if memberCount == 0 {
 		return false
 	}
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
+	layers := guardutil.OrderedLayers(ctx, e.RepoRoot, e.Environ, tracker, raftID, guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID))
 	if len(layers) < memberCount {
 		return false
 	}

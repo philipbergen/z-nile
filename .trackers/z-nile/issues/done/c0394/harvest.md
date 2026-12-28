@@ -20,3 +20,11 @@
 - design-review-003 F3 (erred z-design): z-design/override-search-every-require-spelling
 - design-review-003 F4 (erred z-design): one-off: missed duplicate stack.OrderedMembers and four Go position-as-order sites during Luau-to-Go modernization
 - design-review-003 F5 (erred z-design): one-off: did not list all JudgedReview callers or define the design-review high added rule
+- review-001 F1 (erred zz-execute): one-off: stophelper.go:554 arrived from c0316 merge after c0394 was built and used layers[len(layers)-1] instead of guardutil.OrderedTopLayer
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: missed approve/{land,place,gather}.go position-as-order and waiting-prefix scoping
+- review-001 F3 (erred zz-execute, upstream z-design): one-off: missed dispatch/{land,finish}.go position-as-order, waiting-prefix, and layer-tip lesson lookup
+- review-001 F4 (erred zz-execute, upstream z-design): one-off: missed six remaining guardutil.LayersOf callers (ready, deliveryutil, stateutil/stackhold, restack, stack, salvage)
+- review-001 F5 (erred zz-execute, upstream zz-review): one-off: CompleteReasonWithWaiver was not updated to HasNotWorthDoingLessonAt alongside final-review-002 F2
+- review-004 F1 (erred zz-execute): one-off: deliveryutil/staged.go arrived from upstream f0562 merge after Round 3 base e23eb51005 and picked layers[len(layers)-1] instead of the landing-prefix top layer
+- review-004 F2 (erred zz-execute): one-off: trackerindex/index.go onTopRaftLayer and evalWorktreeStaged arrived from upstream f0562 merge after Round 3 base e23eb51005 and assumed maxPos == top layer and trace.md-only
+- review-005 F1 (erred zz-execute): one-off: trackerindex/index.go raftLandingLayerState ignored mainSHA and read raft, member, and approval files only from wtPath disk instead of matching query.OrderedRaftMembers

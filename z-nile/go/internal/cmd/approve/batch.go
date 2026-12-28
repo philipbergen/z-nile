@@ -32,9 +32,10 @@ const (
 
 // besidePair captures one issue's approval.md snapshot for ApprovedPublishProblem inside ValidateProvenance.
 type besidePair struct {
-	was    string
-	hasWas bool
-	now    string
+	was     string
+	hasWas  bool
+	now     string
+	waiting bool
 }
 
 // dedupeIDs returns unique IDs in first-seen order without mutating the input slice.
@@ -985,11 +986,12 @@ func (c *command) pushActiveLayersBatch(items []*work, errs map[string]error) {
 		}
 		raft := front["raft"]
 		layers := guardutil.LayersOf(c.ctx, c.env.RepoRoot, c.env.Environ, raft)
-		if len(layers) == 0 {
+		top, okTop := guardutil.OrderedTopLayer(c.ctx, c.env.RepoRoot, c.env.Environ, nil, raft, layers)
+		if !okTop {
 			errs[w.id] = stateutil.CLIFailf("%s is active in %s, which has no layer: nothing to push", w.id, raft)
 			continue
 		}
-		name := layers[len(layers)-1].Name
+		name := top.Name
 		ref := "refs/heads/" + name
 		_, _, onHere := stateutil.TryGit(c.ctx, c.env, "rev-parse", "-q", "--verify", ref)
 		if !onHere {
@@ -1361,7 +1363,12 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 			if err != nil {
 				return nil, err
 			}
-			beside[it.id] = besidePair{was: was, hasWas: ok, now: text}
+			waiting := false
+			docPath := strings.TrimSuffix(it.work.path, query.ApprovalFile) + it.id + ".md"
+			if docText, hasDoc, derr := snap.Read(docPath); derr == nil && hasDoc {
+				waiting = cli.LenientFront(docText)["waits"] == "approval"
+			}
+			beside[it.id] = besidePair{was: was, hasWas: ok, now: text, waiting: waiting}
 			changes = append(changes, publish.Change{Path: it.work.path, Content: text})
 			writeIDs = append(writeIDs, it.id)
 			if it.matched == nil {
@@ -1382,7 +1389,7 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 	guard := stateutil.GuardOptions(nil)
 	guard.ValidateProvenance = func(_, id, existing string, hasExisting bool, content string, active bool) error {
 		b, ok := beside[id]
-		if active || !ok || b.now == "" {
+		if (active && (!ok || !b.waiting)) || !ok || b.now == "" {
 			return errors.New("an approved row is published only for a backlog issue, beside its approval.md")
 		}
 		return ApprovedPublishProblem(existing, hasExisting, content, id, b.was, b.hasWas, b.now)

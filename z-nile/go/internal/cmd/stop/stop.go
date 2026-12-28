@@ -146,7 +146,11 @@ func reportHandoff(ctx context.Context, e guardutil.Env, raftID string) {
 	if len(layers) == 0 {
 		return
 	}
-	top := layers[len(layers)-1]
+	issues, _ := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *raft)
+	top, ok := guardutil.TopLayer(issues, layers, "")
+	if !ok {
+		top = layers[len(layers)-1]
+	}
 	rel := store.DirFor(store.KindRaft, store.StateActive, raft.ID, raft.Root) + "/" + handoff.FileName
 	text, found := "", false
 	if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top); ok {

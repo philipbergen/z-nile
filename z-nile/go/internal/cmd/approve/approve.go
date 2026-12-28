@@ -584,8 +584,8 @@ func (w *work) rightBranch(raft string) error {
 	}
 	topName := raft + "'s top layer"
 	layers := guardutil.LayersOf(w.ctx, w.env.RepoRoot, w.env.Environ, raft)
-	if len(layers) > 0 {
-		topName = layers[len(layers)-1].Name
+	if top, ok := guardutil.OrderedTopLayer(w.ctx, w.env.RepoRoot, w.env.Environ, nil, raft, layers); ok {
+		topName = top.Name
 	}
 	if branch != topName {
 		on := branch
@@ -918,11 +918,16 @@ func (w *work) publishWith(newest query.ApprovalRow, matched *stateutil.Provenan
 		return err
 	}
 	var beside struct {
-		was    string
-		hasWas bool
-		now    string
+		was     string
+		hasWas  bool
+		now     string
+		waiting bool
 	}
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		docPath := strings.TrimSuffix(w.path, query.ApprovalFile) + w.id + ".md"
+		if docText, hasDoc, derr := snap.Read(docPath); derr == nil && hasDoc {
+			beside.waiting = cli.LenientFront(docText)["waits"] == "approval"
+		}
 		was, ok, err := snap.Read(w.path)
 		if err != nil {
 			return nil, err
@@ -955,7 +960,7 @@ func (w *work) publishWith(newest query.ApprovalRow, matched *stateutil.Provenan
 	}
 	guard := stateutil.GuardOptions(nil)
 	guard.ValidateProvenance = func(_, id, existing string, hasExisting bool, content string, active bool) error {
-		if active || beside.now == "" {
+		if (active && !beside.waiting) || beside.now == "" {
 			return errors.New("an approved row is published only for a backlog issue, beside its approval.md")
 		}
 		return ApprovedPublishProblem(existing, hasExisting, content, id, beside.was, beside.hasWas, beside.now)
@@ -1020,10 +1025,11 @@ func (w *work) countActive() error {
 	}
 	raft := front["raft"]
 	layers := guardutil.LayersOf(w.ctx, w.env.RepoRoot, w.env.Environ, raft)
-	if len(layers) == 0 {
+	top, okTop := guardutil.OrderedTopLayer(w.ctx, w.env.RepoRoot, w.env.Environ, nil, raft, layers)
+	if !okTop {
 		return stateutil.CLIFailf("%s is active in %s, which has no layer: nothing to push", w.id, raft)
 	}
-	name := layers[len(layers)-1].Name
+	name := top.Name
 	ref := "refs/heads/" + name
 	_, _, onHere := stateutil.TryGit(w.ctx, w.env, "rev-parse", "-q", "--verify", ref)
 	if !onHere {

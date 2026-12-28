@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
-	"znile/internal/cmd/stack"
 	"znile/internal/completion"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
@@ -1381,7 +1381,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return out
 	}
 
-	issues, err := stack.OrderedMembers(dir, tracker, raft)
+	issues, facts, err := query.OrderedRaftMembers(ctx, dir, opts.Env, tracker, *raft)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -1390,12 +1390,18 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return fail(fmt.Sprintf("%s was readied before layers were reviewed one by one (no layers: reviewed): it lands whole, so trace takes no --through", raft.ID))
 	}
 	orderedIDs := make([]string, len(issues))
-	posByID := make(map[string]int, len(issues))
 	issueByID := make(map[string]store.Item, len(issues))
 	for i, iss := range issues {
 		orderedIDs[i] = iss.ID
-		posByID[iss.ID] = i + 1
 		issueByID[iss.ID] = iss
+	}
+	if blocker, below := added.Blocker(orderedIDs, facts); blocker != "" {
+		if through == "" {
+			if below == "" {
+				return fail(fmt.Sprintf("%s has nothing to trace: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, blocker, blocker, blocker))
+			}
+			through = below
+		}
 	}
 	landed := make(map[string]bool, len(issues))
 	for _, iss := range issues {
@@ -1411,14 +1417,12 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	for _, id := range bindIDs {
 		bindIssues = append(bindIssues, issueByID[id])
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, dir, opts.Env, raft.ID) {
-		have[l.Position] = l
-	}
+	allLayers := guardutil.LayersOf(ctx, dir, opts.Env, raft.ID)
+	byIssue := guardutil.LayersByIssue(allLayers)
 	mainSHA, _ := guardutil.MainTip(ctx, dir, opts.Env)
 	bindLayers := make([]guardutil.Layer, 0, len(bindIssues))
 	for _, iss := range bindIssues {
-		if l, ok := have[posByID[iss.ID]]; ok {
+		if l, ok := byIssue[iss.ID]; ok {
 			bindLayers = append(bindLayers, l)
 		}
 	}
@@ -1528,8 +1532,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		if len(bindLayers) != len(bindIssues) {
 			return fail(fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raft.ID, len(bindLayers), len(bindIssues)))
 		}
-		firstPos := posByID[bindIssues[0].ID]
-		baseTip, basePr, berr := guardutil.BaseFor(ctx, dir, opts.Env, tracker, raft.ID, issues, have, firstPos, mainSHA)
+		baseTip, basePr, berr := guardutil.LayerBelow(ctx, dir, opts.Env, tracker, raft.ID, issues, allLayers, bindIssues[0].ID, mainSHA)
 		if berr != nil {
 			return fail(berr.Error())
 		}
@@ -1537,9 +1540,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		topFinishSHA := ""
 		topTip := ""
 		for i, layer := range bindLayers {
-			wantPos := posByID[bindIssues[i].ID]
-			if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
-				return fail(fmt.Sprintf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID))
+			if layer.Issue != bindIssues[i].ID {
+				return fail(fmt.Sprintf("%s layer for %s is %s", raft.ID, bindIssues[i].ID, layer.Name))
 			}
 			tip, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, layer)
 			if tip == "" {
@@ -1612,8 +1614,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return fail(fmt.Sprintf("no %s: run zn trace %s and fill the table", tracePath, raft.ID))
 	}
 
-	firstPos := posByID[bindIssues[0].ID]
-	baseTip, basePr, berr := guardutil.BaseFor(ctx, dir, opts.Env, tracker, raft.ID, issues, have, firstPos, mainSHA)
+	baseTip, basePr, berr := guardutil.LayerBelow(ctx, dir, opts.Env, tracker, raft.ID, issues, allLayers, bindIssues[0].ID, mainSHA)
 	if berr != nil {
 		return fail(berr.Error())
 	}

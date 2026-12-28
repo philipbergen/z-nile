@@ -941,26 +941,9 @@ func readyOnMembersMulti(ctx context.Context, e guardutil.Env, tracker *store.Tr
 		}
 		baseMemberSet[onID] = mset
 
-		have := make(map[int]guardutil.Layer)
-		for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID) {
-			have[l.Position] = l
-		}
-		firstTip := ""
-		if l1, ok := have[1]; ok {
-			firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l1)
-		}
-		below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
-		if berr != nil {
-			return nil, nil, stateutil.EngineErr(berr)
-		}
-		for i, b := range baseIssues {
-			layer, ok := have[i+1]
-			if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
-				return nil, nil, stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, raft.ID, onID, onID)
-			}
-			if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
-				below = tip
-			}
+		below, err := checkBaseLayersFinished(ctx, e, tracker, onID, raft.ID, baseIssues)
+		if err != nil {
+			return nil, nil, err
 		}
 		tips = append(tips, below)
 	}
@@ -1078,27 +1061,12 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 	if cli.HasOrigin(ctx, e.RepoRoot, e.Environ) {
 		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "origin")
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID) {
-		have[l.Position] = l
-	}
-	firstTip := ""
-	if l1, ok := have[1]; ok {
-		firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l1)
-	}
-	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
-	if berr != nil {
-		return nil, "", stateutil.EngineErr(berr)
+	below, err := checkBaseLayersFinished(ctx, e, tracker, onID, raft.ID, baseIssues)
+	if err != nil {
+		return nil, "", err
 	}
 	ids := make([]string, 0, len(baseIssues))
-	for i, b := range baseIssues {
-		layer, ok := have[i+1]
-		if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
-			return nil, "", stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, raft.ID, onID, onID)
-		}
-		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
-			below = tip
-		}
+	for _, b := range baseIssues {
 		ids = append(ids, b.ID)
 	}
 	return ids, below, nil
@@ -1148,32 +1116,46 @@ func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store
 	if err != nil {
 		return nil, "", err
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID) {
-		have[l.Position] = l
-	}
-	firstTip := ""
-	if l1, ok := have[1]; ok {
-		firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l1)
-	}
-	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
-	if berr != nil {
-		return nil, "", stateutil.EngineErr(berr)
-	}
-	for i, b := range baseIssues {
-		layer, ok := have[i+1]
-		if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
-			return nil, "", stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, target.ID, onID, onID)
-		}
-		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
-			below = tip
-		}
+	below, err := checkBaseLayersFinished(ctx, e, tracker, onID, target.ID, baseIssues)
+	if err != nil {
+		return nil, "", err
 	}
 	ancSet := optstack.AncestorIssues(nodes, onID)
 	for _, b := range baseIssues {
 		ancSet[b.ID] = true
 	}
 	return guardutil.SortedKeys(ancSet), below, nil
+}
+
+func checkBaseLayersFinished(ctx context.Context, e guardutil.Env, tracker *store.Tracker, onID, targetID string, baseIssues []store.Item) (string, error) {
+	byIssue := guardutil.LayersByIssue(guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID))
+	firstTip := ""
+	for _, b := range baseIssues {
+		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, b.ID) {
+			continue
+		}
+		if l, ok := byIssue[b.ID]; ok {
+			firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l)
+		}
+		break
+	}
+	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
+	if berr != nil {
+		return "", stateutil.EngineErr(berr)
+	}
+	for _, b := range baseIssues {
+		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, b.ID) {
+			continue
+		}
+		layer, ok := byIssue[b.ID]
+		if !ok || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
+			return "", stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, targetID, onID, onID)
+		}
+		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
+			below = tip
+		}
+	}
+	return below, nil
 }
 
 func projectOfRoot(dir, root string) string {

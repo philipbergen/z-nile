@@ -20,6 +20,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"znile/internal/added"
+	"znile/internal/completion"
 	"znile/internal/decisions"
 	"znile/internal/explainer"
 	"znile/internal/frontmatter"
@@ -2512,9 +2514,14 @@ func envValue(env []string, key string) string {
 }
 
 func latestFinalReview(dir string) (name string, text string, ok bool) {
+	name, text, _, ok = latestFinalReviewNum(dir)
+	return name, text, ok
+}
+
+func latestFinalReviewNum(dir string) (name string, text string, num int, ok bool) {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
-		return "", "", false
+		return "", "", 0, false
 	}
 	bestNum := -1
 	for _, ent := range ents {
@@ -2526,23 +2533,23 @@ func latestFinalReview(dir string) (name string, text string, ok bool) {
 			continue
 		}
 		numStr := strings.TrimSuffix(strings.TrimPrefix(n, "final-review-"), ".md")
-		num, pErr := strconv.Atoi(numStr)
+		parsed, pErr := strconv.Atoi(numStr)
 		if pErr != nil {
 			continue
 		}
-		if num > bestNum {
-			bestNum = num
+		if parsed > bestNum {
+			bestNum = parsed
 			name = n
 		}
 	}
 	if name == "" {
-		return "", "", false
+		return "", "", 0, false
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
-		return "", "", false
+		return "", "", 0, false
 	}
-	return name, string(raw), true
+	return name, string(raw), bestNum, true
 }
 
 func reviewApproved(raftAbsDir string) bool {
@@ -2590,21 +2597,23 @@ func memberHasOpenRework(wtPath string, memberDirs []string) bool {
 	return false
 }
 
-func onTopRaftLayer(ctx context.Context, wtPath string, env []string, raftID string) bool {
+func raftLandingLayerState(ctx context.Context, wtPath string, env []string, raftDir, projRoot, raftID, mainSHA string) (onTop bool, frontBlocked bool) {
 	curBr, _, bErr := gitx.RunEnv(ctx, wtPath, env, nil, "branch", "--show-current")
 	if bErr != nil {
-		return false
+		return false, false
 	}
 	curBr = strings.TrimSpace(curBr)
 	if curBr == "" {
-		return false
+		return false, false
 	}
 	refsOut, _, rErr := gitx.RunEnv(ctx, wtPath, env, nil, "for-each-ref", "--format=%(refname:short)", "refs/heads/"+raftID+"/", "refs/remotes/origin/"+raftID+"/")
 	if rErr != nil {
-		return true
+		return true, false
 	}
 	maxPos := -1
-	topBranch := ""
+	maxBranch := ""
+	branchByIssue := make(map[string]string)
+	posByIssue := make(map[string]int)
 	prefix := raftID + "/"
 	for _, line := range strings.Split(refsOut, "\n") {
 		ref := strings.TrimPrefix(strings.TrimSpace(line), "origin/")
@@ -2619,15 +2628,178 @@ func onTopRaftLayer(ctx context.Context, wtPath string, env []string, raftID str
 		if pErr != nil {
 			continue
 		}
+		issueID := parts[1]
+		if prevPos, exists := posByIssue[issueID]; !exists || pos > prevPos {
+			posByIssue[issueID] = pos
+			branchByIssue[issueID] = ref
+		}
 		if pos > maxPos {
 			maxPos = pos
-			topBranch = ref
+			maxBranch = ref
 		}
 	}
 	if maxPos < 0 {
-		return true
+		return true, false
 	}
-	return curBr == topBranch
+
+	var reader *gitx.Reader
+	if mainSHA != "" {
+		reader = gitx.ReaderFor(ctx, gitx.ReaderOptions{Dir: wtPath, Env: env})
+	}
+	raftDocRel := raftDir + "/" + raftID + ".md"
+	raftDoc := ""
+	haveRaftDoc := false
+	useMain := false
+	if reader != nil {
+		if obj, ok, err := reader.Read(mainSHA + ":" + raftDocRel); err == nil && ok {
+			raftDoc = string(obj.Data)
+			haveRaftDoc = true
+			useMain = true
+		}
+	}
+	if !haveRaftDoc {
+		if raw, err := os.ReadFile(filepath.Join(wtPath, filepath.FromSlash(raftDocRel))); err == nil {
+			raftDoc = string(raw)
+			haveRaftDoc = true
+		}
+	}
+	if !haveRaftDoc {
+		return curBr == maxBranch, false
+	}
+	raftFM := trackerfmt.LenientFront(raftDoc)
+	originIssues := make(map[string]bool)
+	idSet := make(map[string]bool)
+	for id := range branchByIssue {
+		idSet[id] = true
+	}
+	for _, id := range frontmatter.IDList(raftFM["issues"]) {
+		idSet[id] = true
+		originIssues[id] = true
+	}
+	facts := make([]added.Fact, 0, len(idSet))
+	landed := make(map[string]bool, len(idSet))
+	baseSet := make(map[string]bool, len(idSet))
+	specs := make([]trackerfmt.OrderMember, 0, len(idSet))
+	for id := range idSet {
+		doc := ""
+		docDir := ""
+		isLanded := false
+		fromMain := false
+		if useMain {
+			for _, st := range []store.State{store.StateDone, store.StateActive, store.StateBacklog} {
+				candDir := store.DirFor(store.KindIssue, st, id, projRoot)
+				candDoc := candDir + "/" + id + ".md"
+				if obj, ok, err := reader.Read(mainSHA + ":" + candDoc); err == nil && ok {
+					doc = string(obj.Data)
+					docDir = candDir
+					isLanded = st == store.StateDone
+					fromMain = true
+					break
+				}
+			}
+		}
+		if docDir == "" {
+			for _, st := range []store.State{store.StateDone, store.StateActive, store.StateBacklog} {
+				candDir := store.DirFor(store.KindIssue, st, id, projRoot)
+				candDoc := filepath.Join(wtPath, filepath.FromSlash(candDir), id+".md")
+				if raw, err := os.ReadFile(candDoc); err == nil {
+					doc = string(raw)
+					docDir = candDir
+					isLanded = st == store.StateDone
+					break
+				}
+			}
+		}
+		fm := trackerfmt.LenientFront(doc)
+		// Mirror query.OrderedRaftMembers: waiting added issues are always published to main;
+		// skip stale local-only waiting issues absent from main and its issues: list while
+		// keeping branch-only non-waits: must-fix emergent issues.
+		if useMain && !fromMain && !originIssues[id] && fm["waits"] != "" {
+			continue
+		}
+		if isLanded {
+			landed[id] = true
+		}
+		waits := fm["waits"]
+		approved := false
+		if waits != "" && docDir != "" {
+			if useMain {
+				if _, _, _, ok, err := reader.Info(mainSHA + ":" + docDir + "/approval.md"); err == nil && ok {
+					approved = true
+				}
+			} else if _, serr := os.Stat(filepath.Join(wtPath, filepath.FromSlash(docDir), "approval.md")); serr == nil {
+				approved = true
+			}
+		}
+		facts = append(facts, added.Fact{
+			ID:       id,
+			Landed:   isLanded,
+			Waits:    waits,
+			Before:   fm["before"],
+			Approved: approved,
+		})
+		if waits == "" {
+			baseSet[id] = true
+			specs = append(specs, trackerfmt.OrderMember{
+				ID:        id,
+				DependsOn: frontmatter.IDList(fm["depends_on"]),
+			})
+		}
+	}
+	orderSec := trackerfmt.OrderSection(raftDoc)
+	var baseIDs []string
+	if orderedBase, oerr := trackerfmt.OrderMembers(raftID, orderSec, specs); oerr == nil && len(orderedBase) > 0 {
+		baseIDs = orderedBase
+	} else {
+		baseIDs = make([]string, 0, len(baseSet))
+		seenBase := make(map[string]bool, len(baseSet))
+		for _, id := range frontmatter.IDList(orderSec) {
+			if baseSet[id] && !seenBase[id] {
+				seenBase[id] = true
+				baseIDs = append(baseIDs, id)
+			}
+		}
+		var rest []string
+		for id := range baseSet {
+			if !seenBase[id] {
+				rest = append(rest, id)
+			}
+		}
+		sort.Strings(rest)
+		baseIDs = append(baseIDs, rest...)
+	}
+	orderedIDs := added.Place(baseIDs, facts)
+	waitID, waitBelow := added.Blocker(orderedIDs, facts)
+	if waitID != "" && waitBelow == "" {
+		return false, true
+	}
+	if bindIDs, bErr := completion.BindMembers(orderedIDs, landed, waitBelow); bErr == nil {
+		for i := len(bindIDs) - 1; i >= 0; i-- {
+			if br, ok := branchByIssue[bindIDs[i]]; ok {
+				return curBr == br, false
+			}
+		}
+	}
+	for i := len(orderedIDs) - 1; i >= 0; i-- {
+		if br, ok := branchByIssue[orderedIDs[i]]; ok {
+			return curBr == br, false
+		}
+	}
+	return curBr == maxBranch, false
+}
+
+func hasLandingTrace(raftAbsDir string) (bool, string) {
+	if raw, err := os.ReadFile(filepath.Join(raftAbsDir, "trace.md")); err == nil && strings.TrimSpace(string(raw)) != "" {
+		return true, ""
+	}
+	if _, _, num, ok := latestFinalReviewNum(raftAbsDir); ok && num > 0 {
+		name := fmt.Sprintf("trace-%03d.md", num)
+		if raw, err := os.ReadFile(filepath.Join(raftAbsDir, name)); err == nil && strings.TrimSpace(string(raw)) != "" {
+			return true, ""
+		}
+		return false, name + " is missing or empty"
+	}
+	return false, "trace.md is missing or empty"
 }
 
 func (idx *Index) evalWorktreeStaged(wtPath, raftDir, projRoot, raftID, mainSHA string) stageproof.StagedStatus {
@@ -2661,20 +2833,23 @@ func (idx *Index) evalWorktreeStaged(wtPath, raftDir, projRoot, raftID, mainSHA 
 	cleanOut, _, cErr := gitx.RunEnv(ctx, wtPath, idx.cfg.Env, nil, "status", "--porcelain")
 	clean := cErr == nil && cleanOut == ""
 	raftAbsDir := filepath.Join(wtPath, filepath.FromSlash(raftDir))
-	traceBytes, tErr := os.ReadFile(filepath.Join(raftAbsDir, "trace.md"))
+	onTop, frontBlocked := raftLandingLayerState(ctx, wtPath, idx.cfg.Env, raftDir, projRoot, raftID, mainSHA)
+	traceOK, traceWhy := hasLandingTrace(raftAbsDir)
 	nonApprovalReady := true
 	notReadyWhy := ""
 	switch {
 	case !clean:
 		nonApprovalReady, notReadyWhy = false, "worktree is not clean"
-	case !onTopRaftLayer(ctx, wtPath, idx.cfg.Env, raftID):
+	case frontBlocked:
+		nonApprovalReady, notReadyWhy = false, "waiting member blocks the front of the raft"
+	case !onTop:
 		nonApprovalReady, notReadyWhy = false, "worktree is not on the top layer"
 	case memberHasOpenRework(wtPath, memberDirs):
 		nonApprovalReady, notReadyWhy = false, "member has open rework"
 	case !reviewApproved(raftAbsDir):
 		nonApprovalReady, notReadyWhy = false, "final review is not resolved"
-	case tErr != nil || strings.TrimSpace(string(traceBytes)) == "":
-		nonApprovalReady, notReadyWhy = false, "trace.md is missing or empty"
+	case !traceOK:
+		nonApprovalReady, notReadyWhy = false, traceWhy
 	}
 	return stageproof.EvaluateStatus(string(rawBytes), true, raftID, curTree, mainSHA, requiredGate, nonApprovalReady, notReadyWhy)
 }
