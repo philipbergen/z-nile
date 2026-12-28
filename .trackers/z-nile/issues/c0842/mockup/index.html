@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>c0842 Mockup — Grand Plan (#/plan)</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --line:#e3e0d6; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --ok:#146c34; --ok-bg:#d9f6e2; --land:#075985; --land-bg:#d9efff;
+  --sans:"Geist",system-ui,-apple-system,sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --line:#55493f; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --ok:#86efac; --ok-bg:#123824; --land:#7dd3fc; --land-bg:#11314a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);padding:24px}
+.shell{max-width:960px;margin:0 auto;display:grid;gap:16px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
+.url{font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 10px;flex:1;min-width:180px}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:10px}
+.banner{padding:9px 12px;border-radius:10px;background:var(--land-bg);color:var(--land);border:1px solid var(--land);font-size:13px;font-weight:600}
+.banner.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.slot{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.slot code{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.muted{color:var(--text-2);font-size:13px}
+h1,h2,p{margin:0}
+h1{font-size:20px}
+h2{font-size:15px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="bar">
+    <strong>Route simulator:</strong>
+    <span class="url" id="url">#/plan</span>
+    <button type="button" class="btn primary" id="go-plan">Open #/plan</button>
+    <button type="button" class="btn" id="go-old">Open legacy #/god</button>
+    <button type="button" class="btn" id="go-tok">Open #/god#t=abcd1234</button>
+    <button type="button" class="btn" id="theme">Toggle theme</button>
+  </div>
+  <div class="banner ok" id="status">Active surface: plan (Grand Plan Control Center) at #/plan</div>
+  <section class="card">
+    <h1>Grand Plan Control Center</h1>
+    <p class="muted">Single-screen tributary grid, docked Approval Outbox, and slide-in Item Sidepane (made-up mockup data; zero purple, gold-e tokens).</p>
+    <div class="grid">
+      <div class="slot"><code>plan</code><div>Grand Plan Control Center</div><div class="muted">route: #/plan</div></div>
+      <div class="slot"><code>plan.run-controls</code><div>Running band controls</div><div class="muted">in Grand Plan Running band</div></div>
+      <div class="slot"><code>plan.bundling</code><div>River raft-bundling controls</div><div class="muted">in Grand Plan river toolbar</div></div>
+      <div class="slot"><code>plan.outbox-approve</code><div>Outbox approve and rework actions</div><div class="muted">in Grand Plan docked Approval Outbox</div></div>
+      <div class="slot"><code>plan.sidepane-tabs</code><div>Sidepane multi-file markdown tabs</div><div class="muted">in Grand Plan Item Sidepane</div></div>
+      <div class="slot"><code>plan.stats</code><div>On-Screen Stats Pane</div><div class="muted">in Grand Plan slide-in Stats Pane</div></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Coverage drawer preview</h2>
+    <p class="muted">Every registered surface now uses the <code>plan</code> prefix and route <code>#/plan</code>. Zero legacy titles remain in the UI; only the single router alias in <code>index.html</code> forwards legacy links to <code>#/plan</code>.</p>
+  </section>
+</div>
+<script>
+const urlEl = document.getElementById("url");
+const statusEl = document.getElementById("status");
+function nav(raw) {
+  if (raw === "#/plan") {
+    urlEl.textContent = "#/plan";
+    statusEl.className = "banner ok";
+    statusEl.textContent = "Active surface: plan (Grand Plan Control Center) at #/plan";
+  } else if (raw === "#/god") {
+    urlEl.textContent = "#/plan";
+    statusEl.className = "banner";
+    statusEl.textContent = "Legacy link redirected via parseRoute() alias -> normalized to #/plan (Grand Plan Control Center)";
+  } else if (raw.indexOf("#t=") >= 0) {
+    urlEl.textContent = "#/plan";
+    statusEl.className = "banner";
+    statusEl.textContent = "Owner token stripped into memory; legacy route redirected and normalized to #/plan";
+  }
+}
+document.getElementById("go-plan").addEventListener("click", () => nav("#/plan"));
+document.getElementById("go-old").addEventListener("click", () => nav("#/god"));
+document.getElementById("go-tok").addEventListener("click", () => nav("#/god#t=abcd1234"));
+document.getElementById("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+});
+</script>
+</body>
+</html>
