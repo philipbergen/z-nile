@@ -196,7 +196,7 @@ local function makeHarness(): Harness
 		["@game/ReplicatedStorage/Invaders/Logic/CannonSnapshot"] = CannonSnapshot,
 		["@game/ReplicatedStorage/Invaders/Logic/Classic"] = Classic,
 		["@game/ReplicatedStorage/Invaders/Logic/TwoPlayer"] = TwoPlayer,
-		["@game/ReplicatedStorage/Invaders/Remotes"] = {
+		["@game/ReplicatedStorage/Invaders/RemoteNames"] = {
 			FOLDER = "Invaders",
 			REMOTES = "Remotes",
 			READY = "Ready",

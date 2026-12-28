@@ -18,4 +18,4 @@ snake/src/server/init.luau
 snake/src/shared/Logic/Maps/init.luau
 snake/src/shared/Logic/SnakeSession/init.luau
 snake/src/shared/Logic/SnakeView/init.luau
-snake/src/shared/Remotes.luau
+snake/src/shared/RemoteNames.luau

@@ -11,7 +11,7 @@ invaders/src/shared/Logic/CannonInput/init.luau
 invaders/src/shared/Logic/CannonSession/init.luau
 invaders/src/shared/Logic/CannonSnapshot/init.luau
 invaders/src/shared/Logic/FieldRadar/init.luau
-invaders/src/shared/Remotes.luau
+invaders/src/shared/RemoteNames.luau
 invaders/tests/inputs.tsv
 portal/games.project.json
 portal/src/games/client/Main.client.luau

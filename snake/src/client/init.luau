@@ -16,7 +16,7 @@ function Client.start()
 	local Controls = require("@self/Controls")
 	local HudView = require("@self/HudView")
 	local Minimap = require("@self/Minimap")
-	local Remotes = require("@game/ReplicatedStorage/Snake/Remotes")
+	local Remotes = require("@game/ReplicatedStorage/Snake/RemoteNames")
 	local SnakeView = require("@game/ReplicatedStorage/Snake/Logic/SnakeView")
 	local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 

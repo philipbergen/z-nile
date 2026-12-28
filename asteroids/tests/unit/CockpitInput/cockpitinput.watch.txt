@@ -12,7 +12,7 @@ asteroids/src/shared/Logic/CockpitSnapshot/init.luau
 asteroids/src/shared/Logic/Radar/init.luau
 asteroids/src/shared/Logic/RearDanger/init.luau
 asteroids/src/shared/Logic/Tiling/init.luau
-asteroids/src/shared/Remotes.luau
+asteroids/src/shared/RemoteNames.luau
 asteroids/tests/inputs.tsv
 portal/games.project.json
 portal/src/games/client/Main.client.luau

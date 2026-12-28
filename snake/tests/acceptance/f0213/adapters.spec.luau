@@ -391,7 +391,7 @@ local function buildServerHarness(opts: {
 			if foundLogic then
 				return logicMod
 			end
-			if spec == "@game/ReplicatedStorage/Snake/Remotes" then
+			if spec == "@game/ReplicatedStorage/Snake/RemoteNames" then
 				return {
 					get = function(name: string): any
 						if h.loading then
@@ -541,7 +541,7 @@ return t.spec("f0213 adapters and hosting", function(it)
 				},
 			}
 			local Remotes = luau.load(
-				fs.readFile("src/shared/Remotes.luau"),
+				fs.readFile("src/shared/RemoteNames.luau"),
 				{ debugName = "Remotes", environment = remotesEnv }
 			)()
 			t.expect(Remotes.folder()).toBe(remotesFolder)
@@ -957,7 +957,7 @@ return t.spec("f0213 adapters and hosting", function(it)
 								return testOpen
 							end,
 						}
-					elseif spec == "@game/ReplicatedStorage/Snake/Remotes" then
+					elseif spec == "@game/ReplicatedStorage/Snake/RemoteNames" then
 						return {
 							get = function(n: string): any
 								if n == "Intent" then
@@ -1511,7 +1511,7 @@ return t.spec("f0213 adapters and hosting", function(it)
 								testPurchaseCount += 1
 							end,
 						}
-					elseif spec == "@game/ReplicatedStorage/Snake/Remotes" then
+					elseif spec == "@game/ReplicatedStorage/Snake/RemoteNames" then
 						return {
 							get = function(n: string): any
 								if loading then

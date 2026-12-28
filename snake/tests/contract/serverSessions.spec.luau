@@ -100,7 +100,7 @@ local function makeServerHarness(opts: { teleportThrows: boolean? })
 						return "back", nil
 					end,
 				}
-			elseif spec == "@game/ReplicatedStorage/Snake/Remotes" then
+			elseif spec == "@game/ReplicatedStorage/Snake/RemoteNames" then
 				return {
 					get = function(name: string): any
 						if name == "Ready" then
