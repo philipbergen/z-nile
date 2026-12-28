@@ -1,0 +1,9 @@
+z-nile/go/internal/livecmd/livecmd.go
+z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/pool_test.go
+z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/testpool/pool.go
+z-nile/go/internal/testpool/pool_test.go
+z-nile/go/internal/testpool/types.go
+z-nile/go/internal/where/where.go
+z-nile/go/internal/where/where_test.go

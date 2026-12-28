@@ -397,3 +397,105 @@ func TestPoolReuseEvictAndBusyWait(t *testing.T) {
 		t.Fatalf("BusyCount=%d, want 0", p.BusyCount())
 	}
 }
+
+func TestDefaultAndResolveMaxWorkers(t *testing.T) {
+	t.Parallel()
+	gotDef := testpool.DefaultMaxWorkers()
+	wantDef := runtime.NumCPU()
+	if wantDef < 1 {
+		wantDef = 1
+	}
+	if gotDef != wantDef {
+		t.Fatalf("DefaultMaxWorkers() = %d, want %d", gotDef, wantDef)
+	}
+	cases := []struct {
+		raw     string
+		want    int
+		wantErr bool
+	}{
+		{"", wantDef, false},
+		{"   ", wantDef, false},
+		{" 24 ", 24, false},
+		{"200", 200, false},
+		{"0", 0, true},
+		{"-3", 0, true},
+		{"abc", 0, true},
+	}
+	for _, tc := range cases {
+		got, err := testpool.ResolveMaxWorkers(tc.raw)
+		if tc.wantErr {
+			if !errors.Is(err, testpool.ErrBadMaxWorkers) {
+				t.Errorf("ResolveMaxWorkers(%q) err = %v, want ErrBadMaxWorkers", tc.raw, err)
+			}
+			continue
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("ResolveMaxWorkers(%q) = (%d, %v), want (%d, nil)", tc.raw, got, err, tc.want)
+		}
+	}
+}
+
+// serial: uses t.Setenv
+func TestPoolNewMaxWorkersAndEnvPrecedence(t *testing.T) {
+	base := t.TempDir()
+	co := filepath.Join(base, "repo")
+	_ = os.MkdirAll(filepath.Join(co, ".git"), 0o755)
+	co, _ = filepath.EvalSymlinks(co)
+
+	newPool := func(maxW int) (*testpool.Pool, error) {
+		return testpool.New(testpool.Config{
+			GOOS:         "darwin",
+			MainCheckout: co,
+			StateDir:     filepath.Join(base, "state"),
+			SockPath:     filepath.Join(base, "zl.sock"),
+			ScratchRoot:  filepath.Join(base, "scratch"),
+			MaxWorkers:   maxW,
+			MaxPerKey:    1,
+			IdleTimeout:  30 * time.Second,
+			Spawner:      newHelperSpawner(nil),
+		})
+	}
+
+	t.Setenv("ZN_POOL_MAX_WORKERS", "24")
+	p, err := newPool(0)
+	if err != nil {
+		t.Fatalf("New with ZN_POOL_MAX_WORKERS=24: %v", err)
+	}
+	defer p.Close()
+	if got := p.Status().MaxWorkers; got != 24 {
+		t.Fatalf("Status().MaxWorkers = %d, want 24", got)
+	}
+
+	p2, err := newPool(32)
+	if err != nil {
+		t.Fatalf("New with explicit MaxWorkers=32: %v", err)
+	}
+	defer p2.Close()
+	if got := p2.Status().MaxWorkers; got != 32 {
+		t.Fatalf("Status().MaxWorkers = %d, want 32 (unclamped)", got)
+	}
+
+	t.Setenv("ZN_POOL_MAX_WORKERS", "bad")
+	if _, err := newPool(0); !errors.Is(err, testpool.ErrBadMaxWorkers) {
+		t.Fatalf("New with invalid ZN_POOL_MAX_WORKERS err = %v, want ErrBadMaxWorkers", err)
+	}
+}
+
+func TestSanitizeSpecEnvStripsMaxWorkers(t *testing.T) {
+	t.Parallel()
+	env := testpool.SanitizeSpecEnv([]string{
+		"PATH=/usr/bin:/bin",
+		"ZN_POOL_MAX_WORKERS=24",
+	}, testpool.SpecEnvOpts{
+		Here:        "/repo/pickman",
+		Ceilings:    []string{"/repo", "/repo/pickman"},
+		RealGitDirs: []string{"/repo/.git"},
+		WorkerID:    "w-1",
+		ReqDir:      "/scratch/w-1/pickman-run.r1",
+	})
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "ZN_POOL_MAX_WORKERS=") {
+			t.Fatalf("SanitizeSpecEnv leaked %s", kv)
+		}
+	}
+}
