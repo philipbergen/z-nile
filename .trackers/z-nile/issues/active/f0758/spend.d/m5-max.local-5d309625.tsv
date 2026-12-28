@@ -18,3 +18,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 23:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=19155472 in=18079728 out=1075744	0	0	build	19155472	gemini-helium-medium					wall,cpu,ai
 2026-12-27 23:56	R0564: final-refute-002	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
 2026-12-27 23:56	R0564: trace-001 updated to a98c213cb6	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:01	affected	0	0	test			188.766	1082.431		188.766	tokens,ai
+2026-12-27 23:57	1 run	0	0	other			0.398	0.498			tokens,ai
+2026-12-28 00:01	R0564: trace-001 updated to post-restack finish commit 45d0f8d195	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
