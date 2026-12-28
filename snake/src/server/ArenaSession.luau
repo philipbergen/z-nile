@@ -51,16 +51,21 @@ function ArenaSession.start(context: Context, hooks: Hooks?)
 	local seenRoster: { [Player]: number } = {}
 	local lastSnapAt: { [Player]: number } = {}
 
+	local function emitSnapshot(player: Player, snap: Arena.CompactSnapshot, now: number)
+		local selfId = arena.slots[tostring(player.UserId)]
+		snapRemote:FireClient(player, snap, selfId)
+		seenMap[player] = arena.mapSeq
+		seenRoster[player] = arena.rosterSeq
+		lastSnapAt[player] = now
+	end
+
 	local function sendSnapshot(player: Player, now: number, force: boolean)
 		local needStatic = force or seenMap[player] ~= arena.mapSeq or seenRoster[player] ~= arena.rosterSeq
 		local snap = Arena.snapshot(arena, needStatic)
 		if snap == nil then
 			return
 		end
-		snapRemote:FireClient(player, snap)
-		seenMap[player] = arena.mapSeq
-		seenRoster[player] = arena.rosterSeq
-		lastSnapAt[player] = now
+		emitSnapshot(player, snap, now)
 	end
 
 	local function refuseBack(player: Player)
@@ -132,13 +137,27 @@ function ArenaSession.start(context: Context, hooks: Hooks?)
 			hooks.onStep(arena, events, dt, draw)
 		end
 		local now = os.clock()
+		local staticSnap: Arena.CompactSnapshot? = nil
+		local steadySnap: Arena.CompactSnapshot? = nil
 		for player in joined do
 			if player.Parent ~= nil then
 				local mapDirty = seenMap[player] ~= arena.mapSeq
 				local rosterDirty = seenRoster[player] ~= arena.rosterSeq
 				local last = lastSnapAt[player]
-				if mapDirty or rosterDirty or last == nil or now - last >= minGap - 1e-9 then
-					sendSnapshot(player, now, mapDirty or rosterDirty)
+				if mapDirty or rosterDirty then
+					if staticSnap == nil then
+						staticSnap = Arena.snapshot(arena, true)
+					end
+					if staticSnap ~= nil then
+						emitSnapshot(player, staticSnap, now)
+					end
+				elseif last == nil or now - last >= minGap - 1e-9 then
+					if steadySnap == nil then
+						steadySnap = Arena.snapshot(arena, false)
+					end
+					if steadySnap ~= nil then
+						emitSnapshot(player, steadySnap, now)
+					end
 				end
 			end
 		end

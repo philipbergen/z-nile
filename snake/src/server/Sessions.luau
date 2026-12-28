@@ -19,10 +19,17 @@ type Entry = {
 	draw: (number) -> number,
 }
 
+export type Hooks = {
+	onJoin: ((player: Player, session: SnakeSession.Session, draw: (number) -> number) -> ())?,
+	onStep: ((player: Player, session: SnakeSession.Session, events: { any }, dt: number) -> ())?,
+	onTick: ((dt: number) -> ())?,
+	onLeave: ((player: Player) -> ())?,
+}
+
 local Sessions = {}
 local started = false
 
-function Sessions.start(context: Context)
+function Sessions.start(context: Context, hooks: Hooks?)
 	if started then
 		return
 	end
@@ -93,6 +100,9 @@ function Sessions.start(context: Context)
 		local session = SnakeSession.new(player.DisplayName, draw)
 		local entry: Entry = { session = session, draw = draw }
 		sessions[player] = entry
+		if hooks ~= nil and hooks.onJoin ~= nil then
+			hooks.onJoin(player, session, draw)
+		end
 		if readyPending[player] then
 			readyPending[player] = nil
 			sendForced(player, entry)
@@ -123,10 +133,16 @@ function Sessions.start(context: Context)
 	end)
 
 	RunService.Heartbeat:Connect(function(dt: number)
+		if hooks ~= nil and hooks.onTick ~= nil then
+			hooks.onTick(dt)
+		end
 		local now = os.clock()
 		for player, entry in sessions do
 			if player.Parent ~= nil then
-				SnakeSession.step(entry.session, dt, entry.draw)
+				local events = SnakeSession.step(entry.session, dt, entry.draw)
+				if hooks ~= nil and hooks.onStep ~= nil then
+					hooks.onStep(player, entry.session, events, dt)
+				end
 				local snap = SnakeSession.takeSnapshot(entry.session, now, false)
 				if snap ~= nil then
 					snapRemote:FireClient(player, snap)
@@ -136,6 +152,9 @@ function Sessions.start(context: Context)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player: Player)
+		if hooks ~= nil and hooks.onLeave ~= nil then
+			hooks.onLeave(player)
+		end
 		sessions[player] = nil
 		readyPending[player] = nil
 		refused[player] = nil

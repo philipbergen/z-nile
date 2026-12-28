@@ -1,0 +1,12 @@
+snake/src/client/OfferView.luau
+snake/src/client/ReturnView.luau
+snake/src/client/init.luau
+snake/src/server/ArenaSession.luau
+snake/src/server/Returns.luau
+snake/src/server/Revives.luau
+snake/src/server/Sessions.luau
+snake/src/server/Submits.luau
+snake/src/server/init.luau
+snake/src/shared/Logic/Maps/init.luau
+snake/src/shared/Logic/World/Offer.luau
+snake/src/shared/Logic/World/init.luau
