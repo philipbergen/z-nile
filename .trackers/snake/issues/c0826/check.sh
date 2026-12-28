@@ -7,8 +7,8 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0826"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: f0213 adapters.spec.luau passes when Server.start accepts mode=arena without throwing" lune run tests/run -- "$A/arena-allowed.spec.luau"
+check "AC2: f0213 adapters.spec.luau still fails when Server.start accepts mode=bogus without throwing" lune run tests/run -- "$A/bogus-rejected.spec.luau"
+check "AC3: f0213 adapters.spec.luau passes in full via tests/run" lune run tests/run -- tests/acceptance/f0213/adapters.spec.luau
 
 finish
