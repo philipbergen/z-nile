@@ -238,6 +238,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/check/staged.go"] = {
 		['scratch := filepath.Join(repo, ".cache", "zn-lune-setup")'] = "f0618: an ignored folder inside promote-check's throwaway clone (under TMPDIR), where lune setup runs and writes its .luaurc; removed with the clone, never in a checkout",
+		['parent := filepath.Join(st.Main, ".cache", ".tmp")'] = "d0844: parent folder under .cache/.tmp for promote-check's throwaway clone (removed on exit)",
 	},
 	["z-nile/go/internal/cmd/cli/env.go"] = {
 		['badErr := fmt.Errorf("zn: ZN_SPEC_TRACE entry %s is not a .cache/spec-trace/<name> directory by its physical path", entry)'] = "c0441: refusal message naming the required .cache/spec-trace/<name> physical path",
