@@ -406,6 +406,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	if err != nil {
 		return err
 	}
+	keepApproval, hasKeepApproval := findPreservableApproval(ctx, e.RepoRoot, e.Environ, base, saved, issue.Dir)
 	if gout, rErr, rCode, rerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "reset", "--soft", base); rerr != nil || rCode != 0 {
 		return deliveryutil.GitFailure([]string{"reset", "--soft", base}, rCode, gout, rErr, rerr)
 	}
@@ -450,6 +451,11 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	if gout, aErr, aCode, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", "-A"); aerr != nil || aCode != 0 {
 		return deliveryutil.GitFailure([]string{"add", "-A"}, aCode, gout, aErr, aerr)
 	}
+	if hasKeepApproval {
+		if err := unstageApprovalForBase(ctx, e.RepoRoot, e.Environ, base, keepApproval.relPath); err != nil {
+			return err
+		}
+	}
 	cachedOut, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "diff", "--cached", "--name-only")
 	if err != nil {
 		return err
@@ -463,6 +469,11 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	message := guardutil.FinishSubject(id, guardutil.IssueTitle(e.RepoRoot, *issue))
 	if gout, cErr, cCode, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", message); cerr != nil || cCode != 0 {
 		return deliveryutil.GitFailure([]string{"commit", "--quiet", "-m", message}, cCode, gout, cErr, cerr)
+	}
+	if hasKeepApproval {
+		if err := replayPreservedApproval(ctx, e.RepoRoot, e.Environ, keepApproval); err != nil {
+			return err
+		}
 	}
 	if finishHead, hErr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); hErr == nil && canCacheWrite && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
 		finalResults := ""
