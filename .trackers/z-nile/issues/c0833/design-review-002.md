@@ -1,0 +1,13 @@
+# Review 002: c0833 (design mode)
+Inputs: base adfdad40723688881fa53468ae718d4b51e9b599, stage /Users/philipbergen/code/pickman/.cache/plumbing/c0833 (.trackers/z-nile/issues/c0833/{c0833.md,check.sh,acceptance/c0833_test.go,explainer.html,design-review-001.md,design-refute-001.md,harvest.md}), z-nile/go/cmd/znlive/{znlive_test.go,review3_test.go,budget_test.go}, z-nile/go/internal/livecmd/{livecmd_test.go,notify_test.go,pool_review_test.go}, z-nile/lib/{ac.sh,goenv.sh}, z-nile/settings.toml
+
+Round 2 delta check against `design-review-001.md` and `design-refute-001.md`:
+
+- **F1 (accepted — fixed):** Replaced the `client_autostart_test.go` (`swapAutostartGuard`) edit with `os.Setenv("ZN_LIVE_CALL_BUDGET", "20")` in `TestMain` (`z-nile/go/internal/livecmd/livecmd_test.go:47`, right after `XDG_CONFIG_HOME`). `c0833.md` (Solution, Design item 5, Behavioral rule 5, Producer / Consumer / Lifecycle Matrix noting non-overlapping active tickets `f0446` and `f0432`, Touched modules, Affected specs, AC2, Implementation steps), `acceptance/c0833_test.go` AC2, and `explainer.html` are updated consistently. Verified `zn explain c0833` passes on a staged copy (`contract 08173dd87dff39024640717242ff5733521c1f0f428d065a2fd5fcfdbf022fd8`, `ok`) and AC2's `-run` regex against `./internal/livecmd` under `pickman_signal_jail` passes all 12 matched tests in 1.28s with zero skips.
+- **F2 (accepted — fixed):** `TestC0833AC1_ZnliveHardenedBudget` inspects every `ZN_LIVE_CALL_BUDGET=` literal (`assertOnlyBudget20` on `(*rig).env` and `starter`; `assertNoBudgetOverride` on `TestWriteRightAfterShutdown`, `TestAppKeepsItsPortAcrossRestart`, and `(*rig).stopAutostarted`). `TestC0833AC2_LivecmdHardenedTimeouts` enforces at least one non-fatal `time.After` wait `<= 500ms` and at least one non-blocking `time.Since` bound `<= 500ms` alongside the `>= 10s` positive waits and poll deadline, keeping 3 black-box tests (one per checked AC). Verified via `zn check c0833` against unmodified `origin/main`: AC1–AC3 fail solely on the expected unimplemented AST checks while `notify_test.go:60` (80ms) and `:69` (100ms) pass the negative/non-blocking assertions.
+- **F3 (accepted — fixed):** `c0833/check.sh` sources `$PWD/lib/goenv.sh` (`go_shared_cache "$ZN_ROOT/.cache/go-build"`), passes `GOCACHE="$cache"` without overriding `TMPDIR` (preserving macOS `sun_path` headroom for `cmd/znlive` Unix sockets), creates and cleans up its log under `$PWD/.cache/c0833-ac$n.XXXXXX`, and rejects any `*.luau` files under `$A`. Verified `zn promote-check c0833` (`promote-check OK`) and `zn check c0833` run cleanly.
+
+No findings remain.
+
+Verdict: approve
+Design record: d4eaba1e964a
