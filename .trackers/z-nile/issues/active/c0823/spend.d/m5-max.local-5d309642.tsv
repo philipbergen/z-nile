@@ -1,0 +1,15 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 00:38	5 specs	0	0	test			8.017	6.073		8.017	tokens,ai
+2026-12-28 00:39	5 specs	0	0	test			11.149	5.808		11.149	tokens,ai
+2026-12-28 00:39	c0823: repeat approve command in updates	2	1	build							tokens,wall,cpu,ai
+2026-12-28 00:40	5 specs	0	0	test			13.387	5.993		13.387	tokens,ai
+2026-12-28 00:45	static	0	0	test			332.578	51.147		332.578	tokens,ai
+2026-12-28 00:46	1 spec	0	0	test			44.672	6.019		44.672	tokens,ai
+2026-12-28 00:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 00:55	affected	0	0	test			351.711	17.955		351.711	tokens,ai
+2026-12-28 00:58	affected	0	0	test			189.474	28.588		189.474	tokens,ai
+2026-12-28 00:59	R0570: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 00:59	R0570: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 01:02	affected	0	0	test			8.075	7.169		8.075	tokens,ai
+2026-12-28 01:02	5 specs	0	0	test			5.907	4.227		5.907	tokens,ai
+2026-12-28 01:04	R0570: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
