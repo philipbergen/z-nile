@@ -42,4 +42,46 @@ return t.spec("CockpitInput unit", function(it)
 		t.expect(CockpitInput.ACTION_PRIORITY).toBe(2000)
 		t.expect(CockpitInput.ACTION_PRIORITY < 3000).toBe(true)
 	end)
+
+	it("maps Left/Right/Up arrow keys to steer and thrust independently of A/D/W (d0841)", function()
+		local s = CockpitInput.new()
+		CockpitInput.setKey(s, "Left", true, false)
+		t.expect(CockpitInput.consume(s).turn).toBe(1)
+
+		-- releasing Left while holding A keeps turning left
+		CockpitInput.setKey(s, "A", true, false)
+		CockpitInput.setKey(s, "Left", false, false)
+		t.expect(CockpitInput.consume(s).turn).toBe(1)
+
+		-- opposing A + Right cancels
+		CockpitInput.setKey(s, "Right", true, false)
+		t.expect(CockpitInput.consume(s).turn).toBe(0)
+		CockpitInput.setKey(s, "A", false, false)
+		t.expect(CockpitInput.consume(s).turn).toBe(-1)
+
+		-- Up thrusts independently of W
+		CockpitInput.setKey(s, "Up", true, false)
+		CockpitInput.setKey(s, "W", true, false)
+		CockpitInput.setKey(s, "Up", false, false)
+		t.expect(CockpitInput.consume(s).thrust).toBe(true)
+		CockpitInput.setKey(s, "W", false, false)
+		t.expect(CockpitInput.consume(s).thrust).toBe(false)
+
+		-- purchaseOpen blocks new arrow presses while allowing releases
+		CockpitInput.setKey(s, "Left", true, true)
+		CockpitInput.setKey(s, "Up", true, true)
+		local blocked = CockpitInput.consume(s)
+		t.expect(blocked.turn).toBe(-1)
+		t.expect(blocked.thrust).toBe(false)
+		CockpitInput.setKey(s, "Right", false, true)
+		t.expect(CockpitInput.consume(s).turn).toBe(0)
+
+		-- reset clears arrow keys too
+		CockpitInput.setKey(s, "Left", true, false)
+		CockpitInput.setKey(s, "Up", true, false)
+		CockpitInput.reset(s)
+		local cleared = CockpitInput.consume(s)
+		t.expect(cleared.turn).toBe(0)
+		t.expect(cleared.thrust).toBe(false)
+	end)
 end)

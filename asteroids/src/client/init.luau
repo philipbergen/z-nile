@@ -57,7 +57,7 @@ function Client.start()
 			lastThrust = intent.thrust
 		end
 		if latestSnap ~= nil then
-			View.render(latestSnap, look, dt)
+			View.render(latestSnap, look, dt, intent)
 			if latestSnap.outcome ~= nil then
 				local overlay = Outcome.overlay(latestSnap.outcome :: any, ReturnView.trip())
 				ReturnView.show(overlay)

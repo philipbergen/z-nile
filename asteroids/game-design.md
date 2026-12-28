@@ -8,9 +8,9 @@ Pillars: (1) Asteroids from the cockpit. (2) Deterministic Logic. (3) Readable: 
 **The field and view**
 - The rules are 2-D: a flat, wrap-around field (leave one edge and you come back on the opposite edge), as in the arcade. Rocks tumble in 3-D for looks only.
 - The camera sits in the ship's cockpit and looks along the ship's heading.
-- **Wrap-around is drawn honestly:** the view shows the field tiled around you, so a rock about to wrap in from behind the far edge is visible at its true distance.
-- A round **radar** in the HUD shows the whole field from above, with your ship at the centre. A **rear-danger glow** lights the screen edge when a rock or saucer shot closes in from behind (Pickman's glow idea).
-- Keys: **A/D** rotate, **W** thrusts, **Space** fires, **Shift** jumps to hyperspace, and the **arrow keys** look round the cockpit. Gamepad: left stick rotates, RT thrusts, A fires, B hyperspace, right stick looks. Touch: ROTATE LEFT and RIGHT on the left, THRUST, FIRE and HYPER on the right.
+- **Wrap-around is drawn honestly:** the view shows the field tiled around you, so a rock about to wrap in from behind the far edge is visible at its true distance. Rocks render as spheres matching their 2-D collision circle so shots never pass through corners; a center crosshair marks the ship's aim line, shots interpolate smoothly between snapshots, a brief hit burst flashes on rock/saucer hits, and the backdrop is a dark starry sky.
+- A round **radar** in the HUD shows the whole field from above, with your ship at the centre. A **rear-danger glow** lights the screen edge when a rock or saucer shot closes in from behind (Pickman's glow idea). HUD counters sit below Roblox's top-bar inset with readable outlines.
+- Keys: **A/D** and **Left/Right** rotate, **W** and **Up** thrust, **Space** fires, **Shift** jumps to hyperspace. Gamepad: left stick rotates, RT thrusts, A fires, B hyperspace, right stick looks. Touch: ROTATE LEFT and RIGHT on the left, THRUST, FIRE and HYPER on the right, open halves look round the cockpit. Free look pivots around your ship's heading; shots always fire along the ship's heading.
 
 **Rules (the classic)**
 - **The ship** turns at a fixed rate and thrusts with inertia and slight drag, up to a top speed.

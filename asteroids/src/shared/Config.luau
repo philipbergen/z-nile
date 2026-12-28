@@ -7,7 +7,7 @@ return table.freeze({
 	RADAR_SIZE = 140,
 	RADAR_BLIP_SIZE = 6,
 	COLORS = table.freeze({
-		ROCK = table.freeze({ 165, 165, 175 }),
+		ROCK = table.freeze({ 155, 160, 175 }),
 		SAUCER = table.freeze({ 255, 110, 90 }),
 		SHOT = table.freeze({ 255, 245, 140 }),
 		SAUCER_SHOT = table.freeze({ 255, 80, 210 }),
@@ -15,13 +15,14 @@ return table.freeze({
 		GLOW = table.freeze({ 255, 65, 55 }),
 		SHIELD = table.freeze({ 120, 230, 255 }),
 		HYPERSPACE = table.freeze({ 60, 80, 220 }),
+		EXPLOSION = table.freeze({ 255, 210, 110 }),
 	}),
 	BODY_Y = table.freeze({
-		rock = 2.5,
+		rock = 3.0,
 		saucer = 3.0,
-		shot = 2.5,
-		saucerShot = 2.5,
-		ship = 2.5,
+		shot = 3.0,
+		saucerShot = 3.0,
+		ship = 3.0,
 	}),
 	ROCK_RADIUS = table.freeze({
 		large = 40,
@@ -36,5 +37,14 @@ return table.freeze({
 	SHOT_RADIUS = 3,
 	SAUCER_SHOT_RADIUS = 4,
 	SNAPSHOT_RATE = 30,
+	SIM_TICK_RATE = 60,
+	TURN_RATE_PER_SECOND = 180, -- matches Ship.CLASSIC.turnRate (3) * Classic.TICK_RATE (60)
+	HEADING_SMOOTH_RATE = 18,
+	HEADING_RECONCILE_RATE = 10,
+	HEADING_SNAP_THRESHOLD = 36,
+	SHOT_EXTRAPOLATE_MAX_TICKS = 3,
+	EXPLOSION_SECONDS = 0.28,
+	HIT_FLASH_SECONDS = 0.14,
+	HUD_TOP_FALLBACK = 58,
 	BACK_SECONDS = 15,
 })
