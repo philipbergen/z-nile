@@ -79,3 +79,26 @@
 - `R0513/check.sh` passed `f0563` and `promote-check` while `internal/trackerstate` hit its 300s timeout under load (70.57s PASS inside `finish`).
 - `./zn dispatch zz-review f0563 --mode code` round 2 refused: `already has review-001.md: one round, then the author answers it; there is no second round while it is current`.
 - `executeFanoutTask` initially dropped `zn` normalization for `./zn idea` in `TestExecuteFanoutTaskLanding`; fixed in `fanout_run.go`.
+
+## 2026-12-28, f0563, step
+
+### Decided and why
+- Restacked `R0513/1/f0563` cleanly onto `origin/main` (`17988e13ae`), keeping all 8 resolved conflict hunks (`dcd978d80bb3d253bf547f2c8a4bcd59e2049cea`, patch-id `b4b275d746be63017aec52413bda470eb428efb8`), after the host `znlive` pool returned `can_sandbox: true`.
+- Ran `GOFLAGS="-p=4" ./zn restack R0513`, which passed `f0563/check.sh` **4/4** signal-jailed and pushed `53a8a892e5` to `origin/R0513/1/f0563`.
+- Dispatched `./zn dispatch zz-review f0563 --mode code` to refresh the per-layer review for the rebased `risk: risky` layer (`layers: reviewed`). `review-003.md` returned **`Verdict: approve`** (zero findings, stamped for `dcd978d80bb3` / `b4b275d746be`), and all 8 conflict resolutions + `f0482`/`f0562`/`f0630`/`f0712`/`f0757` regressions passed.
+- Committed `review-003.md` (`a56746dfff`), updated `trace-002.md` for `dcd978d80bb3` and its shifted line references (`./zn trace R0513 --check` returned `ok: R0513`), committed (`8e4b5fa57e`), and pushed `origin/R0513/1/f0563`.
+- Stopped cleanly without editing `portal/` on **red `main`**: `GOFLAGS="-p=4" ./zn done R0513 --stage` passed `RC0: f0563 acceptance checks pass`, `RC0: promote-check R0513`, and every Go package, `znlive`, and `zn` build, failing only on `watch-check` for `portal/tests/place/uniqueNames.watch.txt: line 3: invaders/src/shared is out of order` (introduced on `origin/main` in `d7d9a1ff1b`, PR #1754).
+
+### Done and left
+- Done and pushed at `8e4b5fa57e`: clean restack onto `17988e13ae`, `f0563` approval verified (`f39faaaf9cf10a239beb7f6ebe3f1c52debfbf51be7a7af2ef0f98a54f6a2e42`), `review-003.md` (`Verdict: approve`), `final-review-002.md` (`Verdict: approve`), `trace-002.md` (`ok: R0513`), `explain f0563` (`ok`), `promote-check R0513` (`ok`), and every R0513/f0563 test green.
+- Left once `origin/main`'s `portal/tests/place/uniqueNames.watch.txt` watch-check failure is fixed: run `GOFLAGS="-p=4" ./zn done R0513 --stage` (to record `staged.md`), then run `./zn done R0513` (no restack needed unless `main` conflicts with `f0563`).
+
+### Key files
+- `.trackers/z-nile/issues/active/f0563/review-003.md`
+- `.trackers/z-nile/rafts/active/R0513/{trace-002.md,final-review-002.md,handoff.md}`
+- `portal/tests/place/uniqueNames.watch.txt` (broken on `origin/main` by `d7d9a1ff1b`, NOT touched by `R0513`)
+
+### Tried and failed
+- `./zn restack R0513` (default parallelism) hit load-induced timeouts at load avg 48–66 in `TestCommitCASRetryMoveNoopAndBroker` (`internal/publish`, 36s) and `TestOpenURLOutsideCallBudgetAndBounded` (`internal/livecmd`, `ZN_LIVE_CALL_BUDGET=0.2`); `TestCommitCASRetryMoveNoopAndBroker` passed solo in 3.53s, and `GOFLAGS="-p=4" ./zn restack R0513` passed 4/4.
+- `GOFLAGS="-p=4" ./zn done R0513 --stage` failed solely on `origin/main`'s `portal/tests/place/uniqueNames.watch.txt` (`line 3: invaders/src/shared is out of order`, `portal/tests/place/uniqueNames.spec.luau has no watch file`).
+- `git push -u origin R0513/1/f0563` pushed the branch (`53a8a892e5..8e4b5fa57e`) but warned that `.git/config` could not be locked in the sandbox (omit `-u` next time).
