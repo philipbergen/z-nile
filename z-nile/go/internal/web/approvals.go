@@ -48,9 +48,11 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/claims/release":  func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleClaimRelease(w, r) },
 	"/api/workers/spawn":   func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleWorkerSpawn(w, r) },
 	"/api/run/control":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRunControl(w, r) },
+	"/api/talk":            func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleTalk(w, r) },
+	"/board":               func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleBoard(w, r) },
 }
 
-// postOnlyRoutes are the audited owner POST routes (f0482, f0563, f0566).
+// postOnlyRoutes are the audited owner POST routes (f0482, f0563, f0566, f0432).
 var postOnlyRoutes = map[string]bool{
 	"/api/approve":         true,
 	"/api/answer":          true,
@@ -61,6 +63,7 @@ var postOnlyRoutes = map[string]bool{
 	"/api/claims/release":  true,
 	"/api/workers/spawn":   true,
 	"/api/run/control":     true,
+	"/api/talk":            true,
 }
 
 // Routes lists the paths of routes (plus prefix routes answered by ServeHTTP) in sorted order.

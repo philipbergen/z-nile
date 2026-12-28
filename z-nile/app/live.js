@@ -2947,7 +2947,54 @@
       "</div>";
     }
 
-    function renderNode(n, selectedId, colX, nodeW, nodeH, sixRungs, isGrandPlan) {
+    const TALK_ADDR_RE = /^(?:[cfd][0-9]{4}|R[0-9]{4}|[cfd][0-9]{4}:G[1-9][0-9]*|theme:[a-z0-9][a-z0-9-]{0,47}\/[a-z0-9][a-z0-9-]{0,47}|worker:[A-Za-z0-9][A-Za-z0-9._-]{0,63}|queue:[A-Za-z0-9][A-Za-z0-9._:-]{0,63}|stat:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}|event:[1-9][0-9]{0,11})$/;
+    function talkBar(addr, opts) {
+      opts = opts || {};
+      const raw = String(addr || "").trim();
+      if (!TALK_ADDR_RE.test(raw) || raw.includes("..")) return "";
+      const cmd = "zn talk " + raw;
+      const eAddr = esc(raw), eCmd = esc(cmd);
+      const compact = !!opts.compact;
+      const ownerMode = !!opts.ownerMode;
+      const isOpen = ownerMode && !!opts.open;
+      const statusHtml = opts.statusMsg
+        ? '<div class="' + (opts.statusErr ? "owner-err" : "owner-ok") + ' talk-status" role="status">' + esc(opts.statusMsg) + "</div>"
+        : "";
+      const popHtml = isOpen
+        ? '<div class="talk-pop" data-talk-pop="' + eAddr + '">' +
+            '<input type="text" class="talk-note-in" data-talk-note="1" maxlength="300" placeholder="Optional one-line question (max 300 chars)" value="' + esc(opts.note || "") + '">' +
+            '<div class="ruling-bar">' +
+              '<button type="button" class="owner-btn" data-owner-act="talk-launch" data-talk-addr="' + eAddr + '">Open in terminal</button>' +
+              '<button type="button" class="btn sm ghost" data-owner-act="talk-cancel" data-talk-addr="' + eAddr + '">Cancel</button>' +
+            "</div>" +
+            statusHtml +
+          "</div>"
+        : statusHtml;
+      return '<div class="talk-bar' + (compact ? " talk-compact" : "") + '" data-talk-bar="' + eAddr + '">' +
+        '<code class="talk-cmd">' + eCmd + "</code>" +
+        '<button type="button" class="gv-copy-btn" data-copy="' + eCmd + '" data-copy-kind="command" title="Copy ' + eCmd + '">Copy</button>' +
+        (ownerMode
+          ? '<button type="button" class="owner-btn talk-open-btn" data-owner-act="talk-open" data-talk-addr="' + eAddr + '">Talk</button>'
+          : "") +
+        popHtml +
+      "</div>";
+    }
+    const talk = { bar: talkBar, validAddr: a => TALK_ADDR_RE.test(String(a || "").trim()) && !String(a || "").includes("..") };
+    function talkOptsFor(addr, opts, compact) {
+      opts = opts || {};
+      const ownerMode = !!opts.ownerMode;
+      const active = ownerMode && opts.talkAddr === addr;
+      return {
+        compact: !!compact,
+        ownerMode,
+        open: active,
+        note: active ? (opts.talkNote || "") : "",
+        statusMsg: active ? (opts.talkErr || opts.talkMsg || "") : "",
+        statusErr: active && !!opts.talkErr,
+      };
+    }
+
+    function renderNode(n, selectedId, colX, nodeW, nodeH, sixRungs, isGrandPlan, talkState) {
       const focused = selectedId && n.id === selectedId;
       const kind = n.kind === "raft" ? "raft" : "ticket";
       const linkHref = "#/" + kind + "/" + esc(encodeURIComponent(n.id));
@@ -3019,6 +3066,7 @@
         '<div class="gv-node-top">' + projBadgeLink(n.project) +
           (footBadges.length ? footBadges.join("") : '<span class="chip">' + esc(statusLabel) + "</span>") +
         "</div>" +
+        talkBar(n.id, talkOptsFor(n.id, talkState, true)) +
         footRow +
       "</article>";
     }
@@ -3356,7 +3404,7 @@
             (c.depthBoxes || []).map(b =>
               '<div class="gv-depth-box" data-depth-box="' + esc(b.tributary + ":" + b.tier + ":" + b.depth) + '" data-box-trib="' + esc(b.tributary) + '" data-box-tier="' + esc(b.tier) + '" data-box-depth="' + b.depth + '" data-box-count="' + b.count + '" style="left:' + (b.x - c.x) + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"><span class="gv-depth-h">Depth ' + b.depth + "</span></div>"
             ).join("") +
-            c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH, model.sixRungs, false)).join("") +
+            c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH, model.sixRungs, false, opts)).join("") +
           "</section>";
         }).join("") + "</div></div></div>";
       }
@@ -3416,7 +3464,7 @@
         '<div class="gv-river" data-region="river" data-river-mode="' + layoutMode + '">' + colsHtml + "</div>";
     }
 
-    function renderOutboxRow(item, selectedId) {
+    function renderOutboxRow(item, selectedId, talkState) {
       const href = item.isRaft ? "#/raft/" + encodeURIComponent(item.id) : "#/approvals/" + encodeURIComponent(item.id);
       const kind = item.isRaft ? "raft" : "ticket";
       const cmd = item.kind === "question" ? "./zn find " + item.id : "./zn approve " + item.id;
@@ -3433,6 +3481,7 @@
           (item.tributary ? '<span class="chip c-trib">' + esc(item.tributary) + "</span>" : "") +
         "</div>" +
         (item.why ? '<div class="muted">' + esc(md.visible(item.why)) + "</div>" : "") +
+        talkBar(item.id, talkOptsFor(item.id, talkState, true)) +
       "</div>";
     }
 
@@ -3462,13 +3511,13 @@
         absNote +
         '<div data-slot="god.outbox-staged"></div>' +
         '<section class="gv-outbox-q" data-outbox-group="questions"' + (showQ ? "" : " hidden") + "><h3>Questions &amp; Open Rulings <span>(" + qs.length + ")</span></h3>" +
-          (qs.length ? qs.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No open questions waiting.</p>') +
+          (qs.length ? qs.map(it => renderOutboxRow(it, model.selectedId, opts)).join("") : '<p class="muted">No open questions waiting.</p>') +
         "</section>" +
         '<section class="gv-outbox-block" data-outbox-group="blocking"' + (showAp ? "" : " hidden") + "><h3>Blocking <span>(" + blkRows.length + ")</span></h3>" +
-          (blkRows.length ? blkRows.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No blocking items waiting.</p>') +
+          (blkRows.length ? blkRows.map(it => renderOutboxRow(it, model.selectedId, opts)).join("") : '<p class="muted">No blocking items waiting.</p>') +
         "</section>" +
         '<section class="gv-outbox-opp" data-outbox-group="opportunistic"' + (showAp ? "" : " hidden") + "><h3>Opportunistic <span>(" + oppRows.length + ")</span></h3>" +
-          (oppRows.length ? oppRows.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No opportunistic items waiting.</p>') +
+          (oppRows.length ? oppRows.map(it => renderOutboxRow(it, model.selectedId, opts)).join("") : '<p class="muted">No opportunistic items waiting.</p>') +
         "</section>" +
         '<div data-slot="god.outbox-approve"></div>' +
         '<div data-slot="god.outbox-rulings"></div>' +
@@ -4119,14 +4168,17 @@
             reviewParts.push('<div class="gv-sp-wait"><strong>Open to the human (' + openHumanList.length + ")</strong><ul>" + openHumanList.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul></div>");
           }
           if (guessesList.length) {
-            reviewParts.push('<div class="gv-sp-sec"><h4>Recorded guesses (' + guessesList.length + ")</h4>" + guessesList.map(gx =>
-              '<div class="gv-sp-member"><div class="gv-node-top"><strong>' + esc(S(gx.id || "G")) + "</strong>" +
+            reviewParts.push('<div class="gv-sp-sec"><h4>Recorded guesses (' + guessesList.length + ")</h4>" + guessesList.map(gx => {
+              const gId = S(gx.id || "G");
+              const gAddr = id + ":" + gId;
+              return '<div class="gv-sp-member"><div class="gv-node-top"><strong>' + esc(gId) + "</strong>" +
               (gx.step ? '<span class="chip">' + esc(S(gx.step)) + "</span>" : "") +
               (gx.when ? '<span class="muted">' + esc(S(gx.when)) + "</span>" : "") + "</div>" +
               (gx.open ? "<div><strong>Open:</strong> " + esc(S(gx.open)) + "</div>" : "") +
               (gx.chose ? "<div><strong>Chose:</strong> " + esc(S(gx.chose)) + "</div>" : "") +
-              (gx.why ? '<div class="muted">' + esc(S(gx.why)) + "</div>" : "") + "</div>"
-            ).join("") + "</div>");
+              (gx.why ? '<div class="muted">' + esc(S(gx.why)) + "</div>" : "") +
+              (talk.validAddr(gAddr) ? talkBar(gAddr, talkOptsFor(gAddr, opts, true)) : "") + "</div>";
+            }).join("") + "</div>");
           }
           for (const rv of reviewsList) {
             if (!isObj(rv)) continue;
@@ -4238,6 +4290,7 @@
         renderSidepane(model, Object.assign({}, opts, { open: !!opts.sidepaneOpen })) +
         '<aside class="gv-stats-pane" data-open="' + (opts.statsOpen ? "true" : "false") + '" aria-label="On-Screen Stats Pane">' +
           '<header class="gv-pane-h"><h2>On-Screen Stats</h2><button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats-close">Close</button></header>' +
+          '<div data-region="stats-talk">' + (opts.statsTalkHtml || talkBar("stat:opened/all/month", talkOptsFor("stat:opened/all/month", opts, false))) + "</div>" +
           '<div data-slot="god.stats"></div>' +
         "</aside>" +
         '<aside class="gv-drawer" data-drawer="setup" data-open="' + (opts.setupOpen ? "true" : "false") + '" aria-label="Setup">' +
@@ -4276,7 +4329,7 @@
       const none = rows.filter(r => !r.owner);
       return '<h2 id="cov-none">No ticket yet</h2>' + (none.length ? '<ul class="cov-none" aria-labelledby="cov-none">' + none.map(r => '<li data-no-ticket="' + esc(r.id) + '">' + esc(r.title) + " " + mono(r.id) + ": " + esc(r.where) + "</li>").join("") + "</ul>" : "<p>Every surface has a ticket.</p>");
     }
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, god };
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, god, talk };
   }
 
   /* f0588: the colour pairs of the Approvals list, as data: the css is made from them and a test checks each pair in both themes
@@ -4399,7 +4452,12 @@
     ".exp-choice{border:1px solid var(--line-ui);border-radius:8px;background:var(--surface-2);color:var(--text);padding:8px;margin-top:6px}" +
     ".staged-banner{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px}" +
     ".staged-banner.is-ready{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}" +
-    ".staged-banner.is-stale{border-color:var(--back);background:var(--back-bg);color:var(--back)}";
+    ".staged-banner.is-stale{border-color:var(--back);background:var(--back-bg);color:var(--back)}" +
+    ".talk-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:12px}" +
+    ".talk-compact{margin-top:2px;font-size:11px;gap:4px}" +
+    ".talk-cmd{font-family:var(--mono);background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}" +
+    ".talk-pop{display:grid;gap:6px;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);color:var(--text)}" +
+    ".talk-note-in{width:100%;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:6px;padding:4px 8px}";
 
   /* f0562: strict inline SVG allowlist sanitizer mirroring Go's explainer.SanitizeSVG. */
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -4950,6 +5008,11 @@
         sidepaneTab: GV.sidepaneTab,
         itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
         units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
+        ownerMode: !!ownerToken,
+        talkAddr: OWN.talkAddr,
+        talkNote: OWN.talkNote,
+        talkErr: OWN.talkErr,
+        talkMsg: OWN.talkMsg,
       });
       const freshSp = tmp.querySelector(".gv-sidepane");
       if (!freshSp) return;
@@ -5642,7 +5705,10 @@
           if (model.unitsStatus !== "ok") banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
           if (model.themesState !== "ok") banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
           const riverEl = mainEl.querySelector(".gv-river");
-          const freshRiverHtml = R.god.renderRiver(model, { layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines, actions, actionsOpen: GV.actionsOpen, linesMode: GV.linesMode });
+          const freshRiverHtml = R.god.renderRiver(model, {
+            layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines, actions, actionsOpen: GV.actionsOpen, linesMode: GV.linesMode,
+            ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
+          });
           const freshBanners = banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "";
           const tmp = doc.createElement("div");
           tmp.innerHTML = freshRiverHtml;
@@ -5721,7 +5787,10 @@
         }
         if (outEl) {
           const tmp = doc.createElement("div");
-          tmp.innerHTML = R.god.renderOutbox(model, { outboxTab: GV.outboxTab });
+          tmp.innerHTML = R.god.renderOutbox(model, {
+            outboxTab: GV.outboxTab,
+            ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
+          });
           const freshOut = tmp.querySelector(".gv-outbox");
           if (freshOut) {
             const oldHdr = outEl.querySelector(".gv-outbox-h");
@@ -5758,6 +5827,7 @@
             sidepaneTab: GV.sidepaneTab,
             itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
             units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
+            ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
           });
           const freshSp = tmp.querySelector(".gv-sidepane");
           if (freshSp) {
@@ -5779,6 +5849,7 @@
         updateActionsOverlay();
         paintRunControlsSlot();
         paintSidepaneRunSlot();
+        paintGodTalkSlots();
         return;
       }
       withFocus(() => {
@@ -5813,6 +5884,11 @@
           approvals: AP.resp,
           themes: TH.resp,
           nowMs: Date.now(),
+          ownerMode: !!ownerToken,
+          talkAddr: OWN.talkAddr,
+          talkNote: OWN.talkNote,
+          talkErr: OWN.talkErr,
+          talkMsg: OWN.talkMsg,
         });
         $("#pg-body").innerHTML = fill(shellHtml, st.route);
       });
@@ -6293,10 +6369,49 @@
       const el = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="owner-sidepane"]') : null;
       if (el) el.innerHTML = renderOwnerSidepaneSection();
     }
+    function renderGodTalkSlot() {
+      const addr = (GV.selectedId && R.talk.validAddr(GV.selectedId)) ? GV.selectedId : "stat:opened/all/month";
+      return R.talk.bar(addr, {
+        ownerMode: !!ownerToken,
+        open: !!ownerToken && OWN.talkAddr === addr,
+        note: OWN.talkNote || "",
+        statusMsg: OWN.talkAddr === addr ? (OWN.talkErr || OWN.talkMsg || "") : (OWN.talkErr || ""),
+        statusErr: !!OWN.talkErr,
+      });
+    }
+    function paintGodTalkSlots() {
+      const slot = typeof doc.querySelector === "function" ? doc.querySelector('[data-slot="god.sidepane-talk"]') : null;
+      if (slot) slot.innerHTML = renderGodTalkSlot();
+      const stTalk = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="stats-talk"]') : null;
+      if (stTalk) stTalk.innerHTML = R.talk.bar("stat:opened/all/month", { ownerMode: !!ownerToken, open: !!ownerToken && OWN.talkAddr === "stat:opened/all/month", note: OWN.talkNote || "", statusMsg: OWN.talkAddr === "stat:opened/all/month" ? (OWN.talkErr || OWN.talkMsg || "") : "", statusErr: !!OWN.talkErr });
+      if (typeof doc.querySelectorAll === "function") {
+        const bars = doc.querySelectorAll("[data-talk-bar]");
+        for (let i = 0; i < bars.length; i++) {
+          const el = bars[i];
+          if (slot && slot.contains && slot.contains(el)) continue;
+          if (stTalk && stTalk.contains && stTalk.contains(el)) continue;
+          const addr = el.getAttribute && el.getAttribute("data-talk-bar");
+          if (!addr || !R.talk.validAddr(addr)) continue;
+          const compact = !!(el.classList && el.classList.contains && el.classList.contains("talk-compact"));
+          const active = !!ownerToken && OWN.talkAddr === addr;
+          const html = R.talk.bar(addr, {
+            compact,
+            ownerMode: !!ownerToken,
+            open: active,
+            note: active ? (OWN.talkNote || "") : "",
+            statusMsg: active ? (OWN.talkErr || OWN.talkMsg || "") : "",
+            statusErr: active && !!OWN.talkErr,
+          });
+          if (html && el.outerHTML !== undefined) el.outerHTML = html;
+        }
+      }
+    }
     function downgradeOwner(msg) {
       ownerToken = "";
       OWN.reworkOpen = false;
       OWN.ideaEditOpen = false;
+      OWN.talkAddr = "";
+      OWN.talkNote = "";
       OWN.err = msg || "Owner token expired or invalid. Run ./zn app --owner in a terminal.";
       OWN.msg = "";
       const modal = doc.getElementById("modal");
@@ -6313,6 +6428,7 @@
       }
       paintRunControlsSlot();
       paintSidepaneRunSlot();
+      paintGodTalkSlots();
     }
     function postOwnerJSON(url, payload, onOK) {
       if (!ownerToken) {
@@ -6329,10 +6445,11 @@
         },
         body: JSON.stringify(payload),
       }).then(r => {
+        const retryAfter = (r && r.headers && typeof r.headers.get === "function") ? (r.headers.get("Retry-After") || r.headers.get("retry-after") || "") : "";
         return r.text().then(txt => {
           let data = null;
           try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
-          return { ok: r.ok, status: r.status, data, txt };
+          return { ok: r.ok, status: r.status, data, txt, retryAfter };
         });
       }).then(res => {
         OWN.busy = false;
@@ -6340,12 +6457,29 @@
           downgradeOwner((res.data && res.data.error) || "Owner token rejected. Run ./zn app --owner in a terminal.");
           return;
         }
-        if (!res.ok) {
-          const msg = (res.data && res.data.error) || res.txt || ("HTTP " + res.status);
+        if (res.status === 429) {
+          const msg = (res.data && res.data.error) || ("Rate limit (429): wait " + (res.retryAfter || "a few") + "s");
+          OWN.talkErr = msg;
+          OWN.talkMsg = "";
           paintOwnerStatus(msg, true);
+          paintGodTalkSlots();
           return;
         }
-        paintOwnerStatus(onOK ? (onOK(res.data) || "Saved") : "Saved", false);
+        if (!res.ok) {
+          const msg = (res.data && res.data.error) || res.txt || ("HTTP " + res.status);
+          OWN.talkErr = msg;
+          OWN.talkMsg = "";
+          paintOwnerStatus(msg, true);
+          paintGodTalkSlots();
+          return;
+        }
+        const okMsg = onOK ? (onOK(res.data) || "Saved") : "Saved";
+        if (url === "/api/talk") {
+          OWN.talkErr = "";
+          OWN.talkMsg = okMsg;
+          paintGodTalkSlots();
+        }
+        paintOwnerStatus(okMsg, false);
         refreshThemes();
         refreshUnits();
         refreshApprovalsFacts();
@@ -6773,6 +6907,9 @@
     });
     liveSurface("god.sidepane-run", {
       part: () => renderSidepaneRunSlot(),
+    });
+    liveSurface("god.sidepane-talk", {
+      part: () => renderGodTalkSlot(),
     });
     liveSurface("god", {
       paint() { applyGodRoute(); paintGod(true); },
@@ -7395,6 +7532,37 @@
               answers.push({ choice: val });
             }
             postOwnerJSON("/api/answer", { id: q.id, hash: q.sha256, source: q.source || "", answers }, () => "Answered " + q.id);
+            return;
+          }
+          if (act === "talk-open") {
+            const addr = owBtn.getAttribute("data-talk-addr") || "";
+            OWN.talkAddr = addr;
+            OWN.talkErr = "";
+            OWN.talkMsg = "";
+            paintGodTalkSlots();
+            return;
+          }
+          if (act === "talk-cancel") {
+            OWN.talkAddr = "";
+            OWN.talkNote = "";
+            OWN.talkErr = "";
+            OWN.talkMsg = "";
+            paintGodTalkSlots();
+            return;
+          }
+          if (act === "talk-launch") {
+            const addr = owBtn.getAttribute("data-talk-addr") || OWN.talkAddr || GV.selectedId || "";
+            const noteEl = typeof doc.querySelector === "function" ? doc.querySelector("[data-talk-note]") : null;
+            const note = String(noteEl ? noteEl.value : (OWN.talkNote || "")).trim();
+            OWN.talkNote = note;
+            if (note.length > 300) {
+              OWN.talkErr = "Note must be at most 300 characters.";
+              paintGodTalkSlots();
+              return;
+            }
+            const payload = { address: addr };
+            if (note) payload.note = note;
+            postOwnerJSON("/api/talk", payload, data => "Opened terminal for " + ((data && data.command) || ("zn talk " + addr)));
             return;
           }
           if (act === "idea-open") {

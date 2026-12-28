@@ -200,4 +200,5 @@ type Model struct {
 	Range       string                             `json:"range"`
 	Problems    []string                           `json:"problems"` // what the board could not read or settle
 	NoPass      string                             `json:"noPass,omitempty"`
+	Published   bool                               `json:"published,omitempty"`
 }

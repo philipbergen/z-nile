@@ -246,6 +246,13 @@ func client(op, kind string, o *optsState, opts Options) int {
 			fmt.Fprintln(stderr, "znlive app: the running daemon did not return an owner token (run zn live shutdown to restart with this build)")
 			return ExitUnavailable
 		}
+		if o.board && url != "" {
+			if base, frag, hasFrag := strings.Cut(url, "#"); hasFrag {
+				url = strings.TrimSuffix(base, "/") + "/board#" + frag
+			} else {
+				url = strings.TrimSuffix(url, "/") + "/board"
+			}
+		}
 		dest := stdout
 		if o.urlStderr {
 			dest = stderr

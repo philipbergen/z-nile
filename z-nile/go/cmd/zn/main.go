@@ -28,6 +28,7 @@ import (
 	"znile/internal/cmd/replacefile"
 	cmdrun "znile/internal/cmd/run"
 	cmdsync "znile/internal/cmd/sync"
+	cmdtalk "znile/internal/cmd/talk"
 	cmdtmp "znile/internal/cmd/tmp"
 	cmdwrap "znile/internal/cmd/wrap"
 	"znile/internal/gitx"
@@ -207,8 +208,11 @@ const usage = `usage: zn <command> ...
   metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
   outcome <record|list> ...                     record or list post-merge outcomes in <root>/outcomes.md
   live <op> [flags]                             the live layer (register, beat, claim, status, app, shutdown, ...): its daemon
-  app [--open] [--port N] [--page FILE]        make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and
-                                                print its URL; --open also opens the browser
+  app [--open] [--owner] [--board] [--port N] [--page FILE]
+                                                make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and
+                                                print its URL; --open also opens the browser; --board serves .cache/board.html at /board
+  talk <address> [--check] [--window] [--cli <name>] [--note-file FILE] [--dry-run]
+                                                start the configured AI CLI with an item's context pack (read-only)
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
   budget [<tributary>]                          report per-tributary period, spend, envelope, hard cap, and review state (read-only)
@@ -521,6 +525,18 @@ func runLocal(args []string, d deps) int {
 	}
 	args = append([]string{name}, rest...)
 	switch {
+	case name == "talk":
+		dir, env := topEnv(d, appendRokitBin(d.env, d.env))
+		rel := envLookup(env, "ZN_CWD")
+		return cmdtalk.Run(d.context(), guardutil.Env{
+			RepoRoot:   dir,
+			RelCwd:     rel,
+			Environ:    env,
+			Stdin:      d.stdin,
+			Stdout:     d.stdout,
+			Stderr:     d.stderr,
+			StdinIsTTY: d.stdinIsTTY,
+		}, args[1:], cmdtalk.Deps{})
 	case name == "reap":
 		return cmdreap.Run(d.context(), args[1:], cmdreap.Runner{
 			Dir:    callerCwd(d),

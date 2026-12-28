@@ -1,0 +1,30 @@
+# Review 002: R0508 (final mode)
+Inputs: HEAD 87feb587012a944d6aadb745232a0acf988399b2 (fix commit 0691e3040cc18af5e41ff1ff6b77a073cec16f54), `final-review-001.md`, `final-refute-001.md`, `git show 0691e3040cc18af5e41ff1ff6b77a073cec16f54`, `git diff origin/main...HEAD -- .trackers/z-nile/issues/active/f0432/acceptance/`, `trace.md`.
+
+Acceptance audit: f0432 pass — acceptance/talk-ui.test.mjs: minimal harness adaptation at line 243 (`ro.h.json(...)` -> `ro.h.run(...)` because `app-page-harness.js` `json()` strips functions via `JSON.stringify`), covered by build guess G10; zero acceptance invariants altered.
+Acceptance audit: f0432 pass — acceptance/talk_web_test.go: minimal fixture/environment adaptations at lines 210, 274, 305 (seed `.gitignore` and `.trackers/next` for in-repo tracker detection, read Unix socket path from `<stateDir>/socket`, resolve macOS `/var` -> `/private/var` via `filepath.EvalSymlinks`), covered by build guesses G11–G13; zero acceptance invariants altered.
+
+### F1 [high] Layer 1 fix commit `0691e3040cc1` was not squashed with `./zn finish f0432`, leaving `./zn trace R0508` and `./zn trace R0508 --check` failing
+Where: `R0508/1/f0432` git history (`7d0881bcef45` -> `0691e3040cc1`), `.trackers/z-nile/rafts/active/R0508/trace-001.md`
+Evidence: Commit `0691e3040cc18af5e41ff1ff6b77a073cec16f54` (`R0508: fix final-review-001 F1-F4`) modified five non-tracker source files (`z-nile/app/live.js`, `z-nile/templates/board.html`, `z-nile/go/internal/cmd/talk/context.go`, `z-nile/go/internal/cmd/talk/talk.go`, `z-nile/go/internal/cmd/talk/talk_test.go`) on top of layer 1's finish commit `7d0881bcef453a93c402aeb75d1add0f17ad28a9` (`f0432: Talk about any item`) without re-running `./zn finish f0432`. As a result, `./zn trace R0508` fails with `f0432 is not finished: zn finish f0432`, `./zn trace R0508 --check --file .trackers/z-nile/rafts/active/R0508/trace-001.md` fails with `row Commit, commit: table is stale (commit 0691e3040cc1 added to R0508/1/f0432 after trace.md)`, and `./zn trace R0508 --check --file .../trace.md` with `Commit: 0691e3040cc18af5e41ff1ff6b77a073cec16f54` fails with `row Commit, commit: table is stale (table names commit 0691e3040cc18af5e41ff1ff6b77a073cec16f54, but top layer finish commit is 7d0881bcef453a93c402aeb75d1add0f17ad28a9)`.
+Critique: `zz-execute` Phase 4 step 4 requires that whenever a final-review fix changes a layer's source files, the author runs `./zn finish <issue>` (and `./zn restack <R-id>` when multi-layer) and updates `trace.md` for the new top-layer finish commit. Leaving a non-tracker fix commit after the finish commit makes `./zn trace R0508 --check` fail unconditionally (even after `trace-002.md` is committed, `trace.go:584` rejects any non-tracker commit after finish), which blocks `./zn done R0508`.
+Consequences: Re-running `./zn finish f0432` will squash `0691e3040cc1` into the single finish commit for layer 1, producing a new finish SHA; `trace-002.md` (or the refreshed trace table) must then record that new finish SHA as its `Commit:` header and pass `./zn trace R0508 --check` before `./zn done R0508` can land.
+Recommendation: Run `./zn finish f0432` in `.worktree/R0508` so the Round 1 fix commit is folded into layer 1's single finish commit, update the trace table's `Commit:` header to the resulting finish SHA, and verify `./zn trace R0508 --check` exits 0 before running `./zn done R0508`.
+Erred: zz-execute
+Upstream: none
+
+## Round 1 answer audit
+- **F1 (`z-nile/templates/board.html`)**: Fixed in `0691e3040cc1`. Delegated `handleTalkClick(e, container)` is wired on `pane`, `flowEl`, `chartsEl`, and `statsRoot` (guarded for legacy DOM stubs) with `preventDefault`/`stopPropagation` so card/tributary selection is not triggered; `data-talk-launch`, `data-talk-hint`, and `button.copy` are all handled; inline optional note input (`maxlength="300"`) and `200`/`429`/`401`/error status feedback are implemented; `#stats` renders and updates `talkBar("stat:opened/" + typeName + "/" + viewName)` on `#stats-view` / `#stats-type` clicks; `isPublished` still renders zero start/hint/note controls and `file://` never calls `fetch("/api/talk")`. Verified via `./zn check f0432` AC4 (PASS).
+- **F2 (`z-nile/app/live.js`)**: Fixed in `0691e3040cc1`. `talkBar` renders owner-mode `data-owner-act="talk-open"` and status in compact bars; `talkOptsFor` threads `ownerMode` and `OWN.talk*` through `renderNode`, `renderRiver`, `renderOutboxRow`, `renderOutbox`, `renderSidepane` (including `<id>:G<n>` guess cards), and `renderShell`; `paintGodTalkSlots()` repaints all `[data-talk-bar]` elements on popover open, `429`, and `downgradeOwner` (`401`) so read-only and post-`401` states leave zero `[data-owner-act]` buttons anywhere, with all `.talk-bar` elements remaining siblings. Verified via `./zn check f0432` AC4 (PASS).
+- **F3 (`z-nile/go/internal/cmd/talk/context.go`)**: Fixed in `0691e3040cc1`. `readSpend` and `collectStat` now read spend via canonical `spendutil.RowsIn` (including `spend.d/*.tsv`); `collectRaft` includes member tickets and spend; `collectTheme` includes counts, rafts, and raftless tickets; `collectStat` filters `rounds`/`tokens` to `a.Slice`'s project root, populates `board.Landed.{Design,Code}` via `countReviewRounds`, selects the requested `Counts` slice, and renders `ratios`/`durations` tables. Verified via `go test -v ./internal/cmd/talk/...` (`TestReadSpendReadsTSVAndCountsReviewRounds`, `TestCollectRaftAndThemeAndStatSlice` PASS) and `./zn check f0432` AC1–AC2 (PASS).
+- **F4 (`z-nile/go/internal/cmd/talk/talk.go`)**: Fixed in `0691e3040cc1`. `runWindow` removes `scriptPath` on `execFn` error (leaving it intact on success), and `Run` passes `env.Stdin` with `os.Stdin` fallback. Verified via `go test -v ./internal/cmd/talk/...` (`TestRunWindowCleansUpCommandOnExecFailure` PASS) and `./zn check f0432` AC1–AC2 (PASS).
+
+## Verification
+- `./zn check f0432`: 5/5 criteria passed (AC1–AC5 PASS).
+- `go test -v ./internal/cmd/talk/... ./internal/web/...`: PASS.
+- `./zn trace R0508 --check`: FAIL (captured in F1).
+
+## Judged criteria (final mode)
+none
+
+Verdict: changes

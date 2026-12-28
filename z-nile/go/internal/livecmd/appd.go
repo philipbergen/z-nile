@@ -262,6 +262,10 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 		DispatchDir:   dispatchDir,
 		Setup:         daemonSetupBackend{root: sroot, liveDir: a.dir},
 		Actions:       a.engine,
+		Talk:          a.engine,
+	}
+	if repo := a.canonRepo(); repo != "" {
+		h.BoardPath = filepath.Join(repo, ".cache", "board.html")
 	}
 	if a.root != "" {
 		fb := filepath.Join(a.root, "z-nile", "app", "index.html")

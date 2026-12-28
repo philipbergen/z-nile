@@ -42,6 +42,9 @@ var (
 		"idea", "idea-challenge", "design", "design-review",
 		"raft", "raft-review", "code", "final-review", "approve",
 	}
+	OptionalActivities = map[string]bool{
+		"talk": true,
+	}
 	Pairs = [][2]string{
 		{"idea", "idea-challenge"},
 		{"design", "design-review"},
@@ -102,6 +105,13 @@ type WorkersConfig struct {
 	RemoteSeconds int
 }
 
+// TalkConfig holds the optional [talk] table settings from .models.toml.
+type TalkConfig struct {
+	Terminal string
+	CLI      string
+	Alias    string
+}
+
 // ModelsLayer holds one parsed .models.toml file's tables.
 type ModelsLayer struct {
 	Path          string
@@ -114,6 +124,7 @@ type ModelsLayer struct {
 	Activities    map[string]map[string]any
 	HasActivities bool
 	Catalog       map[string][]Setting
+	Talk          map[string]string
 }
 
 // CliDef holds one merged [clis.<cli>] configuration.
@@ -141,6 +152,7 @@ type ModelsConfig struct {
 	CLIs       map[string]CliDef
 	Activities map[string]ActivityDef
 	Catalog    map[string][]Setting
+	Talk       TalkConfig
 	Layers     []ModelsLayer
 }
 
@@ -241,7 +253,9 @@ var (
 		"dispatch":   true,
 		"rounds":     true,
 		"workers":    true,
+		"talk":       true,
 	}
+	allowedTalkTerminals = []string{"Terminal", "iTerm"}
 )
 
 // HasSubagents reports whether cli supports launching subagents on another model.
@@ -476,7 +490,7 @@ func ParseRounds(text, path string) (map[string]int, error) {
 			return nil, fmt.Errorf("%s: order is gone; a role names its cli, then its fallbacks", path)
 		}
 		if !allowedModelsTables[key] {
-			return nil, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch and rounds; skill tables are gone)", path, key)
+			return nil, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds and talk; skill tables are gone)", path, key)
 		}
 		if key != "rounds" {
 			continue
@@ -834,7 +848,7 @@ func parseFallbackCLIs(path, label string, v any) ([]string, error) {
 }
 
 func parseActivityTable(path, name string, raw any) (map[string]any, error) {
-	if !slices.Contains(Activities, name) {
+	if !slices.Contains(Activities, name) && !OptionalActivities[name] {
 		return nil, fmt.Errorf("%s: activities.%s is not an activity (%s)", path, name, strings.Join(Activities, ", "))
 	}
 	fields, ok := raw.(map[string]any)
@@ -875,6 +889,40 @@ func parseActivityTable(path, name string, raw any) (map[string]any, error) {
 			}
 		default:
 			return nil, fmt.Errorf("%s: activities.%s.%s is not max_tokens, fallbacks or a level (easy, normal, risky, all)", path, name, k)
+		}
+	}
+	return out, nil
+}
+
+func parseTalkTable(path string, raw any) (map[string]string, error) {
+	tbl, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s: [talk] is a table", path)
+	}
+	out := make(map[string]string)
+	for _, k := range SortedKeys(tbl) {
+		v := tbl[k]
+		switch k {
+		case "terminal":
+			s, ok := v.(string)
+			if !ok || !slices.Contains(allowedTalkTerminals, s) {
+				return nil, fmt.Errorf("%s: talk.terminal is %v, which is not a supported terminal (%s)", path, v, strings.Join(allowedTalkTerminals, ", "))
+			}
+			out["terminal"] = s
+		case "cli":
+			s, ok := v.(string)
+			if !ok || !isCLI(s) {
+				return nil, fmt.Errorf("%s: talk.cli is %v, which is not a supported CLI (%s)", path, v, strings.Join(CLIs, ", "))
+			}
+			out["cli"] = s
+		case "alias":
+			s, ok := v.(string)
+			if !ok || !slices.Contains(Aliases, s) {
+				return nil, fmt.Errorf("%s: talk.alias is %v, which is not an alias (%s)", path, v, strings.Join(Aliases, ", "))
+			}
+			out["alias"] = s
+		default:
+			return nil, fmt.Errorf("%s: talk.%s is not a setting (terminal, cli, alias)", path, k)
 		}
 	}
 	return out, nil
@@ -967,6 +1015,12 @@ func Parse(text, path string) (ModelsLayer, error) {
 				}
 			}
 			layer.Workers = workers
+		case "talk":
+			talkTbl, err := parseTalkTable(path, value)
+			if err != nil {
+				return ModelsLayer{}, err
+			}
+			layer.Talk = talkTbl
 		case "rounds":
 			leaves, err := parseRoundsTable(value, path)
 			if err != nil {
@@ -1133,7 +1187,7 @@ func Parse(text, path string) (ModelsLayer, error) {
 				}
 			}
 		default:
-			return ModelsLayer{}, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch and rounds; skill tables are gone)", path, key)
+			return ModelsLayer{}, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds and talk; skill tables are gone)", path, key)
 		}
 	}
 	return layer, nil
@@ -1509,6 +1563,7 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 		Legacy:     false,
 		CLIs:       make(map[string]CliDef),
 		Activities: make(map[string]ActivityDef),
+		Talk:       mergeTalk(layers),
 		Layers:     layers,
 	}
 	for _, cliName := range CLIs {
@@ -1719,6 +1774,27 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 			}
 		}
 	}
+	for act := range OptionalActivities {
+		raw, ok := actsRaw[act]
+		if !ok || raw == nil {
+			continue
+		}
+		settings := make(map[string]Setting)
+		for _, k := range []string{"easy", "normal", "risky", "all"} {
+			if s, ok := raw[k].(Setting); ok {
+				settings[k] = s
+			}
+		}
+		mt, _ := raw["max_tokens"].(int)
+		var fbs []string
+		fbsSet := false
+		if v, ok := raw["fallbacks"].([]string); ok {
+			fbs = make([]string, len(v))
+			copy(fbs, v)
+			fbsSet = true
+		}
+		cfg.Activities[act] = ActivityDef{MaxTokens: mt, Settings: settings, Fallbacks: fbs, FallbacksSet: fbsSet}
+	}
 	return cfg, nil
 }
 
@@ -1736,6 +1812,22 @@ func WorkersOf(layers []ModelsLayer) WorkersConfig {
 	return cfg
 }
 
+func mergeTalk(layers []ModelsLayer) TalkConfig {
+	out := TalkConfig{Terminal: "Terminal"}
+	for _, layer := range layers {
+		if t, ok := layer.Talk["terminal"]; ok && t != "" {
+			out.Terminal = t
+		}
+		if c, ok := layer.Talk["cli"]; ok && c != "" {
+			out.CLI = c
+		}
+		if a, ok := layer.Talk["alias"]; ok && a != "" {
+			out.Alias = a
+		}
+	}
+	return out
+}
+
 // Config merges and validates a .models.toml walk, returning a ModelsConfig (legacy or new-shape).
 func Config(layers []ModelsLayer) (ModelsConfig, error) {
 	if len(layers) == 0 {
@@ -1751,7 +1843,7 @@ func Config(layers []ModelsLayer) (ModelsConfig, error) {
 			return mergeNew(layers)
 		}
 	}
-	return ModelsConfig{Legacy: true, CLIs: map[string]CliDef{}, Activities: map[string]ActivityDef{}, Layers: layers}, nil
+	return ModelsConfig{Legacy: true, CLIs: map[string]CliDef{}, Activities: map[string]ActivityDef{}, Talk: mergeTalk(layers), Layers: layers}, nil
 }
 
 func specFromRole(cliName string, fields map[string]any, path, label string) (Spec, error) {

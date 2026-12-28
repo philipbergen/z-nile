@@ -210,6 +210,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/cmd/zn/main.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
+		["print its URL; --open also opens the browser; --board serves .cache/board.html at /board"] = "f0432: usage text; writes nothing",
 		["tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp"] = "c0194: usage text; writes nothing",
 		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
 	},
@@ -414,6 +415,19 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return unusual(ReasonTracked, "the base %q tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so no branch can start from it", rev, name)'] = "a message",
 		['return unusual(ReasonTracked, "the host already tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so it cannot work here", p)'] = "a message",
 	},
+	["z-nile/go/internal/livecmd/appd.go"] = {
+		['h.BoardPath = filepath.Join(repo, ".cache", "board.html")'] = "f0432: path for GET /board, read only with O_NOFOLLOW + regular file + nlink == 1 + size cap; writes nothing",
+		['dispatchDir = filepath.Join(repo, ".cache", "dispatch")'] = "f0566: wires read-only dispatch trail.log directory into web.Handler for GET /api/trail/<id>; writes nothing",
+	},
+	["z-nile/go/internal/livecmd/opts.go"] = {
+		['fs.BoolVar(&o.board, "board", false, "app: return the /board URL serving .cache/board.html")'] = "f0432: flag help text; writes nothing",
+	},
+	["z-nile/go/internal/cmd/talk/context.go"] = {
+		['return filepath.Join(repoRoot, ".cache", "live")'] = "f0432: default live state dir fallback for zn talk; ensures 0700 non-symlink talk subdir before writing 0600 context pack",
+	},
+	["z-nile/go/internal/web/web.go"] = {
+		["BoardPath     string        // local board HTML path (<canonicalRepo>/.cache/board.html) for GET /board"] = "f0432: struct field doc comment; writes nothing",
+	},
 	["z-nile/go/internal/livecmd/serve.go"] = {
 		["root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live"] = "a comment after code; the line computes a root from a real path and writes nothing",
 	},
@@ -441,9 +455,6 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/questions/files.go"] = {
 		['dispDir := filepath.Join(root, ".cache", "dispatch")'] = "f0482: discovers top-level and one-level-nested dispatch questions.md files under the main checkout's dispatcher state; read-only discovery, writes nothing",
-	},
-	["z-nile/go/internal/livecmd/appd.go"] = {
-		['dispatchDir = filepath.Join(repo, ".cache", "dispatch")'] = "f0566: wires read-only dispatch trail.log directory into web.Handler for GET /api/trail/<id>; writes nothing",
 	},
 	["z-nile/go/internal/staticcache/staticcache.go"] = {
 		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",

@@ -240,7 +240,7 @@ test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Out
   const registered = ro.h.json("Array.from(LiveApp.result.surfaces)");
   assert.ok(registered.includes("god.sidepane-talk"), "god.sidepane-talk must be registered live at install");
 
-  const R = ro.h.json("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW_MS + " })");
+  const R = ro.h.run("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW_MS + " })");
   assert.ok(R.talk && typeof R.talk.bar === "function", "LiveApp.make must export R.talk.bar");
   const roBar = R.talk.bar("f0010", { ownerMode: false });
   assert.ok(roBar.includes("zn talk f0010") && roBar.includes('data-copy="zn talk f0010"') && !roBar.includes("data-owner-act"));

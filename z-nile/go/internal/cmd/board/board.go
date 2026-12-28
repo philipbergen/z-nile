@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	usageLine = "usage: board [--out PATH] [-O]  (an --out path can't start with -; write ./-x for such a file)"
+	usageLine = "usage: board [--out PATH] [-O] [--published]  (an --out path can't start with -; write ./-x for such a file)"
 	// gitLimit bounds the git reads of one build: a first read of a long history takes longer than a command's usual limit.
 	gitLimit = 5 * time.Minute
 	pagePath = ".cache/board.html"
@@ -53,6 +53,32 @@ func BuildHTML(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) 
 	if err != nil {
 		return "", nil, nil, err
 	}
+	page, err = Render(m, template, string(marked))
+	return page, m, dropped, err
+}
+
+// BuildPublishedHTML builds the published board page with model.published set to true and local live daemon data omitted.
+func BuildPublishedHTML(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) (page string, m *Model, dropped []livefacts.Dropped, err error) {
+	ctx, cancel := context.WithTimeout(ctx, gitLimit)
+	defer cancel()
+	marked, err := os.ReadFile(filepath.Join(mainRoot, filepath.FromSlash(MarkedPath)))
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if err := CheckMarked(string(marked)); err != nil {
+		return "", nil, nil, err
+	}
+	template, err := readTemplate(mainRoot)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	env.RepoRoot = mainRoot
+	m, dropped, err = collect(ctx, env)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	m.Published = true
+	m.Live = nil
 	page, err = Render(m, template, string(marked))
 	return page, m, dropped, err
 }
@@ -229,13 +255,24 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) error
 	}
 	_, open := opts["--open"]
 	_, only := opts["-O"]
+	_, published := opts["--published"]
 	if open && only {
 		return stateutil.CLIFail("board: --open and -O contradict each other (the page opens by default; -O only writes it)")
 	}
 	if !filepath.IsAbs(out) {
 		out = env.RepoRoot + "/" + out // a relative path is the repository's, whatever folder zn was run from
 	}
-	page, m, dropped, err := BuildHTML(ctx, env, env.RepoRoot, deps)
+	var (
+		page    string
+		m       *Model
+		dropped []livefacts.Dropped
+		err     error
+	)
+	if published {
+		page, m, dropped, err = BuildPublishedHTML(ctx, env, env.RepoRoot, deps)
+	} else {
+		page, m, dropped, err = BuildHTML(ctx, env, env.RepoRoot, deps)
+	}
 	if err != nil {
 		return err
 	}

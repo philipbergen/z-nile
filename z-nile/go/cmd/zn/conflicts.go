@@ -47,6 +47,7 @@ var conflictOkUnconditional = map[string]bool{
 	"specs":          true,
 	"stamp":          true,
 	"static-cache":   true,
+	"talk":           true,
 	"taste":          true,
 	"trace":          true,
 	"vacuous-exempt": true,

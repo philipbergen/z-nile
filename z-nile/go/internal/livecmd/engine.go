@@ -3,6 +3,8 @@ package livecmd
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,7 +29,10 @@ const (
 	engineActionTimeout = 120 * time.Second
 	workerSpawnLogBytes = 1 << 20
 	pausedFileName      = "paused.json"
+	talkActionTimeout   = 30 * time.Second
 )
+
+var talkNoteSeq atomic.Uint64
 
 type persistedPause struct {
 	Version     int      `json:"version"`
@@ -217,6 +223,10 @@ func resolveZnBin(repoRoot, ownerPath string, extra []string, named bool) (strin
 }
 
 func (e *engineRunner) run(ctx context.Context, stdin string, args ...string) (string, string, int, error) {
+	return e.runWithTimeout(ctx, engineActionTimeout, stdin, args...)
+}
+
+func (e *engineRunner) runWithTimeout(ctx context.Context, timeout time.Duration, stdin string, args ...string) (string, string, int, error) {
 	e.execMu.Lock()
 	defer e.execMu.Unlock()
 
@@ -238,7 +248,7 @@ func (e *engineRunner) run(ctx context.Context, stdin string, args ...string) (s
 	if !ok {
 		return "", "", -1, errors.New("zn binary not found for owner actions")
 	}
-	runCtx, cancel := context.WithTimeout(ctx, engineActionTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(runCtx, znBin, args...)
@@ -650,4 +660,72 @@ func (e *engineRunner) RunControl(ctx context.Context, req web.RunControlReq) (w
 	default:
 		return web.RunControlResp{}, http.StatusBadRequest, errors.New("action must be start, stop, pause, or resume")
 	}
+}
+
+func (e *engineRunner) writeTalkNote(note string) (string, error) {
+	dir := filepath.Join(e.liveDir, "talk")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	st, err := os.Lstat(dir)
+	if err != nil {
+		return "", err
+	}
+	if st.Mode()&os.ModeSymlink != 0 || !st.IsDir() {
+		return "", fmt.Errorf("%s must be a real directory, not a symlink", dir)
+	}
+	if st.Mode().Perm()&0o077 != 0 {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return "", err
+		}
+	}
+	var rb [4]byte
+	_, _ = rand.Read(rb[:])
+	name := fmt.Sprintf("note-%d-%d-%s.note", time.Now().UnixNano(), talkNoteSeq.Add(1), hex.EncodeToString(rb[:]))
+	p := filepath.Join(dir, name)
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.WriteString(note + "\n"); err != nil {
+		_ = f.Close()
+		_ = os.Remove(p)
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(p)
+		return "", err
+	}
+	_ = os.Chmod(p, 0o600)
+	return p, nil
+}
+
+// Talk launches `zn talk <address> --window` through the native Go zn binary, writing an optional 0600 note file first.
+func (e *engineRunner) Talk(ctx context.Context, req web.TalkReq) (web.TalkResp, int, error) {
+	args := []string{"talk", req.Address, "--window"}
+	if req.CLI != "" {
+		args = append(args, "--cli", req.CLI)
+	}
+	var notePath string
+	if req.Note != "" {
+		p, err := e.writeTalkNote(req.Note)
+		if err != nil {
+			return web.TalkResp{}, http.StatusInternalServerError, fmt.Errorf("cannot write talk note: %w", err)
+		}
+		notePath = p
+		args = append(args, "--note-file", notePath)
+	}
+	out, errOut, code, err := e.runWithTimeout(ctx, talkActionTimeout, "", args...)
+	if err != nil {
+		if notePath != "" {
+			_ = os.Remove(notePath)
+		}
+		st, mapped := mapEngineError(out, errOut, code, err)
+		return web.TalkResp{}, st, mapped
+	}
+	return web.TalkResp{
+		OK:      true,
+		Address: req.Address,
+		Command: "zn talk " + req.Address,
+	}, http.StatusOK, nil
 }
