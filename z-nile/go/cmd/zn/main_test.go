@@ -424,7 +424,30 @@ func TestReworkEnvGuards(t *testing.T) {
 
 	// Standalone --lessons and --help bypass wrapper terminal guard and run natively in Go
 	f4 := newFake(t, true)
-	f4.d.cwd = nil
+	f4Dir := resolved(t)
+	if err := os.MkdirAll(filepath.Join(f4Dir, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f4Dir, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f4IssueDir := filepath.Join(f4Dir, ".trackers", "z-nile", "issues", "c0010")
+	if err := os.MkdirAll(f4IssueDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f4Dir, ".trackers", "next"), []byte("issue 20 a-b-c\nraft 2 d-e-f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f4IssueDir, "c0010.md"), []byte("---\nid: c0010\ntype: chore\ntitle: Demo\nslug: demo\nrisk: easy\nstatus: new-a-b-c\n---\n# c0010\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f4IssueDir, "rework.md"), []byte("# rework\n\n## W1 (design, 2026-12-27T00:00:00Z)\n- guess: none\n- rejected: "+strings.Repeat("0", 64)+"\n- owner: fixture\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, f4Dir, "init", "-q", "-b", "main")
+	gitOut(t, f4Dir, "add", "-A")
+	gitOut(t, f4Dir, "commit", "-q", "-m", "seed")
+	f4.d.cwd = func() (string, error) { return f4Dir, nil }
 	f4.d.stdinIsTTY = func() bool { return false }
 	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 0 || len(f4.execs) != 0 || strings.Contains(f4.errOut.String(), "without a terminal") {
 		t.Fatalf("--lessons exit %d execs %d err %q", code, len(f4.execs), f4.errOut.String())

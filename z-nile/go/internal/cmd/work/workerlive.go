@@ -26,8 +26,7 @@ const (
 )
 
 var (
-	accountRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	sessionReads = []string{"claude", "grok", "agy"} // the CLIs whose session file the engine reads for the model
+	accountRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
 const unfiltered = ": work next is not filtered by what a CLI can deliver"
@@ -37,12 +36,17 @@ type layersFunc func() []guardutil.ModelsLayer
 
 // worker is one `zn work` command's side of the live layer.
 type worker struct {
-	live     *liveClient
-	env      guardutil.Env
-	layersOf layersFunc
-	told     map[string]bool
-	layers   []guardutil.ModelsLayer
-	read     bool
+	live        *liveClient
+	env         guardutil.Env
+	layersOf    layersFunc
+	consentOf   func() ([]guardutil.ConsentRow, error)
+	told        map[string]bool
+	layers      []guardutil.ModelsLayer
+	consent     []guardutil.ConsentRow
+	consentErr  error
+	read        bool
+	consentRead bool
+	explicitCLI bool
 }
 
 func newWorker(ctx context.Context, env guardutil.Env) *worker {
@@ -53,7 +57,25 @@ func newWorker(ctx context.Context, env guardutil.Env) *worker {
 		}
 		return w.layers
 	}
+	w.consentOf = func() ([]guardutil.ConsentRow, error) {
+		if !w.consentRead {
+			w.consent, w.consentErr = guardutil.LoadConsentAt(func(rel string) (string, bool) {
+				return show(ctx, env, "origin/main", rel)
+			})
+			w.consentRead = true
+		}
+		return w.consent, w.consentErr
+	}
 	return w
+}
+
+// invalidateConfig clears cached models and consent readings so the next decide reloads origin/main.
+func (w *worker) invalidateConfig() {
+	w.read = false
+	w.consentRead = false
+	w.consentErr = nil
+	w.layers = nil
+	w.consent = nil
 }
 
 // say prints a line on stderr once.
@@ -95,7 +117,11 @@ func (w *worker) canFor(cliName string) (can []string, session, problem string) 
 	if err != nil || problem != "" {
 		return nil, "", problem
 	}
-	can, err = guardutil.CanList(layers, cliName, session)
+	consent, cerr := w.consentOf()
+	if cerr != nil {
+		return nil, "", ""
+	}
+	can, err = guardutil.CanListWithConsent(layers, cliName, session, consent)
 	if err != nil {
 		return nil, "", ""
 	}
@@ -110,7 +136,7 @@ func registerArgs(cliName string, pid int, can []string, session string) []strin
 		args = append(args, "--can", strings.Join(can, ","))
 	}
 	if session != "" {
-		if !slices.Contains(sessionReads, cliName) {
+		if !guardutil.SessionReadCLIs[cliName] {
 			session += " (declared)"
 		}
 		args = append(args, "--model", session)
@@ -225,7 +251,7 @@ func (w *worker) reportPrefer() {
 // capability is what this session's CLI can deliver, for `work next` to filter by. When there is no filter, why is a line the person
 // should see, "" for a dispatcher's step (the dispatcher settles its own CLI).
 func (w *worker) capability() (can *Capability, why string) {
-	if cli.EnvLookup(w.env.Environ, "ZN_DISPATCH") != "" {
+	if !w.explicitCLI && cli.EnvLookup(w.env.Environ, "ZN_DISPATCH") != "" {
 		return nil, ""
 	}
 	environ := guardutil.EnvMap(w.env.Environ)
@@ -259,7 +285,11 @@ func (w *worker) capability() (can *Capability, why string) {
 			return fmt.Sprintf("a session that names its model (%s)", problem)
 		}}, ""
 	}
-	return CapabilityOfPreferred(layers, name, session, w.prefer()), ""
+	consent, cerr := w.consentOf()
+	if cerr != nil {
+		return nil, ""
+	}
+	return CapabilityOfPreferredWithConsent(layers, name, session, w.prefer(), consent), ""
 }
 
 // waitingLines names the active rafts whose next activity no registered worker can deliver.
@@ -394,6 +424,9 @@ func (w *worker) release(ctx context.Context, m *me) {
 func (w *worker) decide(ctx context.Context, in Input) Decision {
 	if in.Capable == nil && !in.MechanicalOnly {
 		can, why := w.capability()
+		if w.consentErr != nil {
+			return Decision{Action: "none", Why: w.consentErr.Error()}
+		}
 		in.Capable = can
 		w.say(why)
 	}

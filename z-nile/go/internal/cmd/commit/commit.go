@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/completion"
 	"znile/internal/fsx"
@@ -154,6 +155,9 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		if said := deliveryutil.SessionNote(modelName, envMap); said != "" {
 			message = message + " " + said
 		}
+	}
+	if err := applyCommitSubstitution(ctx, e, tracker, *raft, parsedLayer, onLayer, phase, addsReview, modelName, opts["--issue"], &message); err != nil {
+		return err
 	}
 	_, err = deliveryutil.RecordAndCommit(ctx, e, tracker, deliveryutil.RecordCommitInput{
 		Raft:     *raft,
@@ -383,6 +387,94 @@ func checkAndStampLayerReviews(ctx context.Context, e guardutil.Env, tracker *st
 			// Refutes carry no Inputs: line, only Commit:/Patch: stamps from the finished layer (Rules 6, 9, 10).
 			stamped := completion.Stamp(curText, fSHA, fPatch)
 			if err := fsx.ReplaceFile(abs, []byte(stamped), 0o644); err != nil {
+				return stateutil.EngineErr(err)
+			}
+		}
+	}
+	return nil
+}
+
+func applyCommitSubstitution(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, parsedLayer guardutil.Layer, onLayer bool, phase string, addsReview bool, modelName string, issueFlags []string, message *string) error {
+	envMap := guardutil.EnvMap(e.Environ)
+	consent, cerr := guardutil.LoadConsentAt(func(rel string) (string, bool) {
+		out, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rel)
+		if err != nil || code != 0 {
+			return "", false
+		}
+		return out, true
+	})
+	if cerr != nil {
+		return stateutil.CLIFail(cerr.Error())
+	}
+	cliName, _ := guardutil.CLIOf("", envMap)
+	activity := guardutil.ActivityForSpend(phase, false, addsReview)
+	if cliName == "" || activity == "" {
+		return nil
+	}
+	item := &raft
+	if onLayer && !addsReview {
+		if it, ferr := tracker.Find(parsedLayer.Issue); ferr == nil && it != nil {
+			item = it
+		}
+	}
+	layers, lerr := guardutil.WalkLayersAt(item.Dir, func(rel string) (string, bool) {
+		out, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rel)
+		if err != nil || code != 0 {
+			return "", false
+		}
+		return out, true
+	}, func(string) bool { return false })
+	if lerr != nil || len(layers) == 0 {
+		return nil
+	}
+	level, rerr := query.ItemRiskLevel(e.RepoRoot, tracker, item)
+	if rerr != nil {
+		level = "normal"
+	}
+	turn, _ := query.TurnFor(e.RepoRoot, tracker, item, activity)
+	spec, _, serr := guardutil.ResolveReviewWithConsent(layers, cliName, activity, level, nil, "", turn, consent)
+	if serr != nil || spec == nil || !spec.Substituted {
+		return nil
+	}
+	specID := guardutil.SpecID(*spec)
+	if modelName != "" && modelName != spec.Model && modelName != specID {
+		return nil
+	}
+	if subNote := guardutil.SubstitutionNote(*spec); subNote != "" {
+		*message = *message + " " + subNote
+	}
+	var targets []store.Item
+	if len(issueFlags) > 0 {
+		for _, id := range issueFlags {
+			if it, ferr := tracker.Find(id); ferr == nil && it != nil && it.Kind == store.KindIssue && it.State != store.StateDone {
+				targets = append(targets, *it)
+			}
+		}
+	} else if item.Kind == store.KindIssue && item.State != store.StateDone {
+		targets = append(targets, *item)
+	} else if members, merr := tracker.Members(raft.ID); merr == nil {
+		for _, m := range members {
+			if m.State != store.StateDone {
+				targets = append(targets, m)
+			}
+		}
+	}
+	when := stateutil.TodayUTC()
+	for _, t := range targets {
+		gPath := filepath.Join(e.RepoRoot, filepath.FromSlash(t.Dir), query.GuessesFile)
+		existing := ""
+		if raw, rerr := os.ReadFile(gPath); rerr == nil {
+			existing = string(raw)
+		}
+		updated, _, added, aerr := query.AppendSubstitutionGuess(existing, "build", when, activity, spec.SubstitutedFrom, spec.StandInAlias, specID)
+		if aerr != nil {
+			return stateutil.CLIFail(aerr.Error())
+		}
+		if added {
+			if err := os.MkdirAll(filepath.Dir(gPath), 0o755); err != nil {
+				return stateutil.EngineErr(err)
+			}
+			if err := fsx.ReplaceFile(gPath, []byte(updated), 0o644); err != nil {
 				return stateutil.EngineErr(err)
 			}
 		}

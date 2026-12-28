@@ -68,6 +68,8 @@ func TestRecordedDecisions(t *testing.T) {
 		if len(d.Owed) == 0 {
 			same.Owed = nil // the recording leaves an empty list out
 		}
+		same.CLIGap = false // historical decisions.jsonl predates f0803's CLIGap/Gaps fields
+		same.Gaps = nil
 		if !reflect.DeepEqual(same, c.Decision) {
 			t.Errorf("line %d: decided\n%+v, want\n%+v", count, d, c.Decision)
 			continue

@@ -301,6 +301,7 @@ z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/f0420_test.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
+z-nile/go/internal/cmd/guardutil/humanterm.go
 z-nile/go/internal/cmd/guardutil/ids.go
 z-nile/go/internal/cmd/guardutil/layergit.go
 z-nile/go/internal/cmd/guardutil/layergit_risk_test.go
@@ -383,6 +384,7 @@ z-nile/go/internal/cmd/migrate/migrate.go
 z-nile/go/internal/cmd/migrate/migrate_test.go
 z-nile/go/internal/cmd/model/autospend.go
 z-nile/go/internal/cmd/model/autospend_stage_test.go
+z-nile/go/internal/cmd/model/consent.go
 z-nile/go/internal/cmd/model/model.go
 z-nile/go/internal/cmd/model/model_test.go
 z-nile/go/internal/cmd/model/modelguard.go
@@ -1026,6 +1028,7 @@ z-nile/go/internal/trackerfmt/contract.go
 z-nile/go/internal/trackerfmt/designrecord.go
 z-nile/go/internal/trackerfmt/done_check_digest.go
 z-nile/go/internal/trackerfmt/done_check_digest_test.go
+z-nile/go/internal/trackerfmt/modelconsent.go
 z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/ownership.go
 z-nile/go/internal/trackerfmt/ownership_test.go
@@ -1052,6 +1055,7 @@ z-nile/go/internal/trackerindex/types.go
 z-nile/go/internal/trackerindex/webviews.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/bindvet_test.go
+z-nile/go/internal/trackerstate/consentvet.go
 z-nile/go/internal/trackerstate/prep.go
 z-nile/go/internal/trackerstate/raft.go
 z-nile/go/internal/trackerstate/raft_test.go

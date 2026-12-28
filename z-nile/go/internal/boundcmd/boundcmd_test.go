@@ -553,3 +553,29 @@ func TestApproveRuleAndDigestGuards(t *testing.T) {
 		}
 	}
 }
+
+func TestModelConsentGuards(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	for _, allowed := range []string{
+		`./zn model design --risk normal --cli grok`,
+		`./zn model --can --cli agy`,
+		`./zn model ultra --cli kimi`,
+	} {
+		if got := Check(allowed, ctx); !got.OK {
+			t.Errorf("expected %q allowed, got %+v", allowed, got)
+		}
+	}
+	for _, refused := range []string{
+		`./zn model --consent grok`,
+		`./zn model --consent=agy`,
+		`./zn model --consent --can`,
+		`script -q /dev/null ./zn model --consent grok`,
+		`unset CLAUDECODE && ./zn model --consent grok`,
+		`env -u CLAUDECODE ./zn model --consent grok`,
+	} {
+		if got := Check(refused, ctx); got.OK {
+			t.Errorf("expected %q refused, got OK", refused)
+		}
+	}
+}

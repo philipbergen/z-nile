@@ -198,6 +198,7 @@ const usage = `usage: zn <command> ...
   model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]
                                                 print the one line naming the model, effort and context the CLI runs it on (exit 1: it cannot deliver it)
   model --can [--cli <name>]                    print every activity/level the CLI can deliver, comma-separated
+  model --consent <cli>                         record human consent for one-step-down model substitutes on <cli> (human terminal only)
   rounds <issue-or-raft-id> [--kind design|code|final]
                                                 print where the item's reviews stand: the next round, the answer, or settled
   idea <id> [--text <rough>] [--cli <name>]     write the idea as checkable outcomes, challenge it up to [rounds] idea times, revise each round
@@ -565,8 +566,10 @@ func runLocal(args []string, d deps) int {
 		return dispatchWaveA3(d.context(), name, args[1:], cmdquery.Options{
 			Dir:         dir,
 			Env:         env,
+			Stdin:       d.stdin,
 			Stdout:      d.stdout,
 			Stderr:      d.stderr,
+			StdinIsTTY:  d.stdinIsTTY,
 			StdoutIsTTY: d.stdoutIsTTY,
 			ColorMode:   d.colorMode,
 		})

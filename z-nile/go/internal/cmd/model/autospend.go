@@ -15,6 +15,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
@@ -460,6 +461,48 @@ func (a *autoSpendRunner) readDirNames(itemDir string) []string {
 	return names
 }
 
+func (a *autoSpendRunner) substitutionNote(item store.Item, phase, stage, modelName string) string {
+	cliName, _ := guardutil.CLIOf("", a.envMap)
+	if cliName == "" {
+		return ""
+	}
+	isRaft := item.Kind == store.KindRaft
+	var activity string
+	switch {
+	case phase == "prep" || stage == "design-refute":
+		activity = guardutil.ActivityForSpend("prep", isRaft, false)
+	case stage == "design-review":
+		activity = guardutil.ActivityForSpend("design-review", isRaft, false)
+	default:
+		activity = guardutil.ActivityForSpend(phase, isRaft, false)
+	}
+	if activity == "" {
+		return ""
+	}
+	layers, err := layersAtOrigin(a.ctx, a.dir, a.env, item.Dir)
+	if err != nil {
+		return ""
+	}
+	consent, err := consentAtOrigin(a.ctx, a.dir, a.env)
+	if err != nil {
+		a.stderr(fmt.Sprintf("spend: %s\n", err.Error()))
+		return ""
+	}
+	level, lerr := query.ItemRiskLevel(a.itemsDir(), a.tracker, &item)
+	if lerr != nil {
+		level = "normal"
+	}
+	turn, _ := query.TurnFor(a.itemsDir(), a.tracker, &item, activity)
+	spec, _, rerr := guardutil.ResolveReviewWithConsent(layers, cliName, activity, level, nil, "", turn, consent)
+	if rerr != nil || spec == nil || !spec.Substituted {
+		return ""
+	}
+	if modelName != "" && modelName != spec.Model && modelName != guardutil.SpecID(*spec) {
+		return ""
+	}
+	return guardutil.SubstitutionNote(*spec)
+}
+
 func (a *autoSpendRunner) record(id, phase, key string) {
 	if a.mainWhy != "" {
 		a.stderr(a.mainWhy + "\n")
@@ -618,6 +661,9 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 					if mName == "" {
 						mName = pieceModel
 					}
+					if subNote := a.substitutionNote(*item, "prep", "", mName); subNote != "" {
+						subj = subj + " " + subNote
+					}
 					homes := map[string]string{id: item.Dir}
 					profile, _ := workprofile.RawFromEnv(a.env)
 					extra := map[string][]SpendRow{id: {{
@@ -705,6 +751,9 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 	if note != "" {
 		subj = fullKey + " " + note
 	}
+	if subNote := a.substitutionNote(*item, phase, stage, modelName); subNote != "" {
+		subj = subj + " " + subNote
+	}
 	if raftID != "" {
 		if len(members) == 0 {
 			return
@@ -736,6 +785,9 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 				if flags == "" {
 					flags = "tokens,ai"
 				}
+			}
+			if subNote := a.substitutionNote(*item, phase, stage, modelName); subNote != "" {
+				rSubj = rSubj + " " + subNote
 			}
 			profile, _ := workprofile.RawFromEnv(a.env)
 			extra[mid] = []SpendRow{{

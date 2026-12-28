@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/board"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/dispatch"
 	"znile/internal/projects"
 )
@@ -169,10 +170,11 @@ type ClaimFact struct {
 }
 
 // Capability is what the worker's CLI can deliver: Lacks returns "" when it can do the activity at the level, else the need as the
-// waiting line words it.
+// waiting line words it. Gap optionally returns the eligible one-step-down substitute gap for that activity/level.
 type Capability struct {
 	CLI   string
 	Lacks func(activity, level string, turn int) string
+	Gap   func(activity, level string, turn int) *guardutil.ConsentGap
 }
 
 // Input is everything Decide reads.
@@ -288,7 +290,9 @@ type Decision struct {
 	Ticket  string
 	Action  string
 	Why     string
-	OnBases []string `json:"onBases,omitempty"` // structured --on base raft IDs for mechanical ready execution
+	CLIGap  bool                   `json:"cliGap,omitempty"`
+	Gaps    []guardutil.ConsentGap `json:"gaps,omitempty"`
+	OnBases []string               `json:"onBases,omitempty"` // structured --on base raft IDs for mechanical ready execution
 }
 
 // Free says whether this session may resume a held item nobody named: only a session that can be named, and only when no other live

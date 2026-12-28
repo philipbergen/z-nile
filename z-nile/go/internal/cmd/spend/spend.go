@@ -12,6 +12,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
@@ -305,6 +306,13 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 	}
+	subNote, serr := substitutionNoteFor(ctx, e, tr, id, phase, note, modelID, envMap, raftItem, targets)
+	if serr != nil {
+		return serr
+	}
+	if subNote != "" {
+		noteText = noteText + " " + subNote
+	}
 
 	homes := make(map[string]string, len(kept)+1)
 	extra := make(map[string][]spendutil.Row, len(kept))
@@ -390,4 +398,61 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		fmt.Fprintln(e.Stdout, sha)
 	}
 	return nil
+}
+
+func substitutionNoteFor(ctx context.Context, e guardutil.Env, tr *store.Tracker, id, phase, note, modelID string, envMap map[string]string, raftItem *store.Item, targets []store.Item) (string, error) {
+	consent, cerr := guardutil.LoadConsentAt(func(rel string) (string, bool) {
+		out, _, code, rerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rel)
+		if rerr != nil || code != 0 {
+			return "", false
+		}
+		return out, true
+	})
+	if cerr != nil {
+		return "", stateutil.CLIFail(cerr.Error())
+	}
+	cliName, _ := guardutil.CLIOf("", envMap)
+	if cliName == "" {
+		return "", nil
+	}
+	addsReview := phase == "code-review" && !strings.Contains(note, "refute")
+	activity := guardutil.ActivityForSpend(phase, store.IsRaftID(id), addsReview)
+	if activity == "" {
+		return "", nil
+	}
+	var targetItem *store.Item
+	if raftItem != nil {
+		targetItem = raftItem
+	} else if len(targets) > 0 {
+		targetItem = &targets[0]
+	}
+	walkDir := "."
+	level := "normal"
+	turn := 0
+	if targetItem != nil {
+		walkDir = targetItem.Dir
+		if lvl, lerr := query.ItemRiskLevel(e.RepoRoot, tr, targetItem); lerr == nil {
+			level = lvl
+		}
+		turn, _ = query.TurnFor(e.RepoRoot, tr, targetItem, activity)
+	}
+	layers, lerr := guardutil.WalkLayersAt(walkDir, func(rel string) (string, bool) {
+		out, _, code, rerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rel)
+		if rerr != nil || code != 0 {
+			return "", false
+		}
+		return out, true
+	}, func(string) bool { return false })
+	if lerr != nil || len(layers) == 0 {
+		return "", nil
+	}
+	spec, _, serr := guardutil.ResolveReviewWithConsent(layers, cliName, activity, level, nil, "", turn, consent)
+	if serr != nil || spec == nil || !spec.Substituted {
+		return "", nil
+	}
+	specID := guardutil.SpecID(*spec)
+	if modelID != "" && modelID != spec.Model && modelID != specID {
+		return "", nil
+	}
+	return guardutil.SubstitutionNote(*spec), nil
 }

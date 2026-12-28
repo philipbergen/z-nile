@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"znile/internal/termstyle"
+	"znile/internal/trackerfmt"
 	"znile/internal/tty"
 )
 
@@ -105,13 +106,12 @@ func EnvHasKey(environ []string, key string) (string, bool) {
 }
 
 var (
-	modelIDRe         = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9._-]+\])?$`)
 	trailingBracketRe = regexp.MustCompile(`\[[A-Za-z0-9._-]+\]$`)
 )
 
 // IsModelID reports whether s matches the ledger model-ID grammar with an optional single trailing bracket context marker.
 func IsModelID(s string) bool {
-	return modelIDRe.MatchString(s)
+	return trackerfmt.IsModelID(s)
 }
 
 // IsFile reports whether path exists and is a regular (non-directory) file.

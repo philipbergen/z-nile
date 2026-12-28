@@ -24,6 +24,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/completion"
 	"znile/internal/dispatch"
+	"znile/internal/frontmatter"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/modelstep"
@@ -172,7 +173,11 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 			}
 		}
 	}
-	spec, why, err := guardutil.ResolveReviewAt(p.layers, name, activity, p.level, authors, "", p.turn)
+	consent, err := d.consent()
+	if err != nil {
+		return pick{}, err
+	}
+	spec, why, err := guardutil.ResolveReviewWithConsent(p.layers, name, activity, p.level, authors, "", p.turn, consent)
 	if err != nil {
 		return pick{}, err
 	}
@@ -350,9 +355,21 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 			target = raft
 		}
 	}
+	if step == "z-raft" && r.outcome == dispatch.OutcomeOK && r.stageDir == "" && r.activeSpec != nil && r.activeSpec.Substituted && !r.guard.subLanded {
+		if _, dir, found, ferr := plumbing.FindStage(r.main, target); ferr == nil && found && dir != "" {
+			if _, _, err := r.appendRaftStageSubGuesses(dir, target, r.activeSpec); err != nil {
+				r.warn("dispatch: could not record substitution guess: %v", err)
+			}
+		}
+	}
 	filed := ""
 	if r.isReview() && r.outcome == dispatch.OutcomeOK {
 		filed = r.fileReview()
+		if filed != "" && (r.opts.mode == "design" || r.opts.mode == "raft") && r.activeSpec != nil && r.activeSpec.Substituted {
+			if err := r.recordSubstitutionGuess(r.itemRoot(), step, r.id, r.activeSpec); err != nil {
+				r.warn("dispatch: could not record substitution guess: %v", err)
+			}
+		}
 	}
 	if target != "" {
 		phase, err := dispatch.PhaseOf(step, opts.mode)
@@ -954,6 +971,48 @@ func (r *modelRun) start(prompt string) error {
 		} else {
 			request.BeatFile = filepath.Join(r.stateDir, beatFile)
 		}
+		if serving {
+			r.guard.subSpec = nil
+			r.guard.subActivity = ""
+			r.guard.subStep = ""
+			r.guard.subLanded = false
+			if spec.Substituted && (r.step == "z-design" || r.step == "z-raft") {
+				r.guard.subSpec = &specCopy
+				r.guard.subActivity = r.pick.activity
+				r.guard.subStep = r.step
+			}
+			defer func() {
+				r.guard.subSpec = nil
+				r.guard.subActivity = ""
+				r.guard.subStep = ""
+			}()
+		}
+		var guessSnap map[string]guessBackup
+		var raftStageRef, raftPrevSHA, raftNewSHA string
+		if r.stageDir != "" && (r.step == "z-design" || r.step == "z-raft") {
+			if r.step == "z-raft" && store.IsRaftID(r.id) {
+				if spec.Substituted {
+					prev, next, gerr := r.appendRaftStageSubGuesses(r.stageDir, r.id, &specCopy)
+					if gerr != nil {
+						return "", "", gerr
+					}
+					if next != "" {
+						if meta, _, found, _ := plumbing.FindStage(r.main, r.id); found {
+							raftStageRef = meta.StageRef
+						}
+						raftPrevSHA, raftNewSHA = prev, next
+					}
+				}
+			} else {
+				guessSnap = r.snapshotGuesses(r.stageDir, r.id)
+				if spec.Substituted {
+					if gerr := r.recordSubstitutionGuess(r.stageDir, r.step, r.id, &specCopy); gerr != nil {
+						return "", "", gerr
+					}
+				}
+			}
+		}
+		pushedBefore := len(st.Pushed)
 		res, _ := r.deps.Drive(r.ctx, request)
 		r.holdBeat() // the review still lands and the spend is still recorded
 		outcome, detail := string(res.Outcome), res.Detail
@@ -969,6 +1028,14 @@ func (r *modelRun) start(prompt string) error {
 			if vres.Kind != vetOK {
 				outcome, detail = vres.outcome(), vres.Detail
 				r.warn("dispatch: %s: %s", vetLabel(vres.Kind), vres.Detail)
+			}
+		}
+		if spec.Substituted && outcome != dispatch.OutcomeOK && len(st.Pushed) == pushedBefore {
+			if guessSnap != nil {
+				r.restoreGuesses(guessSnap)
+			}
+			if raftStageRef != "" && raftPrevSHA != "" && raftNewSHA != "" {
+				r.restoreRaftStageRef(raftStageRef, raftPrevSHA, raftNewSHA)
 			}
 		}
 		r.outcome = outcome
@@ -1396,10 +1463,16 @@ func (r *modelRun) notesFor(target, filed string) (string, []string) {
 		base = spendutil.RaftSubject(target, base)
 	}
 	forSpec := func(spec *guardutil.Spec) string {
+		s := base
 		if len(r.pick.authors) > 0 && spec != nil && spec.SameAsAuthor && spec.Writer != "" {
-			return base + " " + spendutil.ReviewRecNote(spec.Writer)
+			s = s + " " + spendutil.ReviewRecNote(spec.Writer)
 		}
-		return base
+		if spec != nil && spec.Substituted {
+			if subNote := guardutil.SubstitutionNote(*spec); subNote != "" {
+				s = s + " " + subNote
+			}
+		}
+		return s
 	}
 	perAttempt := make([]string, len(r.attempts))
 	for i := range r.attempts {
@@ -1410,6 +1483,180 @@ func (r *modelRun) notesFor(target, filed string) (string, []string) {
 		perAttempt[i] = forSpec(sp)
 	}
 	return forSpec(r.activeSpec), perAttempt
+}
+
+type guessBackup struct {
+	exists bool
+	data   []byte
+}
+
+func (r *modelRun) snapshotGuesses(root, targetID string) map[string]guessBackup {
+	if root == "" || filepath.Clean(root) == filepath.Clean(r.main) || targetID == "" {
+		return nil
+	}
+	tracker, item, err := r.dispatcher.item(targetID)
+	if err != nil || item == nil {
+		return nil
+	}
+	var issues []store.Item
+	if item.Kind == store.KindRaft {
+		members, merr := tracker.Members(item.ID)
+		if merr != nil {
+			return nil
+		}
+		issues = members
+	} else {
+		issues = []store.Item{*item}
+	}
+	snap := make(map[string]guessBackup, len(issues))
+	for _, iss := range issues {
+		gPath := filepath.Join(root, filepath.FromSlash(iss.Dir), query.GuessesFile)
+		raw, rerr := os.ReadFile(gPath)
+		if rerr == nil {
+			snap[gPath] = guessBackup{exists: true, data: raw}
+		} else {
+			snap[gPath] = guessBackup{exists: false}
+		}
+	}
+	return snap
+}
+
+func (r *modelRun) restoreGuesses(snap map[string]guessBackup) {
+	for gPath, bk := range snap {
+		if bk.exists {
+			_ = fsx.ReplaceFile(gPath, bk.data, 0o644)
+		} else {
+			_ = os.Remove(gPath)
+		}
+	}
+}
+
+func (r *modelRun) appendRaftStageSubGuesses(stageDir, raftID string, spec *guardutil.Spec) (prevSHA, newSHA string, err error) {
+	if spec == nil || !spec.Substituted || !store.IsRaftID(raftID) {
+		return "", "", nil
+	}
+	meta, foundDir, found, ferr := plumbing.FindStage(r.main, raftID)
+	if ferr != nil {
+		return "", "", ferr
+	}
+	if !found || meta.Kind != plumbing.KindRaft {
+		return "", "", fmt.Errorf("raft stage %s not found", raftID)
+	}
+	if stageDir == "" {
+		stageDir = foundDir
+	}
+	prevRaw, _, ok := r.gitRaw(r.main, "rev-parse", "--verify", "-q", meta.StageRef)
+	prevSHA = strings.TrimSpace(prevRaw)
+	if !ok || prevSHA == "" {
+		return "", "", fmt.Errorf("stage ref %s is missing", meta.StageRef)
+	}
+	raftDocRel := meta.ItemDir + "/" + raftID + ".md"
+	raftText := ""
+	if raw, rerr := os.ReadFile(filepath.Join(stageDir, filepath.FromSlash(raftDocRel))); rerr == nil {
+		raftText = string(raw)
+	} else if show, _, sok := r.gitRaw(r.main, "show", prevSHA+":"+raftDocRel); sok {
+		raftText = show
+	}
+	if raftText == "" {
+		return prevSHA, "", nil
+	}
+	doc, perr := frontmatter.Parse(raftText)
+	if perr != nil {
+		return prevSHA, "", perr
+	}
+	issuesRaw, _ := doc.Get("issues")
+	memberIDs := frontmatter.IDList(issuesRaw)
+	if len(memberIDs) == 0 {
+		return prevSHA, "", nil
+	}
+	when := r.deps.Now().UTC().Format("2006-01-02")
+	modelID := guardutil.SpecID(*spec)
+	var changes []gitx.TreeChange
+	for _, mid := range memberIDs {
+		docRel := meta.Root + "/issues/" + mid + "/" + mid + ".md"
+		if _, _, exists := r.gitRaw(r.main, "show", prevSHA+":"+docRel); !exists {
+			continue
+		}
+		gRel := meta.Root + "/issues/" + mid + "/" + query.GuessesFile
+		existing, _, _ := r.gitRaw(r.main, "show", prevSHA+":"+gRel)
+		updated, _, added, aerr := query.AppendSubstitutionGuess(existing, "raft", when, r.pick.activity, spec.SubstitutedFrom, spec.StandInAlias, modelID)
+		if aerr != nil {
+			return prevSHA, "", aerr
+		}
+		if added {
+			changes = append(changes, gitx.TreeChange{Path: gRel, Mode: "100644", Content: []byte(updated)})
+		}
+	}
+	if len(changes) == 0 {
+		return prevSHA, "", nil
+	}
+	sha, cerr := gitx.PlumbingCommit(r.ctx, r.main, changes, gitx.CommitOptions{
+		Env:       r.env.Environ,
+		Parent:    prevSHA,
+		Message:   "tracker: record substitution guess for " + raftID,
+		UpdateRef: meta.StageRef,
+	})
+	if cerr != nil {
+		return prevSHA, "", cerr
+	}
+	return prevSHA, sha, nil
+}
+
+func (r *modelRun) restoreRaftStageRef(stageRef, prevSHA, expectedNewSHA string) {
+	_, _, _ = r.gitRaw(r.main, "update-ref", stageRef, prevSHA, expectedNewSHA)
+}
+
+func (r *modelRun) recordSubstitutionGuess(root, stepName, targetID string, spec *guardutil.Spec) error {
+	if spec == nil || !spec.Substituted || targetID == "" {
+		return nil
+	}
+	if root == "" || filepath.Clean(root) == filepath.Clean(r.main) {
+		return fmt.Errorf("refusing to write substitution guess into main checkout %s", root)
+	}
+	if store.IsRaftID(targetID) {
+		_, _, err := r.appendRaftStageSubGuesses(root, targetID, spec)
+		return err
+	}
+	guessStep := "design"
+	if stepName == "z-raft" || r.opts.mode == "raft" {
+		guessStep = "raft"
+	}
+	tracker, item, err := r.dispatcher.item(targetID)
+	if err != nil || item == nil {
+		return err
+	}
+	var issues []store.Item
+	if item.Kind == store.KindRaft {
+		members, merr := tracker.Members(item.ID)
+		if merr != nil {
+			return merr
+		}
+		issues = members
+	} else {
+		issues = []store.Item{*item}
+	}
+	when := r.deps.Now().UTC().Format("2006-01-02")
+	modelID := guardutil.SpecID(*spec)
+	for _, iss := range issues {
+		gPath := filepath.Join(root, filepath.FromSlash(iss.Dir), query.GuessesFile)
+		existing := ""
+		if raw, rerr := os.ReadFile(gPath); rerr == nil {
+			existing = string(raw)
+		}
+		updated, _, added, aerr := query.AppendSubstitutionGuess(existing, guessStep, when, r.pick.activity, spec.SubstitutedFrom, spec.StandInAlias, modelID)
+		if aerr != nil {
+			return aerr
+		}
+		if added {
+			if err := os.MkdirAll(filepath.Dir(gPath), 0o755); err != nil {
+				return err
+			}
+			if err := fsx.ReplaceFile(gPath, []byte(updated), 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // adopt gives the run the one issue its capture put on main. It acquires the new issue's lock before writing

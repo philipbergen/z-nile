@@ -54,6 +54,11 @@ func AppendGuess(existing, step, when, open, chose, why string) (text string, id
 	return trackerfmt.AppendGuess(existing, step, when, open, chose, why)
 }
 
+// AppendSubstitutionGuess appends a deduplicated model-substitution guess for (step, needed, standInAlias, modelID).
+func AppendSubstitutionGuess(existing, step, when, activity, needed, standInAlias, modelID string) (text string, id string, added bool, err error) {
+	return trackerfmt.AppendSubstitutionGuess(existing, step, when, activity, needed, standInAlias, modelID)
+}
+
 // ActiveGuesses returns only guesses whose MovedTo field is empty.
 func ActiveGuesses(list []Guess) []Guess {
 	return trackerfmt.ActiveGuesses(list)

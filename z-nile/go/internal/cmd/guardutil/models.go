@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"znile/internal/dispatch"
+	"znile/internal/trackerfmt"
 )
 
 // ModelsFile is the filename of the stacked model configuration file.
@@ -25,7 +26,7 @@ const (
 
 // Supported CLIs, runtimes, aliases, activities, pairs, and dispatch metadata matching z-nile/engine/models.luau.
 var (
-	CLIs = []string{"claude", "grok", "agent", "kimi", "agy"}
+	CLIs = trackerfmt.ModelCLIs
 
 	Runtimes = map[string][]string{
 		"claude": {"claude-cli"},
@@ -36,7 +37,7 @@ var (
 	}
 
 	Gates      = []string{"prep", "raft", "run"}
-	Aliases    = []string{"xlight", "light", "heavy", "ultra"}
+	Aliases    = trackerfmt.ModelAliases
 	Activities = []string{
 		"idea", "idea-challenge", "design", "design-review",
 		"raft", "raft-review", "code", "final-review", "approve",
@@ -145,21 +146,24 @@ type ModelsConfig struct {
 
 // Spec describes the resolved model, effort, runtime, and caps for running an activity or alias on a CLI.
 type Spec struct {
-	CLI          string
-	Model        string
-	Effort       string
-	Rank         int
-	Runtime      string
-	MaxTokens    int
-	MaxCalls     int
-	MaxMinutes   int
-	Alias        string
-	Context      int
-	Family       string
-	SameAsAuthor bool
-	Writer       string
-	Entry        int // 1-based: the entry of its level's list selected by strict preference order (c0801); 0 when unset
-	Entries      int // how many entries the level holds
+	CLI             string
+	Model           string
+	Effort          string
+	Rank            int
+	Runtime         string
+	MaxTokens       int
+	MaxCalls        int
+	MaxMinutes      int
+	Alias           string
+	Context         int
+	Family          string
+	SameAsAuthor    bool
+	Writer          string
+	Entry           int // 1-based: the entry of its level's list selected by strict preference order (c0801); 0 when unset
+	Entries         int // how many entries the level holds
+	Substituted     bool
+	SubstitutedFrom string
+	StandInAlias    string
 }
 
 // Identity holds a model ID split into family, effort suffix, and -fast flag.
@@ -1962,12 +1966,21 @@ func modelsIn(cfg ModelsConfig, layers []ModelsLayer, cliName string) []string {
 // entriesAt is every model the level that activity resolves at level on cliName holds (f0661: every entry of a list),
 // nil when cliName cannot deliver it.
 func entriesAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string) []string {
-	sp, _, err := resolveAt(cfg, layers, cliName, activity, level, nil, "", 0)
+	return entriesAtConsent(cfg, layers, cliName, activity, level, nil)
+}
+
+func entriesAtConsent(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, consent []ConsentRow) []string {
+	sp, _, err := resolveAtConsent(cfg, layers, cliName, activity, level, nil, "", 0, consent)
 	if err != nil || sp == nil {
 		return nil
 	}
 	act, _ := settingActivity(activity)
-	setting, _ := settingAt(cfg, act, level)
+	var setting Setting
+	if sp.Substituted && sp.StandInAlias != "" {
+		setting = Setting{Alias: sp.StandInAlias}
+	} else {
+		setting, _ = settingAt(cfg, act, level)
+	}
 	var defPtr *CliDef
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
@@ -1988,17 +2001,24 @@ func resolveIn(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level,
 	if author != "" {
 		authors = []string{author}
 	}
-	return resolveAt(cfg, layers, cliName, activity, level, authors, session, 0)
+	return resolveAtConsent(cfg, layers, cliName, activity, level, authors, session, 0, nil)
 }
 
-// resolveAt resolves activity at level on cliName for turn under strict preference order (c0801). A review with authors
-// steps past their models (R7) and is marked same-model when it cannot; a session of a CLI that holds several models
-// runs a non-delegated activity only on the list's preferred pick.
 func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
-	return resolveAtPrefer(cfg, layers, cliName, activity, level, authors, session, turn, "")
+	return resolveAtConsentPrefer(cfg, layers, cliName, activity, level, authors, session, turn, nil, "")
+}
+
+// resolveAtConsent resolves activity at level on cliName for turn under strict preference order (c0801),
+// blocking unverified CLIs from ultra and final-review and optionally applying a consented one-step-down stand-in.
+func resolveAtConsent(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int, consent []ConsentRow) (*Spec, string, error) {
+	return resolveAtConsentPrefer(cfg, layers, cliName, activity, level, authors, session, turn, consent, "")
 }
 
 func resolveAtPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int, prefer string) (*Spec, string, error) {
+	return resolveAtConsentPrefer(cfg, layers, cliName, activity, level, authors, session, turn, nil, prefer)
+}
+
+func resolveAtConsentPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int, consent []ConsentRow, prefer string) (*Spec, string, error) {
 	act, err := settingActivity(activity)
 	if err != nil {
 		return nil, "", err
@@ -2007,8 +2027,9 @@ func resolveAtPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, 
 		return nil, fmt.Sprintf("%s is not a supported CLI (%s)", cliName, strings.Join(CLIs, ", ")), nil
 	}
 	var (
-		spec *Spec
-		why  string
+		spec    *Spec
+		why     string
+		setting Setting
 	)
 	if cfg.Legacy {
 		spec, why, err = legacySpec(layers, cliName, act)
@@ -2016,15 +2037,51 @@ func resolveAtPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, 
 			return nil, "", err
 		}
 	} else {
-		setting, _ := settingAt(cfg, act, level)
+		setting, _ = settingAt(cfg, act, level)
+		if !SessionReadCLIs[cliName] && (act == "final-review" || setting.Alias == "ultra") {
+			return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from %s (%s)", cliName, act, needOf(setting)), nil
+		}
 		var defPtr *CliDef
 		if d, ok := cfg.CLIs[cliName]; ok {
 			defPtr = &d
 		}
 		spec, why = specForPrefer(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer)
+		if spec == nil && setting.Alias != "" && act != "final-review" && SessionReadCLIs[cliName] && len(consent) > 0 {
+			gaps, gerr := ComputeGaps(layers, cliName)
+			if gerr != nil {
+				return nil, "", gerr
+			}
+			kind := "writing"
+			if reviewAct[act] {
+				kind = "review"
+			}
+			for _, gap := range gaps {
+				if gap.Kind != kind || gap.Needed != setting.Alias || !gap.Eligible {
+					continue
+				}
+				row := LatestConsent(consent, cliName, kind, setting.Alias)
+				if row == nil || row.Answer != "yes" || !slices.Equal(row.StandIn, gap.StandInIDs) {
+					continue
+				}
+				standSpec, standWhy := specForPrefer(cliName, defPtr, cfg.Catalog, Setting{Alias: gap.StandInAlias}, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer)
+				if standSpec != nil {
+					standSpec.Substituted = true
+					standSpec.SubstitutedFrom = setting.Alias
+					standSpec.StandInAlias = gap.StandInAlias
+					spec = standSpec
+					why = ""
+				} else if standWhy != "" {
+					why = standWhy
+				}
+				break
+			}
+		}
 	}
 	if spec == nil {
 		return nil, why, nil
+	}
+	if !cfg.Legacy && !SessionReadCLIs[cliName] && (spec.Rank >= aliasRank["ultra"] || spec.Alias == "ultra") {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
 	}
 	for _, author := range authors {
 		if author == "" {
@@ -2045,6 +2102,41 @@ func resolveAtPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, 
 		return nil, fmt.Sprintf("this session runs %s, and %s on %s needs %s", session, activity, cliName, spec.Model), nil
 	}
 	return spec, "", nil
+}
+
+// ResolveActivityWithConsent resolves activity at level on cliName using consented one-step-down substitutes.
+func ResolveActivityWithConsent(layers []ModelsLayer, cliName, activity, level, author, session string, turn int, consent []ConsentRow) (*Spec, string, error) {
+	return ResolveActivityPreferredWithConsent(layers, cliName, activity, level, author, session, turn, "", consent)
+}
+
+// ResolveActivityPreferredWithConsent resolves activity at level on cliName combining prefer ordering with consented one-step-down substitutes.
+func ResolveActivityPreferredWithConsent(layers []ModelsLayer, cliName, activity, level, author, session string, turn int, prefer string, consent []ConsentRow) (*Spec, string, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, "", err
+	}
+	lvl, prob := checkedLevel(level)
+	if lvl == "" {
+		return nil, prob, nil
+	}
+	var authors []string
+	if author != "" {
+		authors = []string{author}
+	}
+	return resolveAtConsentPrefer(cfg, layers, cliName, activity, lvl, authors, session, turn, consent, prefer)
+}
+
+// ResolveReviewWithConsent resolves a review activity at level on cliName using consented one-step-down substitutes.
+func ResolveReviewWithConsent(layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int, consent []ConsentRow) (*Spec, string, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, "", err
+	}
+	lvl, prob := checkedLevel(level)
+	if lvl == "" {
+		return nil, prob, nil
+	}
+	return resolveAtConsent(cfg, layers, cliName, activity, lvl, authors, session, turn, consent)
 }
 
 // ResolveActivity resolves the Spec for running activity at level on cliName, returning (nil, why) when undeliverable.
@@ -2161,11 +2253,20 @@ func ResolveActivityAlias(layers []ModelsLayer, cliName, activity, alias string)
 	if cfg.Legacy {
 		return ResolveAlias(layers, cliName, alias)
 	}
+	if !SessionReadCLIs[cliName] && act == "final-review" {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from final-review", cliName), nil
+	}
+	if !SessionReadCLIs[cliName] && alias == "ultra" {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
+	}
 	var defPtr *CliDef
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
 	sp, why := specFor(cliName, defPtr, cfg.Catalog, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act], "", 0, nil)
+	if sp != nil && !SessionReadCLIs[cliName] && (sp.Rank >= aliasRank["ultra"] || sp.Alias == "ultra") {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
+	}
 	return sp, why, nil
 }
 
@@ -2207,6 +2308,11 @@ func BuilderGuessAt(layers []ModelsLayer, cliName, level string, turn int) (stri
 // CanList returns every "<activity>/<level>" pair that a session of cliName on session could take on some ticket: the
 // CLI delivers it, and any entry of its level is the session's model or the CLI hands the activity on (f0661).
 func CanList(layers []ModelsLayer, cliName, session string) ([]string, error) {
+	return CanListWithConsent(layers, cliName, session, nil)
+}
+
+// CanListWithConsent returns every "<activity>/<level>" pair that cliName on session can deliver with consent rows applied.
+func CanListWithConsent(layers []ModelsLayer, cliName, session string, consent []ConsentRow) ([]string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return nil, err
@@ -2215,7 +2321,7 @@ func CanList(layers []ModelsLayer, cliName, session string) ([]string, error) {
 	out := make([]string, 0)
 	for _, act := range Activities {
 		for _, lvl := range riskLevels {
-			sp, _, rerr := resolveAt(cfg, layers, cliName, act, lvl, nil, "", 0)
+			sp, _, rerr := resolveAtConsent(cfg, layers, cliName, act, lvl, nil, "", 0, consent)
 			if rerr != nil {
 				return nil, rerr
 			}
@@ -2223,7 +2329,7 @@ func CanList(layers []ModelsLayer, cliName, session string) ([]string, error) {
 				continue
 			}
 			if session == "" || cfg.Legacy || HasSubagents(cliName) || Delegated(cliName, act) || !several ||
-				slices.Contains(entriesAt(cfg, layers, cliName, act, lvl), session) {
+				slices.Contains(entriesAtConsent(cfg, layers, cliName, act, lvl, consent), session) {
 				out = append(out, act+"/"+lvl)
 			}
 		}
@@ -2413,11 +2519,17 @@ func ResolveAlias(layers []ModelsLayer, cliName, alias string) (*Spec, string, e
 		}
 		return nil, fmt.Sprintf("%s does not define %s: this walk has no [activities] yet, so it defines no aliases (only light, the implementation role's model)", cliName, alias), nil
 	}
+	if !SessionReadCLIs[cliName] && alias == "ultra" {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
+	}
 	var defPtr *CliDef
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
 	sp, why := specFor(cliName, defPtr, cfg.Catalog, Setting{Alias: alias}, 1, false, "", 0, nil)
+	if sp != nil && !SessionReadCLIs[cliName] && (sp.Rank >= aliasRank["ultra"] || sp.Alias == "ultra") {
+		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
+	}
 	return sp, why, nil
 }
 

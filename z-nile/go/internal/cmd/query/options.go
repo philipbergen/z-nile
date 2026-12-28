@@ -15,13 +15,16 @@ import (
 
 // Options configures working directory, environment, and output streams for query commands.
 type Options struct {
-	Dir         string
-	Env         []string
-	Stdout      io.Writer
-	Stderr      io.Writer
-	StdoutIsTTY func() bool
-	ColorMode   string
-	ApplyRunner func(ctx context.Context, args []string) error
+	Dir          string
+	Env          []string
+	Stdin        io.Reader
+	Stdout       io.Writer
+	Stderr       io.Writer
+	StdinIsTTY   func() bool
+	StdoutIsTTY  func() bool
+	ReadTerminal func() string
+	ColorMode    string
+	ApplyRunner  func(ctx context.Context, args []string) error
 }
 
 // TermProfile returns the detected terminal styling profile for o's stdout and environment.

@@ -74,6 +74,17 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 		valued = map[string]bool{"--diff": false, "--stale": false}
 	}
 	pos, flagOpts := cli.ParseFlags(args, valued)
+	if name == "model" && len(flagOpts["--consent"]) > 0 {
+		if err := guardutil.RefuseAgentFor(guardutil.Env{
+			RepoRoot:   opts.Dir,
+			Environ:    opts.Env,
+			Stdin:      opts.Stdin,
+			StdinIsTTY: opts.StdinIsTTY,
+		}, "model --consent", "", "zn model --consent <cli>"); err != nil {
+			fmt.Fprintln(opts.Stderr, err.Error())
+			return 1
+		}
+	}
 	if name != "doctor" {
 		guardutil.BeatWorkerLive(ctx, guardutil.Env{
 			RepoRoot: opts.Dir,

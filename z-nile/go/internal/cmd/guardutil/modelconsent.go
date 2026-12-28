@@ -2,108 +2,200 @@ package guardutil
 
 import (
 	"fmt"
-	"regexp"
-	"slices"
 	"strings"
+
+	"znile/internal/trackerfmt"
 )
 
 // ConsentFile and ConsentTitle identify the model consent ledger on main.
 const (
-	ConsentFile  = ".trackers/z-nile/model-consent.md"
-	ConsentTitle = "# model consent"
+	ConsentFile  = trackerfmt.ConsentFile
+	ConsentTitle = trackerfmt.ConsentTitle
 )
 
 // ConsentHeader lists the tab-separated column names of model-consent.md.
-var ConsentHeader = []string{"when", "who", "cli", "kind", "needed", "stand-in", "answer"}
+var ConsentHeader = trackerfmt.ConsentHeader
 
 // ConsentRow describes one recorded human consent row from model-consent.md.
-type ConsentRow struct {
-	When    string
-	Who     string
-	CLI     string
-	Kind    string
-	Needed  string
-	StandIn []string
-	Answer  string
-	Line    int
+type ConsentRow = trackerfmt.ConsentRow
+
+// ConsentGap describes one missing alias tier on a CLI and whether a one-step-down stand-in is eligible.
+type ConsentGap struct {
+	CLI          string
+	Kind         string
+	Needed       string
+	StandInAlias string
+	StandInIDs   []string
+	Eligible     bool
+	Reason       string
 }
 
-var consentTimeRe = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
-
-// ParseConsent parses and validates model-consent.md text matching z-nile/engine/modelconsent.luau.
+// ParseConsent parses and validates model-consent.md text against the canonical TSV schema.
 func ParseConsent(text, path string) ([]ConsentRow, error) {
-	rows := make([]ConsentRow, 0)
-	if text == "" {
-		return rows, nil
-	}
-	lines := strings.Split(text, "\n")
-	if lines[0] != ConsentTitle {
-		return nil, fmt.Errorf("%s: line 1 is not %s", path, ConsentTitle)
-	}
-	wantHeader := strings.Join(ConsentHeader, "\t")
-	if len(lines) < 2 || lines[1] != wantHeader {
-		return nil, fmt.Errorf("%s: line 2 is not the header (%s)", path, strings.Join(ConsentHeader, ", "))
-	}
-	for i := 2; i < len(lines); i++ {
-		line := lines[i]
-		if line == "" {
-			continue
-		}
-		lineNo := i + 1
-		c := strings.Split(line, "\t")
-		if len(c) != len(ConsentHeader) {
-			return nil, fmt.Errorf("%s: line %d has %d fields, not %d", path, lineNo, len(c), len(ConsentHeader))
-		}
-		at := fmt.Sprintf("%s: line %d", path, lineNo)
-		if !consentTimeRe.MatchString(c[0]) {
-			return nil, fmt.Errorf("%s: when is %s, not a UTC time (2026-11-24T20:00:00Z)", at, c[0])
-		}
-		if c[1] == "" {
-			return nil, fmt.Errorf("%s: who is empty", at)
-		}
-		if !slices.Contains(CLIs, c[2]) {
-			return nil, fmt.Errorf("%s: cli is %s, not a supported CLI (%s)", at, c[2], strings.Join(CLIs, ", "))
-		}
-		if c[3] != "writing" && c[3] != "review" {
-			return nil, fmt.Errorf("%s: kind is %s: writing or review", at, c[3])
-		}
-		if !slices.Contains(Aliases, c[4]) {
-			return nil, fmt.Errorf("%s: needed is %s, not a level (%s)", at, c[4], strings.Join(Aliases, ", "))
-		}
-		if c[5] == "" {
-			return nil, fmt.Errorf("%s: stand-in names no model", at)
-		}
-		standIn := strings.Split(c[5], ",")
-		for _, id := range standIn {
-			if !IsModelID(id) {
-				return nil, fmt.Errorf("%s: stand-in names %s, which is not a model id", at, id)
-			}
-		}
-		if c[6] != "yes" && c[6] != "no" {
-			return nil, fmt.Errorf("%s: answer is %s: yes or no", at, c[6])
-		}
-		rows = append(rows, ConsentRow{
-			When:    c[0],
-			Who:     c[1],
-			CLI:     c[2],
-			Kind:    c[3],
-			Needed:  c[4],
-			StandIn: standIn,
-			Answer:  c[6],
-			Line:    lineNo,
-		})
-	}
-	return rows, nil
+	return trackerfmt.ParseConsent(text, path)
 }
 
-// LatestConsent returns the newest ConsentRow matching cli, kind, and needed, or nil when none matches.
+// RenderConsent renders rows into canonical model-consent.md TSV text.
+func RenderConsent(rows []ConsentRow) (string, error) {
+	return trackerfmt.RenderConsent(rows)
+}
+
+// LatestConsent returns the newest ConsentRow matching cliName, kind, and needed, or nil when none matches.
 func LatestConsent(rows []ConsentRow, cliName, kind, needed string) *ConsentRow {
-	var found *ConsentRow
-	for i := range rows {
-		r := &rows[i]
-		if r.CLI == cliName && r.Kind == kind && r.Needed == needed {
-			found = r
+	return trackerfmt.LatestConsent(rows, cliName, kind, needed)
+}
+
+// ValidateConsentEdit enforces append-only, non-empty, no-CR, and optional CLI-scoped ledger updates.
+func ValidateConsentEdit(oldText string, hasOld bool, newText, path, requireCLI string) error {
+	return trackerfmt.ValidateConsentEdit(oldText, hasOld, newText, path, requireCLI)
+}
+
+// LoadConsentAt reads and parses model-consent.md via read; missing returns an empty slice, malformed fails closed.
+func LoadConsentAt(read func(rel string) (string, bool)) ([]ConsentRow, error) {
+	text, ok := read(ConsentFile)
+	if !ok {
+		return []ConsentRow{}, nil
+	}
+	return ParseConsent(text, ConsentFile)
+}
+
+// ComputeGaps lists every missing alias tier for cliName in deterministic order (writing then review, xlight..ultra).
+func ComputeGaps(layers []ModelsLayer, cliName string) ([]ConsentGap, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Legacy {
+		return []ConsentGap{}, nil
+	}
+	var defPtr *CliDef
+	if d, ok := cfg.CLIs[cliName]; ok {
+		defPtr = &d
+	}
+	gaps := make([]ConsentGap, 0)
+	for _, kind := range []string{"writing", "review"} {
+		isReview := kind == "review"
+		for _, needed := range Aliases {
+			if levelOf(cliName, defPtr, cfg.Catalog, Setting{Alias: needed}, isReview) != nil {
+				continue
+			}
+			gap := ConsentGap{
+				CLI:    cliName,
+				Kind:   kind,
+				Needed: needed,
+			}
+			switch {
+			case !SessionReadCLIs[cliName]:
+				gap.Reason = fmt.Sprintf("%s has no verified session-file reader and cannot use consented substitutes", cliName)
+			case aliasRank[needed] <= 1:
+				gap.Reason = "xlight has no lower tier"
+			default:
+				standInAlias := Aliases[aliasRank[needed]-2]
+				gap.StandInAlias = standInAlias
+				lower := levelOf(cliName, defPtr, cfg.Catalog, Setting{Alias: standInAlias}, isReview)
+				if lower == nil {
+					gap.Reason = fmt.Sprintf("missing intermediate tier %s (no multi-tier jumps)", standInAlias)
+				} else {
+					entries := EntriesOf(*lower)
+					ids := make([]string, 0, len(entries))
+					for _, e := range entries {
+						ids = append(ids, entryID(e))
+					}
+					gap.StandInIDs = ids
+					gap.Eligible = true
+				}
+			}
+			gaps = append(gaps, gap)
 		}
 	}
-	return found
+	return gaps, nil
+}
+
+// EligibleStandIn returns the eligible one-step-down ConsentGap for (cliName, activity, level), or nil.
+func EligibleStandIn(layers []ModelsLayer, cliName, activity, level string) (*ConsentGap, error) {
+	act, err := settingActivity(activity)
+	if err != nil {
+		return nil, err
+	}
+	if act == "final-review" || !SessionReadCLIs[cliName] {
+		return nil, nil
+	}
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Legacy {
+		return nil, nil
+	}
+	lvl, prob := checkedLevel(level)
+	if lvl == "" {
+		return nil, fmt.Errorf("%s", prob)
+	}
+	setting, ok := settingAt(cfg, act, lvl)
+	if !ok || setting.Alias == "" {
+		return nil, nil
+	}
+	gaps, err := ComputeGaps(layers, cliName)
+	if err != nil {
+		return nil, err
+	}
+	kind := "writing"
+	if reviewAct[act] {
+		kind = "review"
+	}
+	for i := range gaps {
+		g := &gaps[i]
+		if g.Kind == kind && g.Needed == setting.Alias {
+			if g.Eligible {
+				cp := *g
+				cp.StandInIDs = append([]string(nil), g.StandInIDs...)
+				return &cp, nil
+			}
+			return nil, nil
+		}
+	}
+	return nil, nil
+}
+
+// ActivityForSpend maps a spend/commit phase and flags to its model activity name, or "" when unmapped.
+func ActivityForSpend(phase string, isRaft, addsReview bool) string {
+	switch phase {
+	case "prep":
+		if isRaft {
+			return "raft"
+		}
+		return "design"
+	case "design-review":
+		if isRaft {
+			return "raft-review"
+		}
+		return "design-review"
+	case "build":
+		return "code"
+	case "code-review":
+		if addsReview {
+			return "final-review"
+		}
+		return "code"
+	case "idea":
+		return "idea"
+	case "idea-challenge":
+		return "idea-challenge"
+	default:
+		return ""
+	}
+}
+
+// SubstitutionNote formats the spend/commit annotation for a substituted spec, or "" when not substituted.
+func SubstitutionNote(spec Spec) string {
+	if !spec.Substituted {
+		return ""
+	}
+	return fmt.Sprintf("(substituted: %s for %s via %s)", SpecID(spec), spec.SubstitutedFrom, spec.StandInAlias)
+}
+
+// FormatGapPrompt formats the interactive prompt describing a missing tier, its eligible stand-in, and the consent command.
+func FormatGapPrompt(gap ConsentGap) string {
+	return fmt.Sprintf("  %s (%s) is missing on %s; eligible one-step-down stand-in: %s (%s). To consent, run: ./zn model --consent %s",
+		gap.Needed, gap.Kind, gap.CLI, gap.StandInAlias, strings.Join(gap.StandInIDs, ", "), gap.CLI)
 }

@@ -336,6 +336,10 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 		if err != nil {
 			return guardFail(err)
 		}
+		consent, err := consentAtOrigin(ctx, env.RepoRoot, env.Environ)
+		if err != nil {
+			return guardFail(err)
+		}
 		if extra != nil && extra.Raft != "" {
 			facts.Raft = extra.Raft
 		} else {
@@ -367,7 +371,7 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 			return guardFail(err)
 		}
 		authors, _ := authorsOf(env.RepoRoot, tracker, item, activity)
-		spec, why, err := guardutil.ResolveReviewAt(layers, cliName, activity, level, authors, "", turn)
+		spec, why, err := guardutil.ResolveReviewWithConsent(layers, cliName, activity, level, authors, "", turn, consent)
 		if err != nil {
 			return guardFail(err)
 		}
@@ -404,7 +408,7 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 			if terr != nil {
 				return guardFail(terr)
 			}
-			raftSpec, _, serr := guardutil.ResolveReviewAt(layers, cliName, activity, raftLevel, raftAuthors, "", raftTurn)
+			raftSpec, _, serr := guardutil.ResolveReviewWithConsent(layers, cliName, activity, raftLevel, raftAuthors, "", raftTurn, consent)
 			if serr != nil {
 				return guardFail(serr)
 			}

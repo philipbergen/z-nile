@@ -17,22 +17,50 @@ func knownLevel(level string) string {
 // CapabilityOf returns what cli can deliver by the models files. session is the model the session runs, for a CLI whose table holds
 // several. A file that cannot be asked filters nothing.
 func CapabilityOf(layers []guardutil.ModelsLayer, cli, session string) *Capability {
-	return CapabilityOfPreferred(layers, cli, session, "")
+	return CapabilityOfPreferredWithConsent(layers, cli, session, "", nil)
+}
+
+// CapabilityOfWithConsent returns what cli can deliver by the models files and consented one-step-down substitutes.
+func CapabilityOfWithConsent(layers []guardutil.ModelsLayer, cli, session string, consent []guardutil.ConsentRow) *Capability {
+	return CapabilityOfPreferredWithConsent(layers, cli, session, "", consent)
 }
 
 // CapabilityOfPreferred is CapabilityOf with level lists stably reordered by prefer.
 func CapabilityOfPreferred(layers []guardutil.ModelsLayer, cli, session, prefer string) *Capability {
-	return &Capability{CLI: cli, Lacks: func(activity, level string, turn int) string {
-		level = knownLevel(level)
-		if spec, _, err := guardutil.ResolveActivityPreferred(layers, cli, activity, level, "", session, turn, prefer); err != nil || spec != nil {
-			return ""
-		}
-		need, err := guardutil.WaitingPreferred(layers, activity, level, turn, prefer)
-		if err != nil {
-			return ""
-		}
-		return need
-	}}
+	return CapabilityOfPreferredWithConsent(layers, cli, session, prefer, nil)
+}
+
+// CapabilityOfPreferredWithConsent combines prefer ordering with consented one-step-down substitutes.
+func CapabilityOfPreferredWithConsent(layers []guardutil.ModelsLayer, cli, session, prefer string, consent []guardutil.ConsentRow) *Capability {
+	return &Capability{
+		CLI: cli,
+		Lacks: func(activity, level string, turn int) string {
+			level = knownLevel(level)
+			if spec, _, err := guardutil.ResolveActivityPreferredWithConsent(layers, cli, activity, level, "", session, turn, prefer, consent); err != nil || spec != nil {
+				return ""
+			}
+			var (
+				need string
+				err  error
+			)
+			if prefer != "" {
+				need, err = guardutil.WaitingPreferred(layers, activity, level, turn, prefer)
+			} else {
+				need, err = guardutil.WaitingAt(layers, activity, level, turn)
+			}
+			if err != nil {
+				return ""
+			}
+			return need
+		},
+		Gap: func(activity, level string, _ int) *guardutil.ConsentGap {
+			gap, err := guardutil.EligibleStandIn(layers, cli, activity, knownLevel(level))
+			if err != nil || gap == nil {
+				return nil
+			}
+			return gap
+		},
+	}
 }
 
 // WaitingFor returns a line per active raft whose next action needs a model that no registered worker delivers. Nothing when no worker

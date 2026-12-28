@@ -23,3 +23,19 @@
 - Pros: Satisfies Solution bullet 4 without bypassing human-terminal consent guards
 - Cons: Non-TTY scripts calling work next must handle exit 1 on CLI gaps
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Fixture agy transcript for AC2
+- Trigger: guess
+- Choice: Pass a temp PLANNER_RESPONSE transcript for gemini-4-neon-medium to the four --cli agy calls in acceptance/consent_test.go AC2
+- Alternatives: Relax SessionModel when consent exists; skip AC2
+- Pros: Keeps f0459 fail-closed multi-model transcript verification intact with all AC2 invariants unchanged
+- Cons: Modifies an existing acceptance fixture file (audited by final review)
+- Ref: G1
+
+## D5 | implementation | 2026-12-27 | Propagate CLIGap on named wait and explicit --cli under ZN_DISPATCH
+- Trigger: choice
+- Choice: Attach CLIGap/Gaps when second pass returns wait matching lacking[u], and evaluate capability when --cli is explicitly passed under ZN_DISPATCH=1
+- Alternatives: Always ignore capability under ZN_DISPATCH; only attach CLIGap on Action==none
+- Pros: Headless work next --cli grok and named-issue interactive prompts both report gaps accurately without altering unflagged dispatch calls
+- Cons: Small extra state (worker.explicitCLI) and match loop in Decide
+- Ref: none
