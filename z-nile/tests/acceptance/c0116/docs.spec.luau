@@ -165,7 +165,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(s, "| unfold | `./zn unfold <R-id> <issue>...` |", w)
 		at(
 			s,
-			"`status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`",
+			"`renumber`, `migrate`, `start`, `salvage`, `release`, `raft-plan --apply`, `compact`, `remap`",
 			w
 		)
 		at(s, "A raft's `grouped:` line records a hash of each prepared member's design", w)
@@ -181,7 +181,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		)
 		at(
 			s,
-			"`status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`",
+			"`renumber`, `migrate`, `start`, `salvage`, `release`, `raft-plan --apply`, `compact`, `remap`",
 			w
 		)
 		at(s, "`./zn release <R-id> [--force]`\n", w)

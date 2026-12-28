@@ -336,9 +336,15 @@ return t.spec("c0611 AC4 Go quality gates, restated docs and the narrowed promot
 				)
 				t.assert(r.ok, `{case.name} failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
 			end
-			-- the cutover count names all current Go commands (101 in gostatus_test.go)
+			-- the cutover count in gostatus_test.go matches commands_test.go structurally (no brittle integer pin)
 			local gs = read("z-nile/go/internal/cmd/gostatus/gostatus_test.go")
-			t.expect(has(gs, "n != 101")).toBe(true)
+			local gsCount = string.match(gs, "if n != (%d+) {")
+			local cmds = read("z-nile/go/cmd/zn/commands_test.go")
+			local cmdsCount = string.match(cmds, "if len%(nativeGoCommands%) != (%d+) {")
+			t.assert(
+				gsCount ~= nil and cmdsCount ~= nil and gsCount == cmdsCount,
+				`gostatus_test count ({tostring(gsCount)}) ~= commands_test count ({tostring(cmdsCount)})`
+			)
 		end
 	)
 
