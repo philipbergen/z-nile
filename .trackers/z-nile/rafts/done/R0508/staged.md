@@ -1,0 +1,5 @@
+raft: R0508
+main: dcc84dc2c2333c00a93f41f775a471981bc3b337
+tree: b2a71c70a68e51b3c896641ffa11d4d027cb1f37d5589630a4ddd7fae274bc2a
+gate: affected
+when: 2026-12-28T17:33:26Z

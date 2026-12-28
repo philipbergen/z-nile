@@ -31,3 +31,11 @@
 - Pros: Matches landed God View DOM, avoids nested interactive elements, keeps f0482 read-only/401 invariants and f0446's mock untouched
 - Cons: Stats Pane trigger sits beside [data-slot="god.stats"] rather than inside f0446's block
 - Ref: G9
+
+## D5 | implementation | 2026-12-26 | Minimal acceptance harness adaptations (G10-G13)
+- Trigger: guess
+- Choice: Adapt acceptance/talk-ui.test.mjs:243 and acceptance/talk_web_test.go:{210,274,305} without altering any acceptance invariant
+- Alternatives: Stop and file a separate chore to fix the harness bugs before continuing
+- Pros: Unblocks AC3 and AC4 verification immediately while keeping all acceptance invariants intact and audited via Acceptance audit in final review
+- Cons: Requires final reviewer Acceptance audit line covering the diff against origin/main
+- Ref: G10, G11, G12, G13

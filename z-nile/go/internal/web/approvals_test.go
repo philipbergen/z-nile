@@ -162,7 +162,7 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // and committed/worktree explainer.html (under a strict no-script CSP) from the hot in-memory index; they never accept input or record approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/ideas/challenge", "/api/ideas/edit", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/elk.bundled.js", "/explainer/", "/live.js"}
+	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/ideas/challenge", "/api/ideas/edit", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/talk", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/board", "/elk.bundled.js", "/explainer/", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -240,8 +240,9 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 		}
 		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") ||
 			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") ||
-			strings.HasSuffix(slash, "/internal/cmd/dream/eval.go") {
-			// read-only CLI query/model-table/dream parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
+			strings.HasSuffix(slash, "/internal/cmd/dream/eval.go") ||
+			strings.HasSuffix(slash, "/internal/cmd/talk/harness.go") {
+			// read-only CLI query/model-table/dream/talk parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
 			return nil
 		}
 		if strings.Contains(slash, "/internal/cmd/approve/") || strings.HasSuffix(slash, "/internal/boundcmd/boundcmd.go") {

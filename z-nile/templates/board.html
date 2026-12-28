@@ -283,7 +283,7 @@ table.prov td.mut { color: var(--mut); }
     var m = depMarks(it);
     var tr = trFilter === "" && it.tributary ? '<span class="trname note">' + esc(it.tributary) + "</span>" : "";
     return '<div role="button" tabindex="0" class="card' + (n === sel ? " sel" : "") + '" data-id="' + esc(id) + '">' + holderLabel(id) + m.unb + '<span class="id">' + esc(id) +
-      '</span> <span class="type t-' + esc(it.label) + '">' + esc(it.label) + "</span><br>" + esc(it.title) + tr + m.chips + "</div>";
+      '</span> <span class="type t-' + esc(it.label) + '">' + esc(it.label) + "</span><br>" + esc(it.title) + tr + m.chips + "</div>" + talkBar(id);
   }
   // f0424: the live layer's workers and claims, as they were when this page was made (the page is static and says so).
   // Nothing at all when the layer did not answer then.
@@ -305,6 +305,129 @@ table.prov td.mut { color: var(--mut); }
     for (var i = 0; i < cs.length; i++) if (cs[i].worker === w.id) return cs[i];
     return null;
   }
+  var proto = (typeof location !== "undefined" && location.protocol) ? String(location.protocol) : "";
+  var host = (typeof location !== "undefined" && location.hostname) ? String(location.hostname) : "";
+  var ownerToken = "";
+  (function captureBoardToken() {
+    var h = (typeof location !== "undefined" && location.hash) ? String(location.hash) : "";
+    var m = /[#&]t=([0-9a-f]{64})/i.exec(h);
+    if (!m) return;
+    ownerToken = m[1].toLowerCase();
+    var stripped = h.replace(/[#&]t=[0-9a-f]{64}/i, "");
+    var next = (typeof location !== "undefined" && location.pathname ? location.pathname : "") + stripped;
+    try { if (typeof history !== "undefined" && history.replaceState) history.replaceState(null, "", next || "#"); } catch (e) {}
+  })();
+  var isPublished = !!model.published || (proto && proto !== "file:" && host && host !== "127.0.0.1" && host !== "localhost");
+  function talkBar(addr) {
+    var cmd = "zn talk " + addr;
+    var h = '<span class="talk-bar" data-talk-bar="' + esc(addr) + '"><code>' + esc(cmd) + '</code> ' +
+      '<button type="button" class="copy" data-command="' + esc(cmd) + '" aria-label="Copy ' + esc(cmd) + '">Copy</button>';
+    if (!isPublished) {
+      if (ownerToken) {
+        h += ' <input type="text" class="talk-note-in" data-talk-note="' + esc(addr) + '" maxlength="300" placeholder="Optional question" aria-label="Optional question for ' + esc(cmd) + '">' +
+          ' <button type="button" class="talk-btn" data-talk-launch="' + esc(addr) + '">Talk</button>' +
+          ' <span class="talk-status" data-talk-status="' + esc(addr) + '" role="status"></span>';
+      } else {
+        h += ' <button type="button" class="talk-btn" data-talk-hint="' + esc(addr) + '" title="Open ./zn app --owner --board --open for one-click launch">Talk</button>' +
+          ' <span class="talk-status" data-talk-status="' + esc(addr) + '" role="status"></span>';
+      }
+    }
+    return h + "</span>";
+  }
+  function setTalkStatus(addr, container, msg, isErr) {
+    var scope = (container && container.querySelectorAll) ? container : (document.querySelectorAll ? document : null);
+    if (!scope) return;
+    var els = scope.querySelectorAll("[data-talk-status]");
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].getAttribute && els[i].getAttribute("data-talk-status") === addr) {
+        els[i].textContent = msg;
+        if (els[i].classList && els[i].classList.toggle) els[i].classList.toggle("err", !!isErr);
+      }
+    }
+  }
+  function copyBoardCmd(copy) {
+    var cmd = copy.getAttribute("data-command");
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+    var pending = navigator.clipboard.writeText(cmd);
+    if (pending && pending.then) pending.then(function () {
+      copy.classList.add("copied");
+      copy.setAttribute("aria-label", "Copied");
+    }, function () {});
+  }
+  function launchBoardTalk(addr, triggerEl, container) {
+    if (isPublished || !ownerToken || proto === "file:" || typeof fetch !== "function") return;
+    var note = "";
+    if (triggerEl && triggerEl.closest) {
+      var bar = triggerEl.closest("[data-talk-bar]");
+      if (bar && bar.querySelector) {
+        var noteEl = bar.querySelector("input[data-talk-note]");
+        if (noteEl && noteEl.value !== undefined) note = String(noteEl.value).trim();
+      }
+    }
+    if (note.length > 300) {
+      setTalkStatus(addr, container, "Question must be at most 300 characters.", true);
+      return;
+    }
+    var payload = { address: addr };
+    if (note) payload.note = note;
+    fetch("/api/talk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Zn-Token": ownerToken },
+      body: JSON.stringify(payload),
+    }).then(function (r) {
+      var retry = (r && r.headers && typeof r.headers.get === "function") ? (r.headers.get("Retry-After") || r.headers.get("retry-after") || "") : "";
+      var readBody = r && typeof r.text === "function"
+        ? r.text().then(function (t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } })
+        : (r && typeof r.json === "function" ? r.json().catch(function () { return null; }) : Promise.resolve(null));
+      return readBody.then(function (data) { return { ok: !!(r && r.ok), status: r ? r.status : 0, data: data, retry: retry }; });
+    }).then(function (res) {
+      if (res.status === 401) {
+        ownerToken = "";
+        setTalkStatus(addr, container, (res.data && res.data.error) || "Owner token rejected. Open ./zn app --owner --board --open.", true);
+        renderList();
+        renderPane(idsOf(view)[sel]);
+        return;
+      }
+      if (res.status === 429) {
+        setTalkStatus(addr, container, (res.data && res.data.error) || ("Rate limit (429): wait " + (res.retry || "a few") + "s"), true);
+        return;
+      }
+      if (!res.ok) {
+        setTalkStatus(addr, container, (res.data && res.data.error) || ("HTTP " + res.status), true);
+        return;
+      }
+      setTalkStatus(addr, container, "Opened terminal for " + ((res.data && res.data.command) || ("zn talk " + addr)), false);
+    }, function (err) {
+      setTalkStatus(addr, container, err && err.message ? err.message : "Talk launch failed", true);
+    });
+  }
+  function handleTalkClick(e, container) {
+    if (!e || !e.target) return false;
+    var t = e.target;
+    var closest = t.closest ? function (s) { return t.closest(s); } : function () { return null; };
+    var tl = closest("button[data-talk-launch]") || closest("[data-talk-launch]");
+    if (tl) {
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      launchBoardTalk(tl.getAttribute("data-talk-launch"), tl, container);
+      return true;
+    }
+    var th = closest("button[data-talk-hint]") || closest("[data-talk-hint]");
+    if (th) {
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      setTalkStatus(th.getAttribute("data-talk-hint"), container, "Open ./zn app --owner --board --open for one-click launch", false);
+      return true;
+    }
+    var cp = closest("button.copy");
+    if (cp) {
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      copyBoardCmd(cp);
+      return true;
+    }
+    return false;
+  }
   function workersStrip() {
     var lv = model.live;
     if (!lv) return "";
@@ -313,7 +436,7 @@ table.prov td.mut { color: var(--mut); }
       var c = claimOfWorker(w);
       var what = c ? c.unit + " " + c.activity : "idle";
       var tip = w.id + " (" + w.state + "). Can: " + (w.can.length ? w.can.join(", ") : "nothing recorded") + ". Last heard " + (w.heard ? pacific(w.heard, lv.at) : "never");
-      h += '<span class="chip wk' + (w.state === "lost" ? " lost" : "") + '" title="' + esc(tip) + '">' + esc(w.cli + ": " + what + (w.state === "lost" ? " (lost)" : "")) + "</span>";
+      h += '<span class="chip wk' + (w.state === "lost" ? " lost" : "") + '" title="' + esc(tip) + '">' + esc(w.cli + ": " + what + (w.state === "lost" ? " (lost)" : "")) + "</span> " + talkBar("worker:" + w.id);
     });
     if (!lv.workers.length) h += '<span class="note">no workers registered</span>';
     return h + '<span class="asof note">as of ' + esc(pacific(lv.at)) + "</span></div>";
@@ -340,7 +463,7 @@ table.prov td.mut { color: var(--mut); }
     rows.forEach(function (r) {
       var tip = r.name + ": " + r.done + " done, " + r.inFlight + " in flight, " + r.waiting + " waiting for approval, " + r.notStarted + " not started. " + r.purpose;
       var badge = "";
-      var bs = data.budgets && data.budgets[r.name];
+      var bs = model.budgets && model.budgets[r.name];
       if (bs) {
         if (bs.state === "review" || bs.state === "wall-spent") {
           badge = ' <span class="badge review" title="' + esc(bs.reason || ("budget " + bs.state)) + '">REVIEW</span>';
@@ -349,7 +472,7 @@ table.prov td.mut { color: var(--mut); }
         }
       }
       h += '<button type="button" class="chip tr' + (trFilter === r.name ? " on" : "") + '" data-tributary="' + esc(r.name) + '" title="' + esc(tip) + '">' +
-        esc(r.name) + " " + r.done + "/" + r.inFlight + "/" + r.waiting + "/" + r.notStarted + badge + "</button>";
+        esc(r.name) + " " + r.done + "/" + r.inFlight + "/" + r.waiting + "/" + r.notStarted + badge + "</button> " + talkBar("theme:" + project + "/" + r.name);
     });
     return '<div class="trchips" data-tributaries="' + rows.length + '">' + h + "</div>";
   }
@@ -401,8 +524,8 @@ table.prov td.mut { color: var(--mut); }
     if (chartsEl) {
       var ch = model.charts[project];
       chartsEl.innerHTML = ch && ch.rounds[range]
-        ? '<figure class="chart-fig" data-chart="rounds">' + ch.rounds[range] + "<figcaption>Review rounds by week" + ((ch.captions && ch.captions.rounds[range]) || "") + "</figcaption></figure>" +
-          '<figure class="chart-fig" data-chart="tokens">' + ch.tokens[range] + "<figcaption>Review tokens by model" + ((ch.captions && ch.captions.tokens[range]) || "") + "</figcaption></figure>"
+        ? '<figure class="chart-fig" data-chart="rounds">' + ch.rounds[range] + "<figcaption>Review rounds by week" + ((ch.captions && ch.captions.rounds[range]) || "") + " " + talkBar("stat:rounds/" + project + "/" + range) + "</figcaption></figure>" +
+          '<figure class="chart-fig" data-chart="tokens">' + ch.tokens[range] + "<figcaption>Review tokens by model" + ((ch.captions && ch.captions.tokens[range]) || "") + " " + talkBar("stat:tokens/" + project + "/" + range) + "</figcaption></figure>"
         : '<p class="note">no as-of time: no charts</p>';
       if (!model.history && ch && ch.rounds[range]) chartsEl.innerHTML += '<p class="note">history unavailable (shallow or no git): landings dated from spend rows</p>';
     }
@@ -504,7 +627,8 @@ table.prov td.mut { color: var(--mut); }
     if (issue.label) meta.push(issue.label);
     if (issue.design) meta.push("design " + issue.design);
     var h = '<h2><span class="id">' + esc(issue.id) + "</span> " + esc(issue.title) + " " + badge(issue.stage) + "</h2>" +
-      '<p class="meta">' + esc(meta.join(" · ")) + "</p>";
+      '<p class="meta">' + esc(meta.join(" · ")) + "</p>" +
+      '<div class="talk-row">' + talkBar(issue.id) + "</div>";
     if (issue.raft) {
       h += "<p>Raft " + idLink(issue.raft) + "</p>";
       var owner = has(byId, issue.raft) ? byId[issue.raft] : null;
@@ -528,6 +652,7 @@ table.prov td.mut { color: var(--mut); }
     if (r.design) meta.push("design " + r.design);
     var h = '<h2><span class="id">' + esc(r.id) + "</span> " + esc(r.title) + " " + badge(r.stage) + "</h2>" +
       '<p class="meta">' + esc(meta.join(" · ")) + "</p>" +
+      '<div class="talk-row">' + talkBar(r.id) + "</div>" +
       group("Waiting for", r.blockedBy) + group("Depends on", r.dependsOn) + group("Dependents", r.dependents);
     if (r.issues.length) {
       h += "<h3>Issues</h3><ul class=\"links\">" + r.issues.map(function (iid) {
@@ -617,12 +742,16 @@ table.prov td.mut { color: var(--mut); }
     if (c) { view = "board"; select(boardIds().indexOf(c.getAttribute("data-id"))); }
   });
   if (flowEl) flowEl.addEventListener("click", function (e) {
+    if (handleTalkClick(e, flowEl)) return;
     var a = e.target.closest("a.jump");
     if (a) { e.preventDefault(); search.classList.remove("miss"); go(a.getAttribute("data-id")); return; }
     var t = e.target.closest("button.tr");
     if (t) { trFilter = t.getAttribute("data-tributary") || ""; sel = -1; if (flowIds().length) select(0); else { renderList(); renderPane(null); } return; }
     var c = e.target.closest("div.card");
     if (c) select(flowIds().indexOf(c.getAttribute("data-id")));
+  });
+  if (chartsEl) chartsEl.addEventListener("click", function (e) {
+    handleTalkClick(e, chartsEl);
   });
   if (windowEl) {
     windowEl.innerHTML = model.windows.map(function (w) {
@@ -654,6 +783,7 @@ table.prov td.mut { color: var(--mut); }
     if (row) select(idsOf(view).indexOf(row.getAttribute("data-id")));
   });
   pane.addEventListener("click", function (e) {
+    if (handleTalkClick(e, pane)) return;
     var a = e.target.closest("a.jump");
     if (!a) return;
     e.preventDefault();
@@ -694,8 +824,21 @@ table.prov td.mut { color: var(--mut); }
       for (var j = 0; j < viewBtns.length; j++) viewBtns[j].classList.toggle("on", viewBtns[j].getAttribute("data-view") === viewName);
       var typeBtns = statsRoot.querySelectorAll("#stats-type button");
       for (var k = 0; k < typeBtns.length; k++) typeBtns[k].classList.toggle("on", typeBtns[k].getAttribute("data-type") === typeName);
+      if (document.createElement && statsRoot.appendChild) {
+        var stTalks = statsRoot.querySelectorAll("[data-stats-talk]");
+        var stTalk = stTalks.length ? stTalks[0] : null;
+        if (!stTalk) {
+          stTalk = document.createElement("div");
+          stTalk.className = "talk-row";
+          stTalk.setAttribute("data-stats-talk", "1");
+          statsRoot.appendChild(stTalk);
+        }
+        stTalk.innerHTML = talkBar("stat:opened/" + typeName + "/" + viewName);
+      }
     }
+    showStats();
     statsRoot.addEventListener("click", function (e) {
+      if (handleTalkClick(e, statsRoot)) return;
       var t = e.target;
       if (!t || !t.getAttribute) return;
       var v = t.getAttribute("data-view"), ty = t.getAttribute("data-type");

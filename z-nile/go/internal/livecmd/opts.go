@@ -25,7 +25,7 @@ type optsState struct {
 	state, channel                             string
 	sockDir, page                              string
 	port                                       int
-	http, owner, open, urlStderr               bool
+	http, owner, open, board, urlStderr        bool
 	visited                                    map[string]bool
 	skill, done, now, next, status             string
 	doneCount, total                           int
@@ -64,6 +64,7 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&o.http, "http", false, "serve: also serve the app on 127.0.0.1")
 	fs.BoolVar(&o.owner, "owner", false, "app: mint an owner token fragment when called from a clean human terminal")
 	fs.BoolVar(&o.open, "open", false, "app: open the app URL in a browser")
+	fs.BoolVar(&o.board, "board", false, "app: return the /board URL serving .cache/board.html")
 	fs.BoolVar(&o.urlStderr, "url-stderr", false, "app: write the app URL to stderr instead of stdout")
 	fs.Int64Var(&o.tokens, "tokens", 0, "tokens")
 	fs.Int64Var(&o.seconds, "seconds", 0, "AI seconds")

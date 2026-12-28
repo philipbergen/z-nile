@@ -88,6 +88,7 @@ var nativeGoCommands = []string{
 	"status",
 	"stop",
 	"sync",
+	"talk",
 	"taste",
 	"tmp",
 	"trace",

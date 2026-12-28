@@ -11,7 +11,7 @@ func TestConflictOkAllowlist(t *testing.T) {
 		"design-record", "doctor", "explain", "find", "go-status", "guard-bash", "guesses", "lessons",
 		"list", "local-limit", "members", "merge-ready", "metrics", "model", "preflight",
 		"promote-check", "prompt", "proof-cache", "questions", "reach-check", "reap",
-		"roots", "rounds", "settings", "specs", "stamp", "static-cache", "taste", "trace",
+		"roots", "rounds", "settings", "specs", "stamp", "static-cache", "talk", "taste", "trace",
 		"vacuous-exempt", "watch-check", "who", "workstreams",
 	}
 	for _, cmd := range unconditional {

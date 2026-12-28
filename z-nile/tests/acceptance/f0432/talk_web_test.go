@@ -207,6 +207,8 @@ func TestAC3_TalkWebAndBoardRoutes(t *testing.T) {
 	runGitWeb(t, repoDir, "init", "-q", "-b", "main")
 	writeFileWeb(t, filepath.Join(repoDir, "z-nile", "app", "index.html"), "<!doctype html><title>z-nile app</title>")
 	writeFileWeb(t, filepath.Join(repoDir, "z-nile", "app", "live.js"), "// live")
+	writeFileWeb(t, filepath.Join(repoDir, ".gitignore"), ".cache/\n.worktree/\n")
+	writeFileWeb(t, filepath.Join(repoDir, ".trackers", "next"), "issue 50 a-b-c\nraft 50 a-b-c\n")
 	writeFileWeb(t, filepath.Join(repoDir, "z-nile", "projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeFileWeb(t, filepath.Join(repoDir, ".trackers", "z-nile", "tributaries.toml"), "[[tributary]]\nname = \"alpha\"\npurpose = \"Alpha\"\n")
 	writeFileWeb(t, filepath.Join(repoDir, ".models.toml"), `[dispatch]
@@ -271,14 +273,20 @@ all = "heavy"
 		cancel()
 	}()
 
-	sockPath := filepath.Join(sockDir, "sock")
+	ptrPath := filepath.Join(stateDir, "socket")
+	sockPath := ""
 	deadline := time.Now().Add(5 * time.Second)
 	ready := false
 	for time.Now().Before(deadline) {
-		if c, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond); err == nil {
-			_ = c.Close()
-			ready = true
-			break
+		if raw, err := os.ReadFile(ptrPath); err == nil {
+			if cand := strings.TrimSpace(string(raw)); cand != "" {
+				if c, err := net.DialTimeout("unix", cand, 100*time.Millisecond); err == nil {
+					_ = c.Close()
+					sockPath = cand
+					ready = true
+					break
+				}
+			}
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
@@ -296,8 +304,12 @@ all = "heavy"
 	// Mint owner token via socket with owner_path containing stubDir + owner_env containing ZN_GO_BIN
 	canonPage := filepath.Join(repoDir, "z-nile", "app", "index.html")
 	stubPath := stubDir + string(os.PathListSeparator) + os.Getenv("PATH")
+	realStateDir := stateDir
+	if r, err := filepath.EvalSymlinks(stateDir); err == nil {
+		realStateDir = r
+	}
 	rep := sendSockWeb(t, sockPath, map[string]any{
-		"op": "app", "proto": 1, "dir": stateDir, "page": canonPage,
+		"op": "app", "proto": 1, "dir": realStateDir, "page": canonPage,
 		"owner": true, "explicit_page": false,
 		"owner_path": stubPath,
 		"owner_env":  []string{"ZN_GO_BIN=" + znBin},

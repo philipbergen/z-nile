@@ -658,20 +658,6 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.sidepane-talk">MOCK.block("god.sidepane-talk", () => {
-  let note = "";
-  return {
-    render() {
-      return '<div class="gv-slot-row">' +
-        '<button type="button" class="btn sm ghost" data-act="talk-worker" data-k="sptk-open">Talk / Handover</button>' +
-        (note ? '<span class="muted">' + esc(note) + "</span>" : "") + "</div>";
-    },
-    act(name) {
-      if (name === "talk-worker") note = "Handover note queued (mock)";
-      return null;
-    },
-  };
-});</script>
 <script data-mock="god.stats">MOCK.block("god.stats", () => {
   const $w = world();
   return {

@@ -80,6 +80,9 @@ type Handler struct {
 	DispatchDir   string        // the dispatch state directory for GET /api/trail/<id>
 	Setup         SetupBackend  // optional backend answering /api/setup when an owner token is presented
 	Actions       ActionRunner  // optional backend answering the audited owner POST routes (f0482)
+	Talk          TalkRunner    // optional backend answering POST /api/talk (f0432)
+	TalkLimit     *TalkLimiter  // optional sliding-window limiter for POST /api/talk
+	BoardPath     string        // local board HTML path (<canonicalRepo>/.cache/board.html) for GET /board
 
 	IdleTimeout  time.Duration // an idle keep-alive connection closes after it; 0 means 60 s
 	MaxConns     int           // open connections; 0 means 64
@@ -91,6 +94,7 @@ type Handler struct {
 	streams    atomic.Int64
 	ownerMu    sync.RWMutex
 	ownerToken string
+	talkMu     sync.Mutex
 }
 
 // SetPage changes the page file the next request reads.

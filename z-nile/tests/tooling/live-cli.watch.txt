@@ -550,6 +550,12 @@ z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/stop/stop_test.go
 z-nile/go/internal/cmd/sync/sync.go
 z-nile/go/internal/cmd/sync/sync_test.go
+z-nile/go/internal/cmd/talk/address.go
+z-nile/go/internal/cmd/talk/context.go
+z-nile/go/internal/cmd/talk/harness.go
+z-nile/go/internal/cmd/talk/prompt.go
+z-nile/go/internal/cmd/talk/talk.go
+z-nile/go/internal/cmd/talk/window.go
 z-nile/go/internal/cmd/taste/taste.go
 z-nile/go/internal/cmd/taste/taste_test.go
 z-nile/go/internal/cmd/tmp/tmp.go
@@ -1106,6 +1112,7 @@ z-nile/go/internal/web/page.go
 z-nile/go/internal/web/page_test.go
 z-nile/go/internal/web/queue.go
 z-nile/go/internal/web/setup.go
+z-nile/go/internal/web/talk.go
 z-nile/go/internal/web/themes.go
 z-nile/go/internal/web/themes_test.go
 z-nile/go/internal/web/trail.go
