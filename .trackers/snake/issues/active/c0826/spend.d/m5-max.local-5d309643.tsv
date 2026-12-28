@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 00:42	1 spec	0	0	test			19.660	4.014		19.660	tokens,ai
+2026-12-28 00:42	1 spec	0	0	test			15.710	4.190		15.710	tokens,ai
+2026-12-28 00:42	1 spec	0	0	test			1.612	1.176		1.612	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			13.824	4.067		13.824	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			11.775	4.135		11.775	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			7.571	3.949		7.571	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			6.980	4.035		6.980	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			1.686	1.237		1.686	tokens,ai
+2026-12-28 00:43	1 spec	0	0	test			1.550	1.205		1.550	tokens,ai
+2026-12-28 00:44	1 spec	0	0	test			1.701	1.230		1.701	tokens,ai
+2026-12-28 00:45	affected	0	0	test			69.639	66.277		69.639	tokens,ai
+2026-12-28 00:45	c0826: narrow f0213 arena mode throw assertion	1	16	build							tokens,wall,cpu,ai
+2026-12-28 00:46	1 spec	0	0	test			30.389	4.481		30.389	tokens,ai
+2026-12-28 00:46	1 spec	0	0	test			17.324	4.321		17.324	tokens,ai
+2026-12-28 00:46	1 spec	0	0	test			3.975	1.467		3.975	tokens,ai
+2026-12-28 00:47	static	0	0	test			27.608	16.963		27.608	tokens,ai
+2026-12-28 00:48	1 spec	0	0	test			28.120	5.712		28.120	tokens,ai
+2026-12-28 00:48	1 spec	0	0	test			1.641	1.174		1.641	tokens,ai
+2026-12-28 00:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 00:50	1 spec	0	0	test			12.861	3.928		12.861	tokens,ai
+2026-12-28 00:50	1 spec	0	0	test			9.571	4.170		9.571	tokens,ai
+2026-12-28 00:50	1 spec	0	0	test			9.003	4.061		9.003	tokens,ai
+2026-12-28 00:50	1 spec	0	0	test			2.364	1.153		2.364	tokens,ai
+2026-12-28 00:52	1 spec	0	0	test			109.870	4.152		109.870	tokens,ai
+2026-12-28 00:53	1 spec	0	0	test			10.666	4.099		10.666	tokens,ai
+2026-12-28 00:53	1 spec	0	0	test			41.134	4.141		41.134	tokens,ai
+2026-12-28 00:54	1 spec	0	0	test			1.781	1.214		1.781	tokens,ai
+2026-12-28 00:54	static	0	0	test			39.215	17.297		39.215	tokens,ai
+2026-12-28 00:55	1 spec	0	0	test			32.352	6.369		32.352	tokens,ai
+2026-12-28 00:55	1 spec	0	0	test			6.227	1.369		6.227	tokens,ai
+2026-12-28 00:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

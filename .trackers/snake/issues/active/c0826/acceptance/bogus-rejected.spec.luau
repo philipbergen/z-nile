@@ -33,7 +33,7 @@ function Server.start(context: any)
 		error(`snake: unsupported mode "{tostring(context.mode)}"`, 2)
 	end
 	started = true
-	local Sessions = require("@self/Sessions")
+	local Sessions = require("@self" .. "/Sessions")
 	Sessions.start(context)
 end
 
@@ -132,7 +132,7 @@ return t.spec("c0826 AC2 bogus mode rejected", function(it)
 		end
 		t.expect(target ~= nil).toBe(true)
 
-		local ok, err = pcall((target :: { name: string, fn: () -> () }).fn)
+		local ok: boolean, err: any = (pcall :: any)((target :: { name: string, fn: () -> () }).fn)
 		local rejected = (not ok) and string.find(tostring(err), "expected function to throw", 1, true) ~= nil
 		t.expect(
 			if rejected

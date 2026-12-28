@@ -33,7 +33,7 @@ function Server.start(context: any)
 		return
 	end
 	started = true
-	local Sessions = require("@self/Sessions")
+	local Sessions = require("@self" .. "/Sessions")
 	Sessions.start(context)
 end
 
@@ -132,7 +132,7 @@ return t.spec("c0826 AC1 arena mode allowed", function(it)
 		end
 		t.expect(target ~= nil).toBe(true)
 
-		local ok, err = pcall((target :: { name: string, fn: () -> () }).fn)
+		local ok: boolean, err: any = (pcall :: any)((target :: { name: string, fn: () -> () }).fn)
 		t.expect(if ok then "ok" else `expected mode="arena" accepted: {tostring(err)}`).toBe("ok")
 	end)
 end)

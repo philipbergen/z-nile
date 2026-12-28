@@ -1,0 +1,8 @@
+snake/tests/acceptance/f0213/adapters.spec.luau
+	namespaces snake/default.project.json and mounts snake in portal/games.project.json with lazy loaders
+	keeps zero running scripts in src/server and src/client, starts files strict, and loads Remotes and standalone bootstraps cleanly
+	server entry is silent at load, errors synchronously on bogus mode before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave
+	server handles yielding Wallet.arrive (early Ready buffer, disconnect cleanup), non-Studio back refusal + TeleportAsync kick fallback, and Studio back allowed
+	client Controls uses memoized Enum, binds priority 2500, wires {lookBy, arrows, padLook} hooks, passes releases under TestPurchase/TextBox, resets on controller switch/focus loss/viewport resize, and translates touch insets
+	client Camera tracks head tile changes at eyeHeight and widens FOV when boosting; BoardView, Minimap, HudView, and client/init wire snapshots cleanly
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
