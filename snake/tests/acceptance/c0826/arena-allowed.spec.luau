@@ -1,5 +1,5 @@
 --!strict
--- c0826 AC2: verifies tests/acceptance/f0213/adapters.spec.luau still requires mode="bogus" to throw.
+-- c0826 AC1: verifies tests/acceptance/f0213/adapters.spec.luau no longer asserts mode="arena" throws.
 local Hosted = require("@arcade/Hosted")
 local Look = require("@arcade/Logic/Look")
 local Maps = require("@logic/Maps")
@@ -17,7 +17,7 @@ local place = require("@tests/lib/place")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
-local BOGUS_ALLOWED_SERVER = [[
+local ARENA_ALLOWED_SERVER = [[
 --!strict
 local Server = {}
 local started = false
@@ -26,14 +26,14 @@ function Server.start(context: any)
 	if started then
 		return
 	end
-	if context.mode == "bogus" or context.mode == "arena" then
-		return
-	end
-	if context.mode ~= "solo" then
+	if context.mode ~= "solo" and context.mode ~= "arena" then
 		error(`snake: unsupported mode "{tostring(context.mode)}"`, 2)
 	end
+	if context.mode == "arena" then
+		return
+	end
 	started = true
-	local Sessions = require("@self/Sessions")
+	local Sessions = require("@self" .. "/Sessions")
 	Sessions.start(context)
 end
 
@@ -78,8 +78,8 @@ local function wrapPlace(serverSource: string): any
 	}
 end
 
-return t.spec("c0826 AC2 bogus mode rejected", function(it)
-	it("fails f0213 server-entry case when Server.start accepts mode=bogus without throwing", function()
+return t.spec("c0826 AC1 arena mode allowed", function(it)
+	it("passes f0213 server-entry case when Server.start accepts mode=arena without throwing", function()
 		local cases: { { name: string, fn: () -> () } } = {}
 		local fakeT = {
 			expect = t.expect,
@@ -105,12 +105,12 @@ return t.spec("c0826 AC2 bogus mode rejected", function(it)
 			["@lune/fs"] = fs,
 			["@lune/luau"] = luau,
 			["@lune/serde"] = serde,
-			["@tests/lib/place"] = wrapPlace(BOGUS_ALLOWED_SERVER),
+			["@tests/lib/place"] = wrapPlace(ARENA_ALLOWED_SERVER),
 			["@tests/lib/t"] = fakeT,
 		}
 		local src = fs.readFile("tests/acceptance/f0213/adapters.spec.luau")
 		local fn = luau.load(src, {
-			debugName = "f0213_adapters_ac2",
+			debugName = "f0213_adapters_ac1",
 			environment = {
 				require = function(spec: string): any
 					local mod = modules[spec]
@@ -132,12 +132,7 @@ return t.spec("c0826 AC2 bogus mode rejected", function(it)
 		end
 		t.expect(target ~= nil).toBe(true)
 
-		local ok, err = pcall((target :: { name: string, fn: () -> () }).fn)
-		local rejected = (not ok) and string.find(tostring(err), "expected function to throw", 1, true) ~= nil
-		t.expect(
-			if rejected
-				then "rejected"
-				else `expected bogus throw failure, got ok={tostring(ok)} err={tostring(err)}`
-		).toBe("rejected")
+		local ok: boolean, err: any = (pcall :: any)((target :: { name: string, fn: () -> () }).fn)
+		t.expect(if ok then "ok" else `expected mode="arena" accepted: {tostring(err)}`).toBe("ok")
 	end)
 end)

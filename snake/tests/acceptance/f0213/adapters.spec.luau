@@ -620,7 +620,7 @@ return t.spec("f0213 adapters and hosting", function(it)
 	)
 
 	it(
-		"server entry is silent at load, errors synchronously on bogus/arena modes before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave",
+		"server entry is silent at load, errors synchronously on bogus mode before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave",
 		function()
 			local h = buildServerHarness({ studio = true })
 			t.expect(h.sideEffects).toBe(0)
@@ -632,21 +632,6 @@ return t.spec("f0213 adapters and hosting", function(it)
 					game = "snake",
 					mode = "bogus",
 					cap = 1,
-					admitted = function()
-						return false
-					end,
-					onAdmit = function(fn: (any) -> ())
-						table.insert(admitFns, fn)
-					end,
-				})
-			end).toThrow()
-			t.expect(#admitFns).toBe(0)
-
-			t.expect(function()
-				h.Server.start({
-					game = "snake",
-					mode = "arena",
-					cap = 24,
 					admitted = function()
 						return false
 					end,
