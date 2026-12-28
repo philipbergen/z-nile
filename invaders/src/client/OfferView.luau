@@ -65,6 +65,7 @@ function OfferView.start(remotes: Folder?): boolean
 	reviveBtn.Size = UDim2.fromScale(0.42, 0.24)
 	reviveBtn.Position = UDim2.fromScale(0.05, 0.7)
 	reviveBtn.TextScaled = true
+	reviveBtn.Visible = false
 	reviveBtn.Parent = panel
 
 	local declineBtn = Instance.new("TextButton")
@@ -73,6 +74,7 @@ function OfferView.start(remotes: Folder?): boolean
 	declineBtn.Size = UDim2.fromScale(0.42, 0.24)
 	declineBtn.Position = UDim2.fromScale(0.53, 0.7)
 	declineBtn.TextScaled = true
+	declineBtn.Visible = false
 	declineBtn.Parent = panel
 
 	screen.Parent = playerGui
@@ -93,6 +95,8 @@ function OfferView.start(remotes: Folder?): boolean
 		local v = lastView
 		if v == nil then
 			screen.Enabled = false
+			reviveBtn.Visible = false
+			declineBtn.Visible = false
 			return
 		end
 		screen.Enabled = v.phase ~= "playing"
@@ -103,16 +107,22 @@ function OfferView.start(remotes: Folder?): boolean
 				then "WAITING FOR RECEIPT..."
 				elseif v.held then "PAUSED"
 				else `{v.secondsLeft}s`
+			reviveBtn.Visible = true
+			declineBtn.Visible = true
 			reviveBtn.Active = not v.held
 			declineBtn.Active = true
 		elseif v.phase == "over" then
 			priceLabel.Text = "GAME OVER"
 			statusLabel.Text = RunEnd.rankText(rankKnown, rankValue, rankMissed)
+			reviveBtn.Visible = false
+			declineBtn.Visible = false
 			reviveBtn.Active = false
 			declineBtn.Active = false
 		else
 			priceLabel.Text = ""
 			statusLabel.Text = ""
+			reviveBtn.Visible = false
+			declineBtn.Visible = false
 			reviveBtn.Active = false
 			declineBtn.Active = false
 		end
