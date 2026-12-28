@@ -1,6 +1,6 @@
 # Trace: R0508
 
-Commit: 9b7bef6f2e425ea52b50074b45b159c93fdbd603
+Commit: 56e8ff3b03c90744a7135f79e5d3811f14236249
 
 ## Claims
 
@@ -23,6 +23,8 @@ Commit: 9b7bef6f2e425ea52b50074b45b159c93fdbd603
 | z-nile/app/live.js | f0432:AC4 |
 | z-nile/go/cmd/zn/commands.go | f0432:AC1 |
 | z-nile/go/cmd/zn/commands_test.go | f0432:AC1 |
+| z-nile/go/cmd/zn/conflicts.go | f0432:AC1 |
+| z-nile/go/cmd/zn/conflicts_test.go | f0432:AC1 |
 | z-nile/go/cmd/zn/main.go | f0432:P1, f0432:AC1, f0432:AC3 |
 | z-nile/go/internal/cmd/board/board.go | f0432:AC4 |
 | z-nile/go/internal/cmd/board/model.go | f0432:AC4 |
