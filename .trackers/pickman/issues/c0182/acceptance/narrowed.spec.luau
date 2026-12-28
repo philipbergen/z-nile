@@ -15,7 +15,7 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string } } = {
 	{
 		path = "tests/acceptance/f0027/place.spec.luau",
-		sha = "e7d05051825c72bfb64e8d772e0ace90b844acc6a53c94f80da0300394f9f0de",
+		sha = "f721e4c3596ac78f7cfd92f73ba78ee0789a67dff826161bd1d497c0f589511f",
 	},
 	{
 		path = "tests/acceptance/f0027/screen.spec.luau",
@@ -27,7 +27,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0028/place.spec.luau",
-		sha = "ba5e6af3c6195dadd5b960673b0b4d73f1cfa6cb1785326ab4ef6dc44ff640c8",
+		sha = "2e628f67e4802a44eb6185afb4ae68d201c5ba12a97e957fa9adfc9c870fe822",
 	},
 	{
 		path = "tests/acceptance/f0029/button.spec.luau",
@@ -35,7 +35,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0029/jump.spec.luau",
-		sha = "805da0c1025a1dabd8700c68e497c1426f6687219daaa56ee48c16e4840a683e",
+		sha = "559fa73af67177b115a9bdb06f81f96c91ed1667393b93eaccabd4b08223a83d",
 	},
 	{
 		path = "tests/acceptance/f0029/phone.spec.luau",
@@ -43,11 +43,11 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0029/place.spec.luau",
-		sha = "7f4f0f648c348bd1da562ee65a43693dccfcf4e132cde537f7f5bf7d034a9ef8",
+		sha = "98b06da00a4c23345384b3d6e4d2f959e253cdc1ae1d546f1944a86dda06b26d",
 	},
 	{
 		path = "tests/acceptance/f0110/adapters.spec.luau",
-		sha = "b04c453aacfae00589a7fc5af490e9d13522f0a1480db00e3ddfe2f779a40dba",
+		sha = "cb59618bde6662bef15248c53b452a1f46ef419354050b821a3456e83676ed90",
 	},
 	{
 		path = "tests/acceptance/f0110/buttons.spec.luau",
@@ -59,7 +59,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0126/controls.spec.luau",
-		sha = "67a8e65bebc8583404ca5f17580a23db248bac2fc640a8ee4cae269805a3ae77",
+		sha = "7a46c92947d9bb7d760ec098fb11f1369f950d57579973d6381324b4927a3ef1",
 	},
 	{
 		path = "tests/acceptance/f0126/parts.spec.luau",
@@ -71,11 +71,11 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0143/controls.spec.luau",
-		sha = "ce7aff6591e12a6f2c4ff42e0172295ec8db7257c41d72aeb8f4576acf5c2461",
+		sha = "4fd8a86275410db7cde513c4b2e166ffc4bb9ce5e41473fb66639c1a143fc01c",
 	},
 	{
 		path = "tests/acceptance/f0143/place.spec.luau",
-		sha = "ed04b1a415ad48e30c5612539a3644c315f7cbed59b0f1ff36ba8a8c5564ccea",
+		sha = "1721381621766e6c5288f65f06df4ecfa9a94559e494d4567aa242ef4bf86916",
 	},
 	{
 		path = "tests/acceptance/f0158/clear.spec.luau",
@@ -83,7 +83,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0155/narrowed.spec.luau",
-		sha = "a78f29aeb8a85c4d46be2e9a0fdc16322ade4b13b38f4897c896ba28c6c0dbb3",
+		sha = "c0fac42404adca890304dff1f790414e9ad2e4b2b320a02c159153f59842527d",
 	},
 }
 
@@ -110,7 +110,7 @@ local function exact(text: string): string
 end
 
 local function checkRuns(id: string, name: string): boolean
-	local text = fs.readFile(".tracker/issues/done/" .. id .. "/check.sh")
+	local text = fs.readFile("../.trackers/pickman/issues/done/" .. id .. "/check.sh")
 	for line in string.gmatch(text, "[^\n]+") do
 		if string.sub(line, 1, 7) == 'check "' and string.find(line, `"$A/{name}"`, 1, true) then
 			return true
