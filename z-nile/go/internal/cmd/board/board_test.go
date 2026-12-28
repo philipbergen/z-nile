@@ -275,7 +275,7 @@ func checkout(t *testing.T) (string, guardutil.Env, *bytes.Buffer) {
 	for _, from := range []string{MarkedPath, TemplatePath} {
 		// read from the z-nile home above the module, never the checkout above it: AC7 of c0524 runs a copy of go/ with
 		// its home's files beside it
-		// affected: z-nile/vendor, z-nile/templates
+		// affected: z-nile/vendor/marked.umd.js, z-nile/templates/board.html
 		raw, err := os.ReadFile(filepath.Join("../../../..", strings.TrimPrefix(from, "z-nile/")))
 		if err != nil {
 			t.Fatal(err)

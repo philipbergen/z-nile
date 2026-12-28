@@ -8,7 +8,7 @@ import (
 
 func rendered(t *testing.T) string {
 	t.Helper()
-	// affected: z-nile/templates
+	// affected: z-nile/templates/raft/check.sh
 	raw, err := os.ReadFile("../../../templates/raft/check.sh")
 	if err != nil {
 		t.Fatal(err)
