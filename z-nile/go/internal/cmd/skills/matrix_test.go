@@ -53,7 +53,7 @@ func designModeSection(review string) string {
 
 func TestProducerConsumerMatrixInSkills(t *testing.T) {
 	t.Parallel()
-	// affected: z-nile/skills
+	// affected: z-nile/skills/z-design/checklists, z-nile/skills/zz-review/SKILL.md, z-nile/skills/z-idea/SKILL.md
 	skillsDir := filepath.Join("..", "..", "..", "..", "skills")
 	if info, err := os.Stat(skillsDir); err != nil || !info.IsDir() {
 		t.Skip("the module stands alone, without z-nile's skills")

@@ -1,0 +1,3 @@
+# Refute 001: R0580
+
+- F1: fixed 45c8cccbe3: added `internal/cmd/skills` to the `z-nile/skills/zz-review/SKILL.md` row and added `{"z-nile/skills/z-idea/SKILL.md", []string{"internal/cmd/skills"}}` in `WatchedScripts()` (`z-nile/go/internal/goaffected/goaffected.go`), updated `// affected:` in `z-nile/go/internal/cmd/skills/matrix_test.go`, and updated `TestSelectNarrowedWatchedScripts` to verify `z-nile/skills/z-idea/SKILL.md` and `z-nile/skills/zz-review/SKILL.md` select `./internal/cmd/skills` while `z-nile/skills/z-raft/SKILL.md` does not; consequences: none — `go test ./internal/modtest ./internal/goaffected ./internal/cmd/skills` passes (exit 0).

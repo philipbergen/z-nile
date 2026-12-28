@@ -243,12 +243,12 @@ func TestBoardOnlySymlinkRefusedAndLockCoalesces(t *testing.T) {
 func TestDetachedBoardSurvivesImmediateStarterExit(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
-	// affected: z-nile/projects.toml, z-nile/templates, z-nile/vendor
+	// affected: z-nile/projects.toml, z-nile/templates/board.html, z-nile/vendor/marked.umd.js
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// affected: z-nile/projects.toml, z-nile/templates, z-nile/vendor
+	// affected: z-nile/projects.toml, z-nile/templates/board.html, z-nile/vendor/marked.umd.js
 	goDir := filepath.Clean(filepath.Join(wd, "..", "..", ".."))
 	top := ""
 	for d := goDir; ; {

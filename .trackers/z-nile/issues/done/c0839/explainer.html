@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b3742b0b68f2d020ca4e124aa92bec26657bc859d77ad6506c43c25c189a6f7a">
+<title>c0839: Goaffected narrow watched scripts</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #fff; --line: #e2ddd0; --text: #2c2723; --accent: #7a5a18; }
+  body { margin: 0; font: 15px/1.55 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.25rem; display: grid; gap: 1rem; }
+  section, header { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; }
+  h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
+  h2 { margin: 0 0 0.6rem; font-size: 0.9rem; text-transform: uppercase; color: var(--accent); letter-spacing: 0.06em; }
+  code { font-family: ui-monospace, monospace; font-size: 0.88em; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <h1>c0839: Goaffected narrow watched scripts</h1>
+    <p>Replaces coarse folder prefixes in <code>WatchedScripts()</code> with the specific files and subpaths each Go test package reads, keeping <code>TestOutsideReadsAreWatched</code> green.</p>
+  </header>
+
+  <section id="idea">
+    <h2>Idea</h2>
+    <p>Editing any unrelated file under <code>z-nile/lib</code>, <code>z-nile/templates</code>, <code>z-nile/vendor</code>, <code>z-nile/skills</code>, or project <code>tests/</code> folders used to drag in unrelated Go packages. Narrowing those entries reduces redundant Go test runs on every gate.</p>
+  </section>
+
+  <section id="before">
+    <h2>Before</h2>
+    <svg class="diagram" viewBox="0 0 360 120" width="360" height="120">
+      <rect x="10" y="20" width="140" height="80" rx="8" fill="#fff3d6" stroke="#d4a550"/>
+      <text x="80" y="55" text-anchor="middle" font-size="12" fill="#2c2723">z-nile/templates/*</text>
+      <text x="80" y="75" text-anchor="middle" font-size="11" fill="#655c51">coarse prefix</text>
+      <line x1="150" y1="60" x2="210" y2="60" stroke="#854d0e" stroke-width="2"/>
+      <rect x="210" y="15" width="140" height="90" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+      <text x="280" y="50" text-anchor="middle" font-size="12" fill="#2c2723">board + sync +</text>
+      <text x="280" y="70" text-anchor="middle" font-size="12" fill="#2c2723">raftcheck + cmd/zn</text>
+    </svg>
+  </section>
+
+  <section id="changes">
+    <h2>Changed modules</h2>
+    <ul>
+      <li><code class="path">z-nile/go/internal/goaffected/goaffected.go</code></li>
+      <li><code class="path">z-nile/go/internal/goaffected/goaffected_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/board/board_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/sync/sync_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/raftcheck/raftcheck_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/skills/matrix_test.go</code></li>
+    </ul>
+  </section>
+
+  <section id="after">
+    <h2>After</h2>
+    <svg class="diagram" viewBox="0 0 360 120" width="360" height="120">
+      <rect x="10" y="20" width="145" height="80" rx="8" fill="#dcfce7" stroke="#22c55e"/>
+      <text x="82" y="52" text-anchor="middle" font-size="11" fill="#146c34">templates/board.html</text>
+      <text x="82" y="72" text-anchor="middle" font-size="11" fill="#146c34">vendor/marked.umd.js</text>
+      <line x1="155" y1="60" x2="210" y2="60" stroke="#146c34" stroke-width="2"/>
+      <rect x="210" y="25" width="140" height="70" rx="8" fill="#d9f5ef" stroke="#0b6e63"/>
+      <text x="280" y="64" text-anchor="middle" font-size="12" fill="#0b6e63">only reading pkg</text>
+    </svg>
+  </section>
+
+  <section id="choices">
+    <h2>Choices</h2>
+    <div class="choice">
+      <h3>G1: Settle round 1 of 1 with F1 fixed in place</h3>
+      <p><strong>Choice:</strong> Fixed <code>final-review-001</code> F1 by watching <code>zz-review/SKILL.md</code> and <code>z-idea/SKILL.md</code> for <code>internal/cmd/skills</code>, recorded in <code>final-refute-001.md</code>, and verified 3/3 <code>R0580</code> criteria pass.</p>
+      <ul class="pros"><li>No extra review round needed; <code>go test ./internal/modtest ./internal/goaffected ./internal/cmd/skills</code> and full <code>R0580</code> check (3/3) pass cleanly.</li></ul>
+      <ul class="cons"><li>Skips a second review round on the two-line F1 fix, covered by this explicit guess for owner approval.</li></ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

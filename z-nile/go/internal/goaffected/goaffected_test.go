@@ -283,3 +283,37 @@ func TestSelectGuardWatchedPathsAreLeafOnly(t *testing.T) {
 		t.Errorf("Select(z-nile/lib/ac.sh) = %+v, want %+v", acGot, wantAC)
 	}
 }
+
+func TestSelectNarrowedWatchedScripts(t *testing.T) {
+	t.Parallel()
+	g := graph(map[string][]string{
+		"cmd/zn":                   nil,
+		"internal/porttest":        nil,
+		"internal/cmd/board":       nil,
+		"internal/cmd/sync":        nil,
+		"internal/cmd/skills":      nil,
+		"internal/cmd/checkdesign": nil,
+		"internal/raftcheck":       nil,
+		"internal/wrapper":         nil,
+	}, nil, nil)
+	cases := []struct {
+		changed string
+		want    Result
+	}{
+		{"z-nile/templates/explainer.html", Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest"}}},
+		{"z-nile/templates/board.html", Result{Packages: []string{"./cmd/zn", "./internal/cmd/board", "./internal/cmd/sync", "./internal/porttest"}}},
+		{"z-nile/templates/raft/check.sh", Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest", "./internal/raftcheck"}}},
+		{"z-nile/vendor/elk.bundled.js", Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest"}}},
+		{"z-nile/vendor/marked.umd.js", Result{Packages: []string{"./cmd/zn", "./internal/cmd/board", "./internal/cmd/sync", "./internal/porttest"}}},
+		{"z-nile/skills/z-raft/SKILL.md", Result{Packages: []string{"./internal/wrapper"}}},
+		{"z-nile/skills/z-idea/SKILL.md", Result{Packages: []string{"./internal/cmd/skills", "./internal/wrapper"}}},
+		{"z-nile/skills/zz-review/SKILL.md", Result{Packages: []string{"./internal/cmd/checkdesign", "./internal/cmd/skills", "./internal/wrapper"}}},
+		{"z-nile/skills/z-design/checklists/feature.md", Result{Packages: []string{"./internal/cmd/skills", "./internal/wrapper"}}},
+	}
+	for _, c := range cases {
+		got := Select(g, "z-nile/go", []string{c.changed})
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Select(%s) = %+v, want %+v", c.changed, got, c.want)
+		}
+	}
+}
