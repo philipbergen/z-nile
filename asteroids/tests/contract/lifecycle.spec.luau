@@ -16,7 +16,7 @@ local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Places = require("@arcade/Places")
 local Radar = require("@logic/Radar")
 local RearDanger = require("@logic/RearDanger")
-local Remotes = require("@shared/Remotes")
+local Remotes = require("@shared/RemoteNames")
 local Tiling = require("@logic/Tiling")
 local Touch = require("@arcade/Logic/Touch")
 local Travel = require("@arcade/Logic/Travel")
@@ -319,7 +319,7 @@ local function makeServerRig(mode: string)
 				return Outcome
 			elseif spec == "@game/ReplicatedStorage/Asteroids/Config" then
 				return Config
-			elseif spec == "@game/ReplicatedStorage/Asteroids/Remotes" then
+			elseif spec == "@game/ReplicatedStorage/Asteroids/RemoteNames" then
 				return Remotes
 			end
 			error(`unexpected require {spec}`)
@@ -707,7 +707,7 @@ return t.spec("Joint lifecycle contract (F2)", function(it)
 					return Touch
 				elseif spec == "@game/ReplicatedStorage/Asteroids/Config" then
 					return Config
-				elseif spec == "@game/ReplicatedStorage/Asteroids/Remotes" then
+				elseif spec == "@game/ReplicatedStorage/Asteroids/RemoteNames" then
 					return Remotes
 				end
 				error(`unexpected require {spec}`)

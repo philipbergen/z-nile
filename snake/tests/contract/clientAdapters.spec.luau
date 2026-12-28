@@ -249,7 +249,7 @@ local function loadControls(touchEnabled: boolean, insetRect: any)
 						return testOpen
 					end,
 				}
-			elseif spec == "@game/ReplicatedStorage/Snake/Remotes" then
+			elseif spec == "@game/ReplicatedStorage/Snake/RemoteNames" then
 				return {
 					get = function()
 						return {

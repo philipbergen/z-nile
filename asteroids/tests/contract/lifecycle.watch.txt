@@ -22,4 +22,4 @@ asteroids/src/shared/Logic/Saucers/init.luau
 asteroids/src/shared/Logic/Ship/init.luau
 asteroids/src/shared/Logic/Tiling/init.luau
 asteroids/src/shared/Logic/TwoPlayer/init.luau
-asteroids/src/shared/Remotes.luau
+asteroids/src/shared/RemoteNames.luau

@@ -379,8 +379,8 @@ local function makeStubEnv(): any
 
 	mods["@game/ReplicatedStorage/Invaders/Config"] =
 		luau.load(sharedSrc("Config"), { debugName = "Config", environment = env })()
-	mods["@game/ReplicatedStorage/Invaders/Remotes"] =
-		luau.load(sharedSrc("Remotes"), { debugName = "Remotes", environment = env })()
+	mods["@game/ReplicatedStorage/Invaders/RemoteNames"] =
+		luau.load(sharedSrc("RemoteNames"), { debugName = "Remotes", environment = env })()
 
 	local function fireAction(keyName: string, state: string, inputTypeName: string?): any
 		local matched = 0
@@ -433,7 +433,7 @@ return t.spec("f0218 client adapters", function(it)
 		function()
 			local h = makeStubEnv()
 			local cfg = h.mods["@game/ReplicatedStorage/Invaders/Config"]
-			local rem = h.mods["@game/ReplicatedStorage/Invaders/Remotes"]
+			local rem = h.mods["@game/ReplicatedStorage/Invaders/RemoteNames"]
 			for _, k in { "FOLDER", "REMOTES", "READY", "INPUT", "SNAPSHOT" } do
 				t.expect(type(rem[k])).toBe("string")
 			end

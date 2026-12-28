@@ -464,7 +464,7 @@ return t.spec("R0567 review fixes contract", function(it)
 			},
 			["@self/OfferView"] = { start = function() end },
 			["@self/ReturnView"] = { start = function() end },
-			["@game/ReplicatedStorage/Snake/Remotes"] = {
+			["@game/ReplicatedStorage/Snake/RemoteNames"] = {
 				get = function(name: string): any
 					if name == "Snapshot" then
 						return snapEv
@@ -681,7 +681,7 @@ return t.spec("R0567 review fixes contract", function(it)
 				["@game/ReplicatedStorage/Arcade/Logic/Rng"] = require("@arcade/Logic/Rng"),
 				["@game/ReplicatedStorage/Snake/Logic/SnakeSession"] = require("@logic/SnakeSession"),
 				["@game/ReplicatedStorage/Snake/Logic/World"] = World,
-				["@game/ReplicatedStorage/Snake/Remotes"] = {
+				["@game/ReplicatedStorage/Snake/RemoteNames"] = {
 					get = function(name: string): any
 						return remotes:FindFirstChild(name)
 					end,

@@ -4,7 +4,7 @@
 -- Zero load-time side effects; everything runs in start().
 local Input = require("@self/Input")
 local OfferView = require("@self/OfferView")
-local Remotes = require("@game/ReplicatedStorage/Invaders/Remotes")
+local Remotes = require("@game/ReplicatedStorage/Invaders/RemoteNames")
 local ReturnView = require("@self/ReturnView")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 local View = require("@self/View")

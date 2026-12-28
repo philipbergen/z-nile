@@ -1,7 +1,7 @@
 --!strict
 -- Solo server session adapter (f0213): runs one independent SnakeSession per admitted player.
 local Places = require("@game/ReplicatedStorage/Arcade/Places")
-local Remotes = require("@game/ReplicatedStorage/Snake/Remotes")
+local Remotes = require("@game/ReplicatedStorage/Snake/RemoteNames")
 local Rng = require("@game/ReplicatedStorage/Arcade/Logic/Rng")
 local SnakeSession = require("@game/ReplicatedStorage/Snake/Logic/SnakeSession")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")

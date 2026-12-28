@@ -2,7 +2,7 @@
 -- Input adapter (f0213): binds keyboard, gamepad, and touch controls at priority 2500 via arcade Pad/Touch/Look cores.
 local Look = require("@game/ReplicatedStorage/Arcade/Logic/Look")
 local Pad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
-local Remotes = require("@game/ReplicatedStorage/Snake/Remotes")
+local Remotes = require("@game/ReplicatedStorage/Snake/RemoteNames")
 local SnakeView = require("@game/ReplicatedStorage/Snake/Logic/SnakeView")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 local Touch = require("@game/ReplicatedStorage/Arcade/Logic/Touch")
