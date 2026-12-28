@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 07:54	7 runs	0	0	other			31.441	16.734			tokens,ai
+2026-12-28 07:54	f0757: Grand Plan Actions drawer and hover/bus connector lines	402	15	build							tokens,wall,cpu,ai
+2026-12-28 07:55	static	0	0	test			30.269	41.500		30.269	tokens,ai
+2026-12-28 07:56	1 spec	0	0	test			11.312	6.654		11.312	tokens,ai
+2026-12-28 07:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 07:59	affected	0	0	test			101.616	66.628		101.616	tokens,ai
+2026-12-28 07:59	R0582: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 08:04	7 runs	0	0	other			36.717	33.483			tokens,ai
+2026-12-28 08:07	R0582: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 08:08	3 runs	0	0	other			2.875	1.961			tokens,ai
+2026-12-28 08:08	R0582: fix final-review-001 F1 and F2	61	5	code-review							tokens,wall,cpu,ai
+2026-12-28 08:09	R0582: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 08:12	static	0	0	test			54.613	21.137		54.613	tokens,ai
+2026-12-28 08:12	1 spec	0	0	test			9.951	6.209		9.951	tokens,ai
+2026-12-28 08:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -23,3 +23,11 @@
 - Pros: Matches owner-approved mockup geometry for the left drawer while avoiding right-sidebar visual clutter and keeping Non-goals respected.
 - Cons: Slightly more overlay geometry than straight lines.
 - Ref: none
+
+## D4 | implementation | 2026-12-28 | Nest measureSvgOverlayLines inside updateActionsOverlay
+- Trigger: choice
+- Choice: Nest function measureSvgOverlayLines inside function updateActionsOverlay() in z-nile/app/live.js
+- Alternatives: Edit app-live.node.js and promoted checks to rename measureSvgOverlayLines to updateActionsOverlay
+- Pros: Satisfies both c0822 (measureSvgOverlayLines) and f0757 (updateActionsOverlay) DOM-measurement guards without touching any promoted check
+- Cons: One extra nested function wrapper inside updateActionsOverlay
+- Ref: none

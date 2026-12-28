@@ -168,6 +168,8 @@ table.tk{width:100%;border-collapse:collapse;font-size:13.5px}
 .gv-tl-err{color:var(--defect);font-size:11.5px;font-weight:650}
 .gv-tl-input{border:1px solid var(--line-ui);border-radius:6px;padding:1px 5px;background:var(--surface);color:var(--text);font-size:11.5px}
 .gv-shell{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:8px;padding:6px 10px 8px;position:relative;overflow:hidden}
+.gv-shell[data-actions-open="true"]{grid-template-columns:268px minmax(0,1fr) 336px}
+.gv-shell[data-actions-open="false"]{grid-template-columns:minmax(0,1fr) 336px}
 #view[data-page="god-live"]{overflow:hidden}
 #view[data-page="god-live"] .page{height:100%;overflow:hidden}
 .gv-main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:hidden}
@@ -404,6 +406,36 @@ svg.gv-edges[data-has-focus="true"] path.gv-edge[data-highlight="down"]{stroke:v
 .gp-walk-link,.gp-walk-ref,.gp-walk-back{cursor:pointer}
 .gp-walk-err{border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);border-radius:8px;padding:8px 10px}
 .gp-walk-err ul{margin:6px 0 0;padding-left:18px}
+.gp-actions-drawer{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:auto;position:relative;z-index:5}
+.gp-actions-drawer[data-open="false"]{display:none}
+.gp-actions-h{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;border-bottom:1px solid var(--line-soft)}
+.gp-actions-h h2{margin:0;font-size:13px;font-weight:750;color:var(--text)}
+.gp-actions-filters{display:flex;flex-wrap:wrap;gap:4px}
+.gp-actions-list{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gp-act-card{display:flex;flex-direction:column;gap:4px;padding:7px 8px;border:1px solid var(--line-ui);border-left:3px solid var(--line-ui);border-radius:8px;background:var(--bg);color:var(--text);font-size:12px;min-width:0}
+.gp-act-card[data-kind="approval"]{border-left-color:var(--risky)}
+.gp-act-card[data-kind="question"]{border-left-color:var(--back)}
+.gp-act-card[data-kind="landing"]{border-left-color:var(--land)}
+.gp-act-card[data-active="true"]{border-color:var(--accent);background:var(--tint)}
+.gp-act-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.gp-act-kind{display:inline-flex;align-items:center;border:1px solid var(--line-ui);border-radius:999px;padding:0 6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.gp-act-kind-approval{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.gp-act-kind-question{color:var(--back);background:var(--back-bg);border-color:var(--back)}
+.gp-act-kind-landing{color:var(--land);background:var(--land-bg);border-color:var(--land)}
+.gp-act-kind-staged{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.gp-act-title{font-weight:650;color:var(--text);overflow-wrap:anywhere}
+.gp-act-detail{font-size:11px;color:var(--text-2);overflow-wrap:anywhere}
+.gp-act-actions{display:flex;flex-wrap:wrap;gap:4px;padding-top:2px}
+.gp-act-btn{font-size:11px;padding:2px 8px}
+.gp-act-empty{font-size:12px;padding:8px 4px;margin:0}
+.gp-act-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;padding:0 5px;margin-left:4px;border-radius:999px;border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);font-family:var(--mono);font-size:10.5px;font-weight:700}
+.gp-trib-act-badge{display:inline-flex;align-items:center;border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);border-radius:999px;padding:0 6px;font-family:var(--mono);font-size:10.5px;font-weight:700;white-space:nowrap}
+.gp-overlay-svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;overflow:visible}
+.gp-ov-line{fill:none;stroke:var(--accent);stroke-width:2}
+.gp-ov-line[data-kind="approval"]{stroke:var(--risky)}
+.gp-ov-line[data-kind="question"]{stroke:var(--back)}
+.gp-ov-line[data-kind="landing"]{stroke:var(--land)}
+.gp-ov-line[data-hi="true"]{stroke-width:3}
 @media (max-width:1120px){
   .gp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -411,7 +443,7 @@ svg.gv-edges[data-has-focus="true"] path.gv-edge[data-highlight="down"]{stroke:v
   .gp-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:1024px){
-  .gv-shell{grid-template-columns:minmax(0,1fr);overflow:auto}
+  .gv-shell,.gv-shell[data-actions-open="true"],.gv-shell[data-actions-open="false"]{grid-template-columns:minmax(0,1fr);overflow:auto}
 }
 </style>
 </head>
