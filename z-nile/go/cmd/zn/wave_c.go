@@ -106,6 +106,9 @@ func dispatchWaveC(args []string, d deps) (int, bool) {
 			return 1, true
 		}
 	}
+	if rc := checkConflicts(ctx, name, rest, dir, env, stderr); rc != 0 {
+		return rc, true
+	}
 	env = appendRokitBin(env, d.env)
 	gEnv := guardutil.Env{
 		RepoRoot:    dir,

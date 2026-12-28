@@ -26,6 +26,8 @@ z-nile/go/cmd/gobudget/main_test.go
 z-nile/go/cmd/sigguard/main.go
 z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/conflicts.go
+z-nile/go/cmd/zn/conflicts_test.go
 z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/front_review_test.go
 z-nile/go/cmd/zn/front_round3_test.go
@@ -124,6 +126,8 @@ z-nile/go/internal/cmd/approve/waiting.go
 z-nile/go/internal/cmd/approve/walk.go
 z-nile/go/internal/cmd/audit/audit.go
 z-nile/go/internal/cmd/audit/audit_test.go
+z-nile/go/internal/cmd/audit/conflicts.go
+z-nile/go/internal/cmd/audit/conflicts_test.go
 z-nile/go/internal/cmd/audit/plan_test.go
 z-nile/go/internal/cmd/audit/provenance.go
 z-nile/go/internal/cmd/audit/rework.go
@@ -173,6 +177,8 @@ z-nile/go/internal/cmd/commit/commit_test.go
 z-nile/go/internal/cmd/commit/layer_review_test.go
 z-nile/go/internal/cmd/compact/compact.go
 z-nile/go/internal/cmd/compact/compact_test.go
+z-nile/go/internal/cmd/conflicts/conflicts.go
+z-nile/go/internal/cmd/conflicts/conflicts_test.go
 z-nile/go/internal/cmd/decision/decision.go
 z-nile/go/internal/cmd/decision/decision_test.go
 z-nile/go/internal/cmd/deliverytest/deliverytest.go

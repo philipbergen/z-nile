@@ -1,0 +1,34 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 01:17	c0139: refuse unmerged paths and whole conflict markers in Go	820	0	build							tokens,wall,cpu,ai
+2026-12-27 01:19	static	0	0	test			56.612	33.325		56.612	tokens,ai
+2026-12-27 01:20	c0139: move conflicts helper under internal/cmd and update live-cli watch	9	3	build							tokens,wall,cpu,ai
+2026-12-27 01:25	static	0	0	test			93.512	18.186		93.512	tokens,ai
+2026-12-27 01:25	c0139: gofmt audit conflicts_test and sort live-cli.watch.txt	3	3	build							tokens,wall,cpu,ai
+2026-12-27 01:28	static	0	0	test			60.821	16.557		60.821	tokens,ai
+2026-12-27 01:28	1 spec	0	0	test			9.395	4.826		9.395	tokens,ai
+2026-12-27 01:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 01:35	affected	0	0	test			305.299	30.860		305.299	tokens,ai
+2026-12-27 01:42	R0517: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 01:43	R0517: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 01:45	affected	0	0	test			10.581	7.877		10.581	tokens,ai
+2026-12-27 01:47	R0517: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 01:53	R0517: refresh c0139 explainer for build guess G1	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 20:54	affected	0	0	test			597.944	643.928		597.944	tokens,ai
+2026-12-27 21:07	affected	0	0	test			728.460	572.622		728.460	tokens,ai
+2026-12-27 21:18	affected	0	0	test			339.438	611.171		339.438	tokens,ai
+2026-12-27 21:26	static	0	0	test			441.598	628.846		441.598	tokens,ai
+2026-12-27 21:36	static	0	0	test			556.704	639.418		556.704	tokens,ai
+2026-12-27 21:41	static	0	0	test			146.141	556.594		146.141	tokens,ai
+2026-12-27 21:42	1 spec	0	0	test			13.575	7.604		13.575	tokens,ai
+2026-12-27 21:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=34471697 in=32470020 out=2001677	0	0	build	34471697	gemini-helium-medium					wall,cpu,ai
+2026-12-28 04:31	fix(c0139): classify backtest as conflict-OK read-only command	2	1	build							tokens,wall,cpu,ai
+2026-12-28 04:35	static	0	0	test			209.030	549.321		209.030	tokens,ai
+2026-12-28 04:39	static	0	0	test			221.099	556.794		221.099	tokens,ai
+2026-12-28 04:39	1 spec	0	0	test			4.905	4.575		4.905	tokens,ai
+2026-12-28 04:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=36003626 in=33934813 out=2068813	0	0	build	36003626	gemini-helium-medium					wall,cpu,ai
+2026-12-28 04:41	affected	0	0	test			59.876	532.380		59.876	tokens,ai
+2026-12-28 05:45	affected	0	0	test			304.495	648.214		304.495	tokens,ai
+2026-12-28 05:47	static	0	0	test			55.496	518.331		55.496	tokens,ai
+2026-12-28 05:47	1 spec	0	0	test			3.468	3.156		3.468	tokens,ai
+2026-12-28 05:16	1 run	0	0	other			67.581	21.551			tokens,ai
+2026-12-28 05:47	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=36306429 in=34210336 out=2096093	0	0	build	36306429	gemini-helium-medium					wall,cpu,ai
