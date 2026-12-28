@@ -551,20 +551,6 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.outbox-staged">MOCK.block("god.outbox-staged", () => {
-  let status = "Ready to review";
-  return {
-    render() {
-      return '<div class="gv-slot-row">' +
-        '<button type="button" class="btn sm primary" data-act="land" data-k="os-land">Approve &amp; land</button>' +
-        '<span class="muted">' + esc(status) + "</span></div>";
-    },
-    act(name) {
-      if (name === "land") status = "Mock auto-land queued";
-      return null;
-    },
-  };
-});</script>
 <script data-mock="god.outbox-passkey">MOCK.block("god.outbox-passkey", () => {
   let signed = false;
   return {
@@ -604,19 +590,6 @@ const MOCK = (() => {
     },
     act(name) {
       opened = name === "open-mockup" ? "Mockup opener triggered" : "Attachments opened";
-      return null;
-    },
-  };
-});</script>
-<script data-mock="god.sidepane-explainer">MOCK.block("god.sidepane-explainer", () => {
-  let shown = false;
-  return {
-    render() {
-      return '<div class="gv-slot-row">' +
-        '<button type="button" class="btn sm ghost" data-act="explain" data-k="spe-open">' + (shown ? "Explainer ready (mock)" : "Open explainer") + "</button></div>";
-    },
-    act(name) {
-      if (name === "explain") shown = !shown;
       return null;
     },
   };

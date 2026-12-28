@@ -220,8 +220,11 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	if target == top {
 		return c.here(id, top, !choice.Record)
 	}
-	there := &command{ctx: c.ctx, env: c.within(target, "ZN_APPROVE_IN", target), opts: c.opts, ownerWantHash: c.ownerWantHash}
+	there := &command{ctx: c.ctx, env: c.within(target, "ZN_APPROVE_IN", target), opts: c.opts, ownerWantHash: c.ownerWantHash, ownerMode: c.ownerMode}
 	code := there.exit(there.here(id, target, !choice.Record))
+	c.ownerLanded = there.ownerLanded
+	c.ownerRaft = there.ownerRaft
+	c.ownerDoneCode = there.ownerDoneCode
 	detached := !slices.ContainsFunc(r.trees, func(t Tree) bool { return t.Path == target && t.Branch != "" })
 	if code == 0 && target == r.scratch(id) && detached {
 		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "worktree", "remove", target); !ok {
@@ -343,8 +346,23 @@ func (c *command) here(id, top string, publishOnly bool) (int, error) {
 	}
 	if w.item.State == store.StateActive {
 		if front, ferr := readFront(w.env.RepoRoot, w.item.Doc); ferr == nil && front["raft"] != "" {
-			if _, code := MaybeAutoLand(c.ctx, c.env, c.env.RepoRoot, front["raft"], c.opts.RunDone); code != 0 {
-				return code, nil
+			raftID := front["raft"]
+			if c.ownerMode {
+				c.ownerRaft = raftID
+				c.ownerLanded = false
+				c.ownerDoneCode = 0
+				lf := CollectLandFact(c.ctx, c.env, c.env.RepoRoot, raftID, false)
+				nonApprovalReady, notReadyWhy := nonApprovalReadyOf(lf)
+				st := deliveryutil.ReadStagedStatus(c.ctx, c.env, c.env.RepoRoot, raftID, nonApprovalReady, notReadyWhy)
+				if st.State == "staged" && st.Ready {
+					landed, code := MaybeAutoLand(c.ctx, c.env, c.env.RepoRoot, raftID, c.opts.RunDone)
+					c.ownerLanded = landed
+					c.ownerDoneCode = code
+				}
+			} else {
+				if _, code := MaybeAutoLand(c.ctx, c.env, c.env.RepoRoot, raftID, c.opts.RunDone); code != 0 {
+					return code, nil
+				}
 			}
 		}
 	}

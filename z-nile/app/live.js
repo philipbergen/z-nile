@@ -3648,6 +3648,18 @@
     { sel: ".q-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
     { sel: ".q-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
     { sel: ".owner-btn", kind: "text", fg: "var(--on-accent)", bg: "var(--accent-strong)" },
+    { sel: ".exp-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".exp-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".exp-diagram", kind: "border", fg: "var(--line-ui)", bg: "var(--surface-2)" },
+    { sel: ".exp-diagram", kind: "text", fg: "var(--text)", bg: "var(--surface-2)" },
+    { sel: ".exp-choice", kind: "border", fg: "var(--line-ui)", bg: "var(--surface-2)" },
+    { sel: ".exp-choice", kind: "text", fg: "var(--text)", bg: "var(--surface-2)" },
+    { sel: ".staged-banner", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".staged-banner", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".staged-banner.is-ready", kind: "border", fg: "var(--ok)", bg: "var(--ok-bg)" },
+    { sel: ".staged-banner.is-ready", kind: "text", fg: "var(--ok)", bg: "var(--ok-bg)" },
+    { sel: ".staged-banner.is-stale", kind: "border", fg: "var(--back)", bg: "var(--back-bg)" },
+    { sel: ".staged-banner.is-stale", kind: "text", fg: "var(--back)", bg: "var(--back-bg)" },
   ];
   const OWNER_CSS =
     ".ruling-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
@@ -3659,7 +3671,160 @@
     ".owner-ok{border:1px solid var(--ok);background:var(--ok-bg);color:var(--ok);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
     ".owner-sp{display:grid;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}" +
     ".owner-idea-form,.owner-rework-form{display:grid;gap:8px}" +
-    ".owner-idea-form textarea,.owner-idea-form input,.owner-idea-form select,.owner-rework-form textarea,.owner-rework-form select,.q-card textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 8px}";
+    ".owner-idea-form textarea,.owner-idea-form input,.owner-idea-form select,.owner-rework-form textarea,.owner-rework-form select,.q-card textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 8px}" +
+    ".exp-card{display:grid;gap:8px;padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
+    ".exp-card h4{margin:0;font-size:12.5px;color:var(--text)}" +
+    ".exp-diagrams{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}" +
+    ".exp-diagram{border:1px solid var(--line-ui);border-radius:8px;background:var(--surface-2);color:var(--text);padding:6px;overflow-x:auto}" +
+    ".exp-diagram svg{display:block;max-width:100%;height:auto}" +
+    ".exp-changes,.exp-pros,.exp-cons{margin:4px 0 0;padding-left:18px;font-size:12.5px}" +
+    ".exp-choice{border:1px solid var(--line-ui);border-radius:8px;background:var(--surface-2);color:var(--text);padding:8px;margin-top:6px}" +
+    ".staged-banner{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px}" +
+    ".staged-banner.is-ready{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}" +
+    ".staged-banner.is-stale{border-color:var(--back);background:var(--back-bg);color:var(--back)}";
+
+  /* f0562: strict inline SVG allowlist sanitizer mirroring Go's explainer.SanitizeSVG. */
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const XLINK_NS = "http://www.w3.org/1999/xlink";
+  const SVG_MAX_BYTES = 65536;
+  const SVG_TAGS = new Set([
+    "svg", "g", "defs", "title", "desc", "rect", "circle", "ellipse", "line",
+    "polyline", "polygon", "path", "text", "tspan", "marker", "linearGradient",
+    "radialGradient", "stop", "clipPath", "pattern", "symbol", "use",
+  ]);
+  const SVG_ATTRS = new Set([
+    "xmlns", "xmlns:xlink", "viewBox", "width", "height", "preserveAspectRatio",
+    "id", "class", "role", "aria-label", "aria-hidden",
+    "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
+    "d", "points", "transform", "fill", "fill-opacity", "fill-rule",
+    "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-dashoffset",
+    "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size",
+    "font-weight", "font-style", "text-anchor", "dominant-baseline", "dx", "dy",
+    "letter-spacing", "marker-start", "marker-mid", "marker-end",
+    "markerWidth", "markerHeight", "refX", "refY", "orient", "markerUnits",
+    "offset", "stop-color", "stop-opacity", "gradientUnits", "gradientTransform",
+    "clip-path", "clip-rule", "href", "xlink:href",
+  ]);
+  const SVG_FRAG_RE = /^#[A-Za-z_][A-Za-z0-9_-]*$/;
+  const SVG_URL_CALL_RE = /url\s*\([^)]*\)/gi;
+  const SVG_SAFE_URL_RE = /^url\(#[-A-Za-z0-9_]+\)$/;
+  const SVG_BAD_SCHEME_RE = /(:\/\/|javascript:|vbscript:|data:)/i;
+  function svgEsc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function svgEscAttr(s) {
+    return String(s)
+      .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function sanitizeSvg(raw) {
+    if (typeof raw !== "string") return "";
+    const s = raw.trim();
+    if (!s || s.length > SVG_MAX_BYTES) return "";
+    if (s.includes("<!") || s.includes("<?")) return "";
+    let i = 0;
+    const n = s.length;
+    const stack = [];
+    let out = "";
+    let sawRoot = false;
+    let rootClosed = false;
+    while (i < n) {
+      const lt = s.indexOf("<", i);
+      if (lt < 0) {
+        const tail = s.slice(i);
+        if (stack.length === 0) {
+          if (tail.trim()) return "";
+        } else {
+          out += svgEsc(tail);
+        }
+        break;
+      }
+      if (lt > i) {
+        const txt = s.slice(i, lt);
+        if (stack.length === 0) {
+          if (txt.trim()) return "";
+        } else {
+          out += txt;
+        }
+      }
+      if (s[lt + 1] === "/") {
+        const gt = s.indexOf(">", lt + 2);
+        if (gt < 0) return "";
+        const tag = s.slice(lt + 2, gt).trim();
+        if (!stack.length || stack[stack.length - 1] !== tag) return "";
+        stack.pop();
+        out += "</" + tag + ">";
+        if (stack.length === 0) rootClosed = true;
+        i = gt + 1;
+        continue;
+      }
+      let j = lt + 1;
+      while (j < n && /[A-Za-z0-9_:-]/.test(s[j])) j++;
+      const tag = s.slice(lt + 1, j);
+      if (!tag || !SVG_TAGS.has(tag)) return "";
+      if (stack.length === 0) {
+        if (sawRoot || tag !== "svg") return "";
+        sawRoot = true;
+      }
+      if (rootClosed) return "";
+      let attrsOut = "";
+      let selfClose = false;
+      while (j < n) {
+        while (j < n && /\s/.test(s[j])) j++;
+        if (j >= n) return "";
+        if (s[j] === ">") { j++; break; }
+        if (s[j] === "/" && s[j + 1] === ">") { selfClose = true; j += 2; break; }
+        const aStart = j;
+        while (j < n && /[A-Za-z0-9_:-]/.test(s[j])) j++;
+        const aName = s.slice(aStart, j);
+        if (!aName) return "";
+        const aLow = aName.toLowerCase();
+        if (aLow.startsWith("on") && aLow.length > 2) return "";
+        if (aLow === "style" || !SVG_ATTRS.has(aName)) return "";
+        while (j < n && /\s/.test(s[j])) j++;
+        if (s[j] !== "=") return "";
+        j++;
+        while (j < n && /\s/.test(s[j])) j++;
+        const q = s[j];
+        if (q !== '"' && q !== "'") return "";
+        j++;
+        const vStart = j;
+        while (j < n && s[j] !== q) j++;
+        if (j >= n) return "";
+        const aVal = s.slice(vStart, j);
+        j++;
+        if (aName === "xmlns") {
+          if (tag !== "svg" || aVal !== SVG_NS) return "";
+        } else if (aName === "xmlns:xlink") {
+          if (tag !== "svg" || aVal !== XLINK_NS) return "";
+        } else if (aName === "href" || aName === "xlink:href") {
+          if (!SVG_FRAG_RE.test(aVal.trim())) return "";
+        } else {
+          if (SVG_BAD_SCHEME_RE.test(aVal)) return "";
+          const urls = aVal.match(SVG_URL_CALL_RE);
+          if (urls) {
+            for (const u of urls) {
+              if (!SVG_SAFE_URL_RE.test(u.trim())) return "";
+            }
+          }
+        }
+        attrsOut += " " + aName + '="' + svgEscAttr(aVal) + '"';
+      }
+      if (selfClose) {
+        out += "<" + tag + attrsOut + "></" + tag + ">";
+        if (stack.length === 0) rootClosed = true;
+      } else {
+        out += "<" + tag + attrsOut + ">";
+        stack.push(tag);
+      }
+      if (out.length > SVG_MAX_BYTES) return "";
+      i = j;
+    }
+    if (!sawRoot || !rootClosed || stack.length !== 0) return "";
+    return out;
+  }
 
   /* ------------------------------------------------------------------ wiring into the page */
   const CSS = "#srcbadge{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--text-2);box-shadow:var(--shadow);pointer-events:none}" +
@@ -5151,6 +5316,12 @@
       const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.outbox-approve"]') : [];
       const html = renderOwnerOutboxSlot();
       for (const el of els) el.innerHTML = html;
+      const stEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.outbox-staged"]') : [];
+      const stHtml = renderStagedOutboxSlot();
+      for (const el of stEls) el.innerHTML = stHtml;
+      const exEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.sidepane-explainer"]') : [];
+      const exHtml = renderSidepaneExplainerSlot();
+      for (const el of exEls) el.innerHTML = exHtml;
     }
     function paintGodSidepaneOwner() {
       const el = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="owner-sidepane"]') : null;
@@ -5237,9 +5408,119 @@
       "</div>";
       modal.hidden = false;
     }
+    function activeApprovalPair() {
+      const f = apFacts();
+      const themes = f && Array.isArray(f.themes) ? f.themes : [];
+      const pairs = [];
+      for (const th of themes) {
+        for (const r of (Array.isArray(th.rafts) ? th.rafts : [])) {
+          for (const tk of (Array.isArray(r.tickets) ? r.tickets : [])) {
+            pairs.push({ tk, raft: r });
+          }
+        }
+      }
+      if (GV.selectedId) {
+        const hit = pairs.find(p => p.tk.id === GV.selectedId);
+        if (hit) return hit;
+      }
+      return pairs.find(p => p.raft && p.raft.staged) || pairs[0] || null;
+    }
+    function renderExplainerDiagram(part, label, rawSvg) {
+      const clean = sanitizeSvg(rawSvg);
+      if (!clean) {
+        return '<div class="exp-diagram" data-explainer-part="' + part + '"><strong>' + esc(label) + '</strong><p class="muted">Diagram omitted: failed SVG safety check.</p></div>';
+      }
+      return '<div class="exp-diagram" data-explainer-part="' + part + '"><strong>' + esc(label) + "</strong>" + clean + "</div>";
+    }
+    function renderSidepaneExplainerSlot() {
+      const pair = activeApprovalPair();
+      const tk = pair && pair.tk;
+      const exp = tk && tk.explainer;
+      if (!tk || !exp) {
+        return '<div class="exp-card" data-explainer-state="absent"><span class="muted">No explainer page available.</span></div>';
+      }
+      if (exp.valid !== true) {
+        const probs = Array.isArray(exp.problems) ? exp.problems : [];
+        const items = probs.length
+          ? '<ul class="exp-changes">' + probs.map(p => "<li>" + esc(p) + "</li>").join("") + "</ul>"
+          : '<p class="muted">Explainer validation failed.</p>';
+        return '<section class="exp-card" data-explainer-state="invalid">' +
+          '<div class="gv-node-top"><span class="chip c-back">Explainer invalid</span></div>' +
+          items +
+          '<p class="muted">Fix and check with <code>./zn explain ' + esc(tk.id) + "</code>.</p>" +
+        "</section>";
+      }
+      const changes = Array.isArray(exp.changes) ? exp.changes : [];
+      const choices = Array.isArray(exp.choices) ? exp.choices : [];
+      const changesHtml = changes.length
+        ? '<ul class="exp-changes">' + changes.map(c => "<li>" + esc(c) + "</li>").join("") + "</ul>"
+        : '<p class="muted">None listed.</p>';
+      const choicesHtml = choices.map(ch => {
+        const pros = Array.isArray(ch.pros) ? ch.pros : [];
+        const cons = Array.isArray(ch.cons) ? ch.cons : [];
+        return '<div class="exp-choice">' +
+          "<strong>" + esc(ch.title || "Choice") + "</strong>" +
+          (pros.length ? '<ul class="exp-pros">' + pros.map(p => "<li>" + esc(p) + "</li>").join("") + "</ul>" : "") +
+          (cons.length ? '<ul class="exp-cons">' + cons.map(c => "<li>" + esc(c) + "</li>").join("") + "</ul>" : "") +
+        "</div>";
+      }).join("");
+      return '<section class="exp-card" data-explainer-state="valid">' +
+        '<h4>Explainer</h4>' +
+        '<div data-explainer-part="idea"><p>' + esc(exp.idea || "") + "</p></div>" +
+        '<div class="exp-diagrams">' +
+          renderExplainerDiagram("before", "Before", exp.beforeSvg || "") +
+          renderExplainerDiagram("after", "After", exp.afterSvg || "") +
+        "</div>" +
+        '<div data-explainer-part="changes"><h4>Changes</h4>' + changesHtml + "</div>" +
+        '<div data-explainer-part="choices"><h4>Choices</h4>' + (choicesHtml || '<p class="muted">None listed.</p>') + "</div>" +
+      "</section>";
+    }
+    function renderStagedOutboxSlot() {
+      const pair = activeApprovalPair();
+      const tk = pair && pair.tk;
+      const raft = pair && pair.raft;
+      const st = raft && raft.staged;
+      if (!st || !st.state) {
+        return '<div class="staged-banner" data-staged-state="none"><span class="muted">No staged rafts waiting to auto-land.</span></div>';
+      }
+      let cls = "staged-banner";
+      let chip = "Not staged";
+      if (st.state === "staged" && st.ready === true) {
+        cls += " is-ready";
+        chip = "Staged · auto-lands on final approval";
+      } else if (st.state === "staged") {
+        chip = "Staged · waiting";
+      } else if (st.state === "stale") {
+        cls += " is-stale";
+        chip = "Staged proof stale";
+      } else if (st.state === "invalid") {
+        cls += " is-stale";
+        chip = "Staged proof invalid";
+      }
+      const meta = [];
+      if (st.main) meta.push("main " + esc(String(st.main).slice(0, 12)));
+      if (st.tree) meta.push("tree " + esc(String(st.tree).slice(0, 12)));
+      if (st.gate) meta.push("gate " + esc(st.gate));
+      if (st.when) meta.push(esc(st.when));
+      const canLand = ownerToken && st.state === "staged" && st.ready === true && tk && Array.isArray(raft.tickets) && raft.tickets.length === 1;
+      const btn = canLand
+        ? '<button type="button" class="owner-btn" data-owner-act="approve" data-owner-id="' + esc(tk.id) + '" data-owner-hash="' + esc(tk.hash || "") + '">Approve &amp; land</button>'
+        : "";
+      return '<div class="' + cls + '" data-staged-state="' + esc(st.state) + '">' +
+        "<strong>" + esc(chip) + "</strong>" +
+        (meta.length ? '<span class="muted">' + meta.join(" · ") + "</span>" : "") +
+        (st.why ? '<span>' + esc(st.why) + "</span>" : "") +
+        btn +
+      "</div>";
+    }
     function triggerOwnerApprove(tk) {
       if (!ownerToken || !tk) return;
-      postOwnerJSON("/api/approve", { id: tk.id, hash: tk.hash || "" }, () => "Approved " + tk.id);
+      postOwnerJSON("/api/approve", { id: tk.id, hash: tk.hash || "" }, d => {
+        if (d && d.landed === true && d.raft) {
+          return "Approved " + tk.id + " and landed " + d.raft + " onto origin/main.";
+        }
+        return "Approved " + tk.id + ".";
+      });
     }
     function openOwnerRework(tk, guessId) {
       if (!ownerToken || !tk) return;
@@ -5255,6 +5536,12 @@
 
     liveSurface("god.outbox-approve", {
       part: () => renderOwnerOutboxSlot(),
+    });
+    liveSurface("god.outbox-staged", {
+      part: () => renderStagedOutboxSlot(),
+    });
+    liveSurface("god.sidepane-explainer", {
+      part: () => renderSidepaneExplainerSlot(),
     });
     liveSurface("god", {
       paint() { applyGodRoute(); paintGod(true); },
@@ -6101,6 +6388,6 @@
     return { missing: [], get surfaces() { return Object.keys(SURF); }, register: liveSurface };
   }
 
-  root.LiveApp = { make, install, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS, OWNER_RULES, OWNER_CSS };
+  root.LiveApp = { make, install, sanitizeSvg, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS, OWNER_RULES, OWNER_CSS };
   root.LiveApp.result = install(root);
 })(globalThis);

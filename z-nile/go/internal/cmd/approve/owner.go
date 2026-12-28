@@ -360,15 +360,24 @@ func (c *command) ownerApply(args []string) (int, error) {
 	savedRead := c.opts.ReadTerminal
 	savedOpen := c.opts.OpenPage
 	savedWant := c.ownerWantHash
+	savedMode := c.ownerMode
 	c.opts.StdinIsTTY = func() bool { return true }
 	c.opts.ReadTerminal = func() string { return "y" }
 	c.opts.OpenPage = func(string) error { return nil }
 	c.ownerWantHash = wantHash
+	c.ownerMode = true
+	c.ownerLanded = false
+	c.ownerRaft = ""
+	c.ownerDoneCode = 0
 	code, perr := c.place(id, top, false)
+	landed := c.ownerLanded
+	raftID := c.ownerRaft
+	doneCode := c.ownerDoneCode
 	c.opts.StdinIsTTY = savedTTY
 	c.opts.ReadTerminal = savedRead
 	c.opts.OpenPage = savedOpen
 	c.ownerWantHash = savedWant
+	c.ownerMode = savedMode
 	if perr != nil {
 		return 0, ownerErr(3, "%s", perr.Error())
 	}
@@ -390,6 +399,21 @@ func (c *command) ownerApply(args []string) (int, error) {
 		}
 	}
 	c.refreshFactsAfterOwner(r.mainRoot())
+	if doneCode != 0 {
+		fmt.Fprintf(c.env.Stderr, "approval was recorded for %s, but ./zn done %s failed (exit %d)\n", id, raftID, doneCode)
+		return 1, nil
+	}
+	reply := struct {
+		Applied bool   `json:"applied"`
+		Landed  bool   `json:"landed"`
+		Raft    string `json:"raft,omitempty"`
+	}{
+		Applied: true,
+		Landed:  landed,
+		Raft:    raftID,
+	}
+	out, _ := json.Marshal(reply)
+	fmt.Fprintln(c.env.Stdout, string(out))
 	return 0, nil
 }
 

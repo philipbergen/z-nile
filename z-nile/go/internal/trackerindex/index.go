@@ -20,13 +20,16 @@ import (
 	"sync/atomic"
 	"time"
 
+	"znile/internal/explainer"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/questions"
+	"znile/internal/stageproof"
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 var (
@@ -458,7 +461,7 @@ func shouldReadItemFile(where, id, rel string) bool {
 		return rel == "approval.md"
 	}
 	switch rel {
-	case "check.sh", "guesses.md", "approval.md", "provenance.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md":
+	case "check.sh", "guesses.md", "approval.md", "provenance.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md", "explainer.html":
 		return true
 	}
 	if strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md")) {
@@ -1008,6 +1011,14 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 					item.ApprovalState = "bad"
 				} else {
 					item.ApprovalHash = trackerfmt.HashContract(parts)
+					page := explainer.PagePath(item.Dir)
+					if expHTML, ok := files[explainer.File]; ok {
+						v := explainer.Extract(page, expHTML, item.ApprovalHash, item.Touched)
+						item.Explainer = &v
+					} else {
+						v := explainer.View{Valid: false, Problems: []string{explainer.MissingProblem(page, item.ApprovalHash)}}
+						item.Explainer = &v
+					}
 					if dParts, derr := trackerfmt.BuildDesignReworkContract(docText, item.CheckShText, specs, item.GuessesText); derr == nil {
 						item.DesignReworkHash = trackerfmt.HashContract(dParts)
 					}
@@ -2149,6 +2160,7 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					guessBytes, _ := os.ReadFile(filepath.Join(itemDir, "guesses.md"))
 					appBytes, appErr := os.ReadFile(filepath.Join(itemDir, "approval.md"))
 					provBytes, provErr := os.ReadFile(filepath.Join(itemDir, "provenance.md"))
+					expBytes, expErr := os.ReadFile(filepath.Join(itemDir, explainer.File))
 					rwBytes, rwErr := os.ReadFile(filepath.Join(itemDir, "rework.md"))
 					wtBuilt := idx.layerBuilt[id]
 					var wtFinals []string
@@ -2237,6 +2249,9 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					}
 					if provErr == nil {
 						files["provenance.md"] = string(provBytes)
+					}
+					if expErr == nil {
+						files[explainer.File] = string(expBytes)
 					}
 					if rwErr == nil {
 						files["rework.md"] = string(rwBytes)
@@ -2332,6 +2347,12 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					} else {
 						raftID = built.ID
 					}
+					var wtStaged *stageproof.StagedStatus
+					if built.Where == "active" && built.Raft != "" {
+						raftDir := store.DirFor(store.KindRaft, store.StateActive, built.Raft, proj.Root)
+						st := idx.evalWorktreeStaged(wtPath, raftDir, proj.Root, built.Raft, base.Key.MainCommitSHA)
+						wtStaged = &st
+					}
 					out = append(out, WorktreeWaiting{
 						ID:        built.ID,
 						Title:     built.Title,
@@ -2356,10 +2377,191 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 						Reviews:   built.Reviews,
 						Cost:      built.Cost,
 						Links:     LinksFact{Branch: wtName},
+						Explainer: built.Explainer,
+						Staged:    wtStaged,
 					})
 				}
 			}
 		}
 	}
 	return out
+}
+
+func envValue(env []string, key string) string {
+	prefix := key + "="
+	val := ""
+	for _, kv := range env {
+		if strings.HasPrefix(kv, prefix) {
+			val = kv[len(prefix):]
+		}
+	}
+	return val
+}
+
+func latestFinalReview(dir string) (name string, text string, ok bool) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return "", "", false
+	}
+	bestNum := -1
+	for _, ent := range ents {
+		if ent.IsDir() {
+			continue
+		}
+		n := ent.Name()
+		if !strings.HasPrefix(n, "final-review-") || !strings.HasSuffix(n, ".md") {
+			continue
+		}
+		numStr := strings.TrimSuffix(strings.TrimPrefix(n, "final-review-"), ".md")
+		num, pErr := strconv.Atoi(numStr)
+		if pErr != nil {
+			continue
+		}
+		if num > bestNum {
+			bestNum = num
+			name = n
+		}
+	}
+	if name == "" {
+		return "", "", false
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		return "", "", false
+	}
+	return name, string(raw), true
+}
+
+func reviewApproved(raftAbsDir string) bool {
+	name, text, ok := latestFinalReview(raftAbsDir)
+	if !ok {
+		return false
+	}
+	v := trackerfmt.VerdictOf(text)
+	if v == "" {
+		return false
+	}
+	if trackerfmt.VerdictPasses(v) {
+		return true
+	}
+	// A non-passing verdict is only resolved when a matching refute file exists.
+	refuteName := strings.Replace(name, "final-review-", "final-refute-", 1)
+	raw, err := os.ReadFile(filepath.Join(raftAbsDir, refuteName))
+	return err == nil && strings.TrimSpace(string(raw)) != ""
+}
+
+func memberHasOpenRework(wtPath string, memberDirs []string) bool {
+	for _, md := range memberDirs {
+		absDir := filepath.Join(wtPath, filepath.FromSlash(md))
+		rwRaw, err := os.ReadFile(filepath.Join(absDir, "rework.md"))
+		if err != nil {
+			continue
+		}
+		rwText := string(rwRaw)
+		if strings.TrimSpace(rwText) == "" {
+			continue
+		}
+		entries, pErr := trackerfmt.ParseRework(rwText)
+		if pErr != nil {
+			return true
+		}
+		lastWhen := ""
+		if appRaw, aErr := os.ReadFile(filepath.Join(absDir, "approval.md")); aErr == nil {
+			lastWhen = trackerfmt.LastApprovalWhen(string(appRaw))
+		}
+		st := trackerfmt.EvalReworkState(entries, true, "", false, "", false, "", "", lastWhen)
+		if st.Open {
+			return true
+		}
+	}
+	return false
+}
+
+func onTopRaftLayer(ctx context.Context, wtPath string, env []string, raftID string) bool {
+	curBr, _, bErr := gitx.RunEnv(ctx, wtPath, env, nil, "branch", "--show-current")
+	if bErr != nil {
+		return false
+	}
+	curBr = strings.TrimSpace(curBr)
+	if curBr == "" {
+		return false
+	}
+	refsOut, _, rErr := gitx.RunEnv(ctx, wtPath, env, nil, "for-each-ref", "--format=%(refname:short)", "refs/heads/"+raftID+"/", "refs/remotes/origin/"+raftID+"/")
+	if rErr != nil {
+		return true
+	}
+	maxPos := -1
+	topBranch := ""
+	prefix := raftID + "/"
+	for _, line := range strings.Split(refsOut, "\n") {
+		ref := strings.TrimPrefix(strings.TrimSpace(line), "origin/")
+		if !strings.HasPrefix(ref, prefix) {
+			continue
+		}
+		parts := strings.Split(strings.TrimPrefix(ref, prefix), "/")
+		if len(parts) < 2 {
+			continue
+		}
+		pos, pErr := strconv.Atoi(parts[0])
+		if pErr != nil {
+			continue
+		}
+		if pos > maxPos {
+			maxPos = pos
+			topBranch = ref
+		}
+	}
+	if maxPos < 0 {
+		return true
+	}
+	return curBr == topBranch
+}
+
+func (idx *Index) evalWorktreeStaged(wtPath, raftDir, projRoot, raftID, mainSHA string) stageproof.StagedStatus {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	requiredGate := stageproof.GateAffected
+	if envValue(idx.cfg.Env, "PICKMAN_FENCE_SPECS") == "1" && envValue(idx.cfg.Env, "PICKMAN_DONE_GATE") != "1" {
+		requiredGate = stageproof.GatePromoted
+	} else if prof, pErr := workprofile.FromEnv(ctx, wtPath, idx.cfg.Env); pErr == nil && prof != nil && prof.Gate.Done != "" {
+		requiredGate = stageproof.GateMode(prof.Gate.Done)
+	}
+	rawBytes, err := os.ReadFile(filepath.Join(wtPath, filepath.FromSlash(raftDir), stageproof.File))
+	if err != nil {
+		return stageproof.EvaluateStatus("", false, raftID, "", mainSHA, requiredGate, false, "")
+	}
+	curTree := ""
+	var memberDirs []string
+	if lsOut, _, gErr := gitx.RunEnv(ctx, wtPath, idx.cfg.Env, nil, "ls-tree", "-r", "-z", "--full-tree", "HEAD"); gErr == nil && lsOut != "" {
+		cands := stageproof.CandidateDocPaths(lsOut, projRoot)
+		docsByPath := make(map[string]string, len(cands))
+		for _, p := range cands {
+			if raw, rErr := os.ReadFile(filepath.Join(wtPath, filepath.FromSlash(p))); rErr == nil {
+				docsByPath[p] = string(raw)
+			}
+		}
+		memberDirs = stageproof.MemberDirsFromDocs(docsByPath, projRoot, raftID)
+		if h, hErr := stageproof.NonApprovalTreeHash(lsOut, raftDir, memberDirs); hErr == nil {
+			curTree = h
+		}
+	}
+	cleanOut, _, cErr := gitx.RunEnv(ctx, wtPath, idx.cfg.Env, nil, "status", "--porcelain")
+	clean := cErr == nil && cleanOut == ""
+	raftAbsDir := filepath.Join(wtPath, filepath.FromSlash(raftDir))
+	traceBytes, tErr := os.ReadFile(filepath.Join(raftAbsDir, "trace.md"))
+	nonApprovalReady := true
+	notReadyWhy := ""
+	switch {
+	case !clean:
+		nonApprovalReady, notReadyWhy = false, "worktree is not clean"
+	case !onTopRaftLayer(ctx, wtPath, idx.cfg.Env, raftID):
+		nonApprovalReady, notReadyWhy = false, "worktree is not on the top layer"
+	case memberHasOpenRework(wtPath, memberDirs):
+		nonApprovalReady, notReadyWhy = false, "member has open rework"
+	case !reviewApproved(raftAbsDir):
+		nonApprovalReady, notReadyWhy = false, "final review is not resolved"
+	case tErr != nil || strings.TrimSpace(string(traceBytes)) == "":
+		nonApprovalReady, notReadyWhy = false, "trace.md is missing or empty"
+	}
+	return stageproof.EvaluateStatus(string(rawBytes), true, raftID, curTree, mainSHA, requiredGate, nonApprovalReady, notReadyWhy)
 }

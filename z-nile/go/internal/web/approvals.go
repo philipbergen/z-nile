@@ -10,6 +10,9 @@ import (
 	"sort"
 	"sync"
 	"syscall"
+
+	"znile/internal/explainer"
+	"znile/internal/stageproof"
 )
 
 // maxFacts is the largest facts file the daemon reads.
@@ -128,28 +131,30 @@ type factFenced struct {
 	Lines   int    `json:"lines"` // lines after that heading that are outside what the owner approves
 }
 type factTicket struct {
-	ID       string           `json:"id"`
-	Title    string           `json:"title"`
-	Hash     string           `json:"hash"`
-	State    string           `json:"state,omitempty"`
-	Why      string           `json:"why"`
-	Place    string           `json:"place"`
-	Idea     factIdea         `json:"idea"`
-	Design   list[factPart]   `json:"design"`
-	Extra    list[factPart]   `json:"extra"`    // Acceptance criteria and Test plan, whole (f0437 step 6)
-	Comments int              `json:"comments"` // template comments the engine dropped
-	Fenced   list[factFenced] `json:"fenced"`   // sections the contract ends at a heading inside a code block (review F6)
-	Guesses  list[factGuess]  `json:"guesses"`
-	Reviews  list[factReview] `json:"reviews"`
-	Cost     *factCost        `json:"cost,omitempty"`
-	Links    factLinks        `json:"links"`
+	ID        string           `json:"id"`
+	Title     string           `json:"title"`
+	Hash      string           `json:"hash"`
+	State     string           `json:"state,omitempty"`
+	Why       string           `json:"why"`
+	Place     string           `json:"place"`
+	Idea      factIdea         `json:"idea"`
+	Design    list[factPart]   `json:"design"`
+	Extra     list[factPart]   `json:"extra"`    // Acceptance criteria and Test plan, whole (f0437 step 6)
+	Comments  int              `json:"comments"` // template comments the engine dropped
+	Fenced    list[factFenced] `json:"fenced"`   // sections the contract ends at a heading inside a code block (review F6)
+	Guesses   list[factGuess]  `json:"guesses"`
+	Reviews   list[factReview] `json:"reviews"`
+	Cost      *factCost        `json:"cost,omitempty"`
+	Links     factLinks        `json:"links"`
+	Explainer *explainer.View  `json:"explainer,omitempty"`
 }
 type factRaft struct {
-	ID      string           `json:"id"`
-	Title   string           `json:"title"`
-	Single  bool             `json:"single"`
-	Themes  list[string]     `json:"themes"`
-	Tickets list[factTicket] `json:"tickets"`
+	ID      string                   `json:"id"`
+	Title   string                   `json:"title"`
+	Single  bool                     `json:"single"`
+	Themes  list[string]             `json:"themes"`
+	Staged  *stageproof.StagedStatus `json:"staged,omitempty"`
+	Tickets list[factTicket]         `json:"tickets"`
 }
 type factTheme struct {
 	ID      string         `json:"id"`
@@ -243,6 +248,27 @@ func (h *Handler) readFacts() (approvalsView, string) {
 	var fs facts
 	if err := json.Unmarshal(b, &fs); err != nil {
 		return unreadable("the approval facts have an unexpected shape; run zn approve --queue again"), ""
+	}
+	for ti := range fs.Themes {
+		for ri := range fs.Themes[ti].Rafts {
+			for ki := range fs.Themes[ti].Rafts[ri].Tickets {
+				tk := &fs.Themes[ti].Rafts[ri].Tickets[ki]
+				if tk.Explainer == nil || !tk.Explainer.Valid {
+					continue
+				}
+				cleanBefore, bErr := explainer.SanitizeSVG(tk.Explainer.BeforeSVG)
+				cleanAfter, aErr := explainer.SanitizeSVG(tk.Explainer.AfterSVG)
+				if bErr != nil || aErr != nil {
+					tk.Explainer = &explainer.View{
+						Valid:    false,
+						Problems: []string{"explainer SVG rejected by daemon sanitizer"},
+					}
+					continue
+				}
+				tk.Explainer.BeforeSVG = cleanBefore
+				tk.Explainer.AfterSVG = cleanAfter
+			}
+		}
 	}
 	return approvalsView{State: "ok", Facts: &fs}, tagOf(b)
 }

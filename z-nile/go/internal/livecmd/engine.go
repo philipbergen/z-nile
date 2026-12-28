@@ -255,7 +255,21 @@ func (e *engineRunner) Approve(ctx context.Context, req web.ApproveReq) (web.App
 		st, mapped := mapEngineError(out, errOut, code, err)
 		return web.ApproveResp{}, st, mapped
 	}
-	return web.ApproveResp{OK: true, ID: req.ID, Hash: req.Hash, Applied: true}, http.StatusOK, nil
+	resp := web.ApproveResp{OK: true, ID: req.ID, Hash: req.Hash, Applied: true}
+	trimmed := strings.TrimSpace(out)
+	if lines := strings.Split(trimmed, "\n"); len(lines) > 0 {
+		last := strings.TrimSpace(lines[len(lines)-1])
+		var parsed struct {
+			Applied bool   `json:"applied"`
+			Landed  bool   `json:"landed"`
+			Raft    string `json:"raft"`
+		}
+		if json.Unmarshal([]byte(last), &parsed) == nil {
+			resp.Landed = parsed.Landed
+			resp.Raft = parsed.Raft
+		}
+	}
+	return resp, http.StatusOK, nil
 }
 
 // Answer records owner answers into question files through `zn approve --owner-answer`.

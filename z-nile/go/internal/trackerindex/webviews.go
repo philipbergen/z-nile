@@ -10,7 +10,9 @@ import (
 	"sort"
 	"strings"
 
+	"znile/internal/explainer"
 	"znile/internal/questions"
+	"znile/internal/stageproof"
 	"znile/internal/trackerfmt"
 )
 
@@ -737,27 +739,29 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 		Text    string `json:"text"`
 	}
 	type wireTicket struct {
-		ID       string       `json:"id"`
-		Title    string       `json:"title"`
-		Hash     string       `json:"hash"`
-		Why      string       `json:"why"`
-		Place    string       `json:"place"`
-		Idea     wireIdea     `json:"idea"`
-		Design   []wirePart   `json:"design"`
-		Extra    []wirePart   `json:"extra"`
-		Comments int          `json:"comments"`
-		Fenced   []FencedPart `json:"fenced"`
-		Guesses  []GuessFact  `json:"guesses"`
-		Reviews  []ReviewFact `json:"reviews"`
-		Cost     *CostFact    `json:"cost,omitempty"`
-		Links    LinksFact    `json:"links"`
+		ID        string          `json:"id"`
+		Title     string          `json:"title"`
+		Hash      string          `json:"hash"`
+		Why       string          `json:"why"`
+		Place     string          `json:"place"`
+		Idea      wireIdea        `json:"idea"`
+		Design    []wirePart      `json:"design"`
+		Extra     []wirePart      `json:"extra"`
+		Comments  int             `json:"comments"`
+		Fenced    []FencedPart    `json:"fenced"`
+		Guesses   []GuessFact     `json:"guesses"`
+		Reviews   []ReviewFact    `json:"reviews"`
+		Cost      *CostFact       `json:"cost,omitempty"`
+		Links     LinksFact       `json:"links"`
+		Explainer *explainer.View `json:"explainer,omitempty"`
 	}
 	type wireRaft struct {
-		ID      string       `json:"id"`
-		Title   string       `json:"title"`
-		Single  bool         `json:"single"`
-		Themes  []string     `json:"themes"`
-		Tickets []wireTicket `json:"tickets"`
+		ID      string                   `json:"id"`
+		Title   string                   `json:"title"`
+		Single  bool                     `json:"single"`
+		Themes  []string                 `json:"themes"`
+		Staged  *stageproof.StagedStatus `json:"staged,omitempty"`
+		Tickets []wireTicket             `json:"tickets"`
 	}
 	type wireTheme struct {
 		ID      string     `json:"id"`
@@ -812,7 +816,7 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 	themeMap := make(map[string]*themeAcc)
 	themeOrder := make([]string, 0)
 
-	addTicket := func(project, raftID, raftTitle string, single bool, themes []string, tk wireTicket) {
+	addTicket := func(project, raftID, raftTitle string, single bool, themes []string, staged *stageproof.StagedStatus, tk wireTicket) {
 		if len(themes) == 0 {
 			themes = []string{tributaryUnsorted}
 		}
@@ -848,11 +852,14 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 						Title:   raftTitle,
 						Single:  single,
 						Themes:  rThemes,
+						Staged:  staged,
 						Tickets: []wireTicket{},
 					},
 				}
 				ta.raftMap[raftID] = ra
 				ta.raftOrder = append(ta.raftOrder, raftID)
+			} else if ra.raft.Staged == nil && staged != nil {
+				ra.raft.Staged = staged
 			}
 			ra.raft.Tickets = append(ra.raft.Tickets, tk)
 		}
@@ -874,21 +881,22 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 		if reviews == nil {
 			reviews = []ReviewFact{}
 		}
-		addTicket(wt.Project, wt.Raft, wt.RaftTitle, wt.Single, wt.Themes, wireTicket{
-			ID:       wt.ID,
-			Title:    wt.Title,
-			Hash:     wt.Hash,
-			Why:      wt.Why,
-			Place:    wt.Place,
-			Idea:     wireIdea{Problem: wt.Problem, Solution: wt.Solution},
-			Design:   toWireParts(wt.Design),
-			Extra:    toWireParts(wt.Extra),
-			Comments: wt.Comments,
-			Fenced:   fenced,
-			Guesses:  guesses,
-			Reviews:  reviews,
-			Cost:     wt.Cost,
-			Links:    wt.Links,
+		addTicket(wt.Project, wt.Raft, wt.RaftTitle, wt.Single, wt.Themes, wt.Staged, wireTicket{
+			ID:        wt.ID,
+			Title:     wt.Title,
+			Hash:      wt.Hash,
+			Why:       wt.Why,
+			Place:     wt.Place,
+			Idea:      wireIdea{Problem: wt.Problem, Solution: wt.Solution},
+			Design:    toWireParts(wt.Design),
+			Extra:     toWireParts(wt.Extra),
+			Comments:  wt.Comments,
+			Fenced:    fenced,
+			Guesses:   guesses,
+			Reviews:   reviews,
+			Cost:      wt.Cost,
+			Links:     wt.Links,
+			Explainer: wt.Explainer,
 		})
 	}
 
@@ -943,21 +951,22 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 		if hash == "" {
 			hash = "-"
 		}
-		addTicket(it.Project, raftID, raftTitle, single, themes, wireTicket{
-			ID:       it.ID,
-			Title:    it.Title,
-			Hash:     hash,
-			Why:      why,
-			Place:    "origin/main",
-			Idea:     wireIdea{Problem: it.Problem, Solution: it.Solution},
-			Design:   toWireParts(it.DesignParts),
-			Extra:    toWireParts(it.ExtraParts),
-			Comments: it.Comments,
-			Fenced:   fenced,
-			Guesses:  guesses,
-			Reviews:  reviews,
-			Cost:     it.Cost,
-			Links:    it.Links,
+		addTicket(it.Project, raftID, raftTitle, single, themes, nil, wireTicket{
+			ID:        it.ID,
+			Title:     it.Title,
+			Hash:      hash,
+			Why:       why,
+			Place:     "origin/main",
+			Idea:      wireIdea{Problem: it.Problem, Solution: it.Solution},
+			Design:    toWireParts(it.DesignParts),
+			Extra:     toWireParts(it.ExtraParts),
+			Comments:  it.Comments,
+			Fenced:    fenced,
+			Guesses:   guesses,
+			Reviews:   reviews,
+			Cost:      it.Cost,
+			Links:     it.Links,
+			Explainer: it.Explainer,
 		})
 	}
 

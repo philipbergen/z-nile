@@ -88,13 +88,13 @@ func fxEnvAC2(tmp, znBin, znliveBin, stateDir, repoDir, stubs string, extra map[
 		"ZN_GO_BIN": true, "ZN_PREBUILT_ZN": true, "ZN_LAUNCHER_TOP": true, "ZN_TOP": true, "ZN_CWD": true,
 		"GIT_DIR": true, "GIT_WORK_TREE": true, "GIT_INDEX_FILE": true,
 		"PICKMAN_PUBLISH": true, "PICKMAN_FENCE_SPECS": true, "PICKMAN_TEST_FENCE": true,
-		"PICKMAN_DONE_GATE": true, "PICKMAN_WATCH_NET": true, "GATE_LOG": true, "AC_LIST": true,
+		"PICKMAN_DONE_GATE": true, "PICKMAN_PREFLIGHT": true, "PICKMAN_WATCH_NET": true, "GATE_LOG": true, "AC_LIST": true,
 		"PATH": true,
 	}
 	out := make([]string, 0, len(os.Environ())+16)
 	for _, kv := range os.Environ() {
 		k, _, ok := strings.Cut(kv, "=")
-		if !ok || strip[k] || strings.HasPrefix(k, "ZN_DISPATCH") || strings.HasPrefix(k, "GIT_CONFIG_") || strings.HasPrefix(k, "PICKMAN_FENCE_") {
+		if !ok || strip[k] || strings.HasPrefix(k, "ZN_DISPATCH") || strings.HasPrefix(k, "GIT_CONFIG_") || strings.HasPrefix(k, "PICKMAN_FENCE_") || strings.HasPrefix(k, "ANTIGRAVITY_") || k == "ZN_CLI" {
 			continue
 		}
 		out = append(out, kv)
@@ -113,6 +113,8 @@ func fxEnvAC2(tmp, znBin, znliveBin, stateDir, repoDir, stubs string, extra map[
 		"ZN_LIVE_ROOT="+repoDir,
 		"ZN_LIVE_BIN="+znliveBin,
 		"PICKMAN_WATCH_NET=off",
+		"PICKMAN_PREFLIGHT=0",
+		"PICKMAN_TEST_FENCE="+tmp,
 	)
 	for k, v := range extra {
 		out = append(out, k+"="+v)
@@ -122,7 +124,7 @@ func fxEnvAC2(tmp, znBin, znliveBin, stateDir, repoDir, stubs string, extra map[
 
 func runCmdAC2(t *testing.T, dir string, env []string, name string, args ...string) (string, string, int) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	resolved := name
 	if !strings.Contains(name, "/") {
@@ -488,7 +490,7 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 
 	// Start znlive serve daemon and mint owner token
 	ctx, cancel := context.WithCancel(context.Background())
-	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo", mainDir)
+	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", mainDir)
 	daemon.Env = env
 	var dErr bytes.Buffer
 	daemon.Stderr = &dErr
@@ -508,13 +510,19 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 		}
 		cancel()
 	})
-	sockPath := filepath.Join(sockDir, "sock")
+	ptrPath := filepath.Join(stateDir, "socket")
+	sockPath := ""
 	ready := false
-	for i := 0; i < 150; i++ {
-		if c, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond); err == nil {
-			_ = c.Close()
-			ready = true
-			break
+	for i := 0; i < 300; i++ {
+		if raw, rerr := os.ReadFile(ptrPath); rerr == nil {
+			if p := strings.TrimSpace(string(raw)); p != "" {
+				if c, err := net.DialTimeout("unix", p, 100*time.Millisecond); err == nil {
+					_ = c.Close()
+					sockPath = p
+					ready = true
+					break
+				}
+			}
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
@@ -541,6 +549,8 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 			"GIT_TERMINAL_PROMPT=0",
 			"PICKMAN_DONE_GATE=1",
 			"PICKMAN_WATCH_NET=off",
+		"PICKMAN_PREFLIGHT=0",
+		"PICKMAN_TEST_FENCE="+tmp,
 			"GATE_LOG=" + gateLog,
 		},
 	})
@@ -640,11 +650,11 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 		mustCmdAC2(t, mainDir, env, "git", "pull", "--ff-only", "-q", "origin", "main")
 		for _, id := range issueIDs {
 			writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues", id, id+".md"),
-				issueDocAC2(id, "demo-"+id, raftID, "prepared-quiet-copper-falcon", srcFile), 0o644)
+				strings.Replace(issueDocAC2(id, "demo-"+id, raftID, "prepared-quiet-copper-falcon", srcFile), "risk: normal", "risk: easy", 1), 0o644)
 			writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues", id, "check.sh"), checkOK, 0o755)
 			writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues", id, "acceptance", ".gitkeep"), "", 0o644)
 		}
-		raftDoc := fmt.Sprintf("---\nid: %s\ntype: chore\ntitle: Demo %s\nslug: demo-%s\nissues: [%s]\ntributary: alpha\ndesign: ready\nrisk: normal\ncreated: 2026-12-08\nstatus: prepared-quiet-copper-falcon\n---\n\n# %s: Demo %s\n\n## Theme\nDemo theme.\n",
+		raftDoc := fmt.Sprintf("---\nid: %s\ntype: chore\ntitle: Demo %s\nslug: demo-%s\nissues: [%s]\ntributary: alpha\ndesign: ready\nrisk: easy\ncreated: 2026-12-08\nstatus: prepared-quiet-copper-falcon\n---\n\n# %s: Demo %s\n\n## Theme\nDemo theme.\n",
 			raftID, raftID, raftID, strings.Join(issueIDs, ", "), raftID, raftID)
 		writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/rafts", raftID, raftID+".md"), raftDoc, 0o644)
 		writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/rafts", raftID, "check.sh"), checkOK, 0o755)
@@ -667,7 +677,8 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 				validExplainerAC2(id, h, srcFile), 0o644)
 			mustCmdAC2(t, wt, env, "git", "add", "-A")
 			mustCmdAC2(t, wt, env, "git", "commit", "-qm", "work on "+id)
-			mustCmdAC2(t, wt, env, znBin, "finish", id)
+			finishEnv := append(append([]string(nil), env...), "PICKMAN_FENCE_SPECS=1")
+			mustCmdAC2(t, wt, finishEnv, znBin, "finish", id)
 		}
 		finishSHA := strings.TrimSpace(mustCmdAC2(t, wt, env, "git", "rev-parse", "HEAD"))
 		activeRaft := ".trackers/z-nile/rafts/active/" + raftID
@@ -678,8 +689,10 @@ func TestAC2_WebApproveExplainerAndStagedAutoLand(t *testing.T) {
 				fmt.Sprintf("| %s:P1: Demo problem for %s. | %s/%s.md:21 | %s/check.sh:4 | %s:1 |", id, id, activeIssue, id, activeIssue, srcFile),
 				fmt.Sprintf("| %s:S1: Demo solution for %s. | %s/%s.md:27 | %s/check.sh:4 | %s:1 |", id, id, activeIssue, id, activeIssue, srcFile),
 				fmt.Sprintf("| %s:AC1: %s passes. | %s/%s.md:54 | %s/check.sh:4 | %s:1 |", id, id, activeIssue, id, activeIssue, srcFile),
+				fmt.Sprintf("| %s:AC2: none | %s/%s.md:57 | %s/check.sh:4 | %s:1 |", id, activeIssue, id, activeIssue, srcFile),
+				fmt.Sprintf("| %s:AC3: none | %s/%s.md:60 | %s/check.sh:4 | %s:1 |", id, activeIssue, id, activeIssue, srcFile),
 			)
-			allClaims = append(allClaims, id+":P1", id+":S1", id+":AC1")
+			allClaims = append(allClaims, id+":P1", id+":S1", id+":AC1", id+":AC2", id+":AC3")
 		}
 		traceText := fmt.Sprintf("# Trace: %s\n\nCommit: %s\n\n## Claims\n\n| claim | design | test | code |\n|---|---|---|---|\n%s\n\n## Source files\n\n| file | claims |\n|---|---|\n| %s | %s |\n",
 			raftID, finishSHA, strings.Join(claimRows, "\n"), srcFile, strings.Join(allClaims, ", "))

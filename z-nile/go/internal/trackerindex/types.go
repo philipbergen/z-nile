@@ -6,8 +6,10 @@ import (
 	"sync"
 	"time"
 
+	"znile/internal/explainer"
 	"znile/internal/live"
 	"znile/internal/projects"
+	"znile/internal/stageproof"
 	"znile/internal/statebus"
 	"znile/internal/trackerfmt"
 )
@@ -212,6 +214,7 @@ type IndexedItem struct {
 	AcceptanceSpecs map[string]string
 	DisplaySpecs    map[string]string
 	ReviewFiles     map[string]string
+	Explainer       *explainer.View
 }
 
 // WithdrawnStub describes one removed or renumbered item stub for /api/units parity.
@@ -252,6 +255,8 @@ type WorktreeWaiting struct {
 	Reviews   []ReviewFact
 	Cost      *CostFact
 	Links     LinksFact
+	Explainer *explainer.View
+	Staged    *stageproof.StagedStatus
 }
 
 // ItemProblem describes one audit item-code problem reported by list.
