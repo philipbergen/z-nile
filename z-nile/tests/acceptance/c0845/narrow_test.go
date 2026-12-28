@@ -259,16 +259,22 @@ func TestC0845AC2DocsAcceptDreamSinceRanges(t *testing.T) {
 	// Positive 2: f0819-shaped dream --since usage wording must pass.
 	const oldUsage = "`zn dream [--since 1d\\|7d] [--cli <name>]`"
 	const newUsage = "`zn dream [--since <N><d\\|w\\|m\\|q\\|y>] [--cli <name>]`"
-	if !strings.Contains(origRules, oldUsage) {
-		t.Fatalf("expected current zz-rules/SKILL.md to contain %s", oldUsage)
+	activeUsage := ""
+	switch {
+	case strings.Contains(origRules, oldUsage):
+		activeUsage = oldUsage
+	case strings.Contains(origRules, newUsage):
+		activeUsage = newUsage
+	default:
+		t.Fatalf("expected current zz-rules/SKILL.md to contain %s or %s", oldUsage, newUsage)
 	}
-	f0819Rules := strings.Replace(origRules, oldUsage, newUsage, 1)
+	f0819Rules := strings.Replace(origRules, activeUsage, newUsage, 1)
 	if out, err := runShimmedTest(t, dir, []string{"docs_test.go"}, "TestF0533DocsNameDream", "ZN_C0845_DOCS_DIR="+writeDocs(f0819Rules)); err != nil {
 		t.Fatalf("expected TestF0533DocsNameDream to PASS on f0819-shaped zz-rules/SKILL.md:\n%s", out)
 	}
 
 	// Negative 1: dropping the --since usage string entirely must fail.
-	dropUsage := strings.Replace(origRules, oldUsage, "`zn dream [--cli <name>]`", 1)
+	dropUsage := strings.Replace(origRules, activeUsage, "`zn dream [--cli <name>]`", 1)
 	if out, err := runShimmedTest(t, dir, []string{"docs_test.go"}, "TestF0533DocsNameDream", "ZN_C0845_DOCS_DIR="+writeDocs(dropUsage)); err == nil {
 		t.Errorf("expected TestF0533DocsNameDream to FAIL when dream --since usage is dropped:\n%s", out)
 	}
