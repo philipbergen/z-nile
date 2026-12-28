@@ -716,8 +716,18 @@ func (g Gate) raftPath(root, folder string, e trackerstate.Entry, members []stri
 			return fmt.Sprintf("it changes %s: %s", p, why)
 		}
 		return ""
+	case ifolder + "/guesses.md":
+		old, had := g.show(g.Main, p)
+		now, has := g.show(g.Merged, p)
+		if !has {
+			return fmt.Sprintf("it removes %s: a raft only appends raft substitution guesses", p)
+		}
+		if why := trackerfmt.ValidateRaftGuessesAppend(old, had, now); why != "" {
+			return fmt.Sprintf("it changes %s: %s", p, why)
+		}
+		return ""
 	}
-	return fmt.Sprintf("it changes %s: a raft changes only a member's raft: line and record", p)
+	return fmt.Sprintf("it changes %s: a raft changes only a member's raft: line, record, and raft guesses", p)
 }
 
 // stripLines is a document with every line that starts with one of the prefixes left out.

@@ -10,6 +10,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/raftcheck"
+	"znile/internal/trackerfmt"
 )
 
 const raftCheckTemplate = "z-nile/templates/raft/check.sh"
@@ -399,6 +400,24 @@ func vetRaftMemberEntry(git Git, resolvedParent, resolvedSHA, root, raftID strin
 			}
 		}
 		return vetRaftProvenance(oldText, hasOld, nowText, item.ID, raftID, became == raftID && was != raftID)
+	case "guesses.md":
+		if (e.Status != "A" && e.Status != "M") || e.NewMode != "100644" {
+			return false
+		}
+		nowText, okNow := git("show", resolvedSHA+":"+e.Path)
+		if !okNow {
+			return false
+		}
+		oldText := ""
+		_, hasOld := beforeTree[e.Path]
+		if hasOld {
+			var okOld bool
+			oldText, okOld = git("show", resolvedParent+":"+e.Path)
+			if !okOld {
+				return false
+			}
+		}
+		return trackerfmt.ValidateRaftGuessesAppend(oldText, hasOld, nowText) == ""
 	default:
 		return false
 	}

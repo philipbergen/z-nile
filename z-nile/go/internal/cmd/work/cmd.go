@@ -313,7 +313,11 @@ func (c *command) fanout() error {
 				}
 			}
 		}
-		can, why := newWorker(ctx, c.env).capability()
+		w := newWorker(ctx, c.env)
+		can, why := w.capability()
+		if w.consentErr != nil {
+			return Input{}, nil, exitError{code: 2, msg: "work: " + w.consentErr.Error()}
+		}
 		if why != "" && c.env.Stderr != nil {
 			fmt.Fprintln(c.env.Stderr, why)
 		}
@@ -529,7 +533,15 @@ func (c *command) next(released int) error {
 	}
 	// a named raft is walked with its dependencies, unless --one asks for its own next action; the dispatcher runs one raft at a time
 	in.One = c.has("--one") || cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != ""
-	d := newWorker(c.ctx, workerEnv).decide(c.ctx, in)
+	w := newWorker(c.ctx, workerEnv)
+	w.explicitCLI = cliVal != "" && cliVal != "none"
+	d := w.decide(c.ctx, in)
+	if w.consentErr != nil {
+		return exitError{code: 2, msg: "work: " + w.consentErr.Error()}
+	}
+	if d.CLIGap && isHeadlessWork(c.env) {
+		return exitError{code: 1, msg: d.Why}
+	}
 	if err := c.carry(in, d, asked); err != nil {
 		return err
 	}
@@ -538,7 +550,27 @@ func (c *command) next(released int) error {
 		return err
 	}
 	c.print(Report(in, d, &reg))
+	if d.CLIGap {
+		for _, gap := range d.Gaps {
+			c.print(guardutil.FormatGapPrompt(gap))
+		}
+	}
 	return nil
+}
+
+func isHeadlessWork(env guardutil.Env) bool {
+	if cli.EnvLookup(env.Environ, "ZN_DISPATCH") != "" || cli.EnvLookup(env.Environ, "ZN_HEADLESS") != "" {
+		return true
+	}
+	if env.IsTTY() {
+		return false
+	}
+	for _, pair := range guardutil.SessionVars {
+		if cli.EnvLookup(env.Environ, pair[0]) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // carry records who carries what, so another session of this person does not resume it unnamed.

@@ -466,15 +466,25 @@ func TestF0803AC2_FinalReviewAndUnverifiedCLIGating(t *testing.T) {
 	repo, _ := f0803SetupRepo(t, map[string]string{
 		guardutil.ConsentFile: consent,
 	})
+	agyDir := t.TempDir()
+	agyID := "f0803-agy-session"
+	agyLog := filepath.Join(agyDir, "brain", agyID, ".system_generated", "logs", "transcript.jsonl")
+	if err := os.MkdirAll(filepath.Dir(agyLog), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(agyLog, []byte(`{"type":"PLANNER_RESPONSE","status":"DONE","model":"gemini-4-neon-medium"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agyEnv := append(f0803CleanEnv(), "ANTIGRAVITY_APP_DATA_DIR="+agyDir, "ANTIGRAVITY_CONVERSATION_ID="+agyID)
 
 	// agy design-review/risky (ultra) may substitute heavy (gemini-4-neon-medium).
-	code, out, errOut := f0803ExecZN(t, repo, f0803CleanEnv(), "model", "design-review", "--risk", "risky", "--cli", "agy")
+	code, out, errOut := f0803ExecZN(t, repo, agyEnv, "model", "design-review", "--risk", "risky", "--cli", "agy")
 	if code != 0 || !strings.Contains(out, "gemini-4-neon-medium") || !strings.Contains(out, "substituted=yes") {
 		t.Fatalf("agy design-review/risky substitute: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// Substitution NEVER replaces final-review.
-	code, out, errOut = f0803ExecZN(t, repo, f0803CleanEnv(), "model", "final-review", "--risk", "risky", "--cli", "agy")
+	code, out, errOut = f0803ExecZN(t, repo, agyEnv, "model", "final-review", "--risk", "risky", "--cli", "agy")
 	if code != 1 {
 		t.Fatalf("agy final-review/risky must never substitute (want exit 1): code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -500,7 +510,7 @@ func TestF0803AC2_FinalReviewAndUnverifiedCLIGating(t *testing.T) {
 	staleRepo, _ := f0803SetupRepo(t, map[string]string{
 		guardutil.ConsentFile: "# model consent\nwhen\twho\tcli\tkind\tneeded\tstand-in\tanswer\n2026-12-27T09:00:00Z\tTester\tagy\treview\tultra\tgemini-4-neon-low\tyes\n",
 	})
-	code, _, errOut = f0803ExecZN(t, staleRepo, f0803CleanEnv(), "model", "design-review", "--risk", "risky", "--cli", "agy")
+	code, _, errOut = f0803ExecZN(t, staleRepo, agyEnv, "model", "design-review", "--risk", "risky", "--cli", "agy")
 	if code != 1 {
 		t.Fatalf("stale stand-in consent must be rejected (want exit 1): code=%d err=%q", code, errOut)
 	}
@@ -509,7 +519,7 @@ func TestF0803AC2_FinalReviewAndUnverifiedCLIGating(t *testing.T) {
 	revokedRepo, _ := f0803SetupRepo(t, map[string]string{
 		guardutil.ConsentFile: "# model consent\nwhen\twho\tcli\tkind\tneeded\tstand-in\tanswer\n2026-12-27T09:00:00Z\tTester\tagy\treview\tultra\tgemini-4-neon-medium\tyes\n2026-12-27T09:05:00Z\tTester\tagy\treview\tultra\tgemini-4-neon-medium\tno\n",
 	})
-	code, _, errOut = f0803ExecZN(t, revokedRepo, f0803CleanEnv(), "model", "design-review", "--risk", "risky", "--cli", "agy")
+	code, _, errOut = f0803ExecZN(t, revokedRepo, agyEnv, "model", "design-review", "--risk", "risky", "--cli", "agy")
 	if code != 1 {
 		t.Fatalf("yes->no revoked consent must be rejected (want exit 1): code=%d err=%q", code, errOut)
 	}

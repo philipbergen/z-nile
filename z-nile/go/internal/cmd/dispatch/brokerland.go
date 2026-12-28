@@ -2,10 +2,14 @@ package dispatch
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/stagegate"
 	"znile/internal/frontmatter"
 	"znile/internal/plumbing"
@@ -74,6 +78,13 @@ func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerReque
 			}
 			final = merged
 		}
+		if kind == plumbing.KindRaft && d.guard.subSpec != nil && d.guard.subSpec.Substituted {
+			injected, ierr := d.injectRaftSubGuesses(final, fresh, req.ID, author[2], author[0], author[1])
+			if ierr != nil {
+				return refuse("the broker could not record substitution guesses for %s: %s", req.ID, ierr)
+			}
+			final = injected
+		}
 		gate := stagegate.Gate{Ctx: d.ctx, Dir: d.main, Env: d.env.Environ, Main: fresh, Merged: final, ID: req.ID}
 		judge := gate.Prep
 		if kind == plumbing.KindRaft {
@@ -101,8 +112,112 @@ func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerReque
 			d.guard.brokerPushed = map[string]bool{}
 		}
 		d.guard.brokerPushed[final] = true
+		d.guard.subLanded = true
 		return publish.BrokerResult{OK: true, Message: "pushed", SHA: final}
 	}
+}
+
+// injectRaftSubGuesses ensures every member of raft reqID in commit sha carries the active substitution guess (F1).
+func (d *dispatcher) injectRaftSubGuesses(sha, parent, raftID, msg, authorName, authorEmail string) (string, error) {
+	spec := d.guard.subSpec
+	if spec == nil || !spec.Substituted {
+		return sha, nil
+	}
+	roots, ok := d.rootsAt(sha)
+	if !ok {
+		return "", fmt.Errorf("cannot read registry at %s", sha)
+	}
+	var raftRoot, raftText string
+	for _, root := range roots {
+		if text, _, found := d.gitRaw(d.main, "show", sha+":"+root+"/rafts/"+raftID+"/"+raftID+".md"); found {
+			raftRoot, raftText = root, text
+			break
+		}
+	}
+	if raftText == "" {
+		return sha, nil
+	}
+	doc, err := frontmatter.Parse(raftText)
+	if err != nil {
+		return "", err
+	}
+	issuesRaw, _ := doc.Get("issues")
+	memberIDs := frontmatter.IDList(issuesRaw)
+	if len(memberIDs) == 0 {
+		return sha, nil
+	}
+	when := d.deps.Now().UTC().Format("2006-01-02")
+	specID := guardutil.SpecID(*spec)
+	updates := make(map[string]string)
+	for _, mid := range memberIDs {
+		issueDir := ""
+		for _, life := range []string{"issues/", "issues/active/"} {
+			if _, _, found := d.gitRaw(d.main, "show", sha+":"+raftRoot+"/"+life+mid+"/"+mid+".md"); found {
+				issueDir = raftRoot + "/" + life + mid
+				break
+			}
+		}
+		if issueDir == "" {
+			continue
+		}
+		gRel := issueDir + "/" + query.GuessesFile
+		existing, _, _ := d.gitRaw(d.main, "show", sha+":"+gRel)
+		updated, _, added, aerr := query.AppendSubstitutionGuess(existing, "raft", when, d.guard.subActivity, spec.SubstitutedFrom, spec.StandInAlias, specID)
+		if aerr != nil {
+			return "", aerr
+		}
+		if added {
+			updates[gRel] = updated
+		}
+	}
+	if len(updates) == 0 {
+		return sha, nil
+	}
+	tmpDir, err := os.MkdirTemp("", "zn-subguess-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+	idxFile := filepath.Join(tmpDir, "index")
+	idxEnv := append(slices.Clone(d.env.Environ),
+		"GIT_INDEX_FILE="+idxFile,
+		"GIT_AUTHOR_NAME="+authorName,
+		"GIT_AUTHOR_EMAIL="+authorEmail,
+		"GIT_COMMITTER_NAME="+authorName,
+		"GIT_COMMITTER_EMAIL="+authorEmail,
+	)
+	runIdx := func(args ...string) (string, error) {
+		out, errOut, code, rerr := cli.GitRun(d.ctx, d.main, idxEnv, args...)
+		if rerr != nil || code != 0 {
+			return "", fmt.Errorf("git %v failed: %s %v", args, strings.TrimSpace(errOut), rerr)
+		}
+		return strings.TrimSpace(out), nil
+	}
+	if _, err := runIdx("read-tree", sha); err != nil {
+		return "", err
+	}
+	for rel, content := range updates {
+		blobPath := filepath.Join(tmpDir, "blob")
+		if err := os.WriteFile(blobPath, []byte(content), 0o600); err != nil {
+			return "", err
+		}
+		blob, err := runIdx("hash-object", "-w", blobPath)
+		if err != nil {
+			return "", err
+		}
+		if _, err := runIdx("update-index", "--add", "--cacheinfo", "100644,"+blob+","+rel); err != nil {
+			return "", err
+		}
+	}
+	tree, err := runIdx("write-tree")
+	if err != nil {
+		return "", err
+	}
+	msgPath := filepath.Join(tmpDir, "msg")
+	if err := os.WriteFile(msgPath, []byte(msg), 0o600); err != nil {
+		return "", err
+	}
+	return runIdx("commit-tree", tree, "-p", parent, "-F", msgPath)
 }
 
 // landBound says why req is not the step's to land, "" when it is: a prep is the step's own item; a raft is the step's

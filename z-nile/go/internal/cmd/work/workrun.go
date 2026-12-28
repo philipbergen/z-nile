@@ -79,6 +79,7 @@ func (c *command) runLoop() error {
 		env.Environ = stateutil.WithEnvOverride(env.Environ, "ZN_CLI", cliArg)
 	}
 	w := newWorker(c.ctx, env)
+	w.explicitCLI = cliArg != "none" && !isPathCLI
 	workerID := fmt.Sprintf("%s-%d@local", filepath.Base(cliArg), os.Getpid())
 	registeredLive := false
 	if w.live.binary() != "" {
@@ -168,6 +169,12 @@ func (c *command) runLoop() error {
 			}
 		}
 		d := w.decide(runCtx, in)
+		if w.consentErr != nil {
+			return exitError{code: 2, msg: "work: " + w.consentErr.Error()}
+		}
+		if d.CLIGap {
+			return exitError{code: 1, msg: d.Why}
+		}
 		if asked != "" && d.Action == "end" {
 			break
 		}
@@ -179,6 +186,7 @@ func (c *command) runLoop() error {
 			if werr != nil || out.stopped || out.gone {
 				break
 			}
+			w.invalidateConfig()
 			continue
 		}
 
@@ -319,7 +327,11 @@ func (c *command) execRunAction(ctx context.Context, w *worker, cliArg, realCLI 
 	if activity == "" {
 		return "failed"
 	}
-	spec, _, err := guardutil.ResolveActivityAt(layers, cliArg, activity, knownLevel(level), "", "", TurnIn(in, d, activity))
+	consent, cerr := w.consentOf()
+	if cerr != nil {
+		return "failed"
+	}
+	spec, _, err := guardutil.ResolveActivityWithConsent(layers, cliArg, activity, knownLevel(level), "", "", TurnIn(in, d, activity), consent)
 	if err != nil || spec == nil {
 		return "failed"
 	}

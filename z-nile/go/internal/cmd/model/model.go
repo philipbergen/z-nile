@@ -81,6 +81,9 @@ func Line(activity, level string, spec guardutil.Spec, same *bool) string {
 	if spec.Entries > 1 {
 		fields = append(fields, fmt.Sprintf("entry=%d/%d", spec.Entry, spec.Entries))
 	}
+	if spec.Substituted {
+		fields = append(fields, "substituted=yes", "substituted-from="+spec.SubstitutedFrom, "stand-in="+spec.StandInAlias)
+	}
 	return strings.Join(fields, " ")
 }
 
@@ -298,6 +301,9 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return code
 	}
 
+	if len(flagOpts["--consent"]) > 0 {
+		return runConsent(ctx, pos, flagOpts, opts)
+	}
 	for _, k := range guardutil.SortedKeys(flagOpts) {
 		if k != "--risk" && k != "--for" && k != "--cli" && k != "--can" {
 			return die(2, fmt.Sprintf("model: unknown option %s\n%s", k, usageText))
@@ -380,6 +386,10 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	if err != nil {
 		return die(2, "model: "+err.Error())
 	}
+	consent, err := consentAtOrigin(ctx, dir, opts.Env)
+	if err != nil {
+		return die(2, "model: "+err.Error())
+	}
 	session, sessionProb, err := SessionModel(envMap, layers, cliName)
 	if err != nil {
 		return die(2, "model: "+err.Error())
@@ -388,7 +398,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return die(2, "model: "+sessionProb)
 	}
 	if can {
-		list, err := guardutil.CanList(layers, cliName, session)
+		list, err := guardutil.CanListWithConsent(layers, cliName, session, consent)
 		if err != nil {
 			return die(2, "model: "+err.Error())
 		}
@@ -429,7 +439,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 	}
 
-	spec, why, err := guardutil.ResolveReviewAt(layers, cliName, activity, level, authors, session, turn)
+	spec, why, err := guardutil.ResolveReviewWithConsent(layers, cliName, activity, level, authors, session, turn, consent)
 	if err != nil {
 		return die(2, "model: "+err.Error())
 	}

@@ -353,6 +353,18 @@ func (d *dispatcher) pickInTributary(trib, scope string, opts options) (int, err
 			if _, cerr := guardutil.Config(layers); cerr != nil {
 				return 0, cerr
 			}
+			var consent []guardutil.ConsentRow
+			if opts.dryRun {
+				consent, err = guardutil.LoadConsentAt(func(rel string) (string, bool) {
+					out, _, ok := d.gitRaw(d.root, "show", "origin/main:"+rel)
+					return out, ok
+				})
+			} else {
+				consent, err = d.consent()
+			}
+			if err != nil {
+				return 0, err
+			}
 			session, problem, serr := model.SessionModel(guardutil.EnvMap(d.env.Environ), layers, cliName)
 			if serr != nil {
 				return 0, serr
@@ -362,7 +374,7 @@ func (d *dispatcher) pickInTributary(trib, scope string, opts options) (int, err
 					return fmt.Sprintf("a session that names its model (%s)", problem)
 				}}
 			} else {
-				in.Capable = work.CapabilityOf(layers, cliName, session)
+				in.Capable = work.CapabilityOfWithConsent(layers, cliName, session, consent)
 			}
 		}
 	}

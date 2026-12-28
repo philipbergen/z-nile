@@ -271,6 +271,72 @@ func TestGateRaftOrderValidation(t *testing.T) {
 	}
 }
 
+func TestGateRaftMemberGuessesValidation(t *testing.T) {
+	t.Parallel()
+	const checkSh = "#!/usr/bin/env bash\nsource \"$(git -C \"$(dirname \"${BASH_SOURCE[0]}\")\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"RC1: ok\" true\nfinish\n"
+	existingGuess := "# guesses\n- G1 (design, 2026-12-20): prior. Chose: a. Why: b.\n"
+	raftGuess := existingGuess + "- G2 (raft, 2026-12-27): model substitution for raft. Chose: substituted heavy via light (grok-4.7-high). Why: consented.\n"
+	cases := []struct {
+		name     string
+		before   *string
+		after    *string
+		wantPass bool
+		wantSub  string
+	}{
+		{name: "create_raft_guess", before: nil, after: strPtr("# guesses\n- G1 (raft, 2026-12-27): sub. Chose: a. Why: b.\n"), wantPass: true},
+		{name: "append_raft_guess", before: &existingGuess, after: &raftGuess, wantPass: true},
+		{name: "delete_guesses", before: &existingGuess, after: nil, wantSub: "removes"},
+		{name: "edit_prior_guess", before: &existingGuess, after: strPtr("# guesses\n- G1 (design, 2026-12-20): mutated. Chose: a. Why: b.\n- G2 (raft, 2026-12-27): sub. Chose: a. Why: b.\n"), wantSub: "modified or removed"},
+		{name: "append_non_raft_step", before: &existingGuess, after: strPtr(existingGuess + "- G2 (design, 2026-12-27): sub. Chose: a. Why: b.\n"), wantSub: "expected \"raft\""},
+		{name: "malformed_guesses", before: &existingGuess, after: strPtr("not guesses\n"), wantSub: "invalid guesses.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := t.TempDir()
+			sgGit(t, repo, "init", "-q", "-b", "main")
+			sgWrite(t, repo, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+			sgWrite(t, repo, "z-nile/templates/raft/check.sh", checkSh)
+			sgWrite(t, repo, "z-nile/lib/ac.sh", "#!/usr/bin/env bash\n")
+			sgWrite(t, repo, ".trackers/next", "issue 100 clear-sky\nraft 100 clear-sky\n")
+			sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/R0010.md",
+				"---\nid: R0010\ntype: chore\ntitle: Demo\nslug: demo\nsingle: false\nissues: [c0010]\ndesign: draft\nstatus: preparing-a-b-c\ngrouped: []\n---\n\n# R0010\n\n## Theme\nDemo theme.\n\n## Order & dependencies\nc0010.\n")
+			sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/check.sh", checkSh)
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0010/c0010.md",
+				"---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndesign: ready\nstatus: prepared-a-b-c\n---\n")
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0010/check.sh", checkSh)
+			gPath := ".trackers/z-nile/issues/c0010/guesses.md"
+			if tc.before != nil {
+				sgWrite(t, repo, gPath, *tc.before)
+			}
+			mainSHA := sgCommit(t, repo, "seed")
+			if tc.after == nil {
+				if err := os.Remove(filepath.Join(repo, filepath.FromSlash(gPath))); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				sgWrite(t, repo, gPath, *tc.after)
+			}
+			mergedSHA := sgCommit(t, repo, "stage R0010")
+			why, err := (Gate{Ctx: context.Background(), Dir: repo, Env: os.Environ(), Home: t.TempDir(), Main: mainSHA, Merged: mergedSHA, ID: "R0010"}).Raft()
+			if err != nil {
+				t.Fatalf("Gate.Raft err = %v", err)
+			}
+			if tc.wantPass {
+				if strings.Contains(why, "guesses.md") {
+					t.Fatalf("expected guesses.md allowed, got %q", why)
+				}
+				return
+			}
+			if !strings.Contains(why, tc.wantSub) {
+				t.Fatalf("Gate.Raft why = %q, want %q", why, tc.wantSub)
+			}
+		})
+	}
+}
+
+func strPtr(s string) *string { return &s }
+
 func TestCheckLuau(t *testing.T) {
 	t.Parallel()
 	repo, baseSHA := sgSeed(t)

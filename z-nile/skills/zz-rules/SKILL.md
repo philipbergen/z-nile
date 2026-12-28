@@ -60,6 +60,7 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
    - `zn tmp new|root|verify|sweep|jail|rm|leftovers` and `scripts/hooks/session-tmp.sh` (only stale direct children there; `zn remap` write their trees into the session's folder too);
    - `zn dream` and `zn dream schedule on|off|status`, which write the ignored `.cache/dream/` and commit the redacted report and spend TSV to `refs/heads/dream-log` (leaving `main`, `HEAD`, the index, and the working tree untouched; `schedule on|off` also manages the user's launchd/cron job);
    - `zn ready` and `stop`, which publish to `origin/main`, fast-forward it there; `ready` writes the ignored `<root>/rafts/active/<R-id>/prompt.md` beside the raft and `stop` removes it;
+   - `zn model --consent <cli>` (human terminal only), which publishes `.trackers/z-nile/model-consent.md` to `origin/main` and fast-forwards it there;
    - `zn dispatch` (Dispatch, below), which runs every step in a worktree of its own and writes only the ignored run state in `.cache/dispatch/`;
    - `zn approve` in its walkthrough forms (a scope, `--walk`, `--queue`, `--apply`; `--ruling` writes one file in the run), which write only the ignored run folder `.cache/approve/<run>/` and publish an approval from a scratch worktree like the single-ticket form;
    - `zn approve --ruling ... --taste "<rule>"` (f0531), which also appends one line to the ignored `.cache/taste-candidates.md`;

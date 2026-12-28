@@ -52,6 +52,11 @@ type guard struct {
 	brokerPushed map[string]bool
 	// gateMerged are the merge commits of the pull requests this dispatcher merged at its gates
 	gateMerged map[string]bool
+	// subSpec tracks the active attempt's substituted spec for brokerLand guess injection (F1).
+	subSpec     *guardutil.Spec
+	subActivity string
+	subStep     string
+	subLanded   bool
 }
 
 // snapshot is the main checkout before a step.
@@ -282,6 +287,9 @@ func (d *dispatcher) acceptMainCommit(sha string) bool {
 		return true
 	}
 	if ok, _ := trackerstate.VetApprovalRulesCommit(d.inMain, sha, d.registryAt); ok {
+		return true
+	}
+	if ok, _ := trackerstate.VetModelConsentCommit(d.inMain, sha, d.registryAt); ok {
 		return true
 	}
 	if parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1"); ok {
@@ -559,6 +567,19 @@ func (d *dispatcher) layers(dir string) ([]guardutil.ModelsLayer, error) {
 	}
 	present := func(rel string) bool { return guardutil.IsFile(filepath.Join(d.root, filepath.FromSlash(rel))) }
 	return guardutil.WalkLayersAt(dir, read, present)
+}
+
+// consent reads model-consent.md from the same pinned fetch as .models.toml (fail closed if malformed).
+func (d *dispatcher) consent() ([]guardutil.ConsentRow, error) {
+	if d.guard.models == "" {
+		if _, err := d.layers(""); err != nil {
+			return nil, err
+		}
+	}
+	return guardutil.LoadConsentAt(func(rel string) (string, bool) {
+		out, _, ok := d.gitRaw(d.root, "show", d.guard.models+":"+rel)
+		return out, ok
+	})
 }
 
 // gh runs the real gh: the wrapper in z-nile/bin refuses what the dispatcher alone may do.

@@ -288,3 +288,67 @@ func TestIsValidStagedRaftEdgeCases(t *testing.T) {
 		t.Errorf("unreadable registry accepted as %q, want refusal", id)
 	}
 }
+
+func TestIsValidStagedRaftMemberGuesses(t *testing.T) {
+	t.Parallel()
+	const (
+		itemsDir = ".trackers/z-nile/issues/"
+		raftsDir = ".trackers/z-nile/rafts/"
+		tpl      = "#!/usr/bin/env bash\n# {{ID}} ({{PROJECT}})\ncheck \"RC0: specs pass\" true\nfinish\n"
+	)
+	checkSh := func(id string) string {
+		return "#!/usr/bin/env bash\n# " + id + " (z-nile)\ncheck \"RC0: specs pass\" true\nfinish\n"
+	}
+	raftDoc := func(id, issues string) string {
+		return "---\nid: " + id + "\ntype: chore\ntitle: Raft " + id + "\nslug: raft-" + id +
+			"\nsingle: false\nissues: [" + issues + "]\ntributary: velocity\ndesign: ready\ncreated: 2026-12-20\nstatus: prepared-a-b-c\n---\n\n# " + id + "\n"
+	}
+	memberDoc := func(id, raft string) string {
+		return "---\nid: " + id + "\ntype: chore\ntitle: Member " + id + "\nslug: member-" + id +
+			"\nraft: " + raft + "\ndesign: ready\ncreated: 2026-12-20\nstatus: prepared-a-b-c\n---\n\n# " + id + "\n"
+	}
+	regAt := func(string) (projects.Registry, bool) {
+		return projects.Registry{Projects: []projects.Project{{Name: "z-nile", Root: ".trackers/z-nile"}}}, true
+	}
+	existingGuess := "# guesses\n- G1 (design, 2026-12-20): prior. Chose: a. Why: b.\n"
+	r := d719UnitRepo(t)
+	base := r.commit("", "seed", map[string]string{
+		"z-nile/templates/raft/check.sh": tpl,
+		raftsDir + "R0401/R0401.md":      raftDoc("R0401", "c0300"),
+		raftsDir + "R0401/check.sh":      checkSh("R0401"),
+		itemsDir + "c0300/c0300.md":      memberDoc("c0300", "R0401"),
+		itemsDir + "c0300/guesses.md":    existingGuess,
+		itemsDir + "c0301/c0301.md":      memberDoc("c0301", ""),
+	}, map[string]int{raftsDir + "R0401/check.sh": 0o755})
+
+	// Valid create on c0301 + valid append on c0300.
+	okCommit := r.commit(base, "tracker: raft R0401", map[string]string{
+		raftsDir + "R0401/R0401.md":   raftDoc("R0401", "c0300, c0301"),
+		itemsDir + "c0300/guesses.md": existingGuess + "- G2 (raft, 2026-12-27): sub. Chose: a. Why: b.\n",
+		itemsDir + "c0301/c0301.md":   memberDoc("c0301", "R0401"),
+		itemsDir + "c0301/guesses.md": "# guesses\n- G1 (raft, 2026-12-27): sub. Chose: a. Why: b.\n",
+	}, nil)
+	if _, _, ok := IsValidStagedRaft(r.git, base, okCommit, regAt); !ok {
+		t.Fatal("valid member guesses.md create/append rejected")
+	}
+
+	refuse := func(name, sha string) {
+		t.Helper()
+		if _, _, ok := IsValidStagedRaft(r.git, base, sha, regAt); ok {
+			t.Errorf("%s: accepted, want refusal", name)
+		}
+	}
+	refuse("delete guesses.md", r.commit(base, "tracker: raft R0401", nil, nil, itemsDir+"c0300/guesses.md"))
+	refuse("modify prior guess", r.commit(base, "tracker: raft R0401", map[string]string{
+		itemsDir + "c0300/guesses.md": "# guesses\n- G1 (design, 2026-12-20): changed. Chose: a. Why: b.\n- G2 (raft, 2026-12-27): sub. Chose: a. Why: b.\n",
+	}, nil))
+	refuse("non-raft step", r.commit(base, "tracker: raft R0401", map[string]string{
+		itemsDir + "c0300/guesses.md": existingGuess + "- G2 (design, 2026-12-27): sub. Chose: a. Why: b.\n",
+	}, nil))
+	refuse("executable mode", r.commit(base, "tracker: raft R0401", map[string]string{
+		itemsDir + "c0300/guesses.md": existingGuess + "- G2 (raft, 2026-12-27): sub. Chose: a. Why: b.\n",
+	}, map[string]int{itemsDir + "c0300/guesses.md": 0o755}))
+	refuse("malformed guesses.md", r.commit(base, "tracker: raft R0401", map[string]string{
+		itemsDir + "c0300/guesses.md": "not guesses\n",
+	}, nil))
+}

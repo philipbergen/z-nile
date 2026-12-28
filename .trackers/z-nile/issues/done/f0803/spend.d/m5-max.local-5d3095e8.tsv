@@ -1,0 +1,93 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 19:07	1 spec	0	0	test			66.634	7.822		66.634	tokens,ai
+2026-12-27 19:07	7 runs	0	0	other			670.101	109.375			tokens,ai
+2026-12-27 19:08	f0803: consented one step model substitutes	1612	191	build							tokens,wall,cpu,ai
+2026-12-27 19:10	1 spec	0	0	test			91.661	3.849		91.661	tokens,ai
+2026-12-27 19:21	static	0	0	test			170.717	10.581		170.717	tokens,ai
+2026-12-27 19:26	static	0	0	test			305.009	13.621		305.009	tokens,ai
+2026-12-27 19:27	1 spec	0	0	test			28.203	8.167		28.203	tokens,ai
+2026-12-27 19:21	5 runs	0	0	other			787.515	20.969			tokens,ai
+2026-12-27 19:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 19:28	affected	0	0	test			9.098	7.092		9.098	tokens,ai
+2026-12-27 19:29	4 runs	0	0	other			456.119	92.950			tokens,ai
+2026-12-27 19:34	affected	0	0	test			10.381	7.998		10.381	tokens,ai
+2026-12-27 19:38	review-001	0	0	code-review	352513	gemini-4-neon-high	492.110	29.283	492.110		
+2026-12-27 19:38	1 run	0	0	other			499.256	35.695			tokens,ai
+2026-12-27 19:38	f0803: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 19:42	3 runs	0	0	other			69.656	0.399			tokens,ai
+2026-12-27 19:43	f0803: address review-001 F1-F5	871	69	build							tokens,wall,cpu,ai
+2026-12-27 19:50	1 spec	0	0	test			257.080	6.670		257.080	tokens,ai
+2026-12-27 19:53	static	0	0	test			162.599	23.693		162.599	tokens,ai
+2026-12-27 19:53	static	0	0	test			6.053	11.380		6.053	tokens,ai
+2026-12-27 19:54	static	0	0	test			13.268	15.330		13.268	tokens,ai
+2026-12-27 19:54	4 runs	0	0	other			629.881	116.099			tokens,ai
+2026-12-27 20:01	static	0	0	test			266.006	14.476		266.006	tokens,ai
+2026-12-27 20:07	static	0	0	test			273.071	12.333		273.071	tokens,ai
+2026-12-27 20:16	static	0	0	test			482.442	14.212		482.442	tokens,ai
+2026-12-27 20:16	6 runs	0	0	other			1166.266	88.518			tokens,ai
+2026-12-27 20:22	static	0	0	test			65.556	56.940		65.556	tokens,ai
+2026-12-27 20:34	static	0	0	test			415.129	65.818		415.129	tokens,ai
+2026-12-27 20:55	static	0	0	test			1152.189	26.134		1152.189	tokens,ai
+2026-12-27 21:07	static	0	0	test			671.154	16.492		671.154	tokens,ai
+2026-12-27 20:35	1 run	0	0	other			50.675	0.133			tokens,ai
+2026-12-28 05:21	static	0	0	test			287.967	17.964		287.967	tokens,ai
+2026-12-28 05:29	static	0	0	test			422.570	13.990		422.570	tokens,ai
+2026-12-28 05:35	static	0	0	test			303.498	14.623		303.498	tokens,ai
+2026-12-28 05:39	static	0	0	test			244.159	14.922		244.159	tokens,ai
+2026-12-28 05:39	4 runs	0	0	other			1335.305	92.127			tokens,ai
+2026-12-28 06:06	static	0	0	test			151.030	11.693		151.030	tokens,ai
+2026-12-28 06:06	1 spec	0	0	test			13.481	5.736		13.481	tokens,ai
+2026-12-28 06:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 06:09	affected	0	0	test			28.748	20.132		28.748	tokens,ai
+2026-12-28 06:19	affected	0	0	test			562.155	17.040		562.155	tokens,ai
+2026-12-28 06:25	1 spec	0	0	test			187.520	6.413		187.520	tokens,ai
+2026-12-28 06:42	affected	0	0	test			853.827	20.455		853.827	tokens,ai
+2026-12-28 06:44	R0549: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 06:49	12 runs	0	0	other			25.839	0.350			tokens,ai
+2026-12-28 06:50	f0803: address final-review-001 F1-F4	685	17	code-review							tokens,wall,cpu,ai
+2026-12-28 06:54	1 spec	0	0	test			151.594	6.347		151.594	tokens,ai
+2026-12-28 07:03	static	0	0	test			517.999	27.638		517.999	tokens,ai
+2026-12-28 07:03	1 spec	0	0	test			4.786	3.514		4.786	tokens,ai
+2026-12-28 07:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 07:04	R0549: final-refute-001, trace-001 update, and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 07:30	affected	0	0	test			1505.262	22.629		1505.262	tokens,ai
+2026-12-28 07:31	R0549: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 07:53	affected	0	0	test			27.317	19.685		27.317	tokens,ai
+2026-12-28 07:55	review-002	0	0	code-review	304951	gemini-4-neon-high	270.266	36.924	270.266		
+2026-12-28 07:50	1 run	0	0	other			1014.344	135.381			tokens,ai
+2026-12-28 07:56	f0803: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 08:47	affected	0	0	test			471.715	1523.097		471.715	tokens,ai
+2026-12-28 08:53	1 spec	0	0	test			242.201	6.360		242.201	tokens,ai
+2026-12-28 08:57	2 runs	0	0	other			0.239	0.194			tokens,ai
+2026-12-28 09:00	f0803: combine prefer and consent in CapabilityOfPreferredWithConsent	85	13	build							tokens,wall,cpu,ai
+2026-12-28 09:07	1 spec	0	0	test			193.253	4.669		193.253	tokens,ai
+2026-12-28 09:11	static	0	0	test			249.072	22.417		249.072	tokens,ai
+2026-12-28 09:12	1 spec	0	0	test			30.472	4.937		30.472	tokens,ai
+2026-12-28 09:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 09:19	affected	0	0	test			120.063	18.510		120.063	tokens,ai
+2026-12-28 09:19	review-003	0	0	code-review	172315	gemini-4-neon-high	313.981	32.806	313.981		
+2026-12-28 09:19	f0803: review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 09:20	affected	0	0	test			2.960	4.378		2.960	tokens,ai
+2026-12-28 09:21	R0549: update trace-002 for rebased finish ac46c36e6a	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 09:24	affected	0	0	test			110.893	17.427		110.893	tokens,ai
+2026-12-28 16:00	affected	0	0	test			472.804	40.073		472.804	tokens,ai
+2026-12-28 16:06	1 spec	0	0	test			258.243	5.773		258.243	tokens,ai
+2026-12-28 16:11	affected	0	0	test			268.994	27.056		268.994	tokens,ai
+2026-12-28 16:16	static	0	0	test			165.614	13.709		165.614	tokens,ai
+2026-12-28 16:16	1 spec	0	0	test			5.370	4.038		5.370	tokens,ai
+2026-12-28 16:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 16:18	R0549: update trace-002 for finish ba91c4c286	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 16:21	affected	0	0	test			3.957	5.220		3.957	tokens,ai
+2026-12-28 16:22	review-004	0	0	code-review	155960	gemini-4-neon-high	186.887	20.405	186.887		
+2026-12-28 16:22	f0803: review-004	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 16:30	affected	0	0	test			404.282	46.285		404.282	tokens,ai
+2026-12-28 16:36	1 spec	0	0	test			52.036	3.881		52.036	tokens,ai
+2026-12-28 16:38	static	0	0	test			151.358	10.566		151.358	tokens,ai
+2026-12-28 16:38	1 spec	0	0	test			3.608	2.641		3.608	tokens,ai
+2026-12-28 16:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 16:39	R0549: update trace-002 for finish 4e826424a5	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 16:44	affected	0	0	test			127.780	19.274		127.780	tokens,ai
+2026-12-28 16:45	review-005	0	0	code-review	183657	gemini-4-neon-high	327.835	31.382	327.835		
+2026-12-28 16:45	f0803: review-005	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 16:45	affected	0	0	test			2.979	4.548		2.979	tokens,ai
+2026-12-28 16:46	R0549: bind f0803	3189	197	deliver	37776596	gemini-helium-medium					wall,cpu,ai

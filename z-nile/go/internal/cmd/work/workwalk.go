@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/board"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/dispatch"
 	"znile/internal/optstack"
 	"znile/internal/projects"
@@ -1164,47 +1165,106 @@ func Decide(in Input) Decision {
 		return decideOnce(&in)
 	}
 	lacking := make(map[string]string)
+	gapOf := make(map[string]*guardutil.ConsentGap)
+	isCLIGap := make(map[string]bool)
 	var order []string
 	in.lacking = lacking
-	lackOf := func(d Decision) (unit, line string) {
-		activity, unit, _ := ActivityOf(in, d)
+	lackOf := func(d Decision) (unit, line string, cliGap bool, gap *guardutil.ConsentGap) {
+		activity, unit, level := ActivityOf(in, d)
 		if in.MechanicalOnly && !mechanicalActions[d.Action] {
-			return unit, fmt.Sprintf("%s %s needs a model (--cli none runs only mechanical actions)", unit, d.Action)
+			return unit, fmt.Sprintf("%s %s needs a model (--cli none runs only mechanical actions)", unit, d.Action), false, nil
 		}
 		if in.ExcludeGating && gatingActions[d.Action] {
-			return unit, fmt.Sprintf("%s %s waits for a gating slot (gate_slots cap reached)", unit, d.Action)
+			return unit, fmt.Sprintf("%s %s waits for a gating slot (gate_slots cap reached)", unit, d.Action), false, nil
 		}
 		if in.MechanicalOnly || in.Capable == nil || activity == "" {
-			return unit, ""
+			return unit, "", false, nil
 		}
-		return decisionLacks(in, d)
+		turn := TurnIn(in, d, activity)
+		gapAct, gapLevel := activity, level
+		need := in.Capable.Lacks(activity, level, turn)
+		if need == "" && d.Action == "idea" {
+			need = in.Capable.Lacks("idea-challenge", "normal", turn)
+			gapAct, gapLevel = "idea-challenge", "normal"
+		}
+		if need == "" {
+			return unit, "", false, nil
+		}
+		var g *guardutil.ConsentGap
+		if in.Capable.Gap != nil {
+			g = in.Capable.Gap(gapAct, gapLevel, turn)
+		}
+		return unit, fmt.Sprintf("%s%s: %s %s needs it and %s cannot deliver it", WaitingWords, need, unit, d.Action, in.Capable.CLI), true, g
 	}
-	waitFor := func(unit, line string) Decision {
-		if raftID.MatchString(unit) {
-			return blank("wait", line, unit)
+	collectGaps := func(units []string) (bool, []guardutil.ConsentGap) {
+		hasGap := false
+		var out []guardutil.ConsentGap
+		seen := make(map[string]bool)
+		for _, u := range units {
+			if isCLIGap[u] {
+				hasGap = true
+			}
+			if g := gapOf[u]; g != nil {
+				key := g.CLI + "\x00" + g.Kind + "\x00" + g.Needed
+				if !seen[key] {
+					seen[key] = true
+					out = append(out, *g)
+				}
+			}
 		}
-		return Decision{Ticket: unit, Action: "wait", Why: line}
+		return hasGap, out
+	}
+	waitFor := func(unit, line string, hasGap bool, gaps []guardutil.ConsentGap) Decision {
+		var d Decision
+		if raftID.MatchString(unit) {
+			d = blank("wait", line, unit)
+		} else {
+			d = Decision{Ticket: unit, Action: "wait", Why: line}
+		}
+		d.CLIGap = hasGap
+		d.Gaps = gaps
+		return d
 	}
 	d := decideOnce(&in)
 	for range len(in.Rafts) + len(in.Issues) + 1 { // at most one mark per unit
-		unit, line := lackOf(d)
+		unit, line, cliGap, gap := lackOf(d)
 		if _, marked := lacking[unit]; line == "" || marked {
 			break
 		}
 		lacking[unit] = line
+		isCLIGap[unit] = cliGap
+		if gap != nil {
+			gapOf[unit] = gap
+		}
 		order = append(order, unit)
 		d = decideOnce(&in)
 	}
-	if unit, line := lackOf(d); line != "" {
+	if unit, line, cliGap, gap := lackOf(d); line != "" {
+		var gaps []guardutil.ConsentGap
+		if gap != nil {
+			gaps = []guardutil.ConsentGap{*gap}
+		}
 		// the pass took no notice of the mark (a named unit), or the bound was reached: the answer is the wait
-		return waitFor(unit, line)
+		return waitFor(unit, line, cliGap, gaps)
 	}
 	if d.Action == "none" && len(order) > 0 {
 		lines := make([]string, 0, len(order))
 		for _, u := range order {
 			lines = append(lines, lacking[u])
 		}
-		return waitFor(order[0], strings.Join(lines, "; "))
+		hasGap, gaps := collectGaps(order)
+		return waitFor(order[0], strings.Join(lines, "; "), hasGap, gaps)
+	}
+	if d.Action == "wait" && len(order) > 0 {
+		var hit []string
+		for _, u := range order {
+			if isCLIGap[u] && strings.Contains(d.Why, lacking[u]) {
+				hit = append(hit, u)
+			}
+		}
+		if len(hit) > 0 {
+			d.CLIGap, d.Gaps = collectGaps(hit)
+		}
 	}
 	return d
 }

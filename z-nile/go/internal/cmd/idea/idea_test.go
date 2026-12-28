@@ -424,6 +424,113 @@ all = "light"
 	}
 }
 
+func TestIdeaQuotaFallbackSubstitutionGuess(t *testing.T) {
+	t.Parallel()
+	const subModels = `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[rounds]
+idea = 1
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+[clis.grok]
+xlight = { model = "grok-4.7" }
+light = { model = "grok-4.7", effort = "high" }
+[activities.idea]
+max_tokens = 1000
+all = "heavy"
+[activities.idea-challenge]
+max_tokens = 1000
+all = "light"
+[activities.design]
+max_tokens = 1000
+all = "light"
+[activities.design-review]
+max_tokens = 1000
+all = "light"
+[activities.raft]
+max_tokens = 1000
+all = "light"
+[activities.raft-review]
+max_tokens = 1000
+all = "light"
+[activities.code]
+max_tokens = 1000
+all = "light"
+[activities.final-review]
+max_tokens = 1000
+all = "light"
+[activities.approve]
+max_tokens = 1000
+all = "light"
+`
+	consent := "# model consent\nwhen\twho\tcli\tkind\tneeded\tstand-in\tanswer\n2026-12-27T09:00:00Z\tT\tgrok\twriting\theavy\tgrok-4.7-high\tyes\n"
+
+	// 1. Substituted grok hits quota and falls back to unsubstituted claude: spend row keeps substitution note, guesses.md is NOT written.
+	env1, out1, _ := fixture(t)
+	if err := os.WriteFile(filepath.Join(env1.RepoRoot, ".models.toml"), []byte(subModels), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	consentPath1 := filepath.Join(env1.RepoRoot, guardutil.ConsentFile)
+	if err := os.MkdirAll(filepath.Dir(consentPath1), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(consentPath1, []byte(consent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitEnv1 := gittest.Env(t, "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
+	gittest.Run(t, env1.RepoRoot, gitEnv1, "add", "-A")
+	gittest.Run(t, env1.RepoRoot, gitEnv1, "commit", "-q", "-m", "add consent")
+	gittest.Run(t, env1.RepoRoot, gitEnv1, "update-ref", "refs/remotes/origin/main", "HEAD")
+	grokQuota := "#!/bin/sh\nif [ \"$1\" = models ]; then printf '  - grok-4.7\\n'; exit 0; fi\necho 'Error: rate limit exceeded' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(env1.RepoRoot, ".cache/bin/grok"), []byte(grokQuota), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env1.Environ = modelstep.WithEnv(env1.Environ, map[string]string{"ZN_CLI": "grok", "APPROVES": "1"})
+	if code := Run(context.Background(), env1, []string{"c0001"}); code != 0 {
+		t.Fatalf("substituted quota fallback exited %d: %s", code, out1.String())
+	}
+	gPath1 := filepath.Join(env1.RepoRoot, ".trackers/tool/issues/c0001/guesses.md")
+	if raw, err := os.ReadFile(gPath1); err == nil && strings.Contains(string(raw), "substituted heavy") {
+		t.Fatalf("failed quota attempt must not write substitution guess, got:\n%s", string(raw))
+	}
+	bufRaw, err := os.ReadFile(filepath.Join(env1.RepoRoot, ".cache", "measure.tsv"))
+	if err != nil || !strings.Contains(string(bufRaw), "(substituted: grok-4.7-high for heavy via light)") {
+		t.Fatalf("expected substitution note on failed spend buffer row, err=%v buf=%q", err, string(bufRaw))
+	}
+
+	// 2. Succeeding substituted grok writes the substitution guess to guesses.md.
+	env2, out2, _ := fixture(t)
+	if err := os.WriteFile(filepath.Join(env2.RepoRoot, ".models.toml"), []byte(subModels), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	consentPath2 := filepath.Join(env2.RepoRoot, guardutil.ConsentFile)
+	if err := os.MkdirAll(filepath.Dir(consentPath2), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(consentPath2, []byte(consent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitEnv2 := gittest.Env(t, "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
+	gittest.Run(t, env2.RepoRoot, gitEnv2, "add", "-A")
+	gittest.Run(t, env2.RepoRoot, gitEnv2, "commit", "-q", "-m", "add consent")
+	gittest.Run(t, env2.RepoRoot, gitEnv2, "update-ref", "refs/remotes/origin/main", "HEAD")
+	grokOK := "#!/bin/sh\nif [ \"$1\" = models ]; then printf '  - grok-4.7\\n'; exit 0; fi\ncase \"$*\" in\n*\"Challenge this idea\"*) printf '## Findings\\nnone\\n\\n## Verdict\\napprove\\n{\"type\":\"end\",\"usage\":{\"input_tokens\":5,\"output_tokens\":2}}\\n' ;;\n*) printf '## Problem\\n- The gate is slow.\\n\\n## Solution\\n- Make the gate fast.\\n\\n## Non-goals\\nnone\\n{\"type\":\"end\",\"usage\":{\"input_tokens\":5,\"output_tokens\":2}}\\n' ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(env2.RepoRoot, ".cache/bin/grok"), []byte(grokOK), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env2.Environ = modelstep.WithEnv(env2.Environ, map[string]string{"ZN_CLI": "grok", "APPROVES": "1"})
+	if code := Run(context.Background(), env2, []string{"c0001"}); code != 0 {
+		t.Fatalf("substituted success exited %d: %s", code, out2.String())
+	}
+	gRaw2, err := os.ReadFile(filepath.Join(env2.RepoRoot, ".trackers/tool/issues/c0001/guesses.md"))
+	if err != nil || !strings.Contains(string(gRaw2), "substituted heavy via light (grok-4.7-high)") {
+		t.Fatalf("expected substitution guess on success, err=%v got=%q out=%q", err, string(gRaw2), out2.String())
+	}
+}
+
 func TestIdeaChallengeFallbackPrefersNonSameModel(t *testing.T) {
 	t.Parallel()
 	env, out, _ := fixture(t)

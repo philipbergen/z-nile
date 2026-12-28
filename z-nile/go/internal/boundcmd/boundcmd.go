@@ -53,8 +53,8 @@ var (
 	exemptArgs   = setOf("--version", "-v", "-V", "--help", "-h", "help", "setup", "list")
 	// terminalWrappers hold the command in their arguments or script
 	terminalWrappers = setOf("script", "expect", "unbuffer", "socat")
-	// valuedOpts are the options of `zn approve|rework|stack|app|new` that take a value (the value is data: a `--note` may say `--apply`)
-	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action", "--hash", "--run", "--source", "--page", "--port", "--dir", "--repo", "--repo-root", "--title", "--project", "--desc", "--rule-approve", "--rule-reject", "--rule-revoke", "--digest")
+	// valuedOpts are the options of `zn approve|rework|stack|app|new|model` that take a value (the value is data: a `--note` may say `--apply`)
+	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action", "--hash", "--run", "--source", "--page", "--port", "--dir", "--repo", "--repo-root", "--title", "--project", "--desc", "--rule-approve", "--rule-reject", "--rule-revoke", "--digest", "--consent")
 )
 
 var (
@@ -272,6 +272,20 @@ func terminalForm(word string, rest []string) bool {
 			skip = valuedOpts[w]
 		}
 	}
+	if word == "model" {
+		if has["--consent"] {
+			return true
+		}
+		for _, w := range rest {
+			if w == "--" {
+				break
+			}
+			if strings.HasPrefix(w, "--consent=") {
+				return true
+			}
+		}
+		return false
+	}
 	if word == "new" {
 		return has["--owner-idea"]
 	}
@@ -301,7 +315,7 @@ func formAfter(rest []string) string {
 	if len(rest) >= 2 && rest[0] == "live" && rest[1] == "app" && terminalForm("app", rest[2:]) {
 		return "app"
 	}
-	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "release" || rest[0] == "idea") && terminalForm(rest[0], rest[1:]) {
+	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "model" || rest[0] == "release" || rest[0] == "idea") && terminalForm(rest[0], rest[1:]) {
 		if rest[0] == "approve" && (slices.Contains(rest[1:], "--owner-apply") || slices.Contains(rest[1:], "--owner-answer")) {
 			return "owner-approve"
 		}
@@ -414,6 +428,8 @@ func terminalSay(form string) string {
 		return "only the person records an approval: `zn app --owner` mints an owner token and runs only from the person's own terminal. An agent may run plain `zn app`."
 	case "new":
 		return "only the person records an approval: `zn new issue --owner-idea` is an owner UI action and runs only from the person's own terminal."
+	case "model":
+		return "`zn model --consent` grants model substitution consent and runs only from the person's own terminal. An agent may run read-only `zn model <activity|alias>` or `zn model --can`."
 	case "release":
 		return "only the person releases an owner claim: `zn release --owner-release` runs only from the owner UI. An agent may run plain `zn release <R-id> [--force]`."
 	case "owner-idea":

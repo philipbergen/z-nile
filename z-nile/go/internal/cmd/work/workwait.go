@@ -79,6 +79,7 @@ func (c *command) waitCmd() error {
 		env.Environ = stateutil.WithEnvOverride(env.Environ, "ZN_CLI", cliVal)
 	}
 	w := newWorker(c.ctx, env)
+	w.explicitCLI = cliVal != "" && cliVal != "none"
 	remoteSeconds := guardutil.WorkersOf(w.layersOf()).RemoteSeconds
 	if remoteSeconds < 1 {
 		remoteSeconds = 60
@@ -124,6 +125,9 @@ func (c *command) waitCmd() error {
 			}
 		}
 		d := w.decide(c.ctx, in)
+		if w.consentErr != nil {
+			return exitError{code: 2, msg: "work: " + w.consentErr.Error()}
+		}
 		if d.Action == "end" || d.Owed != nil || !slices.Contains([]string{"wait", "none"}, d.Action) {
 			if err := c.carry(in, d, asked); err != nil {
 				return err
@@ -148,6 +152,7 @@ func (c *command) waitCmd() error {
 		if out.gone {
 			return exitError{code: 1, msg: fmt.Sprintf("work wait: worker %s is gone", ws.workerID)}
 		}
+		w.invalidateConfig()
 	}
 }
 

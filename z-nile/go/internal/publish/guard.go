@@ -15,6 +15,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/questions"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 	"znile/internal/tributaryplan"
 )
 
@@ -74,6 +75,8 @@ type GuardOptions struct {
 	AllowDoneRaft func(src, dst string) bool
 	// ValidateApprovalRules validates a write to <root>/approval-rules.toml (fails closed when nil).
 	ValidateApprovalRules func(path, root, existing string, hasExisting bool, content string) error
+	// ValidateConsent validates a write to .trackers/z-nile/model-consent.md (fails closed when nil).
+	ValidateConsent func(path, existing string, hasExisting bool, content string) error
 }
 
 var (
@@ -189,6 +192,9 @@ func Allowed(p string, roots []string, counter string) bool {
 		return true
 	}
 	if _, ok := approvalRulesRoot(p, roots); ok {
+		return true
+	}
+	if p == trackerfmt.ConsentFile && containsStr(roots, ".trackers/z-nile") {
 		return true
 	}
 	id, rel, root, ok := ItemPath(p)
@@ -841,6 +847,18 @@ func ValidateChanges(
 				return fmt.Errorf("%s: approval-rules.toml write refused without a configured ValidateApprovalRules guard", c.Path)
 			}
 			if err := opts.ValidateApprovalRules(c.Path, rulesRoot, existing, hasExisting, c.Content); err != nil {
+				return fmt.Errorf("%s: %w", c.Path, err)
+			}
+			continue
+		}
+		if c.Path == trackerfmt.ConsentFile {
+			if c.Mode != "" && c.Mode != "100644" {
+				return fmt.Errorf("%s: model-consent.md must have mode 100644, got %q", c.Path, c.Mode)
+			}
+			if opts.ValidateConsent == nil {
+				return fmt.Errorf("%s: model-consent.md write refused without a configured ValidateConsent guard", c.Path)
+			}
+			if err := opts.ValidateConsent(c.Path, existing, hasExisting, c.Content); err != nil {
 				return fmt.Errorf("%s: %w", c.Path, err)
 			}
 			continue

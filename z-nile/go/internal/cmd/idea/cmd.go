@@ -32,6 +32,11 @@ var (
 	roundRe = regexp.MustCompile(`^idea-(review|refute)-([0-9]+)\.md$`)
 )
 
+type subRecord struct {
+	activity string
+	spec     guardutil.Spec
+}
+
 // stage is one run of the idea stage on one ticket.
 type stage struct {
 	ctx         context.Context
@@ -40,6 +45,8 @@ type stage struct {
 	item        store.Item
 	cli         string
 	layers      []guardutil.ModelsLayer
+	consent     []guardutil.ConsentRow
+	subSpecs    []subRecord
 	legacy      bool // .models.toml still names roles: an author is then told by its exact id
 	settings    guardutil.Settings
 	checking    func() bool
@@ -233,6 +240,16 @@ func (s *stage) models(flag string) error {
 	if err != nil {
 		return err
 	}
+	consent, err := guardutil.LoadConsentAt(func(rel string) (string, bool) {
+		out, _, code, gerr := cli.GitRun(s.ctx, s.env.RepoRoot, s.env.Environ, "show", "origin/main:"+rel)
+		if gerr != nil || code != 0 {
+			return "", false
+		}
+		return out, true
+	})
+	if err != nil {
+		return stateutil.CLIFail(err.Error())
+	}
 	name, problem, err := guardutil.CLIFor(layers, "idea", flag, cli.EnvLookup(s.env.Environ, "ZN_CLI"), "idea")
 	if err != nil {
 		return err
@@ -244,7 +261,7 @@ func (s *stage) models(flag string) error {
 	if err != nil {
 		return err
 	}
-	s.cli, s.layers, s.legacy, s.settings = name, layers, cfg.Legacy, guardutil.SettingsOf(layers)
+	s.cli, s.layers, s.consent, s.legacy, s.settings = name, layers, consent, cfg.Legacy, guardutil.SettingsOf(layers)
 	var inCheck *bool
 	s.checking = func() bool {
 		if inCheck == nil {
@@ -262,7 +279,7 @@ func (s *stage) spec(activity, author string) (guardutil.Spec, error) {
 	if author != "" {
 		authors = []string{author}
 	}
-	spec, why, err := guardutil.ResolveReviewAt(s.layers, s.cli, activity, "normal", authors, "", guardutil.TurnOf(s.id, nil))
+	spec, why, err := guardutil.ResolveReviewWithConsent(s.layers, s.cli, activity, "normal", authors, "", guardutil.TurnOf(s.id, nil), s.consent)
 	if err != nil {
 		return guardutil.Spec{}, err
 	}
@@ -331,6 +348,12 @@ func (s *stage) call(spec guardutil.Spec, activity, author, prompt, phase string
 			subject := s.id + " " + a.Outcome
 			if callSpec.SameAsAuthor && callSpec.Writer != "" {
 				subject += " " + spendutil.ReviewRecNote(callSpec.Writer)
+			}
+			if subNote := guardutil.SubstitutionNote(callSpec); subNote != "" {
+				subject += " " + subNote
+				if a.Outcome == "ok" {
+					s.subSpecs = append(s.subSpecs, subRecord{activity: activity, spec: callSpec})
+				}
 			}
 			profile, _ := workprofile.RawFromEnv(s.env.Environ)
 			line := spendutil.BufferLine{Kind: "row", Phase: phase, Subject: subject, Wall: a.Wall, CPU: a.CPU,
@@ -466,6 +489,30 @@ func (s *stage) write(doc, rough string) error {
 	}
 	if err := s.removeStale(written, out.last); err != nil {
 		return err
+	}
+	if len(s.subSpecs) > 0 {
+		gPath := s.at(s.item.Dir + "/" + trackerfmt.GuessesFile)
+		existing := ""
+		if raw, rerr := os.ReadFile(gPath); rerr == nil {
+			existing = string(raw)
+		}
+		when := stateutil.TodayUTC()
+		changed := false
+		for _, rec := range s.subSpecs {
+			updated, _, added, aerr := trackerfmt.AppendSubstitutionGuess(existing, "design", when, rec.activity, rec.spec.SubstitutedFrom, rec.spec.StandInAlias, guardutil.SpecID(rec.spec))
+			if aerr != nil {
+				return aerr
+			}
+			if added {
+				existing = updated
+				changed = true
+			}
+		}
+		if changed {
+			if err := fsx.ReplaceFile(gPath, []byte(existing), 0o644); err != nil {
+				return err
+			}
+		}
 	}
 	for _, path := range append(append(out.refutes, s.item.Doc), out.reviews...) {
 		fmt.Fprintln(s.env.Stdout, path)
