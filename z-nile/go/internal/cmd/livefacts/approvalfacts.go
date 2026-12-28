@@ -21,9 +21,12 @@ const (
 
 // ThemeDef is one defined tributary of a project (named by its registry project name in both approval facts and themes facts).
 type ThemeDef struct {
-	Project string
-	Name    string
-	Purpose string
+	Project   string
+	Name      string
+	Purpose   string
+	Deadline  string
+	POC       string
+	Assignees []string
 }
 
 // GuessFact is a recorded guess as the facts carry it.

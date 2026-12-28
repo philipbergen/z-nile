@@ -58,6 +58,7 @@ type UnitFact struct {
 	HasQuestions bool     `json:"has_questions,omitempty"`
 	HasOpenHuman bool     `json:"has_open_human,omitempty"`
 	OpenHuman    []string `json:"open_human,omitempty"`
+	Assignees    []string `json:"assignees,omitempty"`
 	*UnitPreview
 	*Withdrawn
 }
@@ -206,6 +207,7 @@ func BuildUnits(in UnitsInput) (UnitsFacts, error) {
 		u := unitOf(i.ItemFact, kindOf(false), in.Templates)
 		u.Raft = i.Raft
 		u.Risk = i.Risk
+		u.Assignees, _ = trackerfmt.SanitizeAssignees(i.Assignees)
 		if i.State == "done" {
 			u.Since = i.DoneAt
 		} else {
@@ -281,7 +283,7 @@ func InputsSig(m TrackerModel, deletionHead, templatesText, mapText string) stri
 	}
 	parts := []string{"v1", deletionHead, hash(templatesText), hash(mapText)}
 	for _, i := range m.Issues {
-		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, optFloat(i.Since), optFloat(i.DoneAt)))
+		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, strings.Join(i.Assignees, ","), optFloat(i.Since), optFloat(i.DoneAt)))
 	}
 	for _, r := range m.Rafts {
 		parts = append(parts, item(r.ItemFact, []string{strings.Join(r.Issues, ",")}, optFloat(r.ActiveAt), optFloat(r.DoneAt)))

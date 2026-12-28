@@ -37,6 +37,27 @@ func TestParseTributariesAndHelpers(t *testing.T) {
 	if _, err := query.ParseTributaries("[[tributary]]\nname = \"a\"\npurpose = 123\n"); err == nil || !strings.Contains(err.Error(), "purpose that is not a string") {
 		t.Fatalf("non-string purpose err = %v", err)
 	}
+	own, err := query.ParseTributaries("[[tributary]]\nname = \"ui\"\npurpose = \"UI\"\ndeadline = \"2027-01-15\"\npoc = \" philip \"\nassignees = [\"alice\", \" bob \"]\n")
+	if err != nil || len(own) != 1 || own[0].Deadline != "2027-01-15" || own[0].POC != "philip" || !slices.Equal(own[0].Assignees, []string{"alice", "bob"}) {
+		t.Fatalf("ParseTributaries ownership = (%+v, %v)", own, err)
+	}
+	for _, tc := range []struct {
+		toml string
+		want string
+	}{
+		{"[[tributary]]\nname = \"ui\"\ndeadline = 20270115\n", "deadline that is not a string"},
+		{"[[tributary]]\nname = \"ui\"\ndeadline = \"2026-02-30\"\n", "invalid deadline"},
+		{"[[tributary]]\nname = \"ui\"\npoc = 99\n", "poc that is not a string"},
+		{"[[tributary]]\nname = \"ui\"\npoc = \"   \"\n", "invalid poc"},
+		{"[[tributary]]\nname = \"ui\"\nassignees = \"alice\"\n", "assignees that is not a list"},
+		{"[[tributary]]\nname = \"ui\"\nassignees = [\"alice\", 1]\n", "non-string entry"},
+		{"[[tributary]]\nname = \"ui\"\nassignees = [\"alice\", \"\"]\n", "empty assignee"},
+		{"[[tributary]]\nname = \"ui\"\nassignees = [\"alice\", \"alice\"]\n", "duplicate assignee"},
+	} {
+		if _, err := query.ParseTributaries(tc.toml); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("ParseTributaries(%q) err = %v, want %q", tc.toml, err, tc.want)
+		}
+	}
 
 	if got := query.TributaryNameOf("", false); got != "unsorted" {
 		t.Fatalf("TributaryNameOf open = %q", got)

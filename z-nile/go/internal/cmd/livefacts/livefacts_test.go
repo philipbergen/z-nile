@@ -516,3 +516,39 @@ func TestBuildUnitsDesignStageAndOpenHuman(t *testing.T) {
 		t.Errorf("InputsSig missed design_stage/asks/open_human change: %q %q %q %q", sig0, sig1, sig2, sig3)
 	}
 }
+
+func TestOwnershipFieldsAndInputsSig(t *testing.T) {
+	t.Parallel()
+	th := BuildThemeFacts(ThemeInput{
+		At: 1,
+		Themes: []ThemeDef{
+			{Project: "z-nile", Name: "ui", Purpose: "p", Deadline: "2027-01-15", POC: "philip", Assignees: []string{"alice", "bob"}},
+			{Project: "z-nile", Name: "gate", Purpose: "p"},
+		},
+	})
+	if th.Themes[0].Deadline != "2027-01-15" || th.Themes[0].POC != "philip" || !slices.Equal(th.Themes[0].Assignees, []string{"alice", "bob"}) {
+		t.Fatalf("theme[0] = %+v", th.Themes[0])
+	}
+	if th.Themes[1].Deadline != "" || th.Themes[1].POC != "" || th.Themes[1].Assignees != nil {
+		t.Fatalf("theme[1] should have empty ownership: %+v", th.Themes[1])
+	}
+
+	m := TrackerModel{
+		Issues: []IssueFact{
+			{ItemFact: ItemFact{ID: "f0001", State: "backlog", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, Assignees: []string{" alice ", "alice", ""}},
+		},
+	}
+	uf, err := BuildUnits(UnitsInput{At: 1, Model: m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(uf.Units[0].Assignees, []string{"alice"}) {
+		t.Fatalf("unit assignees = %v, want [alice]", uf.Units[0].Assignees)
+	}
+	sig0 := InputsSig(m, "head", "", "")
+	m.Issues[0].Assignees = []string{"bob"}
+	sig1 := InputsSig(m, "head", "", "")
+	if sig0 == sig1 {
+		t.Fatalf("InputsSig did not change when Assignees changed: %q", sig0)
+	}
+}

@@ -440,3 +440,20 @@ func TestAuditSlugDuplicate(t *testing.T) {
 		t.Fatalf("missing expected issue/raft slug-duplicate messages: %+v", slugProbs)
 	}
 }
+
+func TestAuditIssueAssignees(t *testing.T) {
+	t.Parallel()
+	dir := makeMinimalTree(t)
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0010/c0010.md"), "---\nid: c0010\ntype: chore\nslug: ok-item\nassignees: [alice, \"bob\"]\nstatus: new\n---\n# ok\n")
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0011/c0011.md"), "---\nid: c0011\ntype: chore\nslug: bad-item\nassignees: [alice, alice]\nstatus: new\n---\n# bad\n")
+	probs := RunAudit(context.Background(), dir, nil)
+	var found []Problem
+	for _, p := range probs {
+		if p.Code == "assignees" {
+			found = append(found, p)
+		}
+	}
+	if len(found) != 1 || !strings.Contains(found[0].Message, "c0011") || !strings.Contains(found[0].Message, "duplicate") {
+		t.Fatalf("assignees problems = %+v, want 1 error for c0011 duplicate", found)
+	}
+}

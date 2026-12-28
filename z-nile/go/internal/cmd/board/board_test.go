@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 )
@@ -503,5 +504,27 @@ func TestIssueRiskAndSince(t *testing.T) {
 	}
 	if got := c.sinceOf("none"); got != nil {
 		t.Errorf("none since = %v, want nil", *got)
+	}
+}
+
+func TestTrackerModelCarriesOwnership(t *testing.T) {
+	t.Parallel()
+	m := &Model{
+		Projects: []Project{{Name: "z-nile", Root: ".trackers/z-nile"}},
+		Tributaries: map[string][]query.TributaryRow{
+			"z-nile": {
+				{Name: "ui", Purpose: "UI", Deadline: "2027-01-15", POC: "philip", Assignees: []string{"alice"}},
+			},
+		},
+		Issues: []Issue{
+			{ID: "f0001", Project: "z-nile", State: "backlog", Tributary: "ui", Themes: []string{"ui"}, Assignees: []string{"bob"}},
+		},
+	}
+	tm := m.trackerModel(nil)
+	if len(tm.Themes) != 1 || tm.Themes[0].Deadline != "2027-01-15" || tm.Themes[0].POC != "philip" || !slices.Equal(tm.Themes[0].Assignees, []string{"alice"}) {
+		t.Fatalf("tm.Themes = %+v", tm.Themes)
+	}
+	if len(tm.Issues) != 1 || !slices.Equal(tm.Issues[0].Assignees, []string{"bob"}) {
+		t.Fatalf("tm.Issues = %+v", tm.Issues)
 	}
 }

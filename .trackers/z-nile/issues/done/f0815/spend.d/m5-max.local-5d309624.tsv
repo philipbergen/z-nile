@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 23:26	f0815: add tributary and ticket ownership schema	761	85	build							tokens,wall,cpu,ai
+2026-12-27 23:33	static	0	0	test			259.583	37.785		259.583	tokens,ai
+2026-12-27 23:33	static	0	0	test			8.646	14.353		8.646	tokens,ai
+2026-12-27 23:34	static	0	0	test			21.417	13.012		21.417	tokens,ai
+2026-12-27 23:37	static	0	0	test			145.705	1049.697		145.705	tokens,ai
+2026-12-27 23:37	1 spec	0	0	test			4.916	4.357		4.916	tokens,ai
+2026-12-27 23:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=18893144 in=17847593 out=1045551	0	0	build	18893144	gemini-helium-medium					wall,cpu,ai
+2026-12-27 23:43	affected	0	0	test			5.974	11.832		5.974	tokens,ai
+2026-12-27 23:46	1 run	0	0	other			106.746	83.685			tokens,ai
+2026-12-27 23:49	R0563: final-review-001	89	24	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 23:49	R0563/f0815: fix final-review-001 F1-F2 (dropped count + unsorted guard, ParseAssignees control chars)	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-27 23:49	R0563: final-refute-001	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-27 23:50	R0563: final-refute-001 consequences	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-27 23:54	R0563: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 23:57	static	0	0	test			130.556	998.787		130.556	tokens,ai
+2026-12-27 23:57	1 spec	0	0	test			4.228	3.854		4.228	tokens,ai
+2026-12-27 23:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=19183787 in=18105246 out=1078541	0	0	build	19183787	gemini-helium-medium					wall,cpu,ai
+2026-12-27 23:57	R0563: final-refute-002	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:01	affected	0	0	test			193.796	1184.869		193.796	tokens,ai
+2026-12-28 00:01	R0563: trace-001 updated to b0b5be7d79	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:02	R0563: trace-002 updated to b0b5be7d79	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:08	affected	0	0	test			117.140	1036.132		117.140	tokens,ai
+2026-12-28 00:08	R0563: bind f0815	827	86	deliver	19251051	gemini-helium-medium					wall,cpu,ai

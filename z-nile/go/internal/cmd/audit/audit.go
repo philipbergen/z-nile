@@ -406,6 +406,11 @@ func RunAuditTree(t Tree) []Problem {
 					add("error", "approval", f.Path, fmt.Sprintf("%s.md: %s", f.ID, appErr.Error()))
 				}
 			}
+			if f.Kind == "issue" && fm["assignees"] != "" {
+				if _, aerr := trackerfmt.ParseAssignees(fm["assignees"]); aerr != nil {
+					add("error", "assignees", f.Path, fmt.Sprintf("%s.md: assignees: %s", f.ID, aerr.Error()))
+				}
+			}
 			if f.Kind == "raft" && fm["light"] != "" {
 				if fm["light"] != "true" {
 					add("error", "light", f.Path, fmt.Sprintf("%s.md: light: is true or absent, not %s", f.ID, fm["light"]))

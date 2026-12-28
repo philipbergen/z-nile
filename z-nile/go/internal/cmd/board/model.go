@@ -122,6 +122,7 @@ type Issue struct {
 	DoneAt     *float64    `json:"doneAt"`
 	DoneFrom   string      `json:"doneFrom,omitempty"`
 	Risk       string      `json:"risk,omitempty"`
+	Assignees  []string    `json:"assignees,omitempty"`
 	Since      *float64    `json:"since,omitempty"`
 	Age        *float64    `json:"age"`
 	Spend      Spend       `json:"spend"`
