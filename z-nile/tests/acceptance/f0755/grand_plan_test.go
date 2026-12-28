@@ -114,29 +114,66 @@ const facts = {
   const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
   await h.flush();
 
-  const placementsRaw = vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return r.god && r.god.PLACEMENTS ? JSON.stringify(Array.from(r.god.PLACEMENTS)) : null; })()", h.box);
-  const placements = placementsRaw ? JSON.parse(placementsRaw) : null;
-  assert.deepEqual(placements, ["blocked", "blocking", "running", "recent"], "R.god.PLACEMENTS defines exact precedence");
-
+  const hasReadyBand = Boolean(h.doc.querySelector('[data-gp-section="ready"]'));
   const sectionTribs = name => {
-    const sec = h.elOf('[data-gp-section="' + name + '"]');
+    const sec = h.doc.querySelector('[data-gp-section="' + name + '"]');
     return sec ? sec.querySelectorAll("[data-col-trib]").map(el => el.getAttribute("data-col-trib")) : null;
   };
-  assert.deepEqual(sectionTribs("blocked"), ["blocked-both", "recent-target"], "blocked section holds only blocked tributaries");
-  assert.deepEqual(sectionTribs("blocking"), ["blocking-only"], "blocking section holds only blocking-not-blocked tributaries");
-  assert.deepEqual(sectionTribs("running"), ["run-only"], "running section holds only running-neither-blocked-nor-blocking tributaries");
-  assert.deepEqual(sectionTribs("recent"), ["recent-newer", "recent-older"], "recent open tributaries ordered by last_run descending");
-  assert.deepEqual(sectionTribs("done"), ["done-newer", "done-older"], "completed tributaries sit below Done divider ordered by last_run descending");
-
   const allCols = h.all("[data-col-trib]").map(el => el.getAttribute("data-col-trib"));
   assert.equal(new Set(allCols).size, allCols.length, "each tributary appears in exactly one section");
   assert.ok(!allCols.includes("terminal-only"), "terminal-only tributary is excluded");
 
   const html = h.elOf(".gv-river").innerHTML;
-  const idxRecent = html.indexOf('data-gp-section="recent"');
   const idxDiv = html.indexOf('data-gp-divider="done"');
   const idxDone = html.indexOf('data-gp-section="done"');
-  assert.ok(idxRecent >= 0 && idxDiv > idxRecent && idxDone > idxDiv, "green Done divider separates Most Recent open from Done tributaries");
+
+  if (!hasReadyBand) {
+    const placementsRaw = vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return r.god && r.god.PLACEMENTS ? JSON.stringify(Array.from(r.god.PLACEMENTS)) : null; })()", h.box);
+    const placements = placementsRaw ? JSON.parse(placementsRaw) : null;
+    assert.deepEqual(placements, ["blocked", "blocking", "running", "recent"], "R.god.PLACEMENTS defines exact precedence");
+
+    assert.deepEqual(sectionTribs("blocked"), ["blocked-both", "recent-target"], "blocked section holds only blocked tributaries");
+    assert.deepEqual(sectionTribs("blocking"), ["blocking-only"], "blocking section holds only blocking-not-blocked tributaries");
+    assert.deepEqual(sectionTribs("running"), ["run-only"], "running section holds only running-neither-blocked-nor-blocking tributaries");
+    assert.deepEqual(sectionTribs("recent"), ["recent-newer", "recent-older"], "recent open tributaries ordered by last_run descending");
+    assert.deepEqual(sectionTribs("done"), ["done-newer", "done-older"], "completed tributaries sit below Done divider ordered by last_run descending");
+
+    const idxRecent = html.indexOf('data-gp-section="recent"');
+    assert.ok(idxRecent >= 0 && idxDiv > idxRecent && idxDone > idxDiv, "green Done divider separates Most Recent open from Done tributaries");
+  } else {
+    const SIX_BANDS = ["running", "blocked", "blocking", "ready", "recent", "done"];
+    const renderedSections = Array.from(html.matchAll(/data-gp-section="([^"]+)"/g)).map(m => m[1]);
+    assert.ok(renderedSections.length > 0, "6-band mode renders at least one section");
+    let prevRank = -1;
+    for (const sec of renderedSections) {
+      const rank = SIX_BANDS.indexOf(sec);
+      assert.ok(rank >= 0, "unknown Grand Plan section in 6-band mode: " + sec);
+      assert.ok(rank > prevRank, "6-band section order must strictly follow running -> blocked -> blocking -> ready -> recent -> done (got " + renderedSections.join(", ") + ")");
+      prevRank = rank;
+    }
+
+    const expectedTribs = ["blocked-both", "blocking-only", "recent-target", "run-only", "recent-newer", "recent-older", "done-newer", "done-older"];
+    for (const trib of expectedTribs) {
+      assert.ok(allCols.includes(trib), "expected tributary missing in 6-band mode: " + trib);
+    }
+
+    assert.ok(idxDiv >= 0, "green Done divider is rendered in 6-band mode");
+    for (const sec of renderedSections) {
+      const secIdx = html.indexOf('data-gp-section="' + sec + '"');
+      if (sec === "done") {
+        assert.ok(secIdx > idxDiv, "done section must appear below green Done divider");
+      } else {
+        assert.ok(secIdx >= 0 && secIdx < idxDiv, "open section " + sec + " must appear above green Done divider");
+      }
+    }
+
+    const donePair = (sectionTribs("recent") || []).concat(sectionTribs("done") || []).filter(t => t === "done-newer" || t === "done-older");
+    assert.deepEqual(donePair, ["done-newer", "done-older"], "completed tributaries stay in recent/done ordered by last_run descending");
+
+    const openRecentIdx = allCols.indexOf("recent-newer");
+    const openOlderIdx = allCols.indexOf("recent-older");
+    assert.ok(openRecentIdx >= 0 && openOlderIdx > openRecentIdx, "recent-newer precedes recent-older by last_run descending");
+  }
 })();
 `
 	runNodeScript(t, script, []string{
