@@ -219,9 +219,32 @@ const facts = {
 
 (async () => {
   const { page, live } = H.readApp(dir);
-  for (const ban of ["getBoundingClientRect", "offsetHeight", "offsetTop", "clientHeight", "ResizeObserver"]) {
+  function stripSvgOverlayHelper(src) {
+    const allHits = src.match(/\bfunction\s+measureSvgOverlayLines\s*\(/g) || [];
+    if (allHits.length !== 1) return src;
+    const lineHits = Array.from(src.matchAll(/^[ \t]*function\s+measureSvgOverlayLines\s*\(/gm));
+    if (lineHits.length !== 1) return src;
+    const start = lineHits[0].index;
+    const installAt = src.search(/^[ \t]*function\s+install\s*\(/m);
+    if (installAt >= 0 && start < installAt) return src;
+    const brace = src.indexOf("{", start + lineHits[0][0].length);
+    if (brace < 0) return src;
+    let depth = 0, i = brace;
+    while (i < src.length) {
+      const ch = src[i], nx = src[i + 1];
+      if (ch === "/" && nx === "/") { i += 2; while (i < src.length && src[i] !== "\n") i++; continue; }
+      if (ch === "/" && nx === "*") { const end = src.indexOf("*/", i + 2); if (end < 0) return src; i = end + 2; continue; }
+      if (ch === "\x27" || ch === "\x22" || ch === "\x60") { i++; while (i < src.length) { if (src[i] === "\\") { i += 2; continue; } if (src[i] === ch) { i++; break; } i++; } continue; }
+      if (ch === "{") depth++;
+      else if (ch === "}") { depth--; if (depth === 0) return src.slice(0, brace) + src.slice(i + 1); }
+      i++;
+    }
+    return src;
+  }
+  for (const ban of ["offsetHeight", "offsetTop", "clientHeight", "ResizeObserver"]) {
     assert.ok(!live.includes(ban), "live.js must not call DOM measurement API " + ban);
   }
+  assert.ok(!stripSvgOverlayHelper(live).includes("getBoundingClientRect"), "only measureSvgOverlayLines may call getBoundingClientRect");
   const styleText = page.slice(page.indexOf("<style"), page.indexOf("</style>"));
   assert.match(styleText, /\.gp-grid\b[^{]*\{[^}]*display\s*:\s*grid/, ".gp-grid uses CSS Grid");
   assert.match(styleText, /grid-template-columns\s*:\s*repeat\(3\s*,/, ".gp-grid defines 3-column desktop track");

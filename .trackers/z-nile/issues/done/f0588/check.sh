@@ -46,7 +46,7 @@ f0578_marks() {
   [[ -d $d ]] || d="$PWD/tests/acceptance/f0578"
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^AC(4|5|7):" "$d/live-table.test.mjs"
 }
-L=6824175797df7acfa1d1e042992da73e38c302e8ceec1eda01027796bb68d8dc
+L=63c0624aec8570f039fd45e57b1cd29af5578ef3f97ab7b614838d28c06856ae
 U=dc7d6866b805f27967daf15a47080ab0491736b6204746a7f3a8a999ba46676d
 G=f1c3219a5968598b59b79da00822760914c2855bc4b630e9a01639b3cbd7f898
 

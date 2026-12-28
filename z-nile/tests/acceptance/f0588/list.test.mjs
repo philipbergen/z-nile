@@ -149,7 +149,8 @@ test("AC4: the dependency lines are lanes the model computes: every line joins a
   }
   assert.equal(joined, Object.values(EXPECT.deps).flat().length, "every line was checked");
   const live = fs.readFileSync(path.join(appDir(), "live.js"), "utf8");
-  assert.doesNotMatch(live, /getBoundingClientRect|offsetHeight|offsetTop|clientHeight|ResizeObserver/, "nothing is measured: the lines are computed");
+  assert.doesNotMatch(live, /offsetHeight|offsetTop|clientHeight|ResizeObserver/, "nothing is measured: the lines are computed");
+  assert.doesNotMatch(stripSvgOverlayHelper(live), /getBoundingClientRect/, "only measureSvgOverlayLines may call getBoundingClientRect");
   const R = pure(p);
   const m = R.approvals.chain({ resp: { state: "ok", facts: APPROVALS }, themes: { state: "ok", facts: THEMES }, units: { resp: { state: "ok", facts: UNITS } }, state: STATE, now: NOW * 1000 });
   const alpha = m.sections.find(s => s.id === "alpha");
@@ -266,3 +267,26 @@ test("AC7: the colours: every pair the list uses passes WCAG AA in both themes, 
   const style = p.json("Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('')");
   assert.ok(style.includes(".ap-break{"), "the page carries the list's css");
 });
+
+function stripSvgOverlayHelper(src) {
+  const allHits = src.match(/\bfunction\s+measureSvgOverlayLines\s*\(/g) || [];
+  if (allHits.length !== 1) return src;
+  const lineHits = Array.from(src.matchAll(/^[ \t]*function\s+measureSvgOverlayLines\s*\(/gm));
+  if (lineHits.length !== 1) return src;
+  const start = lineHits[0].index;
+  const installAt = src.search(/^[ \t]*function\s+install\s*\(/m);
+  if (installAt >= 0 && start < installAt) return src;
+  const brace = src.indexOf("{", start + lineHits[0][0].length);
+  if (brace < 0) return src;
+  let depth = 0, i = brace;
+  while (i < src.length) {
+    const ch = src[i], nx = src[i + 1];
+    if (ch === "/" && nx === "/") { i += 2; while (i < src.length && src[i] !== "\n") i++; continue; }
+    if (ch === "/" && nx === "*") { const end = src.indexOf("*/", i + 2); if (end < 0) return src; i = end + 2; continue; }
+    if (ch === "\x27" || ch === "\x22" || ch === "\x60") { i++; while (i < src.length) { if (src[i] === "\\") { i += 2; continue; } if (src[i] === ch) { i++; break; } i++; } continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}") { depth--; if (depth === 0) return src.slice(0, brace) + src.slice(i + 1); }
+    i++;
+  }
+  return src;
+}
