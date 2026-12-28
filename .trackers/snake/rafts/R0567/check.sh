@@ -13,6 +13,6 @@ done
 
 check "RC0: acceptance specs will survive promotion into tests/" "$ZN_ROOT/zn" promote-check R0567
 
-# check "RC1: <end-to-end statement>" <command>
+check "RC1: snake server and client entries wire ArenaSession, ArenaHud, and f0215 score/revive/return adapters" perl -e 'use strict; use warnings; my ($sd, $cd, $f) = @ARGV; sub clean { local $/; open my $fh, "<", $_[0] or die "$_[0]: $!\n"; my $s = <$fh>; $s =~ s/--\[(=*)\[(.*?)\]\1\]/my $m = $2; $m =~ s{[^\n]}{ }g; $m/sge; $s =~ s/--[^\n]*//g; return $s; } my $sp = "$sd/$f"; my $srv = clean($sp); for my $k (qw(Sessions ArenaSession Submits Revives Returns)) { $srv =~ /\Q$k\E/ or die "missing $k in $sp\n"; } my $cp = "$cd/$f"; my $cli = clean($cp); for my $k (qw(TestPurchase.start ArenaHud OfferView.start ReturnView.start)) { $cli =~ /\Q$k\E/ or die "missing $k in $cp\n"; } my ($lt, $lo, $lr, $n) = (0, 0, 0, 0); for my $line (split /\n/, $cli) { $n++; $lt = $n if !$lt && $line =~ /TestPurchase\.start/; $lo = $n if !$lo && $line =~ /OfferView\.start/; $lr = $n if !$lr && $line =~ /ReturnView\.start/; } die "OfferView.start (line $lo) must come after TestPurchase.start (line $lt)\n" unless $lt && $lo && $lo > $lt; die "ReturnView.start (line $lr) must come after TestPurchase.start (line $lt)\n" unless $lt && $lr && $lr > $lt;' src/server src/client init.luau
 
 finish
