@@ -6,3 +6,7 @@ tests/meta/fence.spec.luau	*
 tests/meta/architecture.spec.luau	asteroids/architecture.md
 tests/meta/architecture.spec.luau	asteroids/src/
 tests/meta/architecture.spec.luau	asteroids/tests/
+tests/acceptance/f0222/place.spec.luau	portal/games.project.json
+tests/acceptance/f0222/place.spec.luau	portal/src/games/
+tests/acceptance/f0222/place.spec.luau	asteroids/default.project.json
+tests/acceptance/f0222/place.spec.luau	asteroids/skills/asteroids-arch/SKILL.md

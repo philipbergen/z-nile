@@ -7,3 +7,11 @@
 - Pros: Matches f0218 and f0223's approved W1 contract with zero coupling from f0222 to f0223, prevents OfferView/ReturnView substring collisions in client.spec, and avoids downstream f0223 rework
 - Cons: Requires a fresh design review round (design-review-004) on the reworked f0222 contract
 - Ref: none
+
+## D2 | implementation | 2026-12-28 | Store Config.COLORS as RGB triples
+- Trigger: choice
+- Choice: Keep asteroids/src/shared/Config.luau engine-free with {r, g, b} triples and convert via rgb() in View.luau
+- Alternatives: Keep Color3.fromRGB in Config.luau and hardcode BACK_SECONDS in server/init.luau
+- Pros: Server adapters can require Config.luau under Lune without Color3 stubs; single source of truth for BACK_SECONDS and tuning
+- Cons: View.luau calls a tiny rgb() helper for Config.COLORS
+- Ref: none

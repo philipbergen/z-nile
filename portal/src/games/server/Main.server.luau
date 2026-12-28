@@ -12,4 +12,7 @@ require("@game/ServerStorage/Arcade/Host").start({
 	invaders = function()
 		return require("@game/ServerStorage/Games/invaders")
 	end,
+	asteroids = function()
+		return require("@game/ServerStorage/Games/asteroids")
+	end,
 })

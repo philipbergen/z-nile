@@ -14,8 +14,6 @@ asteroids/.luaurc
 asteroids/check.sh
 asteroids/default.project.json
 asteroids/selene.toml
-asteroids/src/client/Main.client.luau
-asteroids/src/server/Main.server.luau
 asteroids/src/shared/Logic/.gitkeep
 asteroids/stylua.toml
 asteroids/tests/inputs.tsv
