@@ -93,11 +93,11 @@ return t.spec("c0172 deploy workflow", function(it)
 		end
 	end)
 
-	it("a draft or a fork does not deploy, and neither does a push or a dispatch", function()
+	it("a draft, a fork, or a non-main push does not deploy; main pushes and dispatches do", function()
 		local wf = load()
 		local cond = string.gsub(wf.jobs.deploy["if"] or "", "%s+", " ")
 		t.expect(cond).toBe(
-			"github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository"
+			"(github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)"
 		)
 	end)
 
