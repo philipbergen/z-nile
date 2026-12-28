@@ -12,4 +12,7 @@ require("./Dispatch").start({
 	invaders = function()
 		return require("@game/ReplicatedStorage/Games/invaders")
 	end,
+	asteroids = function()
+		return require("@game/ReplicatedStorage/Games/asteroids")
+	end,
 })

@@ -1,0 +1,563 @@
+.trackers/asteroids/issues/active/f0222/acceptance/client.spec.luau
+	runs nothing at load, starts TestPurchase/Input/View once, and fires Ready once
+	sends Input remote only on turn/thrust change or fire/hyperspace edge
+	forwards a CockpitSnapshot.isSafe-valid Snapshot to View.render
+	standalone client bootstrap boots start()
+.trackers/asteroids/issues/active/f0222/acceptance/input.spec.luau
+	maps A/D rotate, W thrust, Space fire, Shift hyperspace, and arrow look keys
+	wires arcade Pad steer.held continuously across frames, RT/A/B, right stick look, and purchaseOpen
+	maps all 5 touch buttons positively with cancel, release, and edge consumption
+	lays out 5 non-overlapping bottom-region touch buttons >= 44px with look halves outside buttons
+	binds below TestPurchase priority 3000, blocks presses while purchaseOpen, and allows releases
+.trackers/asteroids/issues/active/f0222/acceptance/place.spec.luau
+	namespaces asteroids/default.project.json under Asteroids and Games.asteroids with Bootstrap scripts
+	keeps src/server and src/client as modules with zero Script/LocalScript files
+	mounts asteroids in portal/games.project.json, builds it cleanly with 2 scripts, and resolves all requires
+	updates asteroids-arch Layout docs to match the namespaced shared-place layout
+.trackers/asteroids/issues/active/f0222/acceptance/radar.spec.luau
+	places blips ahead at +ry and to the right at +rx relative to ship heading
+	rotates coordinates with heading 0 (+x forward, -y right)
+	uses the shortest wrapped offset across field edges
+	clamps blips beyond radar range onto the unit circle and sets clamped = true
+	skips non-finite blip coordinates cleanly and preserves Radar.DEFAULT range covering the full field
+.trackers/asteroids/issues/active/f0222/acceptance/reardanger.spec.luau
+	returns zero intensity and side 'none' when there are no threats
+	lights center when a rock directly behind closes in
+	ignores threats ahead, threats moving away, and threats beyond maxDist
+	distinguishes left and right rear shoulders and handles the wrap edge
+	prioritizes higher-weight threats at the same distance (saucershot > saucer > rock)
+	accounts for ship velocity when deciding closing speed
+.trackers/asteroids/issues/active/f0222/acceptance/server.spec.luau
+	runs nothing at load, starts idempotently once, and rejects unknown modes
+	ignores unadmitted remotes and revokes Heartbeat Snapshots when admission is revoked
+	calls Wallet.arrive in closed mode, handles 'back' with delayed/immediate Kick, and allows Studio
+	buffers early Ready during Wallet.arrive yield and drops seat on disconnect mid-yield
+	frees active solo seats on PlayerRemoving so cap=1 admits the next player
+	standalone server bootstrap boots start() with solo context and supports task & GameTable
+.trackers/asteroids/issues/active/f0222/acceptance/session.spec.luau
+	runs independent solo Classic runs with independent per-seat throttling up to cap
+	gates solo seats on ready so unready seats do not advance
+	latches fire and hyperspace edges between ticks and sanitizes malformed input
+	throttles steady-state snapshots to every SNAPSHOT_EVERY ticks and emits immediately on event ticks
+	clamps oversized dt, advances at most MAX_TICKS_PER_STEP ticks, and coalesces to 1 snapshot
+	runs one shared TwoPlayer match in pair mode with per-viewer you slot and handles leave
+	timeout with only slot 1 retires slot 2 so no ghost ship remains and leaving finishes
+	starts after PAIR_WAIT_SECONDS even if only slot 2 readies while slot 1 hangs
+	emits final solo gameover snapshot once and resumes stepping after revive
+	emits final pair gameover snapshot once and resumes stepping after TwoPlayer.revive
+.trackers/asteroids/issues/active/f0222/acceptance/snapshot.spec.luau
+	encodes a solo Classic run into a JSON-safe snapshot
+	encodes a TwoPlayer match for either viewer slot with both ships
+	flickers protected ships at FLICKER_TICKS half-cycles and keeps unprotected ships visible
+	interpolates positions across the wrap edge and headings mod 256 the short way round
+	rejects malformed, sparse, infinite, and NaN snapshots in isSafe
+	accepts optional revives and 9-field outcome and rejects malformed outcome or revives
+.trackers/asteroids/issues/active/f0222/acceptance/tiling.spec.luau
+	places a rock near the opposite edge at its true shortest wrapped distance
+	includes wrap-around tile copies across cardinal and diagonal corner boundaries
+	culls copies strictly beyond drawRadius + body.radius
+	sorts by ascending distance with id/tile tie-breaks and caps output at maxCopies
+	wraps out-of-bounds body coordinates before computing offsets
+	computes deterministic unwrapped 3-D tumble angles per rock id advancing with elapsed
+arcade/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+arcade/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+arcade/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+arcade/tests/place/library.spec.luau
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+arcade/tests/unit/Host/host.spec.luau
+	leave drops waiting players before started resolves
+	lineup includes only hosted entries and ignores unhosted ones
+	parse checks title, mode, and whole cap in 1..limit
+	read -> starting -> started(true) admits waiting up to cap and refuses overflow full
+	read timeout, bad record, failed start, and start timeout refuse permanently
+	starts reading with a read due immediately and retries every RETRY_SECONDS
+asteroids/tests/contract/view.spec.luau
+	sets CameraType to Scriptable at start and re-enforces after camera replacement (F1)
+	lays out touch buttons in ScreenInsets.None space, updates on rotation, and guards zero size (F2)
+	renders all 4 ally wrap copies, prioritizes ally/saucer/saucerShot on radar, and hides tails only (F3)
+	interpolates wrap-crossing snapshots and snaps without sliding on hyperspace (F4)
+asteroids/tests/meta/architecture.spec.luau
+	every require resolves
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	every Luau file is --!strict
+	Logic never touches the Roblox engine
+	features are only used through their init.luau
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	every feature has unit specs
+asteroids/tests/meta/fence.spec.luau
+	this run is guarded for this checkout
+	git finds no repository in .cache, nor in a folder below it that has none
+	every git this run starts refuses ref updates in this repository
+	on macOS this run can write nothing in the checkout outside .cache
+	when jailed, a spec can't signal the run's top process
+	specs have no GitHub credentials and push only into fixtures
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+asteroids/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+asteroids/tests/place/library.spec.luau
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+asteroids/tests/unit/CockpitInput/cockpitinput.spec.luau
+	ignores unknown keys, pad buttons, and touch buttons cleanly
+	combines keyboard, pad, and touch turn inputs and cancels opposites
+	keeps Space and Shift releases harmless when purchaseOpen is true
+	keeps ACTION_PRIORITY strictly below 3000
+asteroids/tests/unit/CockpitSession/cockpitsession.spec.luau
+	returns false when leaving an unadmitted player
+	ignores non-positive and NaN dt without spiraling
+	starts pair immediately when one player leaves pre-start while the other is ready
+	returns existing slot on duplicate pair admit and rejects third player
+asteroids/tests/unit/CockpitSnapshot/cockpitsnapshot.spec.luau
+	clamps blend alpha to [0, 1] and treats NaN as 1
+	rejects outcome with wrong field types in isSafe
+asteroids/tests/unit/Radar/radar.spec.luau
+	returns an empty list for zero blips
+	projects a blip behind the ship to -ry and keeps unit-circle boundary unclamped
+	skips NaN and -huge coordinates
+asteroids/tests/unit/RearDanger/reardanger.spec.luau
+	ignores zero-distance overlapping threats without NaN
+	breaks equal-score ties by smaller edge distance
+	clamps edge distance to 0 when overlapping inside threat radius
+	returns none at exact boundary ed == maxDist and active at ed == maxDist - 1
+asteroids/tests/unit/Tiling/tiling.spec.luau
+	returns an empty list for zero bodies
+	returns no copies when maxCopies is 0 or negative
+	breaks equal-distance ties by id, then tileX, then tileY
+	produces unwrapped angles for large elapsed and treats inf as 0
+invaders/tests/acceptance/f0218/beat.spec.luau
+	computes shrinking gapSeconds and non-decreasing playback rate capped at 4
+	cycles 4 bass notes on viewer March and Advance events only, ignoring the opponent's side
+	tracks mystery loop, solo/viewer/opponent CannonHit flash, safe tick dt, and fly-off event
+invaders/tests/acceptance/f0218/client.spec.luau
+	loads real Config/Remotes, handles keyboard/gamepad/touch/TestPurchase/focus, and throttles Input sends
+	renders pooled 3-D parts, flyers, FlyOff motion/fade, radar dots, HUD, touch overlay, and MarchBeat
+invaders/tests/acceptance/f0218/input.spec.luau
+	constants keep action priority below TestPurchase and min target at least Touch.MIN_TARGET
+	drives gamepad horizontal steer continuously from Pad steer.held, plus D-pad, A and R2 fire
+	lays out LEFT/RIGHT and square FIRE disc without overlap on landscape and narrow portrait screens
+	maps A/D and Left/Right independently with opposite cancellation and Space fire edge
+	maps touch LEFT/RIGHT/FIRE buttons and drops presses while allowing releases during purchaseOpen
+invaders/tests/acceptance/f0218/place.spec.luau
+	documents features in a single deps block, updates invaders-arch, and registers cross-home inputs.tsv
+	mounts invaders and its Remotes in portal/games.project.json and both shared-place Main lazy loaders
+	namespaces invaders/default.project.json with working standalone bootstraps and zero Scripts in src/server or src/client
+invaders/tests/acceptance/f0218/radar.spec.luau
+	maps field center base line to world origin, +x to +X, and +d downrange to -Z
+	places camera behind and above the cannon with full width in 16:9 FOV and guards non-finite cannonX
+	projects radar coordinates, clamps bounds, and returns (0.5, 0.5) on non-finite or non-positive inputs
+invaders/tests/acceptance/f0218/server.spec.luau
+	calls Wallet.arrive, buffers early Ready, and gates remotes and Heartbeat on admitted
+	does nothing at load, rejects invalid mode, and starts idempotently
+	handles back verdict outside Studio (teleport, error kick, nil kick), pcall-guards IsStudio, and allows Studio
+	leaks no cap-1 solo slot on post-yield disconnect or unadmit with early Ready
+	retires a leaving player in pair mode and notifies the survivor with FlyOff
+invaders/tests/acceptance/f0218/session.spec.luau
+	emits final solo gameover snapshot once and resumes stepping after Classic.revive
+	rejects invalid modes on construction
+	runs independent solo seats up to cap, gates ready, sanitizes input, and latches fire
+	starts pair early when slot 1 leaves before start while slot 2 is ready
+	starts pair match when both ready, replicates viewer frames, and retires leavers with FlyOff
+	throttles quiet ticks to SNAPSHOT_EVERY (2) and emits immediately on events
+	waits on slot 2 ready alone, holds before PAIR_WAIT_SECONDS, and removes timed-out slot 1
+invaders/tests/acceptance/f0218/snapshot.spec.luau
+	encodes solo Classic runs as JSON-safe viewer-frame snapshots with matching alienBox and bunkerBlockBox
+	isSafe rejects bad shapes, sparse arrays, non-finite fields, and invalid bitstrings
+	round-trips boolean arrays through packBits and unpackBits
+	transforms every entity (shots, bombs, mystery, flyers, alienBox, bunkerBlockBox) into each viewer frame
+invaders/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+invaders/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+invaders/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+invaders/tests/place/library.spec.luau
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+invaders/tests/unit/BeatCue/beatcue.spec.luau
+	clamps very slow intervals to rate 0.5
+	computes shrinking gapSeconds and clamped rate for thinning intervals
+	cycles notes 1..4 on viewer March/Advance events and ignores opponent
+	passes through PlayerFire, AlienHit, and FlyOff cues
+	updates mysteryActive, flashes hitFlash for viewer/solo only, and ignores bad dt
+invaders/tests/unit/CannonInput/cannoninput.spec.luau
+	clears all held state and pending fire on reset
+	drops presses while purchaseOpen is true and lets releases clear held state
+	exposes ACTION_PRIORITY below 3000 and MIN_TARGET 44
+	ignores unknown keys, buttons, and pad directions
+	latches Space, ButtonA, ButtonR2, and touch fire as single-use edges
+	lays out left, right, and square fire buttons without overlap on small and wide screens
+	tracks A/D and Left/Right independently with opposite cancellation
+invaders/tests/unit/CannonSession/cannonsession.spec.luau
+	emits FlyOff once on pair leave and marks session finished when both leave
+	manages solo admission, cap, re-admit, ready, input, and leave
+	rejects invalid modes
+	resumes solo stepping when Classic.revive leaves gameover
+	starts pair on single ready after PAIR_WAIT_SECONDS and removes timed-out slot
+invaders/tests/unit/CannonSnapshot/cannonsnapshot.spec.luau
+	encodes solo Classic run with canonical alienBox and bunkerBlockBox
+	masks waiting aliens and flips mirrored entities in pair snapshots
+	packs and unpacks boolean arrays losslessly
+	rejects unsafe shapes, sparse arrays, non-finite numbers, and bad bitstrings
+invaders/tests/unit/FieldRadar/fieldradar.spec.luau
+	maps field center base line to origin and scales x and depth
+	positions camera behind and above cannon, defaulting width and guarding NaN
+	projects radar coordinates, clamps to [0, 1], and guards bad inputs
+pickman/tests/acceptance/f0187/adapters.spec.luau
+	wires Returns, FlowView and Continues to Portal* and teleports to PortalPlaceId
+pickman/tests/acceptance/f0187/flow.spec.luau
+	names the portal in Flow.PROMPT and keeps overlay tap and cursor rules
+pickman/tests/acceptance/f0187/places.spec.luau
+	defines ToPortal, PortalStatus and PortalPlaceId = 0 in standalone and shared places
+pickman/tests/acceptance/f0568/client.spec.luau
+	requiring pickman/src/client/init.luau runs nothing at load
+	start() connects Pickman.Remotes.Snapshot, boots all 11 adapters in order (OfferView after FlowView), fires Ready once, and handles frames
+pickman/tests/acceptance/f0568/docs.spec.luau
+	pickman-arch Layout documents Pickman's namespaced roots and standalone bootstraps
+	pickman/architecture.md documents shared-place mounting and the cross-project exception
+pickman/tests/acceptance/f0568/hosted.spec.luau
+	Dispatch starts Pickman's client once when ArcadeGame=pickman and ArcadeAdmitted=true, and never when refused
+	Host starts Pickman from portal/games.project.json, admits up to cap, and refuses over-cap players without touching Pickman
+	standalone server and client bootstraps start Pickman once with a solo context that tracks Players
+pickman/tests/acceptance/f0568/place.spec.luau
+	both shared-place Mains register pickman lazily without requiring it at load
+	every adapter in src/server and src/client requires Pickman Logic under ReplicatedStorage.Pickman and reads Pickman.Remotes
+	every string require in pickman/default.project.json resolves to a ModuleScript
+	pickman/default.project.json mounts Pickman under its own name with standalone bootstraps and no legacy roots
+	pickman/lobby.project.json stays unchanged while present (Non-goal)
+	portal/games.project.json mounts Pickman shared, remotes, server and client entries with only Host.Main and Dispatch.Main running
+	src/server and src/client contain only ModuleScripts (init.luau entry points, no *.server.luau or *.client.luau)
+pickman/tests/acceptance/f0568/server.spec.luau
+	a player who loses admission while Ready waits on Bests.startOf gets no session when the claim answers
+	individual adapters still accept zero-context calls for direct adapter specs
+	requiring pickman/src/server/init.luau runs nothing at load
+	start(context) returns promptly without yielding, creates runtime remotes under Pickman.Remotes, and is idempotent
+	unadmitted players have no start level claimed, no session started, no Wallet.arrive, and no remotes answered
+pickman/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+pickman/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+pickman/tests/place/library.spec.luau
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+portal/tests/acceptance/f0550/cards.spec.luau
+	Card.published: hosted and in a place with an id, and never when not hosted, with no place or with no id
+	a published card still gets its free state, a coming-soon card gets none
+	per-game place ids publish nothing, and with no Games id every card is coming soon
+	the cards' config names no place: where a game is played is the game table's
+	with GamesPlaceId, exactly the games GamesHosted names are published, every other one is coming soon
+	with nothing hosted every card is coming soon
+	without the hosted argument it counts as hosted (f0205's calls)
+portal/tests/acceptance/f0550/client.spec.luau
+	a game it does not hold starts nothing and raises nothing
+	a refusal already set at start is shown, and a reason it does not know reads as unknown
+	a refusal shows the reason's message on a ScreenGui named ArcadeRefused in the player's PlayerGui
+	a refused player never starts the game, whichever came first
+	one message at a time: a second refusal replaces the first
+	starts the game the server names, once, when the name is there at start and the player is admitted
+	starts the game when its name arrives later, and only that game
+	the game is named but the player is not admitted: nothing starts, and once admitted after the name it starts once
+portal/tests/acceptance/f0550/docs.spec.luau
+	Places has two names, and every mention of a per-game place attribute is marked superseded
+	it has a section for the shared game place, naming the host, the record and the reserved server
+	portal-arch's Layout names the shared place's project and its two folders
+	the arcade's architecture names the game table as the one table of every game's place
+	the cross-project exception is written beside the rule it bends
+	the host is a leaf in the arcade's dependency map
+	the portal's architecture gives the shared place its section and its two script folders
+	the portal's architecture says the cards' config names no place: the game table does
+	the portal's game design records the owner's decision of 2026-12-08, with its source
+portal/tests/acceptance/f0550/host.spec.luau
+	a late read after the host decided changes nothing
+	a leave frees a seat, a refused player's leave frees none
+	a new host is reading, and a read is due at once
+	a player who left while waiting or starting is neither admitted nor refused, and takes no seat
+	a record moves the host to starting and admits nobody yet
+	a record the place cannot use refuses everyone unknown at once, and for good
+	a start is not ended by the read's deadline
+	a start not back within START_SECONDS refuses everyone unknown, and its late answer changes nothing
+	a start that raised refuses everyone unknown, and for good
+	a start that returned admits the waiting in arrival order up to the cap and refuses the rest full
+	an admitted player arriving again keeps their one seat
+	arrivals while starting wait, each once
+	lineup holds only the hosted games, each mode at the table's cap
+	no record by READ_SECONDS after boot refuses the waiting unknown, and every later arrival
+	no record is read again RETRY_SECONDS later, while READ_SECONDS have not passed
+	nothing mutates the record, the table or the lineup it is given
+	parse accepts a hosted game's mode with a cap from 1 to the table's, and answers a fresh copy
+	parse refuses anything else: not a table, a game or mode not hosted, a cap out of range
+	record is the value the portal writes: exactly title, mode and cap
+	the four texts a refused player sees, exactly (Guess G9)
+	the record lives in ArcadeServers for an hour, the read tries each second for 15 s, a start has 10 s
+	tick ends a read that never answers at READ_SECONDS, and not a moment before
+	while hosting, arrivals are admitted until cap admitted players are here, then refused full
+	while reading, arrivals wait, each player waits once
+portal/tests/acceptance/f0550/hosted.spec.luau
+	Hosted requires only the game table, so a Lune deploy script loads it as @arcade/Hosted
+	encode lists the table's names in the table's order, once each, and drops the rest
+	encode then parse gives back exactly the table's names
+	mounted names every game whose two entries the project mounts, in the table's order
+	one side only, a name outside the table, or a project with no Games folders mounts nothing
+	parse keeps the game table's names from a comma list, spaces around ignored, and drops the rest
+	parse of anything that is not a string is empty, and its answer is frozen
+	the attribute is GamesHosted and the folder Games
+portal/tests/acceptance/f0550/place.spec.luau
+	exactly two scripts run: the host's server Main and the dispatcher's client Main
+	it builds, mapping the arcade library once on each side
+	the Mains check fails for a Main that drifts from the mounts
+	the client's Main starts the dispatcher, and the dispatcher reaches nothing server-only
+	the host's rules are a Logic leaf, and its server module reaches only ReplicatedStorage and its folder
+	the place ids are ServerScriptService attributes, PortalPlaceId and GamesPlaceId, 0 as checked in
+	the portal's own place is unchanged: no host and no dispatcher run there
+	the server's Main starts the arcade's Host from ServerStorage, once
+	the shared place has its two Games folders, and both Mains start exactly the games mounted in them
+portal/tests/acceptance/f0550/places.spec.luau
+	a published place's id comes back under its name, through the place-id check
+	game answers the id of the place the table puts the game in: every game in Games
+	game follows the table, not the game's name: it reads the entry's place
+	game is nil for a name the table does not have, the portal's own name included
+	game is nil when the game's place is not published, even if the portal is
+	in the built library place Places requires Travel and the game table, and nothing else
+	read reads the two attributes once each, in order, and nothing else
+	the places are the portal and the shared game place, in that order, frozen
+	their attributes are PortalPlaceId and GamesPlaceId, a per-game place is no place any more
+portal/tests/acceptance/f0550/plays.spec.luau
+	2 PLAYERS: one record { game, pair, 2 } under a fresh id, then one teleport of both
+	ARENA joins the game's arena (its record keyed by the title) at the table's arena cap
+	PLAY joins the solo pool, writes the record, then teleports into that reserved server of Games
+	a game the shared place does not contain plays nothing, even with every place published
+	a mode with no seat in the table plays nothing
+	a pair's first player who leaves during the record write: nobody is sent and the second fails
+	a pair's pressing player who leaves during the record write: nobody is sent and the first fails
+	a pair's record write not back in time fails both, and its late answer sends nobody
+	a player who leaves during the record write is sent nothing
+	a pressing player with no writes left fails alone: the waiting player keeps their place and pairs with the next
+	a record that cannot be written fails the start and sends nobody
+	a record write not back within WRITE_SECONDS fails the start, its late answer sends nobody
+	a solo server takes the table's solo cap: the next player after it opens a new one
+	a solo start costs two of the player's writes: the fourth failing start in a minute writes nothing
+	nothing rides in TeleportData: the call takes the place, the players and options with only the id
+	the destination is GamesPlaceId alone: per-game ids lead nowhere, and no Games id plays nothing
+	the next solo players join the same server, and each start writes its record again
+	while a pair's record is written, the first player's cancel and other presses do nothing, and both go once
+portal/tests/acceptance/f0550/pool.spec.luau
+	a pool closes OPEN_SECONDS after it opened, whatever its cap
+	a pool with cap 8 takes its eighth player and sends the ninth to a new server
+	key: an arena's key is its title, a solo or pair pool's is '<title>:<mode>'
+	no cap, or a cap that is not a whole number of at least 1, is Arena.CAP
+	nothing mutates the record it is given
+	the cap given wins over Arena.CAP both ways: above it and below it
+portal/tests/acceptance/f0550/server.spec.luau
+	a game whose start raises: one warning, everyone refused unknown and sent back, no one admitted
+	a game whose start yields admits nobody until it returns
+	a leave frees its seat: the next arrival is admitted, the one after is refused
+	a listener registered after admissions hears those players first, in order
+	a listener that raises does not stop the others
+	a private server a player owns reads nothing and refuses everyone, in Studio too
+	a public server (no reserved server id) reads nothing and refuses everyone
+	a read that never answers ends at 15 s: everyone refused, its late answer changes nothing
+	a read that raises is read again like a missing one, and a later record still decides
+	a record this place cannot use refuses at once with one read: a game it does not hold, a bad cap
+	a refused player still here REFUSE_SECONDS later is kicked with the reason's kick text
+	a refused player who leaves before the retry is not sent again
+	a send-back that raises is tried once more a second later
+	a start that never returns ends at START_SECONDS: everyone refused unknown
+	an admitted player carries ArcadeAdmitted, a refused or waiting one does not
+	an arrival over the cap is refused full: told, sent alone to the portal, never admitted
+	arrivals before the record answers wait, then they are admitted in order and the game hears them
+	in Studio with no StudioGame, or one this place does not hold, everyone is refused
+	in Studio with no reserved server id it hosts the StudioGame attribute's game solo at the table's solo cap
+	no record is read again each second, at 15 s everyone is refused unknown and no game starts
+	nothing a client sends decides: no join data is read and the code names no TeleportData
+	outside Studio the StudioGame attribute is ignored
+	reads its record once by its reserved server id from ArcadeServers, and starts that game once
+	start twice listens once: one arrival is one decision
+	the cap is the record's: a solo server with cap 1 admits one player
+	the game attribute is set, then the game started, and only then is anyone admitted
+	with no portal id a refused player is kicked at once, and nothing is teleported
+portal/tests/acceptance/f0550/table.spec.luau
+	all four games are in the one shared game place, Games (owner, 2026-12-08)
+	cap is the table's limit for each of a game's seats, nil for a mode the game lacks or anything unknown
+	each game has solo first, each mode at most once, every mode one of solo, pair and arena
+	each game's place is a place of the arcade's Places and never the portal
+	entry finds a game by its name, and nothing else
+	every cap is a whole number of players, at least 1, pair is 2 and arena 24 wherever they appear
+	every seat of the table has its button in Modes, and Modes names no game the table lacks (Guess G6)
+	no entry carries an open flag: whether a game plays is the shared place's contents (decided 2026-12-08)
+	one entry per Catalog title, in the Catalog's order, and the table is frozen
+	the table requires nothing, so a Lune deploy script loads it as @arcade/GameTable
+portal/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+portal/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+portal/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+portal/tests/place/library.spec.luau
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+portal/tests/unit/Arena/arena.spec.luau
+	key keeps an arena title and qualifies other modes as '<title>:<mode>'
+	open and join respect an explicit cap and fall back to Arena.CAP for invalid caps
+	with no arena open, the first player opens one
+snake/tests/acceptance/f0213/adapters.spec.luau
+	client Camera tracks head tile changes at eyeHeight and widens FOV when boosting; BoardView, Minimap, HudView, and client/init wire snapshots cleanly
+	client Controls uses memoized Enum, binds priority 2500, wires {lookBy, arrows, padLook} hooks, passes releases under TestPurchase/TextBox, resets on controller switch/focus loss/viewport resize, and translates touch insets
+	keeps zero running scripts in src/server and src/client, starts files strict, and loads Remotes and standalone bootstraps cleanly
+	namespaces snake/default.project.json and mounts snake in portal/games.project.json with lazy loaders
+	server entry is silent at load, errors synchronously on bogus mode before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave
+	server handles yielding Wallet.arrive (early Ready buffer, disconnect cleanup), non-Studio back refusal + TeleportAsync kick fallback, and Studio back allowed
+snake/tests/acceptance/f0213/input.spec.luau
+	composes Look.ease (~120 ms turn), Look.spring (arrows), Pad.steer (horizontal), and Pad.look (right stick)
+	composes Touch.track for LEFT/RIGHT/BOOST hold/release, focus-loss reset, and look drags into Look.mouse
+	maps gamepad D-pad and RT boost and keeps Controls priority between ReturnView and OfferView
+	maps keyboard A/D, arrow look, and Space boost and rejects unknown keys
+	places LEFT, RIGHT, and BOOST touch buttons >= 44 pt in bottom corners without overlap, clamps on short viewports, and enables look halves
+snake/tests/acceptance/f0213/session.spec.luau
+	creates a solo 20x20 world on map 1 with Ready snake, -inf timestamps, and initial dirty snapshot
+	ignores non-positive or non-finite dt and clamps lag spikes to MAX_DT
+	rate-limits intents by INTENT_MIN_GAP, returns World refusal without updating lastIntentAt, marks dirty on boost change, and never drops boost release
+	throttles steady snapshots, omits walls on steady ticks, emits mapChanged on map 2, handles non-finite now, and clones snapshot tables
+	validates intents strictly and rejects Back, unknown kinds, and bad types
+snake/tests/acceptance/f0213/view.spec.luau
+	assigns deterministic colours and hides only the viewer's own head cube in 3D view
+	formats HUD fields, MAP CLEAR and Ready banners, boost indicator, golden timer, and missing selfId safely
+	interpolates small head steps, clamps alpha, and snaps on respawn or map jumps
+	maps tile coords with +x east and +z south and yaw matching Maps.turn and Look
+	projects walls, apples, golden apple, crumbs, and snakes onto normalized minimap coordinates
+	sets camera eye height to 0.6 tile and walls/bodies to 1.0 tile
+	widens FOV only when boosting and alive
+snake/tests/contract/clientAdapters.spec.luau
+	accepts Rect userdata in insetArea and aligns SnakeTouch with CoreUISafeInsets
+	blocks inactive gamepad drift, ignores button End takeover, and gates stick Change while blocked
+	clears active gamepad look and latched steering when blocked by TestPurchase or focused TextBox
+	disables GuiService.TouchControlsEnabled and gates SnakeTouch on UserInputService.TouchEnabled
+	renders Minimap SelfHeading pip oriented along self snake heading and hides it for remote/over snakes
+	resets Camera easedYaw on map change, ready respawn, and >2 tile jump and binds after Camera priority
+snake/tests/contract/serverSessions.spec.luau
+	kicks immediately without scheduling a delayed fallback when TeleportAsync throws
+	schedules a delayed fallback Kick after TeleportAsync succeeds and skips it after leave
+snake/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+snake/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+snake/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+snake/tests/place/library.spec.luau
+	every string require in the home's scripts resolves to a ModuleScript in the DataModel
+	holds the library: ReplicatedStorage.Arcade and ServerStorage.Arcade are folders
+snake/tests/unit/SnakeSession/snakeSession.spec.luau
+	emits forced snapshot even when now is non-finite without poisoning lastSnapshotAt
+	exposes expected rate and clamp constants
+	increments seq monotonically and isolates cloned walls, golden, and crumbs
+	marks dirty on golden spawn/expire and boost transitions via intent
+	returns false without advancing lastIntentAt when World refuses an intent during clear phase
+snake/tests/unit/SnakeView/snakeView.spec.luau
+	clamps golden fraction in minimap and goldenSeconds ceil boundary in hud
+	clamps id in color() for zero, negative, and fractional ids
+	freezes all constant tables and exposes 8 distinct palette colors
+	handles dying and over states cleanly in hud
+	interpolates at Manhattan distance 2 and snaps at distance 3
+	orders touch buttons LEFT, RIGHT, BOOST and enforces minimum target size on tiny viewports
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau

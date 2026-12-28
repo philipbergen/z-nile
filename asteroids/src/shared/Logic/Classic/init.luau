@@ -103,6 +103,7 @@ export type Game = {
 	waveTimer: number,
 	home: Pilot.Home?,
 	slot: number?,
+	revives: number,
 }
 
 local Classic = {}
@@ -208,9 +209,26 @@ function Classic.new(seed: number, config: Config?): Game
 		saucerShots = {},
 		saucerElapsed = 0,
 		waveTimer = 0,
+		revives = 0,
 	}
 	Classic.spawnWave(g, { g.ship })
 	return g
+end
+
+-- Restores a finished solo run with config.lives new lives and increments revives, keeping score, nextExtra,
+-- wave, and the field intact; respawns at the centre once clear (protected for protectTicks).
+function Classic.revive(g: Game): boolean
+	if g.phase ~= "gameover" then
+		return false
+	end
+	g.phase = "playing"
+	g.lives = g.config.lives
+	g.revives += 1
+	g.shipState = "dead"
+	g.timer = 0
+	g.protect = 0
+	g.shots = {}
+	return true
 end
 
 -- a player's pilot events, copied into the run's with the player's slot (and a loss's shooter)

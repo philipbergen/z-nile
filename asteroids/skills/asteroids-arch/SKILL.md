@@ -11,13 +11,15 @@ Asteroids is a game of the arcade, in its home `asteroids/`: every path in this 
 ## The rules are pickman's
 Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are asteroids's too, as written, with the changes below. Asteroids keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for asteroids is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's: the same rules apply to asteroids's own features.
 
-## Layout (Rojo: `default.project.json` is the game place)
+## Layout (Rojo: `default.project.json` is the standalone game place)
 | path | Roblox location | contains |
 |---|---|---|
-| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure game logic**, as pickman's |
-| `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables. ModuleScripts only |
-| `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
-| `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
+| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Asteroids.Logic | **pure game logic**, as pickman's |
+| `src/shared/` (outside Logic) | ReplicatedStorage.Asteroids | shared adapters: types, config tables, and `ReplicatedStorage.Asteroids.Remotes`. ModuleScripts only |
+| `src/server/` | ServerStorage.Games.asteroids | server adapters. `init.luau` exports `start(context)` with zero load-time side effects (no `*.server.luau`) |
+| `src/client/` | ReplicatedStorage.Games.asteroids | client adapters: camera, input, rendering, HUD. `init.luau` exports `start()` with zero load-time side effects (no `*.client.luau`) |
+| `src/bootstrap/server/` | ServerScriptService.Bootstrap | standalone server bootstrap (`Main.server.luau`, never mounted in `portal/games.project.json`) |
+| `src/bootstrap/client/` | StarterPlayerScripts.Bootstrap | standalone client bootstrap (`Main.client.luau`, never mounted in `portal/games.project.json`) |
 
 `tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `asteroids/src` and `asteroids/architecture.md`.
 
