@@ -109,6 +109,9 @@ func dispatchWaveB(args []string, d deps) (int, bool) {
 		fmt.Fprintln(stderr, err.Error())
 		return 1, true
 	}
+	if rc := checkConflicts(ctx, name, rest, dir, env, stderr); rc != 0 {
+		return rc, true
+	}
 	gEnv := guardutil.Env{
 		RepoRoot:    dir,
 		RelCwd:      rel,
@@ -152,6 +155,8 @@ func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker) int {
 	} else if gerr := cli.GuardRepoRoot(ctx, tracker.Work, env); gerr != nil {
 		fmt.Fprintln(errOut, gerr.Error())
 		code = 1
+	} else if rc := checkConflicts(ctx, name, args[1:], tracker.Work, env, errOut); rc != 0 {
+		code = rc
 	} else {
 		stdin := d.stdin
 		if stdin == nil {

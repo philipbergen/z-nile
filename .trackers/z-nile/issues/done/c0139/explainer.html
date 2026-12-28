@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="04b34352f53096bfe5540d5c76856120ed89d298db22069911cc512d0e652679">
+<meta name="zn-contract" content="b565df8a7031242807fb3634f139d72bbcab4d10591c98fd25a646e247ddcee1">
 <title>c0139: Rename script refuses conflicts</title>
 <style>
   :root {
@@ -365,7 +365,7 @@
       <span class="pill accent">c0139</span>
       <span class="pill ok">Go conflict guard</span>
       <span class="pill teal">chore · risk: normal</span>
-      <span class="pill">contract 04b34352f530</span>
+      <span class="pill">contract b565df8a7031</span>
     </div>
     <h1>c0139: Rename script refuses conflicts</h1>
     <p class="lead">Guard writing <code>zn</code> commands and <code>zn audit</code> in Go so they refuse unmerged paths and whole merge-conflict markers under project roots or skills folders before touching tracked files.</p>
@@ -560,10 +560,21 @@
           <li>Pure <code>RunAuditTree</code> callers outside <code>audit.Run</code> do not run disk/git conflict checks.</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Choice 5: Set <code>ZN_LAUNCHER_TOP=plain</code> in AC3 non-git fixture</h3>
+        <div class="tag-row">Build guess · G1 · D5</div>
+        <ul class="pros">
+          <li>Matches the repo <code>./zn</code> shim so <code>host.Locate</code> (rule N8) allows <code>zn audit</code> to run in the non-git fixture and exercise <code>OutsideRepo</code> directly (audited <code>pass</code> in <code>final-review-001.md</code>).</li>
+          <li>Leaves <code>host.Locate</code> N8 and the AC3 invariant untouched.</li>
+        </ul>
+        <ul class="cons">
+          <li>Updates <code>acceptance/conflicts_test.go:454</code> (<code>cleanEnv</code>), changing the contract hash from <code>04b34352f530</code> to <code>b565df8a7031</code> for owner review at approval.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">c0139 · zn-contract 04b34352f530 · self-contained explainer · run ./zn explain c0139</footer>
+  <footer class="foot">c0139 · zn-contract b565df8a7031 · self-contained explainer · run ./zn explain c0139</footer>
 
 </div>
 </body>

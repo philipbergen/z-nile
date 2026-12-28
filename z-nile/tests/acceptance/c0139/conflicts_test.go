@@ -450,7 +450,7 @@ func TestC0139AC3_AuditReportsCommittedConflictMarkers(t *testing.T) {
 	writeFixtureFile(t, plain, ".trackers/next", "issue 10 clear-sky\nraft 10 clear-sky\n")
 	writeFixtureFile(t, plain, ".trackers/z-nile/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\nslug: plain\nstatus: new\n---\n# plain\n")
 	writeFixtureFile(t, plain, ".trackers/z-nile/issues/c0010/notes.md", makeConflictText())
-	code, stdout, stderr = runCmd(t, plain, cleanEnv(), zn, "audit")
+	code, stdout, stderr = runCmd(t, plain, cleanEnv("ZN_LAUNCHER_TOP="+plain), zn, "audit")
 	if code != 0 || strings.Contains(stdout, "conflict-markers") {
 		t.Fatalf("expected non-git audit to skip conflict scan (exit 0), got exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}

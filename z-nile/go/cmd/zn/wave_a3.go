@@ -64,6 +64,9 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 			return 1
 		}
 	}
+	if rc := checkConflicts(ctx, name, args, opts.Dir, opts.Env, opts.Stderr); rc != 0 {
+		return rc
+	}
 	var valued map[string]bool
 	if name == "model" {
 		valued = map[string]bool{"--can": false}

@@ -1,0 +1,5 @@
+raft: R0517
+main: 378efcb04e8aa99e2ca30bfaa2b4d4e93e4f822e
+tree: 857a8a711b0e8c18928b3a4bfb6566a8b55025eccb13a3082825ae6f91585a38
+gate: affected
+when: 2026-12-27T01:50:06Z

@@ -529,6 +529,13 @@ func runLocal(args []string, d deps) int {
 			Signal: d.reapSignal,
 		})
 	case name == "hooks":
+		top := callerCwd(d)
+		if t, _, ok := d.repoTop(top, d.env); ok {
+			top = t
+		}
+		if rc := checkConflicts(d.context(), name, args[1:], top, d.env, d.stderr); rc != 0 {
+			return rc
+		}
 		return cmdhooks.Run(d.context(), args[1:], cmdhooks.Options{
 			Dir:    callerCwd(d),
 			Env:    d.env,
@@ -538,6 +545,9 @@ func runLocal(args []string, d deps) int {
 	case cmdquery.Handles(name):
 		lowerEngineCPU(d)
 		dir, env := topEnv(d, d.env)
+		if rc := checkConflicts(d.context(), name, args[1:], dir, env, d.stderr); rc != 0 {
+			return rc
+		}
 		code, _ := cmdquery.Run(d.context(), name, args[1:], cmdquery.Options{
 			Dir:         dir,
 			Env:         env,

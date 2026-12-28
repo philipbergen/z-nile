@@ -135,6 +135,9 @@ func runWave(name string, args []string, c waveCommand, d deps) int {
 			return 1
 		}
 	}
+	if rc := checkConflicts(ctx, name, args, env.RepoRoot, env.Environ, env.Stderr); rc != 0 {
+		return rc
+	}
 	if c.beat {
 		guardutil.BeatWorkerLive(ctx, env)
 	}

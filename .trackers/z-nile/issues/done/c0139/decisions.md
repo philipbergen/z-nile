@@ -31,3 +31,19 @@
 - Pros: Keeps RunAuditTree pure over in-memory Tree and preserves TestRunAuditTreeMatchesRunAuditAndHandlesEdgeCases
 - Cons: Pure Tree callers outside audit.Run do not run disk/git conflict scanning
 - Ref: none
+
+## D5 | implementation | 2026-12-27 | Pass ZN_LAUNCHER_TOP in AC3 non-git audit fixture
+- Trigger: guess
+- Choice: Pass ZN_LAUNCHER_TOP=plain in cleanEnv on line 453 of acceptance/conflicts_test.go
+- Alternatives: Weaken host.Locate rule N8 to allow .trackers without .git | Escalate and block
+- Pros: Preserves host.Locate N8 security guard and tests audit.Run -> RunConflicts -> OutsideRepo directly in a non-git dir with conflict markers
+- Cons: Requires one build guess (G1) and an Acceptance audit line in final-review-001.md
+- Ref: G1
+
+## D6 | implementation | 2026-12-27 | Run checkConflicts inside each wave dispatcher after trace and GuardRepoRoot
+- Trigger: choice
+- Choice: Invoke checkConflicts after RecordSpecTrace, outsideZNile, and each wave's own GuardRepoRoot check, and allow exact work --ui
+- Alternatives: Run GuardRepoRoot and conflicts.Refusal unconditionally at the top of runLocal
+- Pros: Preserves exit 2 on bad spec traces, exit 4 outside z-nile, watch-trace exemption from GuardRepoRoot, and read-only work --ui on empty repos
+- Cons: Spreads one-line checkConflicts call across 7 dispatchers instead of 1
+- Ref: none

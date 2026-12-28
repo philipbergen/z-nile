@@ -1049,6 +1049,7 @@ func Run(ctx context.Context, _ []string, _ map[string][]string, opts query.Opti
 	problems := RunAudit(ctx, dir, opts.Env)
 	problems = append(problems, RunTributaries(dir)...)
 	problems = append(problems, RunPlans(dir)...)
+	problems = append(problems, RunConflicts(ctx, dir, opts.Env)...)
 	absPaths := cli.EnvLookup(opts.Env, "ZN_ABSOLUTE_PATHS") == "1"
 	tp := opts.TermProfile()
 	for i := range problems {
