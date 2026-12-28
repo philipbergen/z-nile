@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func withTempRepo(t *testing.T) (repo, state string) {
@@ -273,4 +274,40 @@ func TestClientNoStartEnvAndUsageSkipGuard(t *testing.T) {
 			t.Fatalf("read op created %s: %v", state, err)
 		}
 	})
+}
+
+// serial: changes the process's environment (t.Setenv)
+func TestAutostartBudget(t *testing.T) {
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "")
+	if got := autostartBudget(nil); got != 2*time.Second {
+		t.Fatalf("nil env with unset ZN_LIVE_CALL_BUDGET = %v, want 2s", got)
+	}
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "20")
+	if got := autostartBudget(nil); got != 20*time.Second {
+		t.Fatalf("nil env with ZN_LIVE_CALL_BUDGET=20 = %v, want 20s", got)
+	}
+
+	cases := []struct {
+		name string
+		env  []string
+		want time.Duration
+	}{
+		{"empty slice ignores process env", []string{}, 2 * time.Second},
+		{"empty value", []string{"ZN_LIVE_CALL_BUDGET="}, 2 * time.Second},
+		{"invalid", []string{"ZN_LIVE_CALL_BUDGET=abc"}, 2 * time.Second},
+		{"zero", []string{"ZN_LIVE_CALL_BUDGET=0"}, 2 * time.Second},
+		{"negative", []string{"ZN_LIVE_CALL_BUDGET=-5"}, 2 * time.Second},
+		{"below floor", []string{"ZN_LIVE_CALL_BUDGET=1"}, 2 * time.Second},
+		{"equal to floor", []string{"ZN_LIVE_CALL_BUDGET=2"}, 2 * time.Second},
+		{"fractional above floor", []string{"ZN_LIVE_CALL_BUDGET=2.5"}, 2500 * time.Millisecond},
+		{"twenty seconds", []string{"ZN_LIVE_CALL_BUDGET=20"}, 20 * time.Second},
+		{"duplicate last empty wins", []string{"ZN_LIVE_CALL_BUDGET=20", "ZN_LIVE_CALL_BUDGET="}, 2 * time.Second},
+		{"duplicate last short wins", []string{"ZN_LIVE_CALL_BUDGET=20", "ZN_LIVE_CALL_BUDGET=1"}, 2 * time.Second},
+		{"duplicate last wide wins", []string{"ZN_LIVE_CALL_BUDGET=", "ZN_LIVE_CALL_BUDGET=15"}, 15 * time.Second},
+	}
+	for _, tc := range cases {
+		if got := autostartBudget(tc.env); got != tc.want {
+			t.Errorf("%s (%v): got %v, want %v", tc.name, tc.env, got, tc.want)
+		}
+	}
 }

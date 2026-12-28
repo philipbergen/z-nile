@@ -24,7 +24,7 @@ func TestOneShotBudgetEndsAStoppedDaemonCall(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = proc.SignalPID(d.Process.Pid, syscall.SIGCONT) })
 	start := time.Now()
-	code, out, errs := r.zn(r.dir, "claims")
+	code, out, errs := r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET="}, "claims")
 	took := time.Since(start)
 	if code != 3 || out != "" {
 		t.Fatalf("a stopped daemon: want exit 3 and no output, got %d %q %q", code, out, errs)

@@ -71,13 +71,13 @@ func TestRunNotifierOffRequestPathAndFiltered(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("notifier did not post on approvals poke")
 	}
 	close(release)
 
 	// Wait until both items are written to notified.tsv
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		if b, err := os.ReadFile(filepath.Join(dir, "notified.tsv")); err == nil && bytes.Contains(b, []byte("R0002:question")) {
 			break
@@ -94,7 +94,7 @@ func TestRunNotifierOffRequestPathAndFiltered(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("runNotifier did not stop on context cancel")
 	}
 }

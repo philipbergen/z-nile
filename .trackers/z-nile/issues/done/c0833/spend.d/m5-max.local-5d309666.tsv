@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 09:02	affected	0	0	test			141.310	49.005		141.310	tokens,ai
+2026-12-28 08:59	2 runs	0	0	other			11.932	0.185			tokens,ai
+2026-12-28 09:03	c0833: harden znlive and livecmd test timeouts	7	6	build							tokens,wall,cpu,ai
+2026-12-28 09:04	static	0	0	test			9.674	10.590		9.674	tokens,ai
+2026-12-28 09:04	1 spec	0	0	test			4.307	2.944		4.307	tokens,ai
+2026-12-28 09:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 09:12	affected	0	0	test			82.124	31.157		82.124	tokens,ai
+2026-12-28 09:16	review-001	0	0	code-review	288934	gemini-4-neon-high	549.053	52.504	549.053		
+2026-12-28 09:14	3 runs	0	0	other			102.194	41.691			tokens,ai
+2026-12-28 09:17	c0833: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 16:57	affected	0	0	test			22.838	33.889		22.838	tokens,ai
+2026-12-28 16:56	1 run	0	0	other			13.611	0.063			tokens,ai
+2026-12-28 16:57	c0833: W1 autostartBudget and TestOpenURLOutsideCallBudgetAndBounded	75	6	build							tokens,wall,cpu,ai
+2026-12-28 16:57	static	0	0	test			5.677	12.368		5.677	tokens,ai
+2026-12-28 16:58	static	0	0	test			3.379	9.716		3.379	tokens,ai
+2026-12-28 16:58	static	0	0	test			18.303	9.973		18.303	tokens,ai
+2026-12-28 16:58	1 spec	0	0	test			3.697	2.850		3.697	tokens,ai
+2026-12-28 16:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 16:59	c0833: refute-001 and R0583 harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 17:03	affected	0	0	test			24.108	19.323		24.108	tokens,ai
+2026-12-28 17:05	R0583: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 17:16	R0583: bind c0833	82	12	deliver	38030421	gemini-helium-medium					wall,cpu,ai

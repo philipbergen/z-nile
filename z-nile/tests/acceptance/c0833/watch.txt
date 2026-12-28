@@ -1,0 +1,7 @@
+z-nile/go/cmd/znlive/budget_test.go
+z-nile/go/cmd/znlive/review3_test.go
+z-nile/go/cmd/znlive/znlive_test.go
+z-nile/go/internal/livecmd/autostart.go
+z-nile/go/internal/livecmd/client_autostart_test.go
+z-nile/go/internal/livecmd/livecmd_test.go
+z-nile/go/internal/livecmd/notify_test.go
