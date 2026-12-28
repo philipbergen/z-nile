@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="56dee9e23c586490f5187a21b11d3d142d1f50311d51d929c44f1add114c9995">
+<title>c0436: One set of stage names</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 1.5rem;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "head head"
+      "idea idea"
+      "before after"
+      "changes changes"
+      "choices choices";
+    gap: 1rem;
+  }
+  header {
+    grid-area: head;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.4rem 1.5rem;
+  }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+  }
+  h1 {
+    margin: 0.25rem 0 0.4rem;
+    font-size: 1.8rem;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+  .lead { margin: 0; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.3rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; }
+  #after { grid-area: after; }
+  #changes { grid-area: changes; }
+  #choices { grid-area: choices; }
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid, .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 0.9rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .diagram-wrap {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    overflow-x: auto;
+  }
+  svg.diagram { display: block; width: 100%; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .mod-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0.45rem 1rem; }
+  .mod-list li { font-size: 0.9rem; }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem;
+    background: var(--bg);
+  }
+  .choice h3 { margin: 0 0 0.5rem; font-size: 0.96rem; }
+  .choice p { margin: 0.25rem 0; font-size: 0.88rem; }
+  @media (max-width: 820px) {
+    .wrap { grid-template-columns: 1fr; grid-template-areas: "head" "idea" "before" "after" "changes" "choices"; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">c0436 &middot; chore &middot; risk: normal &middot; size: 165</div>
+    <h1>One set of stage names</h1>
+    <p class="lead">Finishes the display-word cleanup across dispatch messages, the board, <code>README.html</code>, and <code>zz-rules/SKILL.md</code> while keeping stored statuses, folder names, and stored dispatch step keys intact (Q1=C, Q2=A, Q3=C).</p>
+    <nav class="toc" aria-label="Sections">
+      <a href="#idea">Idea</a>
+      <a href="#before">Before</a>
+      <a href="#after">After</a>
+      <a href="#changes">Changes</a>
+      <a href="#choices">Choices</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <h2>Idea</h2>
+    <p>Every person-facing place names the seven stages consistently (<strong>idea, design, bundle, code, review, approval, landed</strong>) plus <strong>closed</strong> for items that left the flow without landing. Stored status values, folder paths, and internal dispatch step keys stay unchanged so no active raft, worktree, or in-flight dispatch breaks.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Kept unchanged</strong>
+        <p>Stored <code>status:</code> values (<code>new</code>, <code>preparing</code>, <code>prepared</code>, <code>active</code>, <code>done</code>), folders, stored dispatch keys (<code>z-ticket</code>, <code>z-run</code>), <code>livefacts.Dropped</code>, and prepared tickets <code>c0260</code>, <code>c0252</code>, <code>c0247</code> (<code>R0093</code>).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Updated in c0436</strong>
+        <p>Five explicit user-facing dispatch messages, board list group label (<code>Done</code> &rarr; <code>Landed</code>), collapsible board <code>Closed</code> section, <code>README.html</code> Status row, and canonical stage table in <code>zz-rules/SKILL.md</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="before" class="card">
+    <h2>Before</h2>
+    <div class="diagram-wrap">
+      <svg class="diagram" viewBox="0 0 460 190" role="img" aria-label="Before: mixed old names and hidden closed items">
+        <rect x="14" y="18" width="134" height="58" rx="8" fill="#fff3d6" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="81" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#854d0e">Dispatch errors</text>
+        <text x="81" y="60" text-anchor="middle" font-size="11" fill="#2c2723">z-ticket / z-run</text>
+
+        <rect x="164" y="18" width="134" height="58" rx="8" fill="#fff3d6" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="231" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#854d0e">Board labels</text>
+        <text x="231" y="60" text-anchor="middle" font-size="11" fill="#2c2723">GROUP_LABEL: Done</text>
+
+        <rect x="314" y="18" width="132" height="58" rx="8" fill="#f2efe8" stroke="#c9bfa7" stroke-width="1.5"/>
+        <text x="380" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#655c51">Dropped items</text>
+        <text x="380" y="60" text-anchor="middle" font-size="11" fill="#2c2723">omitted from page</text>
+
+        <rect x="14" y="106" width="210" height="62" rx="8" fill="#fff3d6" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="119" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="#854d0e">README.html Status row</text>
+        <text x="119" y="149" text-anchor="middle" font-size="11" fill="#2c2723">claims reviewing / complete</text>
+
+        <rect x="242" y="106" width="204" height="62" rx="8" fill="#f2efe8" stroke="#c9bfa7" stroke-width="1.5"/>
+        <text x="344" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="#655c51">zz-rules/SKILL.md</text>
+        <text x="344" y="149" text-anchor="middle" font-size="11" fill="#2c2723">no seven-stages table</text>
+      </svg>
+    </div>
+    <p class="caption">Explicit dispatch errors echoed internal step keys, the board dropped closed/retired items and used "Done", and <code>README.html</code> contradicted <code>README.md</code>.</p>
+  </section>
+
+  <section id="changes" class="card">
+    <h2>Changes (Touched modules)</h2>
+    <ul class="mod-list">
+      <li><code class="path">z-nile/go/internal/dispatch/steps.go</code></li>
+      <li><code class="path">z-nile/go/internal/dispatch/chain.go</code></li>
+      <li><code class="path">z-nile/go/internal/dispatch/dispatch_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/dispatch/exchange.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/dispatch/run_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/board/model.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/board/collect.go</code></li>
+      <li><code class="path">z-nile/go/internal/cmd/board/board_test.go</code></li>
+      <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-ready.txt</code></li>
+      <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__flushes-a-run-row.txt</code></li>
+      <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__other-review-modes.txt</code></li>
+      <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__rafting-gate.txt</code></li>
+      <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__refused.txt</code></li>
+      <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__chain-ready.txt</code></li>
+      <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__flushes-a-run-row.txt</code></li>
+      <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__other-review-modes.txt</code></li>
+      <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__rafting-gate.txt</code></li>
+      <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__refused.txt</code></li>
+      <li><code class="path">z-nile/templates/board.html</code></li>
+      <li><code class="path">z-nile/README.html</code></li>
+      <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code></li>
+    </ul>
+  </section>
+
+  <section id="after" class="card">
+    <h2>After</h2>
+    <div class="diagram-wrap">
+      <svg class="diagram" viewBox="0 0 460 190" role="img" aria-label="After: aligned stage names and board Closed section">
+        <rect x="14" y="18" width="134" height="58" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
+        <text x="81" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#146c34">Dispatch errors</text>
+        <text x="81" y="60" text-anchor="middle" font-size="11" fill="#2c2723">z-idea / z-code</text>
+
+        <rect x="164" y="18" width="134" height="58" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
+        <text x="231" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#146c34">Board labels</text>
+        <text x="231" y="60" text-anchor="middle" font-size="11" fill="#2c2723">Landed + Ready col</text>
+
+        <rect x="314" y="18" width="132" height="58" rx="8" fill="#d9f5ef" stroke="#5eead4" stroke-width="1.5"/>
+        <text x="380" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#0b6e63">model.closed</text>
+        <text x="380" y="60" text-anchor="middle" font-size="11" fill="#2c2723">stage: closed + reason</text>
+
+        <rect x="14" y="106" width="210" height="62" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
+        <text x="119" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="#146c34">README.html Status row</text>
+        <text x="119" y="149" text-anchor="middle" font-size="11" fill="#2c2723">active / done (rename deferred)</text>
+
+        <rect x="242" y="106" width="204" height="62" rx="8" fill="#d9f5ef" stroke="#5eead4" stroke-width="1.5"/>
+        <text x="344" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="#0b6e63">zz-rules/SKILL.md</text>
+        <text x="344" y="149" text-anchor="middle" font-size="11" fill="#2c2723">7 stages + closed table</text>
+      </svg>
+    </div>
+    <p class="caption">User-facing text uses the seven stages and <code>closed</code>, while stored keys, stored statuses, and <code>livefacts.Dropped</code> remain compatible.</p>
+  </section>
+
+  <section id="choices" class="card">
+    <h2>Choices</h2>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Q1: Split stored-status renaming (Option C)</h3>
+        <ul class="pros"><li>Keeps <code>c0436</code> small and safe without migrating active rafts or worktrees.</li></ul>
+        <ul class="cons"><li>Stored statuses remain <code>active</code>/<code>done</code> until the separate risky follow-up ticket lands.</li></ul>
+      </div>
+      <div class="choice">
+        <h3>Q2: Seven stages, Ready label, Closed section (Option A)</h3>
+        <ul class="pros"><li>Preserves the <code>Ready</code> waiting-for-worker distinction and surfaces closed/retired items cleanly.</li></ul>
+        <ul class="cons"><li>Retains <code>Ready</code> as a documented non-stage board column label.</li></ul>
+      </div>
+      <div class="choice">
+        <h3>Q3: Keep stored dispatch keys and other preps (Option C)</h3>
+        <ul class="pros"><li>Stops printing old keys in explicit errors without invalidating <code>c0260</code>, <code>c0252</code>, <code>c0247</code>/<code>R0093</code>, or <code>f0663</code>.</li></ul>
+        <ul class="cons"><li>Those three prepared tickets still need path updates during their own re-prep or execution.</li></ul>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

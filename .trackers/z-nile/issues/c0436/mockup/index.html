@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>c0436 Mockup — One set of stage names</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #f8f7f4; --surface: #ffffff; --surface-2: #f4f1e8; --surface-3: #ece8dc;
+    --line: #e3e0d6; --line-ui: #8a7f70; --text: #2c2723; --text-2: #6e655a;
+    --accent: #7a5a18; --tint: #f8efd6; --tint-line: #a97f26;
+    --easy: #0b6b62; --easy-bg: #d5f5ef;
+    --normal: #7a4a00; --normal-bg: #fbefc6;
+    --ok: #146c34; --ok-bg: #d9f6e2;
+    --land: #075985; --land-bg: #d9efff;
+    --closed: #57534e; --closed-bg: #ece8dc;
+    --display: "Instrument Serif", Georgia, serif;
+    --sans: "Geist", system-ui, -apple-system, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); padding: 24px; }
+  header { max-width: 1120px; margin: 0 auto 20px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  h1 { font: 30px/1.15 var(--display); margin: 0; font-weight: 400; }
+  .pill { font: 600 11px/1 var(--mono); padding: 5px 8px; border-radius: 999px; background: var(--tint); color: var(--accent); border: 1px solid var(--tint-line); }
+  .tabs { display: flex; gap: 8px; max-width: 1120px; margin: 0 auto 16px; }
+  .tab { border: 1px solid var(--line-ui); background: var(--surface); color: var(--text); border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+  .tab.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  main { max-width: 1120px; margin: 0 auto; }
+  .panel { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .panel.on { display: block; }
+  .cols { display: grid; grid-template-columns: repeat(6, minmax(140px, 1fr)); gap: 10px; overflow-x: auto; }
+  .col { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 180px; }
+  .col h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; color: var(--text); }
+  .col .n { color: var(--text-2); font-family: var(--mono); font-size: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; font-size: 12.5px; }
+  .card .id { font-family: var(--mono); font-weight: 600; color: var(--accent); }
+  .group { font: 600 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 16px 0 8px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+  .row .id { font-family: var(--mono); font-weight: 600; min-width: 58px; }
+  .badge { font: 600 11px/1 var(--mono); padding: 3px 7px; border-radius: 999px; margin-left: auto; }
+  .s-landed { background: var(--land-bg); color: var(--land); }
+  .s-ready { background: var(--easy-bg); color: var(--easy); }
+  .s-closed { background: var(--closed-bg); color: var(--closed); border: 1px solid var(--line-ui); }
+  .reason { font: 11px var(--mono); color: var(--text-2); }
+  details.closed-box { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 14px; }
+  details.closed-box summary { cursor: pointer; font-weight: 600; color: var(--text); }
+  .status-grid { display: grid; grid-template-columns: 140px repeat(7, minmax(95px, 1fr)); gap: 6px; overflow-x: auto; font-size: 12px; }
+  .status-grid div { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+  .status-grid .hdr { font-weight: 600; background: var(--tint); border-color: var(--tint-line); }
+  .status-grid .mono { font-family: var(--mono); }
+  .note { margin-top: 12px; padding: 10px 12px; background: var(--normal-bg); color: var(--normal); border-radius: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>One set of stage names</h1>
+    <div style="color:var(--text-2);font-size:13px">c0436 mockup &middot; synthetic data &middot; philip-bergen.com gold-e palette</div>
+  </div>
+  <span class="pill">Mock &middot; Q1=C, Q2=A, Q3=C</span>
+</header>
+
+<div class="tabs" role="tablist">
+  <button class="tab on" data-tab="board" type="button">Board view</button>
+  <button class="tab" data-tab="list" type="button">Issues list</button>
+  <button class="tab" data-tab="readme" type="button">README.html status row</button>
+</div>
+
+<main>
+  <section id="board" class="panel on">
+    <div class="cols">
+      <div class="col"><h3>Idea <span class="n">1</span></h3><div class="card"><span class="id">c0901</span><br>Add sample filter</div></div>
+      <div class="col"><h3>Design <span class="n">1</span></h3><div class="card"><span class="id">c0902</span><br>Refine retry note</div></div>
+      <div class="col"><h3>Bundle <span class="n">1</span></h3><div class="card"><span class="id">c0903</span><br>Align status badge</div></div>
+      <div class="col"><h3>Ready <span class="n">1</span></h3><div class="card"><span class="id">R0901</span><br>Bundle waiting for worker</div></div>
+      <div class="col"><h3>Code <span class="n">1</span></h3><div class="card"><span class="id">c0904</span><br>Update dispatch echo</div></div>
+      <div class="col"><h3>Landed <span class="n">1</span></h3><div class="card"><span class="id">c0905</span><br>Rename z-code alias</div></div>
+    </div>
+    <details class="closed-box" open>
+      <summary>Closed (2 items &mdash; left the flow without landing)</summary>
+      <div style="margin-top:10px">
+        <div class="row"><span class="id">c0812</span><span>Superseded experiment</span><span class="reason">closed</span><span class="badge s-closed">closed</span></div>
+        <div class="row"><span class="id">R0804</span><span>Folded into R0901</span><span class="reason">retired</span><span class="badge s-closed">closed</span></div>
+      </div>
+    </details>
+  </section>
+
+  <section id="list" class="panel">
+    <div class="group">Ready</div>
+    <div class="row"><span class="id">R0901</span><span>Bundle waiting for worker</span><span class="badge s-ready">prepared</span></div>
+    <div class="group">Not ready</div>
+    <div class="row"><span class="id">c0901</span><span>Add sample filter</span><span class="badge s-closed">new</span></div>
+    <div class="group">Landed</div>
+    <div class="row"><span class="id">c0905</span><span>Rename z-code alias</span><span class="badge s-landed">done</span></div>
+    <div class="group">Closed</div>
+    <div class="row"><span class="id">c0812</span><span>Superseded experiment</span><span class="reason">closed</span><span class="badge s-closed">closed</span></div>
+    <div class="row"><span class="id">R0804</span><span>Folded into R0901</span><span class="reason">retired</span><span class="badge s-closed">closed</span></div>
+  </section>
+
+  <section id="readme" class="panel">
+    <div class="status-grid">
+      <div class="hdr">Stage</div>
+      <div class="hdr">1. Idea</div>
+      <div class="hdr">2. Design</div>
+      <div class="hdr">3. Bundle</div>
+      <div class="hdr">4. Code</div>
+      <div class="hdr">5. Review</div>
+      <div class="hdr">6. Approval</div>
+      <div class="hdr">7. Landed</div>
+      <div class="hdr">Stored status</div>
+      <div class="mono">new</div>
+      <div class="mono">preparing &rarr; prepared</div>
+      <div class="mono">prepared (bundle)</div>
+      <div class="mono">active</div>
+      <div class="mono">active</div>
+      <div class="mono">active (approval.md once approved)</div>
+      <div class="mono">done</div>
+    </div>
+    <div class="note">Stored statuses and folders are unchanged in c0436 (Q1 Option C). Renaming stored values to <code>reviewing</code>, <code>approval</code>, and <code>complete</code> is split into a separate risky follow-up ticket with a migration design.</div>
+  </section>
+</main>
+
+<script>
+document.querySelectorAll(".tab").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    document.querySelectorAll(".tab, .panel").forEach(function (el) { el.classList.remove("on"); });
+    btn.classList.add("on");
+    document.getElementById(btn.dataset.tab).classList.add("on");
+  });
+});
+</script>
+</body>
+</html>
