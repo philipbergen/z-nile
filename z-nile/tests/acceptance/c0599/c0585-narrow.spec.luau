@@ -495,9 +495,9 @@ return t.spec("c0599 narrowed c0585 specs pinned", function(it)
 			-- Permanent structural invariants (hold both before and after promotion, pre- and post-f0598)
 			for _, needle in
 				{
-					"./zn run --time 7200 -- ./zn approve --wait --until ",
+					"zn run --time 7200 -- zn approve --wait --until ",
 					"if isInline then",
-					"`./zn run` limit (at most 36 hours)",
+					"`zn run` limit (at most 36 hours)",
 					"`--time` wall-clock limit (default 60, at most 129600: 36 hours)",
 					"`--cpu` CPU limit by `ulimit -t` (at most 3600;",
 				}

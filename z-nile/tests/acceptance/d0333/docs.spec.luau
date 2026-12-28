@@ -27,12 +27,12 @@ end
 
 return t.spec("d0333 zz-execute commits the table, then checks it", function(it)
 	it(
-		"AC7: Phase 5 commits trace.md with ./zn commit after step 1's commit, then verifies the check",
+		"AC7: Phase 5 commits trace.md with zn commit after step 1's commit, then verifies the check",
 		function()
 			local p5 = section("Phase 5")
 			local commit =
-				at(p5, "Commit `trace.md` and the final review files with `./zn commit --phase code-review")
-			local verify = at(p5, "then verify that `./zn trace <R-id> --check` passes")
+				at(p5, "Commit `trace.md` and the final review files with `zn commit --phase code-review")
+			local verify = at(p5, "then verify that `zn trace <R-id> --check` passes")
 			t.expect(commit < verify).toBe(true)
 			at(p5, "after step 1's commit (an issue document committed after the table makes it stale)")
 			-- the old order is gone
@@ -43,7 +43,7 @@ return t.spec("d0333 zz-execute commits the table, then checks it", function(it)
 	it("AC7: Phase 2B says a lower layer with any commit after its finish is finished again", function()
 		local p2b = section("Phase 2B")
 		local fix =
-			at(p2b, "After a fix on a lower layer, `./zn finish` that layer again and `./zn restack <R-id>`")
+			at(p2b, "After a fix on a lower layer, `zn finish` that layer again and `zn restack <R-id>`")
 		local any = at(
 			p2b,
 			"The same goes for any other commit on a lower layer after its finish (its review files included)"

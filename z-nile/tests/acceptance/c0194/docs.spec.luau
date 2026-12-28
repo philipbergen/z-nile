@@ -23,7 +23,7 @@ end
 local EXCEPTION =
 	"The one exception is Merging's final check and `lune run scripts/cicd` in that clone, a clone under the checkout's `.cache/.tmp/` that is not a worktree."
 local SCRATCH =
-	"`./zn tmp new <kind>` (under `.cache/.tmp/`, never the system temp folder) and removes it when it ends."
+	"`zn tmp new <kind>` (under `.cache/.tmp/`, never the system temp folder) and removes it when it ends."
 
 local function merging(): string
 	local rules = read("z-nile/skills/zz-rules/SKILL.md")
@@ -36,22 +36,22 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 		local text = read("AGENTS.md")
 		t.expect(has(text, "**Temporary trees live in `.cache/.tmp/`, never in the system temp folder.**"))
 			.toBe(true)
-		t.expect(has(text, "`./zn tmp new <kind>`")).toBe(true)
+		t.expect(has(text, "`zn tmp new <kind>`")).toBe(true)
 		t.expect(has(text, "the SessionStart hook")).toBe(true)
 		t.expect(
 			has(
 				text,
-				"`./zn tmp` and the SessionStart hook write only inside `.cache/.tmp/` there, agents' scratch trees included"
+				"`zn tmp` and the SessionStart hook write only inside `.cache/.tmp/` there, agents' scratch trees included"
 			)
 		).toBe(true)
 	end)
 
 	it(
-		"Merging's clone is made by ./zn tmp new gate, proved by ./zn tmp verify, and keeps its other rules",
+		"Merging's clone is made by zn tmp new gate, proved by zn tmp verify, and keeps its other rules",
 		function()
 			local text = merging()
-			t.expect(has(text, "`dir=$(./zn tmp new gate)`")).toBe(true)
-			t.expect(has(text, '`./zn tmp verify "$dir"` must print `isolated`')).toBe(true)
+			t.expect(has(text, "`dir=$(zn tmp new gate)`")).toBe(true)
+			t.expect(has(text, '`zn tmp verify "$dir"` must print `isolated`')).toBe(true)
 			t.expect(has(text, "git clone --no-hardlinks --no-checkout")).toBe(true)
 			t.expect(has(text, "git remote remove origin")).toBe(true)
 			t.expect(has(text, "git checkout --detach")).toBe(true)
@@ -70,13 +70,13 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 			t.expect(
 				has(
 					read("z-nile/skills/zz-rules/SKILL.md"),
-					"The final check is `z-nile/check.sh --full` in a clone of the exact head under the checkout's `.cache/.tmp/` that `./zn tmp verify` calls isolated."
+					"The final check is `z-nile/check.sh --full` in a clone of the exact head under the checkout's `.cache/.tmp/` that `zn tmp verify` calls isolated."
 				)
 			).toBe(true)
 			t.expect(
 				has(
 					read("z-nile/skills/zz-execute/SKILL.md"),
-					"the local full gate, `z-nile/check.sh --full`, in a clone of the exact head under the checkout's `.cache/.tmp/` that `./zn tmp verify` calls isolated"
+					"the local full gate, `z-nile/check.sh --full`, in a clone of the exact head under the checkout's `.cache/.tmp/` that `zn tmp verify` calls isolated"
 				)
 			).toBe(true)
 			lacks(read("z-nile/skills/zz-rules/SKILL.md"), "a clone outside the repo that is not a worktree")
@@ -91,7 +91,7 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 			has(read("z-nile/skills/z-design/SKILL.md"), "run them only in a clone under `.cache/.tmp/`")
 		)
 			.toBe(true)
-		t.expect(has(read("z-nile/skills/z-design/SKILL.md"), "jailed: every command through `./zn tmp jail"))
+		t.expect(has(read("z-nile/skills/z-design/SKILL.md"), "jailed: every command through `zn tmp jail"))
 			.toBe(true)
 		t.expect(
 			has(
@@ -113,8 +113,8 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 			local text = read("z-nile/skills/zz-test/SKILL.md")
 			t.expect(has(text, "a fresh `pickman-run.*` under this home's `.cache/.tmp/`")).toBe(true)
 			t.expect(has(text, "and the rest of `.cache/.tmp/` itself")).toBe(true)
-			t.expect(has(text, "tree=$(./zn tmp new unguarded)")).toBe(true)
-			t.expect(has(text, '`./zn tmp jail "$tree" -- <command>...`')).toBe(true)
+			t.expect(has(text, "tree=$(zn tmp new unguarded)")).toBe(true)
+			t.expect(has(text, '`zn tmp jail "$tree" -- <command>...`')).toBe(true)
 			t.expect(has(text, "is the spec jail's rule set applied to the clone")).toBe(true)
 			t.expect(has(text, "every fixture path stays absolute")).toBe(true)
 			t.expect(has(text, "which runs it with the tree as its working directory")).toBe(true)
@@ -144,29 +144,29 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 	)
 
 	it(
-		"the main checkout's complete command list names ./zn tmp and the hook, bounded to .cache/.tmp/",
+		"the main checkout's complete command list names zn tmp and the hook, bounded to .cache/.tmp/",
 		function()
 			local rules = read("z-nile/skills/zz-rules/SKILL.md")
 			local at = string.find(rules, "**The main checkout is read-only.**", 1, true) :: number
 			local list = string.sub(rules, at, at + 4000)
-			t.expect(has(list, "`./zn tmp new|root|verify|sweep|jail|rm|leftovers`")).toBe(true)
+			t.expect(has(list, "`zn tmp new|root|verify|sweep|jail|rm|leftovers`")).toBe(true)
 			t.expect(has(list, "`scripts/hooks/session-tmp.sh`")).toBe(true)
 			t.expect(has(list, "only stale direct children there")).toBe(true)
-			t.expect(has(list, "`./zn remap` write their trees into the session's folder too")).toBe(true)
+			t.expect(has(list, "`zn remap` write their trees into the session's folder too")).toBe(true)
 		end
 	)
 
 	it("Landing removes the merge clone with ./zn tmp rm, and the table lists jail and rm", function()
 		local rules = read("z-nile/skills/zz-rules/SKILL.md")
-		t.expect(has(rules, '`./zn tmp rm "$dir"`')).toBe(true)
+		t.expect(has(rules, '`zn tmp rm "$dir"`')).toBe(true)
 		t.expect(has(rules, "`jail <tree> -- <command>…` \\| `rm <tree>`")).toBe(true)
 		t.expect(has(rules, "from the tree as its working directory")).toBe(true)
-		t.expect(has(read("AGENTS.md"), "(`./zn tmp rm <tree>`)")).toBe(true)
+		t.expect(has(read("AGENTS.md"), "(`zn tmp rm <tree>`)")).toBe(true)
 	end)
 
 	it("the zz-rules command table lists ./zn tmp", function()
 		local text = read("z-nile/skills/zz-rules/SKILL.md")
-		t.expect(has(text, "| tmp | `./zn tmp new <kind>`")).toBe(true)
+		t.expect(has(text, "| tmp | `zn tmp new <kind>`")).toBe(true)
 	end)
 
 	it("zz-arch documents the Go temp-tree packages (c0524 rework)", function()

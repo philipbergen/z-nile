@@ -342,7 +342,7 @@ return t.spec("c0599 narrowed c0560 specs pinned", function(it)
 			for _, needle in
 				{
 					"hasInline or hasWait",
-					"./zn approve --wait",
+					"zn approve --wait",
 					"60-second",
 					"1 second",
 					"ZN_DISPATCH=1",
@@ -353,7 +353,7 @@ return t.spec("c0599 narrowed c0560 specs pinned", function(it)
 			end
 			for _, needle in
 				{
-					"./zn run --time 7200 -- ./zn approve --wait --until",
+					"zn run --time 7200 -- zn approve --wait --until",
 					"if isInline then",
 					"while true; do git fetch -q origin",
 				}
@@ -363,7 +363,7 @@ return t.spec("c0599 narrowed c0560 specs pinned", function(it)
 			for _, needle in
 				{
 					"local function runMonitor(",
-					"./zn run --time 7200 -- ./zn approve --wait --until",
+					"zn run --time 7200 -- zn approve --wait --until",
 					"prep-third-item",
 				}
 			do

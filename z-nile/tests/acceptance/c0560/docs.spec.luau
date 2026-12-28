@@ -35,10 +35,10 @@ return t.spec("c0560 approval monitor documentation", function(it)
 
 		for _, needle in
 			{
-				"./zn approve <id>",
+				"zn approve <id>",
 				"ZN_DISPATCH=1",
 				"--check",
-				"./zn run --time 7200",
+				"zn run --time 7200",
 				"schedule",
 				"Monitor",
 				"z-nile/skills/zz-rules/SKILL.md",
@@ -50,7 +50,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
 		local hasInline = has(para, "git fetch -q origin")
 			and has(para, "20 seconds")
 			and has(para, "exiting 0")
-		local hasWait = has(para, "./zn approve --wait")
+		local hasWait = has(para, "zn approve --wait")
 			and has(para, "60-second")
 			and has(para, "1 second")
 			and has(para, "exit 0")
@@ -69,7 +69,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
 			-- Placed after Autonomy Matrix and before Headless (preserving existing section ordering)
 			local matAt = string.find(rules, "\n## Autonomy Matrix\n", 1, true)
 			local monAt = string.find(rules, "\n## Approval monitor on wait\n", 1, true)
-			local hdAt = string.find(rules, "\n## Headless (under `./zn dispatch`)\n", 1, true)
+			local hdAt = string.find(rules, "\n## Headless (under `zn dispatch`)\n", 1, true)
 			local lsAt = string.find(rules, "\n## Lessons\n", 1, true)
 			t.assert(
 				matAt ~= nil and monAt ~= nil and hdAt ~= nil and lsAt ~= nil,
@@ -100,14 +100,14 @@ return t.spec("c0560 approval monitor documentation", function(it)
 			else
 				for _, part in
 					{
-						"./zn run --time 7200 -- ./zn approve --wait --until",
+						"zn run --time 7200 -- zn approve --wait --until",
 						"129600",
 						"<id1>",
 					}
 				do
 					t.assert(has(command, part), `canonical wait command missing: {part}`)
 				end
-				for _, part in { "git fetch -q origin", "./zn sync", "./zn approve", "--check" } do
+				for _, part in { "git fetch -q origin", "zn sync", "zn approve", "--check" } do
 					t.assert(has(sec, part), `zz-rules ## Approval monitor on wait missing: {part}`)
 				end
 			end
@@ -117,7 +117,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
 				{
 					"ZN_DISPATCH=1",
 					"prep-",
-					"./zn worktree",
+					"zn worktree",
 					"main checkout",
 					"Monitor",
 					"schedule",

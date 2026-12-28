@@ -9,9 +9,9 @@ local t = require("@tests/lib/t")
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local RULES = "z-nile/skills/zz-rules"
 local LESSONS_POINTER = "Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it."
-local HEADLESS = "## Headless (under `./zn dispatch`)"
+local HEADLESS = "## Headless (under `zn dispatch`)"
 local HEADLESS_POINTER =
-	"Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
+	"Read the `## Headless (under `zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
 local DISPATCH_STEPS = { "z-idea", "z-design", "z-raft", "z-code" }
 local ALIASES: { [string]: boolean } = { ["z-run"] = true, ["z-ticket"] = true }
 
@@ -82,7 +82,7 @@ return t.spec("c0457 skill boilerplate has one source", function(it)
 		local s = body(read(RULES), "## Lessons")
 		for _, phrase in
 			{
-				"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+				"Search with `zn lessons <terms>` when you are about to do something a lesson might cover.",
 				"A lesson goes to the step that erred",
 				"(erred <skill>[, upstream <skill>])",
 				"- **A subagent** (",
@@ -114,12 +114,12 @@ return t.spec("c0457 skill boilerplate has one source", function(it)
 				"When `ZN_DISPATCH=1` is set you run headless and unattended, with the agent's own GitHub credential, and nobody answers a question.",
 				"Never decide what you would ask the user, and never guess a ruling.",
 				"write the questions to `$ZN_DISPATCH_DIR/questions.md`",
-				"./zn dispatch retry <id>",
+				"zn dispatch retry <id>",
 				"written under `## Open to the human` in the item's document",
 				"the dispatcher pushes that tracker state to `main` for you",
 				"Never `git push` to `main` and never merge a pull request",
 				"Do not pass `--time` or `--tokens`",
-				"`./zn dispatch zz-review <id> --mode <design|raft|final>`",
+				"`zn dispatch zz-review <id> --mode <design|raft|final>`",
 				"(the Dispatch section above)",
 				"give that one command a two-hour timeout",
 				"Record your spend as the skill of your step says",

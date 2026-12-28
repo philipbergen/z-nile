@@ -25,7 +25,7 @@ return t.spec("c0494 docs and restated rules", function(it)
 			has(doctor, 'k != "--parity" && k != "--models"', "z-nile/go/internal/cmd/doctor/doctor.go")
 
 			local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
-			has(rules, "./zn doctor [--parity] [--models]", "z-nile/skills/zz-rules/SKILL.md")
+			has(rules, "zn doctor [--parity] [--models]", "z-nile/skills/zz-rules/SKILL.md")
 			has(rules, "modelpreflight", "z-nile/skills/zz-rules/SKILL.md")
 
 			local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)

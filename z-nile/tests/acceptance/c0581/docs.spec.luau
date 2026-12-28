@@ -129,7 +129,7 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 			end
 		end
 		t.assert(row ~= "", "no zz-test line names go-parity as retired")
-		t.assert(has(row, "`./zn reach-check"), `the go-parity line does not name the Go reach-check: {row}`)
+		t.assert(has(row, "`zn reach-check"), `the go-parity line does not name the Go reach-check: {row}`)
 	end)
 
 	it("AC6: adding or removing the switch is a Tier 3 stop in the Autonomy Matrix", function()

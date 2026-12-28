@@ -100,7 +100,7 @@ return t.spec("c0441 retired lessons, cleaned comments, and updated skill wordin
 		local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
 		-- c0524 override: one Go package per command, and the local-line check is ./zn local-limit
 		t.expect(has(arch, "z-nile/go/internal/cmd/<name>")).toBe(true)
-		t.expect(has(arch, "./zn local-limit")).toBe(true)
+		t.expect(has(arch, "zn local-limit")).toBe(true)
 
 		local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 		-- c0524 override: the freezes are the Go busy's

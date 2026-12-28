@@ -35,7 +35,7 @@ return t.spec("f0472 docs and wiring", function(it)
 	end)
 
 	it(
-		"zz-rules, z-stop and zz-execute document ./zn salvage and keep it out of main-checkout allowed commands",
+		"zz-rules, z-stop and zz-execute document zn salvage and keep it out of main-checkout allowed commands",
 		function()
 			local rules = read("z-nile/skills/zz-rules/SKILL.md")
 			local allowed = string.match(
@@ -44,13 +44,13 @@ return t.spec("f0472 docs and wiring", function(it)
 			)
 			t.expect(allowed ~= nil).toBe(true)
 			t.expect(has(allowed, "`salvage`")).toBe(false)
-			t.expect(has(rules, "| salvage | `./zn salvage <R-id> --from <stopped-R-id>` |")).toBe(true)
+			t.expect(has(rules, "| salvage | `zn salvage <R-id> --from <stopped-R-id>` |")).toBe(true)
 
 			local stopSkill = read("z-nile/skills/z-stop/SKILL.md")
-			t.expect(has(stopSkill, "./zn salvage")).toBe(true)
+			t.expect(has(stopSkill, "zn salvage")).toBe(true)
 
 			local execSkill = read("z-nile/skills/zz-execute/SKILL.md")
-			t.expect(has(execSkill, "./zn salvage")).toBe(true)
+			t.expect(has(execSkill, "zn salvage")).toBe(true)
 		end
 	)
 end)

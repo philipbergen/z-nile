@@ -72,7 +72,7 @@ return t.spec("mutants skills and template (c0460)", function(it)
 		local s4 = step(4)
 		t.expect(has(s4, "@tests/lib/*")).toBe(true)
 		t.expect(has(s4, "@lune/*")).toBe(true)
-		t.expect(has(s4, "only through `./zn` or `lune run`")).toBe(true)
+		t.expect(has(s4, "only through `zn` or `lune run`")).toBe(true)
 		t.expect(has(s4, "lune run")).toBe(true)
 	end)
 

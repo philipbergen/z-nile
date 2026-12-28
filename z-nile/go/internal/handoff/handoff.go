@@ -29,10 +29,10 @@ var Parts = [4]string{"Decided and why", "Done and left", "Key files", "Tried an
 var Kinds = [3]string{"stop", "quota", "step"}
 
 // ReadFirst is the sentence every place that starts a worker on a raft carries (zz-execute, z-work, the raft prompt, the dispatch prompt).
-const ReadFirst = "Read the raft folder's `handoff.md` first when it has one (`./zn stop` names it): earlier workers wrote there what they decided and why, what is done and left, the key files, and what they tried that failed. Do not retry an approach listed under Tried and failed without first saying in a comment on the raft's pull request what differs this time."
+const ReadFirst = "Read the raft folder's `handoff.md` first when it has one (`zn stop` names it): earlier workers wrote there what they decided and why, what is done and left, the key files, and what they tried that failed. Do not retry an approach listed under Tried and failed without first saying in a comment on the raft's pull request what differs this time."
 
 // WriteAtStop is the sentence that tells a worker what to write at a deliberate stop.
-const WriteAtStop = "When you stop on purpose with your layer unfinished (before `./zn stop`, before you hand the raft to another CLI because this one's quota is near or spent, or before you end a dispatched step), append to `handoff.md` in the raft's folder one dated entry, `## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>`, with the four parts `### Decided and why`, `### Done and left`, `### Key files` and `### Tried and failed` (`none` when a part has nothing), at most 60 lines, never editing an earlier entry, and commit it on the layer with `./zn commit`."
+const WriteAtStop = "When you stop on purpose with your layer unfinished (before `zn stop`, before you hand the raft to another CLI because this one's quota is near or spent, or before you end a dispatched step), append to `handoff.md` in the raft's folder one dated entry, `## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>`, with the four parts `### Decided and why`, `### Done and left`, `### Key files` and `### Tried and failed` (`none` when a part has nothing), at most 60 lines, never editing an earlier entry, and commit it on the layer with `zn commit`."
 
 // NoteMarkers are the strings that name a note standing in for handoff.md: c0250's escalation.md and c0277's discard.
 var NoteMarkers = [3]string{"escalation.md", "-discarded-", ".cache/discarded"}

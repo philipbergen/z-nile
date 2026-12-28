@@ -473,7 +473,7 @@ table.prov td.mut { color: var(--mut); }
     ]);
   }
 
-  // c0284: the entries ./zn who prints for the item, oldest first; nothing when the model carries none
+  // c0284: the entries zn who prints for the item, oldest first; nothing when the model carries none
   function provenanceOf(it) {
     if (!it.provenance || !it.provenance.length) return "";
     return "<h3>Provenance</h3><table class=\"prov\"><tbody>" + it.provenance.map(function (e) {

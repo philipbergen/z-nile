@@ -47,7 +47,7 @@ return t.spec("c0476 skill anti-rationalization tables and review checks", funct
 			local text = read("z-nile/skills/z-design/SKILL.md")
 			local arAt = string.find(text, "\n## Anti-rationalization\n", 1, true)
 			local gmAt = string.find(text, "\n## Guess mode\n", 1, true)
-			local hdAt = string.find(text, "\n## Headless (under `./zn dispatch`)\n", 1, true)
+			local hdAt = string.find(text, "\n## Headless (under `zn dispatch`)\n", 1, true)
 			local lsAt = string.find(text, "\n## Lessons\n", 1, true)
 			t.assert(arAt ~= nil and gmAt ~= nil and hdAt ~= nil and lsAt ~= nil, "missing z-design sections")
 			t.expect((arAt :: number) < (gmAt :: number)).toBe(true)

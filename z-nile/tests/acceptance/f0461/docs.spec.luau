@@ -39,7 +39,7 @@ return t.spec("f0461 docs", function(it)
 	it("z-design step 3 runs check-design before each review round", function()
 		local skill = fs.readFile(`{TOP}/z-nile/skills/z-design/SKILL.md`)
 		local three = slice(skill, "## 3. Design each issue", "## 4. Write the executable acceptance")
-		t.expect(string.find(three, "./zn check-design <id>", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(three, "zn check-design <id>", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(three, "before each design review round", 1, true) ~= nil).toBe(true)
 	end)
 
