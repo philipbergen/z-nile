@@ -28,3 +28,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 06:45	7 specs	0	0	test			215.159	7.290		215.159	tokens,ai
 2026-12-28 06:45	1 spec	0	0	test			9.435	5.125		9.435	tokens,ai
 2026-12-28 06:47	c0829: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 06:47	R0575: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
