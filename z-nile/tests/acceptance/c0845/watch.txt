@@ -1,0 +1,2 @@
+z-nile/tests/acceptance/f0533/docs_test.go
+z-nile/tests/acceptance/f0533/report_test.go

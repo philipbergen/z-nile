@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 17:18	c0845: narrow f0533 dream since tests	8	4	build							tokens,wall,cpu,ai
+2026-12-28 17:19	static	0	0	test			10.128	35.519		10.128	tokens,ai
+2026-12-28 17:19	1 spec	0	0	test			25.116	5.824		25.116	tokens,ai
+2026-12-28 17:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 17:21	affected	0	0	test			22.158	19.180		22.158	tokens,ai
+2026-12-28 17:21	affected	0	0	test			4.886	11.087		4.886	tokens,ai
+2026-12-28 17:21	affected	0	0	test			4.329	10.891		4.329	tokens,ai
+2026-12-28 17:22	R0586: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 17:24	3 runs	0	0	other			18.925	21.847			tokens,ai
+2026-12-28 17:25	R0586: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 17:27	affected	0	0	test			11.438	19.871		11.438	tokens,ai
+2026-12-28 17:27	affected	0	0	test			10.950	29.452		10.950	tokens,ai
+2026-12-28 17:28	R0586: bind c0845	0	0	deliver	38074570	gemini-helium-medium					wall,cpu,ai
