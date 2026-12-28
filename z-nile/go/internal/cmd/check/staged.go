@@ -130,7 +130,7 @@ func promoteStaged(ctx context.Context, e guardutil.Env, st stateutil.Staged, it
 			return err
 		}
 	}
-	tmp, err := os.MkdirTemp("", "zn-promote-check-"+item.ID+"-")
+	tmp, err := promoteTempDir(st, item.ID)
 	if err != nil {
 		return stateutil.EngineErr(err)
 	}
@@ -161,6 +161,7 @@ func promoteStaged(ctx context.Context, e guardutil.Env, st stateutil.Staged, it
 	}
 	clone := e
 	clone.RepoRoot = repo
+	clone.Environ = withoutOverlappingScratch(e.Environ, repo)
 	if err := fenceScan(ctx, clone, item.ID); err != nil {
 		return err
 	}
@@ -211,6 +212,57 @@ func fenceScan(_ context.Context, e guardutil.Env, id string) error {
 		return stateutil.CLIFail("a promoted spec switches a guard off or points git elsewhere (see above)")
 	}
 	return nil
+}
+
+// promoteTempDir creates the throwaway promote-check clone parent under st.Main/.cache/.tmp so it
+// never lands inside the system TMPDIR / ZN_SCRATCH_DIR (d0844).
+func promoteTempDir(st stateutil.Staged, id string) (string, error) {
+	parent := filepath.Join(st.Main, ".cache", ".tmp")
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(parent, "zn-promote-check-"+id+"-")
+}
+
+// withoutOverlappingScratch returns a copy of environ with ZN_SCRATCH_DIR dropped if its resolved path
+// equals, contains, or is inside protectedRoot (matching scratch.validateScratchPath).
+func withoutOverlappingScratch(environ []string, protectedRoot string) []string {
+	physRoot := resolveCleanPath(protectedRoot)
+	var out []string
+	for _, entry := range environ {
+		val, ok := strings.CutPrefix(entry, "ZN_SCRATCH_DIR=")
+		if !ok {
+			out = append(out, entry)
+			continue
+		}
+		if val == "" {
+			continue
+		}
+		physScratch := resolveCleanPath(val)
+		if pathsOverlap(physScratch, physRoot) {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+func resolveCleanPath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err == nil {
+		p = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		p = resolved
+	}
+	return filepath.Clean(p)
+}
+
+func pathsOverlap(a, b string) bool {
+	if a == b {
+		return true
+	}
+	return strings.HasPrefix(a, b+string(filepath.Separator)) || strings.HasPrefix(b, a+string(filepath.Separator))
 }
 
 // overlay copies the staged folder's files over dest, leaving out the stage's own .check-staged.sh.
