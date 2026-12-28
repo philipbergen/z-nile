@@ -4,11 +4,12 @@
 |---|---|---|---|---|---|---|
 | c0845 | chore |  | 8 | 4 | 0.0 | 445984 |
 
-**Total:** +8 / -4 lines, 0.0 agent-minutes, 445984 tokens over 7 records
-<!-- totals: added=8 removed=4 minutes=0.0 records=7 tokens=445984 -->
+**Total:** +8 / -4 lines, 0.0 agent-minutes, 445984 tokens over 14 records
+<!-- totals: added=8 removed=4 minutes=0.0 records=14 tokens=445984 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | capture | 0 | 0 | 0.0 | 47092 |
 | prep | 0 | 0 | 0.0 | 332850 |
 | build | 8 | 4 | 0.0 | 0 |
+| deliver | 0 | 0 | 0.0 | 0 |
