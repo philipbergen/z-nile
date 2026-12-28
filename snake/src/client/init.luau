@@ -34,7 +34,24 @@ function Client.start()
 	local snapRemote = Remotes.get("Snapshot")
 
 	local cachedWalls: { any } = {}
-	snapRemote.OnClientEvent:Connect(function(snap: SnakeView.Snapshot)
+	local arenaHud: any = nil
+	local arenaHandle: any = nil
+	snapRemote.OnClientEvent:Connect(function(snap: any)
+		if snap.t3 ~= nil then
+			if arenaHandle == nil then
+				local gui = Instance.new("ScreenGui")
+				gui.Name = "SnakeArenaHud"
+				gui.ResetOnSpawn = false
+				gui.Parent = playerGui
+				arenaHud = require("@self/ArenaHud")
+				arenaHandle = arenaHud.mount(gui)
+			end
+			arenaHud.update(arenaHandle, {
+				winnerBanner = snap.w or "",
+				top3 = snap.t3,
+			})
+			return
+		end
 		if snap.mapChanged and snap.walls ~= nil then
 			cachedWalls = snap.walls
 		end
