@@ -210,6 +210,12 @@ func main() {
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == "affected" {
+		for _, a := range os.Args[2:] {
+			if a == "--go" {
+				fmt.Println("./internal/publish")
+				return
+			}
+		}
 		fmt.Println("z-nile")
 		return
 	}
@@ -370,7 +376,7 @@ func main() {
 	// 4b. Prebuilt/fresh zn with GOCACHE unset and symlinked XDG_CACHE_HOME (unmeasured and ZN_MEASURED=1)
 	// must isolate GOCACHE/GOTMPDIR so go_in go run ./cmd/goaffected never creates <repo>/.cache/go-build.
 	planZNStub := filepath.Join(tmp, "prebuilt-zn")
-	planZNBody := "#!/bin/sh\ncase \"$1\" in\n  roots) if [ \"$2\" = --projects ]; then printf 'z-nile\\tz-nile\\t.trackers/z-nile\\n'; else echo z-nile; fi; exit 0 ;;\n  affected) echo z-nile; exit 0 ;;\n  run) while [ $# -gt 0 ] && [ \"$1\" != -- ]; do shift; done; shift; exec \"$@\" ;;\n  *) exit 0 ;;\nesac\n"
+	planZNBody := "#!/bin/sh\ncase \"$1\" in\n  roots) if [ \"$2\" = --projects ]; then printf 'z-nile\\tz-nile\\t.trackers/z-nile\\n'; else echo z-nile; fi; exit 0 ;;\n  affected) for a in \"$@\"; do [ \"$a\" = --go ] && { echo ./internal/publish; exit 0; }; done; echo z-nile; exit 0 ;;\n  run) while [ $# -gt 0 ] && [ \"$1\" != -- ]; do shift; done; shift; exec \"$@\" ;;\n  *) exit 0 ;;\nesac\n"
 	if err := os.WriteFile(planZNStub, []byte(planZNBody), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +516,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(stubBin, "go"), []byte(goStub), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	znStub := "#!/bin/sh\ncase \"$1\" in\n  roots) if [ \"$2\" = --projects ]; then printf 'z-nile\\tz-nile\\t.trackers/z-nile\\n'; else echo z-nile; fi; exit 0 ;;\n  affected) echo no; exit 0 ;;\n  *) exit 0 ;;\nesac\n"
+	znStub := "#!/bin/sh\ncase \"$1\" in\n  roots) if [ \"$2\" = --projects ]; then printf 'z-nile\\tz-nile\\t.trackers/z-nile\\n'; else echo z-nile; fi; exit 0 ;;\n  affected) for a in \"$@\"; do [ \"$a\" = --go ] && { echo ./internal/publish; exit 0; }; done; echo no; exit 0 ;;\n  *) exit 0 ;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(stubBin, "zn"), []byte(znStub), 0o755); err != nil {
 		t.Fatal(err)
 	}

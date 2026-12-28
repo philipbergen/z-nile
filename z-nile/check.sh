@@ -380,9 +380,9 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
   go_build=1
   go_why=$(go_status) || true
   go_sel_ok=
-  if [[ $mode != full && -z $go_why && -f z-nile/go/go.mod && -d z-nile/go/cmd/goaffected ]]; then
+  if [[ $mode != full && -z $go_why && -f z-nile/go/go.mod && -x ./zn ]]; then
     go_sel_err=$(mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX")
-    if go_sel=$(go_in go run ./cmd/goaffected --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>"$go_sel_err"); then
+    if go_sel=$(go_in "$root_dir/zn" affected --go --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>"$go_sel_err"); then
       go_sel_ok=1
     else
       echo "check.sh: goaffected failed ($(grep -m1 . "$go_sel_err")): testing ./... when z-nile/go changed" >&2
