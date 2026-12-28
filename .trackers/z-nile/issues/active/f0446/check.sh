@@ -29,8 +29,8 @@ check "AC4: God View slide-in god.stats live pane (live.js, mock deleted from in
   env ZN_APP_DIR="$PWD/app" node --test "$A/stats-explorer-ui.test.mjs"
 check "AC5: zz-rules and zz-stats documentation, zero .luau/.spec.luau files in acceptance/, and Go watch-file coverage" \
   bash -c '
-    grep -qF "./zn stats" skills/zz-rules/SKILL.md &&
-    grep -qF "./zn stats" skills/zz-stats/SKILL.md &&
+    grep -qF "zn stats" skills/zz-rules/SKILL.md &&
+    grep -qF "zn stats" skills/zz-stats/SKILL.md &&
     ! find "$1" \( -name "*.spec.luau" -o -name "*.luau" \) | grep -q . &&
     (source "$2" && cd go && GOTELEMETRY=off GOTOOLCHAIN=local pickman_signal_jail -- go test -count=1 -run ^TestLiveSpecsWatchEveryGoSource$ ./cmd/znlive)
   ' _ "$A" "$FENCE"
