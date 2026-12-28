@@ -66,8 +66,8 @@ index 000000000..2f734a0bd
 @@ -0,0 +1,29 @@
 +--!strict
 +-- Builds the places with Rojo and publishes them to the production experience with PaidPlay = "live" (f0169).
-+local Live = require("@scripts/lib/live")
-+local OpenCloud = require("@scripts/lib/opencloud")
++local Live = require("@pickman_scripts/lib/live")
++local OpenCloud = require("@pickman_scripts/lib/opencloud")
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +local sh = require("@znile/lib/sh")
@@ -103,7 +103,7 @@ index 000000000..d35484b32
 +-- What the live production publish does, as pure data (f0169): sets PaidPlay = "live", PlayProductId and
 +-- ContinueProductId on ServerScriptService of every published production place, while Beta stays in test mode.
 +-- Never logs or includes the API key in any error message.
-+local OpenCloud = require("@scripts/lib/opencloud")
++local OpenCloud = require("@pickman_scripts/lib/opencloud")
 +local serde = require("@lune/serde")
 +
 +export type Place = "game" | "lobby"
@@ -458,8 +458,8 @@ index 000000000..ac3755db4
 @@ -0,0 +1,15 @@
 +--!strict
 +-- Runs live runtime tests against a published production place version via Open Cloud Luau Execution (f0169).
-+local Live = require("@scripts/lib/live")
-+local OpenCloud = require("@scripts/lib/opencloud")
++local Live = require("@pickman_scripts/lib/live")
++local OpenCloud = require("@pickman_scripts/lib/opencloud")
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +
