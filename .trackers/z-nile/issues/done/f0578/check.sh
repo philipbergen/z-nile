@@ -18,7 +18,7 @@ pinned() {
   fi
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
 }
-S=5aa9e5ea62837baf3e2729af3af3f39fdf756317ff827180fe7723c6588adef4
+S=5af300c2381eebd38c9d035884f009178172970fdbc596acfea75811c0c23b65
 L=ce3e3b52724b9a7b31efc10ae236db1d83034425253893ee2f07080f1d0d5288
 G=011d1601b561572d1fde130e649ac5a7f4052bb21c59a1747c030ae65b88b045
 
