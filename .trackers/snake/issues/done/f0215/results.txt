@@ -1,0 +1,478 @@
+.trackers/snake/issues/active/f0215/acceptance/adapters.spec.luau
+	OfferView and ReturnView bind below TestPurchase (2600/2400), render overlays, and skip when open
+	Returns reads PortalPlaceId via Places.read, ignores payload, and gates on isOver
+	Revives handles held revives, refunds, purchase prompts, close await, and leave submit
+	Submits opens Snake boards, submits score/map/revives once per run, and reports rank
+.trackers/snake/issues/active/f0215/acceptance/offer.spec.luau
+	closes an open offer on player leave and suppresses submission on refuse
+	counts revives across continued runs, supports clamped refund, and ignores bad dt
+	enters a 10 s offer when allowed and emits GameOver once on expiry in both solo and arena
+	formats overlay text, keys, price, revives, and rank tracking cleanly
+	pauses countdown while holding and caps live receipt await at AWAIT_SECONDS
+	skips the offer and emits GameOver immediately when not allowed
+.trackers/snake/issues/active/f0215/acceptance/revive.spec.luau
+	clears crumbs and golden apple under the revived body without scoring or growing
+	defers placement until the next map when revived during MAP CLEAR
+	defers placement via dying/timer=0 when World.safest returns nil on a full board
+	refuses unknown snakes or snakes that are not out
+	revives an out solo snake with 3 lives keeping score and map, placed Ready with 4 segments
+	revives one out snake in a shared arena without disturbing other snakes
+arcade/tests/unit/Host/host.spec.luau
+	leave drops waiting players before started resolves
+	lineup includes only hosted entries and ignores unhosted ones
+	parse checks title, mode, and whole cap in 1..limit
+	read -> starting -> started(true) admits waiting up to cap and refuses overflow full
+	read timeout, bad record, failed start, and start timeout refuse permanently
+	starts reading with a read due immediately and retries every RETRY_SECONDS
+invaders/tests/acceptance/f0218/beat.spec.luau
+	computes shrinking gapSeconds and non-decreasing playback rate capped at 4
+	cycles 4 bass notes on viewer March and Advance events only, ignoring the opponent's side
+	tracks mystery loop, solo/viewer/opponent CannonHit flash, safe tick dt, and fly-off event
+invaders/tests/acceptance/f0218/client.spec.luau
+	loads real Config/Remotes, handles keyboard/gamepad/touch/TestPurchase/focus, and throttles Input sends
+	renders pooled 3-D parts, flyers, FlyOff motion/fade, radar dots, HUD, touch overlay, and MarchBeat
+invaders/tests/acceptance/f0218/input.spec.luau
+	constants keep action priority below TestPurchase and min target at least Touch.MIN_TARGET
+	maps A/D and Left/Right independently with opposite cancellation and Space fire edge
+	drives gamepad horizontal steer continuously from Pad steer.held, plus D-pad, A and R2 fire
+	maps touch LEFT/RIGHT/FIRE buttons and drops presses while allowing releases during purchaseOpen
+	lays out LEFT/RIGHT and square FIRE disc without overlap on landscape and narrow portrait screens
+invaders/tests/acceptance/f0218/place.spec.luau
+	namespaces invaders/default.project.json with working standalone bootstraps and zero Scripts in src/server or src/client
+	mounts invaders and its Remotes in portal/games.project.json and both shared-place Main lazy loaders
+	documents features in a single deps block, updates invaders-arch, and registers cross-home inputs.tsv
+invaders/tests/acceptance/f0218/radar.spec.luau
+	maps field center base line to world origin, +x to +X, and +d downrange to -Z
+	projects radar coordinates, clamps bounds, and returns (0.5, 0.5) on non-finite or non-positive inputs
+	places camera behind and above the cannon with full width in 16:9 FOV and guards non-finite cannonX
+invaders/tests/acceptance/f0218/server.spec.luau
+	does nothing at load, rejects invalid mode, and starts idempotently
+	calls Wallet.arrive, buffers early Ready, and gates remotes and Heartbeat on admitted
+	leaks no cap-1 solo slot on post-yield disconnect or unadmit with early Ready
+	handles back verdict outside Studio (teleport, error kick, nil kick), pcall-guards IsStudio, and allows Studio
+	retires a leaving player in pair mode and notifies the survivor with FlyOff
+invaders/tests/acceptance/f0218/session.spec.luau
+	rejects invalid modes on construction
+	runs independent solo seats up to cap, gates ready, sanitizes input, and latches fire
+	throttles quiet ticks to SNAPSHOT_EVERY (2) and emits immediately on events
+	starts pair match when both ready, replicates viewer frames, and retires leavers with FlyOff
+	waits on slot 2 ready alone, holds before PAIR_WAIT_SECONDS, and removes timed-out slot 1
+	starts pair early when slot 1 leaves before start while slot 2 is ready
+	emits final solo gameover snapshot once and resumes stepping after Classic.revive
+invaders/tests/acceptance/f0218/snapshot.spec.luau
+	round-trips boolean arrays through packBits and unpackBits
+	encodes solo Classic runs as JSON-safe viewer-frame snapshots with matching alienBox and bunkerBlockBox
+	transforms every entity (shots, bombs, mystery, flyers, alienBox, bunkerBlockBox) into each viewer frame
+	isSafe rejects bad shapes, sparse arrays, non-finite fields, and invalid bitstrings
+invaders/tests/unit/BeatCue/beatcue.spec.luau
+	computes shrinking gapSeconds and clamped rate for thinning intervals
+	clamps very slow intervals to rate 0.5
+	cycles notes 1..4 on viewer March/Advance events and ignores opponent
+	updates mysteryActive, flashes hitFlash for viewer/solo only, and ignores bad dt
+	passes through PlayerFire, AlienHit, and FlyOff cues
+invaders/tests/unit/CannonInput/cannoninput.spec.luau
+	exposes ACTION_PRIORITY below 3000 and MIN_TARGET 44
+	tracks A/D and Left/Right independently with opposite cancellation
+	latches Space, ButtonA, ButtonR2, and touch fire as single-use edges
+	drops presses while purchaseOpen is true and lets releases clear held state
+	clears all held state and pending fire on reset
+	ignores unknown keys, buttons, and pad directions
+	lays out left, right, and square fire buttons without overlap on small and wide screens
+invaders/tests/unit/CannonSession/cannonsession.spec.luau
+	rejects invalid modes
+	manages solo admission, cap, re-admit, ready, input, and leave
+	resumes solo stepping when Classic.revive leaves gameover
+	starts pair on single ready after PAIR_WAIT_SECONDS and removes timed-out slot
+	emits FlyOff once on pair leave and marks session finished when both leave
+invaders/tests/unit/CannonSnapshot/cannonsnapshot.spec.luau
+	packs and unpacks boolean arrays losslessly
+	encodes solo Classic run with canonical alienBox and bunkerBlockBox
+	masks waiting aliens and flips mirrored entities in pair snapshots
+	rejects unsafe shapes, sparse arrays, non-finite numbers, and bad bitstrings
+invaders/tests/unit/FieldRadar/fieldradar.spec.luau
+	maps field center base line to origin and scales x and depth
+	projects radar coordinates, clamps to [0, 1], and guards bad inputs
+	positions camera behind and above cannon, defaulting width and guarding NaN
+pickman/tests/acceptance/f0187/adapters.spec.luau
+	wires Returns, FlowView and Continues to Portal* and teleports to PortalPlaceId
+pickman/tests/acceptance/f0187/flow.spec.luau
+	names the portal in Flow.PROMPT and keeps overlay tap and cursor rules
+pickman/tests/acceptance/f0187/places.spec.luau
+	defines ToPortal, PortalStatus and PortalPlaceId = 0 in standalone and shared places
+pickman/tests/acceptance/f0568/client.spec.luau
+	requiring pickman/src/client/init.luau runs nothing at load
+	start() connects Pickman.Remotes.Snapshot, boots all 11 adapters in order (OfferView after FlowView), fires Ready once, and handles frames
+pickman/tests/acceptance/f0568/docs.spec.luau
+	pickman-arch Layout documents Pickman's namespaced roots and standalone bootstraps
+	pickman/architecture.md documents shared-place mounting and the cross-project exception
+pickman/tests/acceptance/f0568/hosted.spec.luau
+	Dispatch starts Pickman's client once when ArcadeGame=pickman and ArcadeAdmitted=true, and never when refused
+	Host starts Pickman from portal/games.project.json, admits up to cap, and refuses over-cap players without touching Pickman
+	standalone server and client bootstraps start Pickman once with a solo context that tracks Players
+pickman/tests/acceptance/f0568/place.spec.luau
+	both shared-place Mains register pickman lazily without requiring it at load
+	every adapter in src/server and src/client requires Pickman Logic under ReplicatedStorage.Pickman and reads Pickman.Remotes
+	every string require in pickman/default.project.json resolves to a ModuleScript
+	pickman/default.project.json mounts Pickman under its own name with standalone bootstraps and no legacy roots
+	pickman/lobby.project.json stays unchanged while present (Non-goal)
+	portal/games.project.json mounts Pickman shared, remotes, server and client entries with only Host.Main and Dispatch.Main running
+	src/server and src/client contain only ModuleScripts (init.luau entry points, no *.server.luau or *.client.luau)
+pickman/tests/acceptance/f0568/server.spec.luau
+	a player who loses admission while Ready waits on Bests.startOf gets no session when the claim answers
+	individual adapters still accept zero-context calls for direct adapter specs
+	requiring pickman/src/server/init.luau runs nothing at load
+	start(context) returns promptly without yielding, creates runtime remotes under Pickman.Remotes, and is idempotent
+	unadmitted players have no start level claimed, no session started, no Wallet.arrive, and no remotes answered
+portal/tests/acceptance/f0550/cards.spec.luau
+	Card.published: hosted and in a place with an id, and never when not hosted, with no place or with no id
+	a published card still gets its free state, a coming-soon card gets none
+	per-game place ids publish nothing, and with no Games id every card is coming soon
+	the cards' config names no place: where a game is played is the game table's
+	with GamesPlaceId, exactly the games GamesHosted names are published, every other one is coming soon
+	with nothing hosted every card is coming soon
+	without the hosted argument it counts as hosted (f0205's calls)
+portal/tests/acceptance/f0550/client.spec.luau
+	a game it does not hold starts nothing and raises nothing
+	a refusal already set at start is shown, and a reason it does not know reads as unknown
+	a refusal shows the reason's message on a ScreenGui named ArcadeRefused in the player's PlayerGui
+	a refused player never starts the game, whichever came first
+	one message at a time: a second refusal replaces the first
+	starts the game the server names, once, when the name is there at start and the player is admitted
+	starts the game when its name arrives later, and only that game
+	the game is named but the player is not admitted: nothing starts, and once admitted after the name it starts once
+portal/tests/acceptance/f0550/docs.spec.luau
+	Places has two names, and every mention of a per-game place attribute is marked superseded
+	it has a section for the shared game place, naming the host, the record and the reserved server
+	portal-arch's Layout names the shared place's project and its two folders
+	the arcade's architecture names the game table as the one table of every game's place
+	the cross-project exception is written beside the rule it bends
+	the host is a leaf in the arcade's dependency map
+	the portal's architecture gives the shared place its section and its two script folders
+	the portal's architecture says the cards' config names no place: the game table does
+	the portal's game design records the owner's decision of 2026-12-08, with its source
+portal/tests/acceptance/f0550/host.spec.luau
+	a late read after the host decided changes nothing
+	a leave frees a seat, a refused player's leave frees none
+	a new host is reading, and a read is due at once
+	a player who left while waiting or starting is neither admitted nor refused, and takes no seat
+	a record moves the host to starting and admits nobody yet
+	a record the place cannot use refuses everyone unknown at once, and for good
+	a start is not ended by the read's deadline
+	a start not back within START_SECONDS refuses everyone unknown, and its late answer changes nothing
+	a start that raised refuses everyone unknown, and for good
+	a start that returned admits the waiting in arrival order up to the cap and refuses the rest full
+	an admitted player arriving again keeps their one seat
+	arrivals while starting wait, each once
+	lineup holds only the hosted games, each mode at the table's cap
+	no record by READ_SECONDS after boot refuses the waiting unknown, and every later arrival
+	no record is read again RETRY_SECONDS later, while READ_SECONDS have not passed
+	nothing mutates the record, the table or the lineup it is given
+	parse accepts a hosted game's mode with a cap from 1 to the table's, and answers a fresh copy
+	parse refuses anything else: not a table, a game or mode not hosted, a cap out of range
+	record is the value the portal writes: exactly title, mode and cap
+	the four texts a refused player sees, exactly (Guess G9)
+	the record lives in ArcadeServers for an hour, the read tries each second for 15 s, a start has 10 s
+	tick ends a read that never answers at READ_SECONDS, and not a moment before
+	while hosting, arrivals are admitted until cap admitted players are here, then refused full
+	while reading, arrivals wait, each player waits once
+portal/tests/acceptance/f0550/hosted.spec.luau
+	Hosted requires only the game table, so a Lune deploy script loads it as @arcade/Hosted
+	encode lists the table's names in the table's order, once each, and drops the rest
+	encode then parse gives back exactly the table's names
+	mounted names every game whose two entries the project mounts, in the table's order
+	one side only, a name outside the table, or a project with no Games folders mounts nothing
+	parse keeps the game table's names from a comma list, spaces around ignored, and drops the rest
+	parse of anything that is not a string is empty, and its answer is frozen
+	the attribute is GamesHosted and the folder Games
+portal/tests/acceptance/f0550/place.spec.luau
+	exactly two scripts run: the host's server Main and the dispatcher's client Main
+	it builds, mapping the arcade library once on each side
+	the Mains check fails for a Main that drifts from the mounts
+	the client's Main starts the dispatcher, and the dispatcher reaches nothing server-only
+	the host's rules are a Logic leaf, and its server module reaches only ReplicatedStorage and its folder
+	the place ids are ServerScriptService attributes, PortalPlaceId and GamesPlaceId, 0 as checked in
+	the portal's own place is unchanged: no host and no dispatcher run there
+	the server's Main starts the arcade's Host from ServerStorage, once
+	the shared place has its two Games folders, and both Mains start exactly the games mounted in them
+portal/tests/acceptance/f0550/places.spec.luau
+	a published place's id comes back under its name, through the place-id check
+	game answers the id of the place the table puts the game in: every game in Games
+	game follows the table, not the game's name: it reads the entry's place
+	game is nil for a name the table does not have, the portal's own name included
+	game is nil when the game's place is not published, even if the portal is
+	in the built library place Places requires Travel and the game table, and nothing else
+	read reads the two attributes once each, in order, and nothing else
+	the places are the portal and the shared game place, in that order, frozen
+	their attributes are PortalPlaceId and GamesPlaceId, a per-game place is no place any more
+portal/tests/acceptance/f0550/plays.spec.luau
+	2 PLAYERS: one record { game, pair, 2 } under a fresh id, then one teleport of both
+	ARENA joins the game's arena (its record keyed by the title) at the table's arena cap
+	PLAY joins the solo pool, writes the record, then teleports into that reserved server of Games
+	a game the shared place does not contain plays nothing, even with every place published
+	a mode with no seat in the table plays nothing
+	a pair's first player who leaves during the record write: nobody is sent and the second fails
+	a pair's pressing player who leaves during the record write: nobody is sent and the first fails
+	a pair's record write not back in time fails both, and its late answer sends nobody
+	a player who leaves during the record write is sent nothing
+	a pressing player with no writes left fails alone: the waiting player keeps their place and pairs with the next
+	a record that cannot be written fails the start and sends nobody
+	a record write not back within WRITE_SECONDS fails the start, its late answer sends nobody
+	a solo server takes the table's solo cap: the next player after it opens a new one
+	a solo start costs two of the player's writes: the fourth failing start in a minute writes nothing
+	nothing rides in TeleportData: the call takes the place, the players and options with only the id
+	the destination is GamesPlaceId alone: per-game ids lead nowhere, and no Games id plays nothing
+	the next solo players join the same server, and each start writes its record again
+	while a pair's record is written, the first player's cancel and other presses do nothing, and both go once
+portal/tests/acceptance/f0550/pool.spec.luau
+	a pool closes OPEN_SECONDS after it opened, whatever its cap
+	a pool with cap 8 takes its eighth player and sends the ninth to a new server
+	key: an arena's key is its title, a solo or pair pool's is '<title>:<mode>'
+	no cap, or a cap that is not a whole number of at least 1, is Arena.CAP
+	nothing mutates the record it is given
+	the cap given wins over Arena.CAP both ways: above it and below it
+portal/tests/acceptance/f0550/server.spec.luau
+	a game whose start raises: one warning, everyone refused unknown and sent back, no one admitted
+	a game whose start yields admits nobody until it returns
+	a leave frees its seat: the next arrival is admitted, the one after is refused
+	a listener registered after admissions hears those players first, in order
+	a listener that raises does not stop the others
+	a private server a player owns reads nothing and refuses everyone, in Studio too
+	a public server (no reserved server id) reads nothing and refuses everyone
+	a read that never answers ends at 15 s: everyone refused, its late answer changes nothing
+	a read that raises is read again like a missing one, and a later record still decides
+	a record this place cannot use refuses at once with one read: a game it does not hold, a bad cap
+	a refused player still here REFUSE_SECONDS later is kicked with the reason's kick text
+	a refused player who leaves before the retry is not sent again
+	a send-back that raises is tried once more a second later
+	a start that never returns ends at START_SECONDS: everyone refused unknown
+	an admitted player carries ArcadeAdmitted, a refused or waiting one does not
+	an arrival over the cap is refused full: told, sent alone to the portal, never admitted
+	arrivals before the record answers wait, then they are admitted in order and the game hears them
+	in Studio with no StudioGame, or one this place does not hold, everyone is refused
+	in Studio with no reserved server id it hosts the StudioGame attribute's game solo at the table's solo cap
+	no record is read again each second, at 15 s everyone is refused unknown and no game starts
+	nothing a client sends decides: no join data is read and the code names no TeleportData
+	outside Studio the StudioGame attribute is ignored
+	reads its record once by its reserved server id from ArcadeServers, and starts that game once
+	start twice listens once: one arrival is one decision
+	the cap is the record's: a solo server with cap 1 admits one player
+	the game attribute is set, then the game started, and only then is anyone admitted
+	with no portal id a refused player is kicked at once, and nothing is teleported
+portal/tests/acceptance/f0550/table.spec.luau
+	all four games are in the one shared game place, Games (owner, 2026-12-08)
+	cap is the table's limit for each of a game's seats, nil for a mode the game lacks or anything unknown
+	each game has solo first, each mode at most once, every mode one of solo, pair and arena
+	each game's place is a place of the arcade's Places and never the portal
+	entry finds a game by its name, and nothing else
+	every cap is a whole number of players, at least 1, pair is 2 and arena 24 wherever they appear
+	every seat of the table has its button in Modes, and Modes names no game the table lacks (Guess G6)
+	no entry carries an open flag: whether a game plays is the shared place's contents (decided 2026-12-08)
+	one entry per Catalog title, in the Catalog's order, and the table is frozen
+	the table requires nothing, so a Lune deploy script loads it as @arcade/GameTable
+portal/tests/unit/Arena/arena.spec.luau
+	key keeps an arena title and qualifies other modes as '<title>:<mode>'
+	open and join respect an explicit cap and fall back to Arena.CAP for invalid caps
+	with no arena open, the first player opens one
+snake/tests/acceptance/c0826/arena-allowed.spec.luau
+	passes f0213 server-entry case when Server.start accepts mode=arena without throwing
+snake/tests/acceptance/c0826/bogus-rejected.spec.luau
+	fails f0213 server-entry case when Server.start accepts mode=bogus without throwing
+snake/tests/acceptance/f0211/deaths.spec.luau
+	3 lives: the third death is game over, and a solo game then stands still
+	a Ready snake is solid: a head entering it dies, and the Ready snake does not
+	a death waits 1.5 s, then the snake respawns with 4 segments, Ready for 2 s, on the same map
+	a dying snake is off the board: another may pass where it died
+	a head entering a wall dies
+	a head entering another snake's body dies, and only that snake
+	a head entering its own body dies
+	a head entering the border dies: a life is lost and the snake is off the board
+	a head may enter the tile another snake's tail leaves in the same step, unless that snake grows
+	a head may enter the tile its own tail leaves in the same step
+	a respawn takes the free tile farthest from every other snake's head
+	an out snake's body stays as it died and is off the board
+	on a crowded board, World.safest returns an allowed placement farthest from every other head
+	turns are refused while dying, and a death forgets the buffered ones
+	two heads entering one tile kill both
+	two heads swapping tiles kill both
+	while dying, a snake keeps the body it died with
+	with no free placement, a dying snake waits and tries again later
+	with no other snake on the board, a respawn takes the tile farthest from the walls and the border
+	with two snakes, one snake's game over leaves the other playing
+snake/tests/acceptance/f0211/food.spec.luau
+	a short count is made up when an apple is eaten: back to players + 1
+	a snake that does not reach an apple does not score or grow
+	an apple makes the snake 1 longer at once and scores 10 x the map number
+	an eaten apple is replaced at once, on a free tile, so players + 1 stay on the board
+	apples never land on a snake, even on a crowded board
+	every map starts with players + 1 apples, on free tiles
+	on map 3 an apple scores 30
+	with no free tile left, no apple appears and nothing breaks
+snake/tests/acceptance/f0211/maps.spec.luau
+	a player count or map below 1 is an error, not a layout
+	each wall is one straight segment, H or V, 3 to max(4, floor(side / 3)) tiles long
+	map 1's arena is the side for its player count (no walls, so it never grows)
+	map 2's single wall is near the middle: its midpoint within 2 tiles of the centre on both axes
+	map k has k - 1 walls
+	one spawn per player, each with its body and the 3 tiles ahead on the board and apart from the others
+	spawn areas stay clear: no wall within one tile of a spawn's body or the 3 tiles ahead
+	the direction is rolled: on uncrowded maps (2 to 10) neither H nor V is under 30% of the walls
+	the goal length of map k is 10 + 2k
+	the roll always ends, even with a draw that always says 1
+	the roll is seeded: the same draws give the same layout, other draws other walls
+	the side for N players is ceil(sqrt(400 + 250 * (N - 1))): 20 solo, 26 for 2, 34 for 4, 79 for 24
+	the speed is 4 tiles/s on map 1, +0.25 per map, capped at 7
+	walls never connect: one empty tile all round each wall, diagonals included, and from the border
+	when the walls don't fit, the arena grows by 2 tiles at a time
+snake/tests/acceptance/f0211/moves.spec.luau
+	a Ready snake may buffer its first turns
+	a Ready snake moves on the step its Ready ends: at 2 s on map 1, the 8th step
+	a Ready snake stays put for 2 s, then moves
+	a new world is map 1: every snake has 4 segments at its own spawn, 3 lives, no score, and is Ready
+	a quick Left, Left makes a U-turn over two tiles
+	a turn is Left or Right of the heading, and waits for the next step
+	an alive snake moves one tile per step, 4 tiles a second on map 1, its body following
+	on map k it moves at the map's speed: 5 tiles a second on map 5, 7 on map 13 and later
+	real frame rates give the same game: 1/60, 1/30, 0.1 and a ragged pair, on maps 1 and 2
+	the same draws and turns give the same game, however the time is cut
+	there is no Back: anything but Left or Right is not a turn
+	up to two turns wait; a third is dropped
+snake/tests/acceptance/f0211/play.spec.luau
+	a bot that heads for the nearest apple clears maps 1 to 4 on its own
+	the board stays consistent through a game of four snakes, one led by the bot, three turning at random
+snake/tests/acceptance/f0211/progress.spec.luau
+	MAP CLEAR lasts 2 s: nothing moves and turns are refused
+	a map start forgets waiting turns and growth: the snake starts straight and 4 long
+	during MAP CLEAR only its timer runs: a dying snake is placed by the next map, not before
+	every snake reaching the goal in the same step clears it and gets the bonus
+	map k clears at 10 + 2k with 100 x k, and map k+1 has k walls
+	one tile short of the goal is not a clear
+	reaching the goal length ends the map: MAP CLEAR, with 100 x k on top of the apple
+	the arena for the next map is sized from the player count, grown only if its walls do not fit
+	the next map places every snake with lives at its own spawn, a dying one too; one with none stays out
+	the next map plays at its own speed: 17 tiles in 4 s on map 2
+	then the next map starts: one more wall, the snake back to 4 segments at its spawn, Ready, a little faster
+snake/tests/acceptance/f0213/adapters.spec.luau
+	client Camera tracks head tile changes at eyeHeight and widens FOV when boosting; BoardView, Minimap, HudView, and client/init wire snapshots cleanly
+	client Controls uses memoized Enum, binds priority 2500, wires {lookBy, arrows, padLook} hooks, passes releases under TestPurchase/TextBox, resets on controller switch/focus loss/viewport resize, and translates touch insets
+	keeps zero running scripts in src/server and src/client, starts files strict, and loads Remotes and standalone bootstraps cleanly
+	namespaces snake/default.project.json and mounts snake in portal/games.project.json with lazy loaders
+	server entry is silent at load, errors synchronously on bogus mode before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave
+	server handles yielding Wallet.arrive (early Ready buffer, disconnect cleanup), non-Studio back refusal + TeleportAsync kick fallback, and Studio back allowed
+snake/tests/acceptance/f0213/input.spec.luau
+	composes Look.ease (~120 ms turn), Look.spring (arrows), Pad.steer (horizontal), and Pad.look (right stick)
+	composes Touch.track for LEFT/RIGHT/BOOST hold/release, focus-loss reset, and look drags into Look.mouse
+	maps gamepad D-pad and RT boost and keeps Controls priority between ReturnView and OfferView
+	maps keyboard A/D, arrow look, and Space boost and rejects unknown keys
+	places LEFT, RIGHT, and BOOST touch buttons >= 44 pt in bottom corners without overlap, clamps on short viewports, and enables look halves
+snake/tests/acceptance/f0213/session.spec.luau
+	creates a solo 20x20 world on map 1 with Ready snake, -inf timestamps, and initial dirty snapshot
+	ignores non-positive or non-finite dt and clamps lag spikes to MAX_DT
+	rate-limits intents by INTENT_MIN_GAP, returns World refusal without updating lastIntentAt, marks dirty on boost change, and never drops boost release
+	throttles steady snapshots, omits walls on steady ticks, emits mapChanged on map 2, handles non-finite now, and clones snapshot tables
+	validates intents strictly and rejects Back, unknown kinds, and bad types
+snake/tests/acceptance/f0213/view.spec.luau
+	assigns deterministic colours and hides only the viewer's own head cube in 3D view
+	formats HUD fields, MAP CLEAR and Ready banners, boost indicator, golden timer, and missing selfId safely
+	interpolates small head steps, clamps alpha, and snaps on respawn or map jumps
+	maps tile coords with +x east and +z south and yaw matching Maps.turn and Look
+	projects walls, apples, golden apple, crumbs, and snakes onto normalized minimap coordinates
+	sets camera eye height to 0.6 tile and walls/bodies to 1.0 tile
+	widens FOV only when boosting and alive
+snake/tests/acceptance/f0214/boost.spec.luau
+	World.boost validates inputs and respects snake and world state
+	a Ready snake may hold boost without moving or shedding until go
+	boosting and shedding are frame-rate independent
+	boosting doubles speed on maps 1, 5, and 13 while non-boosting stays at map speed
+	death and map start reset boost and shedTimer
+	never sheds below 4 segments while still moving at double speed
+	on a half-step a non-boosting snake is solid and boosting head-on kills both
+	releasing boost restores normal speed and preserves shedTimer against tap-boosting
+	sheds one tail segment every 0.5 s into a crumb while above 4 segments
+snake/tests/acceptance/f0214/crumbs.spec.luau
+	apples, golden apples, and crumbs never overlap each other or solid snakes
+	death crumbs skip tiles occupied by a survivor's new head, apples, golden apple, or existing crumbs
+	dying in a shared arena turns every other body segment (odd indices) into a crumb
+	dying in a solo arena drops no crumbs unless shared is true
+	eating a crumb adds 1 length and scores 5 points flat on any map
+	eating a crumb that reaches the goal clears the map
+	head-on collision on a crumb kills both and leaves the crumb intact
+	respawning clears crumbs and golden apple under the placed body without scoring
+	starting a new map clears all crumbs
+snake/tests/acceptance/f0214/golden.spec.luau
+	a golden apple appears at 20 s for 6 s on a free tile and repeats every 20 s
+	eating a golden apple adds 3 length and scores 50 x map
+	expiry runs before spawn and before step at the same instant
+	golden apple growth clears the map on the step goal is reached
+	golden apple repeats on a fixed 20 s cadence even when eaten early
+	golden apple spawn, eat, and expiry are frame-rate independent
+	golden apple timers pause during MAP CLEAR and reset on the next map
+	head-on collision on a golden apple kills both and leaves it intact
+	on a crowded board golden apple avoids walls, snakes, apples, and crumbs
+	on a full board no golden apple spawns and draw is never called with 0
+snake/tests/acceptance/f0214/integration.spec.luau
+	a boosting snake eats a golden apple, sheds a crumb, and a trailing snake eats that crumb
+	four snakes boosting and turning for 60 s keep all board and food invariants
+snake/tests/contract/arenaRevives.spec.luau
+	F1: Submits, Revives, and Returns lazily create all 6 RemoteEvents when Instance exists
+	F2: client/init unpacks compact arena snapshots for Board/Camera/Minimap/Hud safely
+	F3: Revives refunds and skips apply when player declines during yielding Wallet.useRevive
+	F5: ReturnView hides SnakeReturn during playing/offer and shows it on gameover
+	R2 F1: solo mode drains mid-play and offer-phase leavers in Submits even when sessions is empty
+	R2 F2: Revives does not prompt Receipts.ask if player declines during yielding useRevive returning false
+snake/tests/contract/clientAdapters.spec.luau
+	accepts Rect userdata in insetArea and aligns SnakeTouch with CoreUISafeInsets
+	blocks inactive gamepad drift, ignores button End takeover, and gates stick Change while blocked
+	clears active gamepad look and latched steering when blocked by TestPurchase or focused TextBox
+	disables GuiService.TouchControlsEnabled and gates SnakeTouch on UserInputService.TouchEnabled
+	renders Minimap SelfHeading pip oriented along self snake heading and hides it for remote/over snakes
+	resets Camera easedYaw on map change, ready respawn, and >2 tile jump and binds after Camera priority
+snake/tests/contract/serverSessions.spec.luau
+	kicks immediately without scheduling a delayed fallback when TeleportAsync throws
+	schedules a delayed fallback Kick after TeleportAsync succeeds and skips it after leave
+snake/tests/unit/Arena/arena.spec.luau
+	breaks simultaneous clear tie by lowest id when pre-bonus scores match
+	encodes stateCode, boostCode, and dirCode in compact snapshot
+	keeps dynamic slot mapping across map-clear compaction
+	resizes map 1 when gathering before play begins
+	starts idle and returns nil snapshot
+snake/tests/unit/Maps/maps.spec.luau
+	HEADINGS is N, E, S, W
+	TUNING is frozen with the design's values
+	nearMiddle checks midpoint within 2 tiles of centre on both axes
+	rejects non-integer or < 1 inputs with errors naming the function
+	spawnTiles lists the 4 body tiles head-first then the 3 tiles ahead
+	step returns unit vectors for every heading
+	turn rotates Left and Right around the compass
+	wallCount and wallMax follow the formulas
+	wallTiles lists every tile along H and V walls
+snake/tests/unit/SnakeSession/snakeSession.spec.luau
+	emits forced snapshot even when now is non-finite without poisoning lastSnapshotAt
+	exposes expected rate and clamp constants
+	increments seq monotonically and isolates cloned walls, golden, and crumbs
+	marks dirty on golden spawn/expire and boost transitions via intent
+	returns false without advancing lastIntentAt when World refuses an intent during clear phase
+snake/tests/unit/SnakeView/snakeView.spec.luau
+	clamps golden fraction in minimap and goldenSeconds ceil boundary in hud
+	clamps id in color() for zero, negative, and fractional ids
+	freezes all constant tables and exposes 8 distinct palette colors
+	handles dying and over states cleanly in hud
+	interpolates at Manhattan distance 2 and snaps at distance 3
+	orders touch buttons LEFT, RIGHT, BOOST and enforces minimum target size on tiny viewports
+snake/tests/unit/World/offer.spec.luau
+	exposes constants and ignores duplicate decline/left after gameover
+	renders overlay prompt variants for going and cooling trips
+	resets awaitTimer cleanly when hold is released and keeps rank isolated per run
+snake/tests/unit/World/revive.spec.luau
+	restores lives and resets turn buffer, grow, boost, and shedTimer
+	returns false for out-of-range id and non-over snake
+snake/tests/unit/World/world.spec.luau
+	TUNING is frozen with the design's values
+	World.boost validates inputs and preserves shedTimer
+	World.goal and World.speed delegate to Maps for the current map
+	World.new initializes boost, golden, crumb, and shared fields
+	World.new returns initial map and placed events
+	World.safest returns nil when no placement fits
+	World.turn rejects unknown snake ids and non-Left/Right turns
+	ate event carries the eaten apple coordinates
+	boost, golden, and crumb event payloads match the design
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau

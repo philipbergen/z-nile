@@ -2,10 +2,20 @@
 -- Pure simulation rules for one Snake arena of N snakes.
 -- Plain-data state owned by the server; time and randomness arrive as parameters.
 local Maps = require("./Maps")
+local Offer = require("@self/Offer")
 
 local World = {}
+World.Offer = Offer
 
 export type Draw = Maps.Draw
+export type Offer = Offer.Offer
+export type OfferPhase = Offer.Phase
+export type OfferMode = Offer.Mode
+export type OfferEvent = Offer.StepEvent
+export type OfferOverlay = Offer.Overlay
+export type PayReport = Offer.PayReport
+export type RankView = Offer.RankView
+export type Trip = Offer.Trip
 export type Heading = Maps.Heading
 export type Tile = Maps.Tile
 export type Turn = "Left" | "Right"
@@ -60,6 +70,7 @@ export type Event =
 	| { kind: "crumbs", id: number, tiles: { Tile } }
 	| { kind: "died", id: number, x: number, y: number }
 	| { kind: "over", id: number }
+	| { kind: "revived", id: number }
 	| { kind: "cleared", map: number, ids: { number } }
 
 World.TUNING = table.freeze({
@@ -771,6 +782,35 @@ local function doStep(w: World, draw: Draw, events: { Event }, isHalfStep: boole
 		w.timer = World.TUNING.clearSeconds
 		table.insert(events, { kind = "cleared", map = w.map, ids = clearedIds })
 	end
+end
+
+function World.revive(w: World, id: number, _draw: Draw): (boolean, { Event })
+	local s = w.snakes[id]
+	if s == nil or s.state ~= "over" then
+		return false, {}
+	end
+	s.lives = World.TUNING.lives
+	s.turns = {}
+	s.grow = 0
+	s.boosting = false
+	s.shedTimer = World.TUNING.boostShedSeconds
+	if w.phase == "over" then
+		w.phase = "play"
+	end
+	local events: { Event } = { { kind = "revived", id = id } }
+	if w.phase == "clear" then
+		s.state = "dying"
+		s.timer = 0
+		return true, events
+	end
+	local sp = World.safest(w, id)
+	if sp == nil then
+		s.state = "dying"
+		s.timer = 0
+		return true, events
+	end
+	placeSnake(w, s, sp, events)
+	return true, events
 end
 
 function World.advance(w: World, dt: number, draw: Draw): { Event }

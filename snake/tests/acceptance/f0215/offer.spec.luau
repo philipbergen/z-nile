@@ -9,7 +9,7 @@ local Offer = World.Offer
 return t.spec("f0215 World.Offer", function(it)
 	it("enters a 10 s offer when allowed and emits GameOver once on expiry in both solo and arena", function()
 		for _, mode in { "solo", "arena" } do
-			local o = Offer.new(mode)
+			local o = Offer.new(mode :: World.OfferMode)
 			Offer.allow(o)
 			local ev0 = Offer.onOver(o, 240, 4)
 			t.expect(#ev0).toBe(0)

@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 05:20	1 spec	0	0	test			14.920	4.710		14.920	tokens,ai
+2026-12-28 05:21	1 spec	0	0	test			11.892	4.467		11.892	tokens,ai
+2026-12-28 05:21	1 spec	0	0	test			14.205	4.484		14.205	tokens,ai
+2026-12-28 05:21	1 spec	0	0	test			11.914	4.911		11.914	tokens,ai
+2026-12-28 05:21	1 spec	0	0	test			8.698	4.271		8.698	tokens,ai
+2026-12-28 05:22	1 spec	0	0	test			10.348	4.749		10.348	tokens,ai
+2026-12-28 05:22	1 spec	0	0	test			4.700	3.308		4.700	tokens,ai
+2026-12-28 05:22	1 spec	0	0	test			11.155	3.965		11.155	tokens,ai
+2026-12-28 05:22	1 spec	0	0	test			17.405	4.435		17.405	tokens,ai
+2026-12-28 05:23	1 spec	0	0	test			12.563	4.691		12.563	tokens,ai
+2026-12-28 05:23	affected	0	0	test			23.960	6.036		23.960	tokens,ai
+2026-12-28 05:25	affected	0	0	test			101.864	34.882		101.864	tokens,ai
+2026-12-28 05:26	f0212: shared snake arena	995	5	build							tokens,wall,cpu,ai
+2026-12-28 05:26	2 specs	0	0	test			21.499	4.873		21.499	tokens,ai
+2026-12-28 05:26	1 spec	0	0	test			15.927	4.394		15.927	tokens,ai
+2026-12-28 05:26	1 spec	0	0	test			14.565	4.662		14.565	tokens,ai
+2026-12-28 05:27	1 spec	0	0	test			13.073	4.110		13.073	tokens,ai
+2026-12-28 05:27	1 spec	0	0	test			14.552	4.284		14.552	tokens,ai
+2026-12-28 05:29	static	0	0	test			101.808	61.837		101.808	tokens,ai
+2026-12-28 05:29	1 spec	0	0	test			12.683	6.438		12.683	tokens,ai
+2026-12-28 05:29	8 specs	0	0	test			5.154	1.689		5.154	tokens,ai
+2026-12-28 05:30	1 spec	0	0	test			7.975	1.698		7.975	tokens,ai
+2026-12-28 05:31	1 spec	0	0	test			11.271	4.575		11.271	tokens,ai
+2026-12-28 05:31	1 spec	0	0	test			1.583	1.222		1.583	tokens,ai
+2026-12-28 05:31	f0212: update watch files	4	0	build							tokens,wall,cpu,ai
+2026-12-28 05:31	1 spec	0	0	test			8.804	4.221		8.804	tokens,ai
+2026-12-28 05:32	1 spec	0	0	test			8.410	4.122		8.410	tokens,ai
+2026-12-28 05:32	1 spec	0	0	test			9.467	4.038		9.467	tokens,ai
+2026-12-28 05:32	1 spec	0	0	test			10.390	3.997		10.390	tokens,ai
+2026-12-28 05:33	static	0	0	test			56.953	18.571		56.953	tokens,ai
+2026-12-28 05:33	1 spec	0	0	test			12.471	6.228		12.471	tokens,ai
+2026-12-28 05:34	8 specs	0	0	test			22.202	4.561		22.202	tokens,ai
+2026-12-28 05:34	1 spec	0	0	test			3.947	1.399		3.947	tokens,ai
+2026-12-28 05:34	12 specs	0	0	test			20.804	4.434		20.804	tokens,ai
+2026-12-28 05:35	13 specs	0	0	test			26.131	4.455		26.131	tokens,ai
+2026-12-28 05:35	13 specs	0	0	test			11.414	4.661		11.414	tokens,ai
+2026-12-28 05:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 07:54	R0567: bind f0212, f0215	1730	5	deliver	31421171	gemini-helium-high					wall,cpu,ai
