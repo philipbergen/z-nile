@@ -9,4 +9,7 @@ require("./Dispatch").start({
 	snake = function()
 		return require("@game/ReplicatedStorage/Games/snake")
 	end,
+	invaders = function()
+		return require("@game/ReplicatedStorage/Games/invaders")
+	end,
 })
