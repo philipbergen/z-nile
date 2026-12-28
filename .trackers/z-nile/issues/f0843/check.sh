@@ -45,7 +45,7 @@ check "AC2: has_explainer is exposed on /api/units and /api/item/<id> (including
   run_go_ac '^TestAC2_HasExplainerExposedAndLinkedOnlyWhenPresent$'
 check "AC3: /api/item/<id> returns unclipped doc_sections for every top-level heading (ignoring fenced headings) and keeps specs[] 64 KiB cap per f0712" \
   run_go_ac '^TestAC3_ItemJSONReturnsAllUnclippedDocSections$'
-check "AC4: God View item sidepane renders all doc_sections and full approval hash without ellipsis truncation or max-height clipping" \
+check "AC4: Grand Plan item sidepane renders all doc_sections and full approval hash without ellipsis truncation or max-height clipping" \
   run_go_ac '^TestAC4_SidepaneRendersCompleteTicketWithoutTruncationCSS$'
 check "AC5: sidepane header toggle switches data-expanded between default width and 60vw across views, survives tab switches and repaints, resets on close, and uses zero storage" \
   run_go_ac '^TestAC5_SidepaneExpandTo60PercentToggle$'
