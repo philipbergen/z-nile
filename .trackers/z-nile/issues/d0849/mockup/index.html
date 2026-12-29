@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>d0849 mockup — Question answer UI</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --line:#e3e0d6; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --tint-line:#a97f26; --ok:#146c34; --ok-bg:#d9f6e2;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --line:#55493f; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --tint-line:#d4a550; --ok:#86efac; --ok-bg:#123824;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--text);font:14.5px/1.5 var(--sans)}
+.wrap{max-width:720px;margin:0 auto;display:grid;gap:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.owner-btn{background:var(--accent-strong);color:var(--on-accent);border:1px solid var(--accent-strong);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.q-card{display:grid;gap:10px;padding:14px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}
+.md h3{margin:8px 0 4px;font-size:14px}
+.md p{margin:4px 0}
+.md ul{margin:4px 0;padding-left:20px}
+.md li{margin:2px 0}
+.md code,.option-card code{font-family:var(--mono);font-size:.92em;padding:0 3px;border-radius:4px;background:var(--surface-2);color:var(--text)}
+.option-card{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
+.option-card[aria-pressed="true"]{border:2px solid var(--accent);background:var(--tint)}
+.option-card .opt-desc,.option-card .opt-detail{font-size:12.5px;color:var(--text-2);line-height:1.4}
+.option-card .opt-detail{margin-top:2px;padding-left:8px;border-left:2px solid var(--line-ui)}
+.status{padding:6px 10px;border-radius:8px;font-size:13px;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok);display:none}
+.status.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <strong>Answer R0399 — Sample question (made-up data)</strong>
+    <button type="button" class="btn" id="themeBtn">Toggle dark</button>
+  </div>
+  <div class="q-card">
+    <h4 style="margin:0">Q1</h4>
+    <div class="md">
+      <p><code>R0399</code> (<code>c0901</code>) has its verification log rebuilt and waits on your choice.</p>
+      <h3>Observed evidence</h3>
+      <ul>
+        <li><strong>Check script</strong>: <code>./zn check c0901</code> passed (exit <code>0</code>).</li>
+        <li><strong>Branch state</strong>: clean and pushed to <code>origin/R0399/1/c0901</code>.</li>
+      </ul>
+    </div>
+    <button type="button" class="option-card" data-choice="Option A (Recommended)" aria-pressed="false">
+      <strong>Option A (Recommended)</strong>
+      <span class="opt-desc">Approve <code>c0901</code> and land directly with <code>./zn done R0399</code>.</span>
+      <span class="opt-detail"><em>Trade-off</em>: Lands immediately in one pass with no extra agent session.</span>
+    </button>
+    <button type="button" class="option-card" data-choice="Option B" aria-pressed="false">
+      <strong>Option B</strong>
+      <span class="opt-desc">Approve <code>c0901</code>, then delegate cleanup to a fresh session.</span>
+      <span class="opt-detail"><em>Trade-off</em>: Costs one extra session for automated post-merge cleanup.</span>
+    </button>
+    <button type="button" class="option-card" data-choice="Option C" aria-pressed="false">
+      <strong>Option C</strong>
+      <span class="opt-desc">Inspect the branch diff before approving.</span>
+      <span class="opt-detail"><em>Trade-off</em>: Extra manual verification step; zero risk to the branch.</span>
+    </button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button type="button" class="owner-btn" id="submitBtn">Submit answer</button>
+    <span id="chosen" style="font-size:13px;color:var(--text-2)">No option selected</span>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<script>
+let picked = "";
+document.querySelectorAll(".option-card").forEach(btn => {
+  btn.addEventListener("click", () => {
+    picked = btn.dataset.choice;
+    document.querySelectorAll(".option-card").forEach(b => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+    document.getElementById("chosen").textContent = "Selected: " + picked;
+    document.getElementById("status").classList.remove("show");
+  });
+});
+document.getElementById("submitBtn").addEventListener("click", () => {
+  const s = document.getElementById("status");
+  if (!picked) { s.textContent = "Select an option first."; s.classList.add("show"); return; }
+  s.textContent = "Would POST /api/answer with choice: " + picked;
+  s.classList.add("show");
+});
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+});
+</script>
+</body>
+</html>
