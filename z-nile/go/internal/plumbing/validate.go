@@ -38,10 +38,10 @@ func CollectDelta(baseFiles, stageFiles map[string]FileEntry) ([]gitx.TreeChange
 			return nil, fmt.Errorf("%s: a stage holds plain paths only (%s)", p, why)
 		}
 		if IsConfig(p) {
-			return nil, fmt.Errorf("%s: git's configuration or a setting that grants authority is never a stage's to land", p)
+			return nil, fmt.Errorf("%s: git's configuration or a setting that grants authority is never a stage's to publish", p)
 		}
 		if e.Mode == "120000" {
-			return nil, fmt.Errorf("%s: a link is never a stage's to land", p)
+			return nil, fmt.Errorf("%s: a link is never a stage's to publish", p)
 		}
 		if e.Mode != "100644" && e.Mode != "100755" {
 			return nil, fmt.Errorf("%s: mode %s is not a plain file", p, e.Mode)
@@ -65,7 +65,7 @@ func CollectDelta(baseFiles, stageFiles map[string]FileEntry) ([]gitx.TreeChange
 }
 
 // worktreeAdvice is the refusal's way out for anything a stage may not land.
-const worktreeAdvice = "land via worktree and pull request (zn worktree prep-<slug>), so the doc-pin gates run"
+const worktreeAdvice = "merge via worktree and pull request (zn worktree prep-<slug>), so the doc-pin gates run"
 
 // otherItem finds the item a path lies in: .../issues/<id>/... or .../rafts/<R-id>/...
 func otherItem(p string) (string, bool) {
@@ -103,7 +103,7 @@ func ValidatePrepPaths(id, folder string, paths []string) error {
 			return fmt.Errorf("%s: a skill's own text changes only by pull request: %s", p, worktreeAdvice)
 		}
 		if other, ok := otherItem(p); ok && other != id {
-			return fmt.Errorf("%s: another item's file (%s) is never %s's prep's to land: %s", p, other, id, worktreeAdvice)
+			return fmt.Errorf("%s: another item's file (%s) is never %s's prep's to publish: %s", p, other, id, worktreeAdvice)
 		}
 		return fmt.Errorf("%s is outside the issue's own folder and skill lessons: %s", p, worktreeAdvice)
 	}
@@ -138,7 +138,7 @@ func ValidatePrepEntries(entries []trackerstate.Entry, roots []string, id, folde
 		}
 		switch e.NewMode {
 		case "120000":
-			return fmt.Errorf("%s: a link is never a prep's to land", e.Path)
+			return fmt.Errorf("%s: a link is never a prep's to publish", e.Path)
 		case "100644":
 		case "100755":
 			if !strings.HasSuffix(e.Path, ".sh") {
