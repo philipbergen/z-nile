@@ -35,7 +35,7 @@ func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerReque
 	}
 	kind := plumbing.Kind(req.Kind)
 	if kind != plumbing.KindPrep && kind != plumbing.KindRaft {
-		return refuse("the broker lands only a prep or a raft, not %q", req.Kind)
+		return refuse("the broker publishes only a prep or a raft, not %q", req.Kind)
 	}
 	if !plumbing.ValidID(req.ID) || !fullSHA.MatchString(req.SHA) || !fullSHA.MatchString(req.Base) {
 		return refuse("the request does not parse")
@@ -45,7 +45,7 @@ func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerReque
 	}
 	parents, _ := d.git(d.main, "rev-list", "--parents", "-n", "1", req.SHA)
 	if fields := strings.Fields(parents); len(fields) != 2 || fields[1] != req.Base {
-		return refuse("%s is not one commit on %s: the broker lands a stage as one commit on the main it was built on", req.SHA, req.Base)
+		return refuse("%s is not one commit on %s: the broker publishes a stage as one commit on the main it was built on", req.SHA, req.Base)
 	}
 	head, _, _ := d.gitRaw(d.main, "log", "-1", "--format=%an%x00%ae%x00%B", req.SHA)
 	author := strings.SplitN(head, "\x00", 3)
@@ -62,10 +62,10 @@ func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerReque
 			return refuse("the dispatcher could not fetch origin's main (after retries: the network?)")
 		}
 		if !slices.Contains(d.autoMergeAt(fresh, req.ID), string(kind)) {
-			return refuse("auto_merge leaves %s to a human: run zn land --%s %s yourself", kind, kind, req.ID)
+			return refuse("auto_merge leaves %s to a human: run zn publish --%s %s yourself", kind, kind, req.ID)
 		}
 		if !d.isAncestor(req.Base, fresh) {
-			return refuse("%s is not in origin's main (%s): rebuild the landing on main and ask again", req.Base, fresh)
+			return refuse("%s is not in origin's main (%s): rebuild the publish on main and ask again", req.Base, fresh)
 		}
 		final := req.SHA // on the main it was built on, the candidate itself lands
 		if req.Base != fresh {
@@ -224,7 +224,7 @@ func (d *dispatcher) injectRaftSubGuesses(sha, parent, raftID, msg, authorName, 
 // own raft, or a raft whose document, as the candidate leaves it, takes the step's issue.
 func (d *dispatcher) landBound(target string, kind plumbing.Kind, req publish.BrokerRequest) string {
 	if target == "" {
-		return fmt.Sprintf("this step has no item, so it lands no %s (the request names %s)", kind, req.ID)
+		return fmt.Sprintf("this step has no item, so it publishes no %s (the request names %s)", kind, req.ID)
 	}
 	if req.ID == target {
 		if (kind == plumbing.KindRaft) != strings.HasPrefix(req.ID, "R") {
@@ -251,7 +251,7 @@ func (d *dispatcher) landBound(target string, kind plumbing.Kind, req publish.Br
 			}
 		}
 	}
-	return fmt.Sprintf("the request lands %s, but this step's item is %s", req.ID, target)
+	return fmt.Sprintf("the request publishes %s, but this step's item is %s", req.ID, target)
 }
 
 // autoMergeAt is what origin's main at sha lets the dispatcher merge for item id: its .models.toml walk, never the

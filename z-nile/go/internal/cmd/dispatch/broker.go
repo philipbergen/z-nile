@@ -147,7 +147,7 @@ func (d *dispatcher) brokerPushWithIntent(sha string, intent func(base, sha stri
 		return false, "the dispatcher pushes only tracker state to main, commit by commit (squash it and ask again): " + why
 	}
 	if why := d.readiedIn(fresh, sha); why != "" {
-		return false, why + ": only a staged landing makes an item ready (zn land --prep or --raft, which asks the broker with its kind)"
+		return false, why + ": only a staged publish makes an item ready (zn publish --prep or --raft, which asks the broker with its kind)"
 	}
 	if intent != nil {
 		if err := intent(fresh, sha); err != nil {

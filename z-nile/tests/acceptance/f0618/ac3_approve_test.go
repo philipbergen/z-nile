@@ -246,7 +246,8 @@ func TestF0618AC3_ApproveStagedPrep(t *testing.T) {
 	staged := f.main + "/.cache/plumbing/c0010/" + portItems + "c0010/c0010.md"
 	f.write(staged, strings.Replace(f.read(staged), "design: draft", "design: ready", 1))
 	code, said := f18Zn(f, step{tty: true, args: []string{"approve", "c0010"}})
-	f18Expect(f, code != 0 && strings.Contains(said, "zn land --prep c0010"), "a design prepared only in its stage was approved, or the refusal does not name ./zn land --prep c0010")
+	// c0372 override: ./zn land renamed to ./zn publish
+	f18Expect(f, code != 0 && strings.Contains(said, "zn publish --prep c0010"), "a design prepared only in its stage was approved, or the refusal does not name ./zn publish --prep c0010")
 	_, ok := f18Show(f, "main", portItems+"c0010/approval.md")
 	f18Expect(f, !ok, "an approval of an unlanded design reached origin")
 	f18NoWorktree(f, "the refused approval")

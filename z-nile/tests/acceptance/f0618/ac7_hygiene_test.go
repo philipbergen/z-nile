@@ -109,11 +109,12 @@ func f0618Read(t *testing.T, rel string) string {
 }
 
 func TestF0618AC7_SkillDocs(t *testing.T) {
+	// c0372 override: ./zn land renamed to ./zn publish
 	for rel, needles := range map[string][]string{
-		"z-nile/skills/zz-rules/SKILL.md": {"refs/zn/pending-approve/", "land --prep", "zn stage", ".cache/plumbing/"},
-		"z-nile/skills/z-idea/SKILL.md":   {"land --capture"},
-		"z-nile/skills/z-design/SKILL.md": {"land --prep", "zn stage"},
-		"z-nile/skills/z-raft/SKILL.md":   {"land --raft"},
+		"z-nile/skills/zz-rules/SKILL.md": {"refs/zn/pending-approve/", "publish --prep", "zn stage", ".cache/plumbing/"},
+		"z-nile/skills/z-idea/SKILL.md":   {"publish --capture"},
+		"z-nile/skills/z-design/SKILL.md": {"publish --prep", "zn stage"},
+		"z-nile/skills/z-raft/SKILL.md":   {"publish --raft"},
 		"z-nile/skills/zz-arch/SKILL.md":  {"internal/plumbing"},
 		"SETUP.md":                        {"2.38"},
 	} {

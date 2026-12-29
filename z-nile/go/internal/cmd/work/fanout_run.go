@@ -142,7 +142,7 @@ func executeFanoutTask(ctx context.Context, task FanoutTask, execFn ExecFunc, st
 				return code, r, g
 			}
 		}
-		landArgv := []string{"zn", "land", "--capture", task.ID}
+		landArgv := []string{"zn", "publish", "--capture", task.ID}
 		if slices.Contains(task.Argv, "--mature") {
 			landArgv = append(landArgv, "-m", "tracker: new "+task.ID)
 		}
@@ -155,7 +155,7 @@ func executeFanoutTask(ctx context.Context, task FanoutTask, execFn ExecFunc, st
 	case "design":
 		if stageProbe != nil {
 			if exists, _ := stageProbe(task.ID, "prep"); exists {
-				return dispatch.ExitGate, "pending prep landing", false
+				return dispatch.ExitGate, "pending prep publish", false
 			}
 		}
 		code, out := execFn(ctx, task.Argv)
@@ -165,7 +165,7 @@ func executeFanoutTask(ctx context.Context, task FanoutTask, execFn ExecFunc, st
 		}
 		if stageProbe != nil {
 			if exists, _ := stageProbe(task.ID, "prep"); exists {
-				return dispatch.ExitGate, "pending prep landing", false
+				return dispatch.ExitGate, "pending prep publish", false
 			}
 		}
 		return 0, "", false

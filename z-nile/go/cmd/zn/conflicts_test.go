@@ -106,7 +106,7 @@ func TestEveryNativeCommandClassified(t *testing.T) {
 		"approve": true, "check": true, "close": true, "commit": true, "compact": true,
 		"decision": true, "dispatch": true, "done": true, "dream": true, "eval": true,
 		"finish": true, "focus": true, "fold": true, "guess": true, "hooks": true,
-		"idea": true, "land": true, "migrate": true, "new": true, "outcome": true,
+		"idea": true, "land": true, "migrate": true, "new": true, "outcome": true, "publish": true,
 		"pdi": true, "plan": true, "provenance": true, "ready": true,
 		"rebalance-tributaries": true, "recombine": true, "record": true, "reject": true, "release": true,
 		"remap": true, "renumber": true, "restack": true, "rework": true, "salvage": true,

@@ -5,11 +5,12 @@ next: z-design c0010
 dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
 dispatch: z-design on claude: ok (done), 123 tokens
 spend: c0010 prep 123 tokens claude-heavy-high
-next: z-ready c0010
-dispatch: z-ready c0010: zn ready c0010 (in <FX>/main)
-stop: z-ready ended failed: zn dispatch retry c0010
+next: raft-plan c0010
+dispatch: raft-plan c0010: ./zn raft-plan --apply (in <FX>/main/.worktree/raft-c0010)
+new raft defect coupled-c0010 c0010 c0011 d0012 --project z-nile
+stop: raft-plan ended failed: zn dispatch retry c0010
 --- stderr
-ready: c0010 has no raft, and ready does not ready it alone: c0010 has no approval: run zn approve c0010 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+tracker new: .trackers/z-nile/rafts/R0020/R0020.md has no slug: in its frontmatter; add slug: <kebab-case-words>
 --- file ../fakes/log
 cli=claude mode=script cwd=<FX>/main
 dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
@@ -19,7 +20,7 @@ arg=-p
 arg=You are running the z-nile step z-design for c0010, headless and unattended, under zn dispatch.
 Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
 Search with `zn lessons <terms>` when you are about to do something a lesson might cover.
-Run `zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`), the only folder you write; land it with `zn land --prep c0010`, which goes through the run's broker.
+Run `zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`), the only folder you write; publish it with `zn publish --prep c0010`, which goes through the run's broker.
 Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. <QUESTIONS> A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
 Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
 Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
@@ -46,11 +47,11 @@ arg=high
 + mkdir -p <FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010/acceptance
 + echo '--!strict'
 + ./zn status c0010 prepared
-+ ./zn land --prep c0010 -m 'tracker: prep c0010 First chore'
++ ./zn publish --prep c0010 -m 'tracker: prep c0010 First chore'
 gate: z-nile/check.sh --static
 gate --static
 gate --static
-landed <SHA> on main: c0010's prep, from its stage (no pull request)
+merged <SHA> on main: c0010's prep, from its stage (no pull request)
 script=0
 gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,headRefOid
 gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,headRefOid
@@ -74,7 +75,7 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
       "model": "",
       "outcome": "failed",
       "runtime": "script",
-      "step": "z-ready",
+      "step": "raft-plan",
       "tokens": 0
     }
   ],
@@ -87,12 +88,13 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
     "<SHA>"
   ],
   "startedAt": "<TIME>",
-  "step": "z-ready",
+  "step": "raft-plan",
   "tokens": 123,
-  "worktree": "<FX>/main"
+  "worktree": "<FX>/main/.worktree/raft-c0010"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main
+port: tracker: new raft R0020 coupled-c0010
 port: tracker: prep c0010 First chore
 port: seed more
 port: seed
@@ -111,4 +113,6 @@ port: seed
 .trackers/z-nile/issues/done/f0005/check.sh
 .trackers/z-nile/issues/done/f0005/f0005.md
 .trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/rafts/R0020/R0020.md
+.trackers/z-nile/rafts/R0020/check.sh
 .trackers/z-nile/tributaries.toml

@@ -702,7 +702,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					if maxIdea, hasIdea := stateutil.MaxIdeaN(rwEntries); hasIdea {
 						recap, _, _ := stateutil.IdeaRecaptured(ctx, e.RepoRoot, e.Environ, t, rwEntries, tf["design"] == "ready", rwOriginHash, rwOriginHash != "", "origin/main")
 						if !recap {
-							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
+							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn publish -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
 						ideaRev, hasIdeaRev, _ := readOrigin(tDir + "/idea-review-001.md")
 						prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
@@ -742,7 +742,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					if maxIdea, hasIdea := stateutil.MaxIdeaN(rwEntries); hasIdea {
 						recap, _, _ := stateutil.IdeaRecaptured(ctx, e.RepoRoot, e.Environ, t, rwEntries, tf["design"] == "ready", rwOriginHash, rwOriginHash != "", "origin/main")
 						if !recap {
-							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
+							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn publish -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
 					}
 				}
