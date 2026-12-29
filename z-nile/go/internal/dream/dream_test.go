@@ -11,9 +11,6 @@ func TestDreamPureHelpers(t *testing.T) {
 	if d, err := ParseSince("1d"); err != nil || d != 1 {
 		t.Fatalf("ParseSince(1d) = %d, %v", d, err)
 	}
-	if _, err := ParseSince("3d"); err == nil {
-		t.Fatal("ParseSince(3d) succeeded")
-	}
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	w := NewWindow(now, 7)
 	if !w.Has(w.From) || !w.Has(w.To) || w.Has(w.From.Add(-time.Second)) {
@@ -24,6 +21,83 @@ func TestDreamPureHelpers(t *testing.T) {
 	}
 	if Kebab("One, Two! Three Four", 3) != "one-two-three" {
 		t.Fatal("Kebab mismatch")
+	}
+}
+
+func TestParseSince(t *testing.T) {
+	t.Parallel()
+	valid := []struct {
+		in   string
+		want int
+	}{
+		{"1d", 1},
+		{"01d", 1},
+		{"3d", 3},
+		{"7d", 7},
+		{"14d", 14},
+		{"1w", 7},
+		{"2w", 14},
+		{"15250w", 15250 * 7},
+		{"1m", 30},
+		{"3m", 90},
+		{"3558m", 3558 * 30},
+		{"1q", 90},
+		{"2q", 180},
+		{"1186q", 1186 * 90},
+		{"1y", 365},
+		{"2y", 730},
+		{"106751d", 106751},
+		{"292y", 292 * 365},
+	}
+	for _, tc := range valid {
+		got, err := ParseSince(tc.in)
+		if err != nil {
+			t.Errorf("ParseSince(%q) unexpected error: %v", tc.in, err)
+		} else if got != tc.want {
+			t.Errorf("ParseSince(%q) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"d",
+		"1",
+		"0d",
+		"0w",
+		"0m",
+		"0q",
+		"0y",
+		"00d",
+		"-1d",
+		"+1d",
+		" 1d",
+		"1d ",
+		"1D",
+		"1W",
+		"1x",
+		"1h",
+		"1w2d",
+		"1.5d",
+		"abc",
+		"1_0d",
+		"106752d",
+		"15251w",
+		"3559m",
+		"1187q",
+		"293y",
+		"99999999999999999999d",
+	}
+	for _, in := range invalid {
+		got, err := ParseSince(in)
+		if err == nil {
+			t.Errorf("ParseSince(%q) = %d, want error", in, got)
+			continue
+		}
+		for _, want := range []string{"--since", "<N><d|w|m|q|y>", "max 106751d"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("ParseSince(%q) error %q does not contain %q", in, err.Error(), want)
+			}
+		}
 	}
 }
 

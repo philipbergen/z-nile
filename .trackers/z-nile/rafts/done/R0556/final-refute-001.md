@@ -1,0 +1,3 @@
+# Refute 001: R0556 (final mode)
+
+- F1: refuted: not fixed in `R0556` because closing it requires either editing promoted acceptance spec `z-nile/tests/acceptance/c0845/narrow_test.go` (outside `f0819`'s `Touched modules` and `Overrides:`) or dropping the `z-nile/skills/zz-rules/SKILL.md` edit (which fails sequestered `AC3`, `TestF0819AC3UsageAndDocs`). The finding itself is valid and confirmed (`TestC0845AC2DocsAcceptDreamSinceRanges` fails at `narrow_test.go:263` because `origRules` no longer contains `` `zn dream [--since 1d\|7d] [--cli <name>]` ``). Escalated to `## Open to the human` in `R0556.md` and `questions.md` so the owner can land a prerequisite chore updating `c0845/narrow_test.go` (recommended) or authorize another option.
