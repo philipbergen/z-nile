@@ -44,12 +44,14 @@ const UsageText = `usage: zn <command> ...
                                                 generate, cache, and print didactic descriptions for tributaries
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
-                                                (--carry: edit this tree only, landed by the branch's pull request)
+                                                (--carry: edit this tree only, merged by the branch's pull request)
   sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
-  land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
-  land --capture|--prep|--raft <id> [-m <message>]
-                                                land an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree
+  publish [-m <message>]                        in a capture worktree: merge origin/main, run the gate, push the capture to main
+  publish --capture|--prep|--raft <id> [-m <message>]
+                                                publish an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree
                                                 onto fresh main, check what the step may change, push; no pull request
+  land [-m <message>] [--capture|--prep|--raft <id>]
+                                                deprecated compatibility alias for publish
   stage <id> [--kind capture|prep|raft]         open (or reuse) an item's worktree-free stage, .cache/plumbing/<id>/
   stage status <id> | stage drop <id>           show an item's stage, or drop it and refs/zn/stage/<id>
   stamp <state>                                 print a fresh status stamp (diagnostics)
@@ -120,7 +122,7 @@ const UsageText = `usage: zn <command> ...
                                                 stop a running step (its process group), rerun the failed step, show it; retry takes --answer "<text>" | --answer-file <path>, and --forget-exchange sets a damaged exchange aside
   done <R-id>                                   land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer)
   watch-bootstrap                               write every spec's watch file from the commit that added it (once)
-  watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
+  watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a merge or landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
   watch-net [--ready FILE] [--start S] [--limit S] run every project's fast suite on current main, then the slow tier,
                                                 and push a missed test's files or a slow-tier defect onto main
                                                 (S: positive whole seconds, else the default; --limit lowers the time the net's rounds may use, at most and by default 3600)

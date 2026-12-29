@@ -212,7 +212,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
 		["print its URL; --open also opens the browser; --board serves .cache/board.html at /board"] = "f0432: usage text; writes nothing",
 		["tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp"] = "c0194: usage text; writes nothing",
-		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a merge or landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
 	},
 	["z-nile/go/cmd/zn/workui.go"] = {
 		['if dir := filepath.Dir(bin); filepath.Base(dir) == "bin" && filepath.Base(filepath.Dir(dir)) == ".cache" {'] = "a comparison of path names (is the binary <checkout>/.cache/bin/zn); writes nothing",
@@ -347,8 +347,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/stateutil/render.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
-		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
-		["land an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree"] = "f0618: usage text naming the stage folder",
+		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a merge or landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+		["publish an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree"] = "f0618: usage text naming the stage folder",
 		["stage <id> [--kind capture|prep|raft]         open (or reuse) an item's worktree-free stage, .cache/plumbing/<id>/"] = "f0618: usage text naming the stage folder",
 	},
 	["z-nile/go/internal/cmd/stateutil/stophelper.go"] = {

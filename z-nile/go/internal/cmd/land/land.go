@@ -83,7 +83,7 @@ func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root 
 		Restore: func() error { return nil },
 		WriteBuffer: func() error {
 			if len(planned.AllRows) > 0 {
-				if _, werr := spendutil.WriteBusSpend(ctx, root, env.Environ, planned.AllRows, "tracker: land capture spend"); werr != nil {
+				if _, werr := spendutil.WriteBusSpend(ctx, root, env.Environ, planned.AllRows, "tracker: publish capture spend"); werr != nil {
 					return werr
 				}
 				stateutil.DefaultEmitter().Poke(ctx, env, "bus:spend", "")
@@ -100,11 +100,18 @@ func (spendPlanner) MarkCapture(ctx context.Context, env guardutil.Env, landIDs 
 	}
 }
 
-// Run executes `zn land [-m <message>]` in env and returns the exit code.
+// Run executes `zn publish [-m <message>]` in env and returns the exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	return RunWithOptions(ctx, env, args, Options{})
+}
+
+// RunAlias runs the deprecated `zn land` compatibility alias, warning on stderr and delegating to publish.
+func RunAlias(ctx context.Context, env guardutil.Env, args []string) int {
+	env = env.Normalized()
+	fmt.Fprintln(env.Stderr, "note: 'zn land' is now 'zn publish' (alias kept for compatibility)")
+	return Run(ctx, env, args)
 }
 
 // RunWithOptions is Run with parts of its world replaced.
@@ -149,10 +156,10 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 	case 1:
 		err = l.runStaged(kinds[0], id)
 	default:
-		err = stateutil.CLIFail("land takes one of --capture, --prep and --raft")
+		err = stateutil.CLIFail("publish takes one of --capture, --prep and --raft")
 	}
 	if err != nil {
-		return stateutil.WriteErr(env.Stderr, "land", err)
+		return stateutil.WriteErr(env.Stderr, "publish", err)
 	}
 	return 0
 }
@@ -176,7 +183,7 @@ func (l *lander) warn(format string, args ...any) { fmt.Fprintf(l.env.Stderr, fo
 func (l *lander) run() error {
 	branch, _, _ := stateutil.TryGit(l.ctx, l.env, "branch", "--show-current")
 	if !strings.HasPrefix(branch, branchPrefix) {
-		return stateutil.CLIFail("land is for capture worktrees (capture-<slug>)")
+		return stateutil.CLIFail("publish is for capture worktrees (capture-<slug>)")
 	}
 	status, err := l.git("status", "--porcelain")
 	if err != nil {
@@ -186,7 +193,7 @@ func (l *lander) run() error {
 		return stateutil.CLIFail("the tree is not clean: commit everything first")
 	}
 	if !stateutil.Publishing(l.ctx, l.env.RepoRoot, l.env.Environ, l.env.Stderr) {
-		return stateutil.CLIFail("land needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+		return stateutil.CLIFail("publish needs publishing: an origin, and PICKMAN_PUBLISH not 0")
 	}
 	if l.root, err = l.git("rev-parse", "--show-toplevel"); err != nil {
 		return err
@@ -233,7 +240,7 @@ func (l *lander) take(base string) error {
 		if aborted {
 			how = "merge aborted"
 		}
-		return stateutil.CLIFailf("merging origin/main failed (%s): %s\nthen run land again", how, why)
+		return stateutil.CLIFailf("merging origin/main failed (%s): %s\nthen run publish again", how, why)
 	}
 	if err := stateutil.RefuseStale(l.ctx, l.env.RepoRoot, l.env.Environ, true); err != nil {
 		return err
@@ -475,7 +482,7 @@ func (l *lander) restoreSpend() {
 		return
 	}
 	if err := l.planned.Restore(); err != nil {
-		l.warn("spend: the files written for this land were not put back (%s)", err)
+		l.warn("spend: the files written for this publish were not put back (%s)", err)
 	}
 	if _, err := l.git("reset", "--quiet"); err != nil {
 		l.warn("%s", err)
@@ -531,7 +538,7 @@ func (l *lander) push(parent string) (sha string, err error) {
 		}
 		parent = now
 	}
-	return "", stateutil.CLIFailf("lost the race to main %d times: run land again", pushTries)
+	return "", stateutil.CLIFailf("lost the race to main %d times: run publish again", pushTries)
 }
 
 // pushOne pushes sha to main, or asks the dispatcher to: the credential of a dispatched step cannot push there.
@@ -555,7 +562,7 @@ func (l *lander) pushOne(sha string) (bool, string) {
 func (l *lander) landed(sha, branch string, overridden bool) error {
 	if l.planned != nil {
 		if err := l.planned.WriteBuffer(); err != nil {
-			l.warn("spend: the landed rows are still in the buffer (%s)", err)
+			l.warn("spend: the published rows are still in the buffer (%s)", err)
 		}
 	}
 	l.opts.Spend.MarkCapture(l.ctx, l.env, l.ids)
@@ -565,7 +572,7 @@ func (l *lander) landed(sha, branch string, overridden bool) error {
 	_, _, _ = stateutil.TryGit(l.ctx, l.env, "fetch", "--quiet", "origin", "main") // the land stands whether origin/main is renewed here or not
 	mainRoot, err := cli.MainRoot(l.ctx, l.env.RepoRoot, l.env.Environ)
 	if err != nil {
-		return stateutil.CLIFailf("landed %s on main, but the main checkout could not be found: %s", sha, err)
+		return stateutil.CLIFailf("merged %s on main, but the main checkout could not be found: %s", sha, err)
 	}
 	stateutil.DefaultEmitter().Emit(l.ctx, l.env, "merged", map[string]any{"ref": sha})
 	suffix := ""
@@ -573,7 +580,7 @@ func (l *lander) landed(sha, branch string, overridden bool) error {
 		suffix = " (gate overridden)"
 	}
 	root := path.Clean(l.root)
-	if _, err := fmt.Fprintf(l.env.Stdout, "landed %s on main; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s%s\n",
+	if _, err := fmt.Fprintf(l.env.Stdout, "merged %s on main; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s%s\n",
 		sha, mainRoot, root, mainRoot, branch, suffix); err != nil {
 		return err
 	}

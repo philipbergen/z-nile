@@ -1,0 +1,60 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 02:51	7 specs	0	0	test			373.798	8.379		373.798	tokens,ai
+2026-12-26 03:09	affected	0	0	test			364.720	44.875		364.720	tokens,ai
+2026-12-26 03:13	2 specs	0	0	test			50.377	7.061		50.377	tokens,ai
+2026-12-26 03:14	1 spec	0	0	test			39.148	4.823		39.148	tokens,ai
+2026-12-26 03:15	1 spec	0	0	test			42.448	7.241		42.448	tokens,ai
+2026-12-26 03:12	8 runs	0	0	other			648.088	4.416			tokens,ai
+2026-12-26 03:16	c0372: reserve land for implementation merge and add publish command	297	217	build							tokens,wall,cpu,ai
+2026-12-26 03:18	static	0	0	test			94.271	14.358		94.271	tokens,ai
+2026-12-26 03:18	1 spec	0	0	test			15.588	5.166		15.588	tokens,ai
+2026-12-26 03:18	5 specs	0	0	test			22.738	3.264		22.738	tokens,ai
+2026-12-26 02:40	2 runs	0	0	other			27.378	9.980			tokens,ai
+2026-12-26 03:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 03:22	affected	0	0	test			224.148	30.296		224.148	tokens,ai
+2026-12-26 03:26	affected	0	0	test			87.879	10.215		87.879	tokens,ai
+2026-12-26 03:28	8 specs	0	0	test			54.649	5.488		54.649	tokens,ai
+2026-12-26 03:31	3 specs	0	0	test			109.508	4.181		109.508	tokens,ai
+2026-12-26 03:31	9 runs	0	0	other			297.876	13.149			tokens,ai
+2026-12-26 03:37	R0500: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 03:39	2 specs	0	0	test			65.913	13.824		65.913	tokens,ai
+2026-12-26 03:39	1 run	0	0	other			45.445	0.117			tokens,ai
+2026-12-26 03:40	R0500: address final-review-001 F1 (part 1), F2, F3, F4	58	56	code-review							tokens,wall,cpu,ai
+2026-12-26 03:40	R0500: final-refute-001, harvest, open F1, and handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 01:57	R0500: apply Option A bare-zn alias notice and record G6/D4	23	23	deliver							tokens,wall,cpu,ai
+2026-12-27 01:59	R0500: align post-merge ./zn land lines and refresh explainer.html	2	2	deliver							tokens,wall,cpu,ai
+2026-12-27 02:06	affected	0	0	test			317.226	53.415		317.226	tokens,ai
+2026-12-27 02:10	static	0	0	test			202.789	15.428		202.789	tokens,ai
+2026-12-27 02:10	1 spec	0	0	test			6.058	3.450		6.058	tokens,ai
+2026-12-27 02:12	R0500: handoff (blocked on outer sandbox at finish preflight c0193-tree)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 18:26	static	0	0	test			182.701	60.355		182.701	tokens,ai
+2026-12-28 18:47	1 spec	0	0	test			14.666	5.625		14.666	tokens,ai
+2026-12-28 19:30	5 specs	0	0	test			78.854	9.161		78.854	tokens,ai
+2026-12-28 19:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=38387074 in=36127743 out=2259331	0	0	build	38387074	gemini-helium-high					wall,cpu,ai
+2026-12-28 19:35	R0500: refresh trace.md at bfd9c996df55	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 03:06	affected	0	0	test			262.379	83.392		262.379	tokens,ai
+2026-12-29 05:19	R0500: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-29 05:30	affected	0	0	test			4.486	5.607		4.486	tokens,ai
+2026-12-29 05:36	review-001	0	0	code-review	533295	gemini-4-neon-high	492.881	568.168	492.881		
+2026-12-29 05:32	3 runs	0	0	other			354.483	47.531			tokens,ai
+2026-12-29 05:36	c0372: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-29 05:37	c0372: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 05:37	c0372: refute-001 formatting	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 05:39	c0372: defer review-001 F1/F2 to c0846	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 05:44	R0500: align zz-rules and nomenclature_test.go with bare zn (G7)	2	2	build							tokens,wall,cpu,ai
+2026-12-29 05:50	static	0	0	test			228.097	31.020		228.097	tokens,ai
+2026-12-29 05:50	R0500: classify publish and update queued fanout tests	3	3	build							tokens,wall,cpu,ai
+2026-12-29 05:54	static	0	0	test			149.059	26.221		149.059	tokens,ai
+2026-12-29 05:54	1 spec	0	0	test			3.025	2.562		3.025	tokens,ai
+2026-12-29 05:54	5 specs	0	0	test			12.439	2.274		12.439	tokens,ai
+2026-12-29 05:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=39043995 in=36750276 out=2293719	0	0	build	39043995	gemini-helium-high					wall,cpu,ai
+2026-12-29 05:55	R0500: refresh trace.md at 483b742f84	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:06	affected	0	0	test			251.667	26.422		251.667	tokens,ai
+2026-12-29 06:07	1 spec	0	0	test			16.185	3.517		16.185	tokens,ai
+2026-12-29 06:11	affected	0	0	test			244.696	42.926		244.696	tokens,ai
+2026-12-29 06:12	review-002	0	0	code-review	258688	gemini-4-neon-high	755.168	240.514	755.168		
+2026-12-29 05:59	1 run	0	0	other			237.993	32.804			tokens,ai
+2026-12-29 06:13	c0372: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-29 06:14	affected	0	0	test			9.687	7.666		9.687	tokens,ai
+2026-12-29 06:15	R0500: trace-002 at 483b742f84fd	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:51	R0500: bind c0372	247	198	deliver	39490554	gemini-helium-high					wall,cpu,ai

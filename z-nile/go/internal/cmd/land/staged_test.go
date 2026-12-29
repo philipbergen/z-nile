@@ -120,8 +120,8 @@ func TestStagedDoneSkipsPullMainUnderDispatch(t *testing.T) {
 			if _, err := os.Stat(stageDir); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("expected stage dir %s to be removed, stat err = %v", stageDir, err)
 			}
-			// Must always announce landed sha and kick watch-net.
-			wantLine := "landed " + newHead + " on main: c0001's prep, from its stage (no pull request)\n"
+			// Must always announce merged sha and kick watch-net.
+			wantLine := "merged " + newHead + " on main: c0001's prep, from its stage (no pull request)\n"
 			if !strings.Contains(stdout.String(), wantLine) {
 				t.Errorf("stdout = %q, want substring %q", stdout.String(), wantLine)
 			}

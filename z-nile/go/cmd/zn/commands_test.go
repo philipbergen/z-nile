@@ -26,8 +26,8 @@ func dispatches(name string) bool {
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
 	t.Parallel()
-	if len(nativeGoCommands) != 107 { // f0446: stats, f0432: talk, c0394: reject, f0818: backtest, c0189: hooks, f0706: outcome, f0744: decision, d0760: gocache, f0597: plan, f0730: questions, f0339: explain, f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, f0729: rebalance-tributaries, f0750: tributary-describe, c0161: design-record
-		t.Errorf("nativeGoCommands has %d commands, want 107", len(nativeGoCommands))
+	if len(nativeGoCommands) != 108 { // c0372: publish, // f0446: stats, f0432: talk, c0394: reject, f0818: backtest, c0189: hooks, f0706: outcome, f0744: decision, d0760: gocache, f0597: plan, f0730: questions, f0339: explain, f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, f0729: rebalance-tributaries, f0750: tributary-describe, c0161: design-record
+		t.Errorf("nativeGoCommands has %d commands, want 108", len(nativeGoCommands))
 	}
 	for i, name := range nativeGoCommands {
 		if name == "" {
@@ -45,7 +45,7 @@ func TestNativeGoCommands(t *testing.T) {
 			t.Errorf("nativeGoCommands names %s", gone)
 		}
 	}
-	for _, want := range []string{"guard-bash", "hook", "local-limit", "preflight", "proof-cache", "reach-check", "replace-file", "settings", "static-cache", "watch-trace", "wrap"} {
+	for _, want := range []string{"guard-bash", "hook", "land", "local-limit", "preflight", "proof-cache", "publish", "reach-check", "replace-file", "settings", "static-cache", "watch-trace", "wrap"} {
 		if !slices.Contains(nativeGoCommands, want) {
 			t.Errorf("nativeGoCommands lacks %s", want)
 		}

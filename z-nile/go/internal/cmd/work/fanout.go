@@ -551,7 +551,7 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 			continue
 		}
 		if i.ReworkOpen != nil && needsCapture(i.ReworkOpen) {
-			addSkip(i.ID, fmt.Sprintf(`open idea rework requires recapture: run zn idea %[1]s --text "..." and zn land -m "tracker: new %[1]s <title>"`, i.ID))
+			addSkip(i.ID, fmt.Sprintf(`open idea rework requires recapture: run zn idea %[1]s --text "..." and zn publish -m "tracker: new %[1]s <title>"`, i.ID))
 			continue
 		}
 		var kind, activity, why string

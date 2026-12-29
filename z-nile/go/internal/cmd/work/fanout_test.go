@@ -339,7 +339,7 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 		if code != 0 || reason != "" || global {
 			t.Fatalf("unexpected stop: %d %q %v", code, reason, global)
 		}
-		want := []string{"zn idea f0010", "zn land --capture f0010"}
+		want := []string{"zn idea f0010", "zn publish --capture f0010"}
 		if !slices.Equal(calls, want) {
 			t.Fatalf("calls = %v, want %v", calls, want)
 		}
@@ -356,17 +356,17 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 			},
 			func(id, kind string) (bool, bool) { return id == "f0010" && kind == "capture", true },
 		)
-		if code != 0 || !slices.Equal(calls, []string{"zn land --capture f0010"}) {
-			t.Fatalf("expected only land --capture, got code=%d calls=%v", code, calls)
+		if code != 0 || !slices.Equal(calls, []string{"zn publish --capture f0010"}) {
+			t.Fatalf("expected only publish --capture, got code=%d calls=%v", code, calls)
 		}
 	})
-	t.Run("land capture failure stops and isolates", func(t *testing.T) {
+	t.Run("publish capture failure stops and isolates", func(t *testing.T) {
 		t.Parallel()
 		code, reason, global := executeFanoutTask(
 			context.Background(),
 			FanoutTask{ID: "f0010", Kind: "idea", Argv: []string{"./zn", "idea", "f0010"}},
 			func(_ context.Context, argv []string) (int, string) {
-				if argv[1] == "land" {
+				if argv[1] == "publish" {
 					return 1, "check.sh failed"
 				}
 				return 0, "ok"
@@ -389,7 +389,7 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 			},
 			func(id, kind string) (bool, bool) { return id == "f0011" && kind == "prep", false },
 		)
-		if called || code != dispatch.ExitGate || reason != "pending prep landing" {
+		if called || code != dispatch.ExitGate || reason != "pending prep publish" {
 			t.Fatalf("got called=%v code=%d reason=%q", called, code, reason)
 		}
 	})
@@ -405,7 +405,7 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 			},
 			func(id, kind string) (bool, bool) { return runs > 0 && kind == "prep", false },
 		)
-		if runs != 1 || code != dispatch.ExitGate || reason != "pending prep landing" {
+		if runs != 1 || code != dispatch.ExitGate || reason != "pending prep publish" {
 			t.Fatalf("got runs=%d code=%d reason=%q", runs, code, reason)
 		}
 	})
@@ -924,7 +924,7 @@ func TestQueuedIdeaFanoutAndWorkWalk(t *testing.T) {
 	if code != 0 || reason != "" {
 		t.Fatalf("executeFanoutTask queued failed: code=%d reason=%q", code, reason)
 	}
-	if len(ran) != 2 || !slices.Equal(ran[0], []string{"zn", "idea", "f0010", "--mature"}) || !slices.Equal(ran[1], []string{"zn", "land", "--capture", "f0010", "-m", "tracker: new f0010"}) {
+	if len(ran) != 2 || !slices.Equal(ran[0], []string{"zn", "idea", "f0010", "--mature"}) || !slices.Equal(ran[1], []string{"zn", "publish", "--capture", "f0010", "-m", "tracker: new f0010"}) {
 		t.Fatalf("unexpected fanout commands: %v", ran)
 	}
 
@@ -1023,7 +1023,7 @@ func TestDefaultStageProbeQueuedRechallenge(t *testing.T) {
 		},
 		defaultStageProbe(repo),
 	)
-	if code != 0 || reason != "" || !slices.Equal(ran, []string{"zn idea f0042 --mature", "zn land --capture f0042 -m tracker: new f0042"}) {
+	if code != 0 || reason != "" || !slices.Equal(ran, []string{"zn idea f0042 --mature", "zn publish --capture f0042 -m tracker: new f0042"}) {
 		t.Fatalf("unmatured queued stage must run --mature then land, got code=%d reason=%q ran=%v", code, reason, ran)
 	}
 	// Case 2: challenged stage with stale Basis: review must NOT skip --mature.

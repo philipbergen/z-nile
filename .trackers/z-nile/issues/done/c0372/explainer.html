@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="a5c419f97ef002855f65ec8d77fb391c40466253e26f5013a06bd8590c29b04f">
+<meta name="zn-contract" content="6ababb470010124a3f3817287e10e673102507dbd8877daccb26cf9b1232d99f">
 <title>c0372: Land means implementation merge</title>
 <style>
   :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
@@ -71,6 +71,24 @@
     </ul>
     <ul class="cons">
       <li>Updates 10 golden files and promoted doc pins across docs/Go/specs.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G4/G5): Align pre-existing stale pins exposed by unsuspending overridden specs</h3>
+    <ul class="pros">
+      <li>Editing <code>c0117/docs.spec.luau</code> and <code>c0522/new-status-close.spec.luau</code> unsuspended them under <code>origin/main:z-nile/settings.toml</code>; updating their stale pins to match current <code>origin/main</code> wording keeps <code>z-nile/check.sh --affected</code> green with zero production changes.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a small adjustment outside the exact land/publish phrase in those two already-overridden specs (<code>c0117/docs.spec.luau:161</code>, <code>c0522/new-status-close.spec.luau:136,236,292,297,323</code>) and requires re-approval because <code>guesses.md</code> gained G4.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3 (G6): Bare <code>zn</code> alias notice per owner Option A ruling</h3>
+    <ul class="pros">
+      <li><code>land.go:108</code> prints <code>note: 'zn land' is now 'zn publish' (alias kept for compatibility)</code> with zero exceptions to <code>c0734/go_output_sweep_test.go</code>, alongside updates to <code>c0372.md</code>, <code>wave_b3_test.go</code>, <code>land_test.go</code>, the 6 <code>golden-land__*.txt</code> twins, and a minimal adaptation to <code>acceptance/nomenclature_test.go:428</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Modifies sequestered <code>acceptance/nomenclature_test.go:428</code> (requiring <code>Acceptance audit:</code> in final review round 2) and requires re-approval of <code>c0372</code>.</li>
     </ul>
   </div>
 </section>

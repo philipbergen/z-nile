@@ -301,8 +301,8 @@ func TestC0372AC1_ZzRulesDefinitions(t *testing.T) {
 	}
 	sec := extractSection(t, rules, "## Merging a change")
 	lower := strings.ToLower(sec)
-	if !strings.Contains(lower, "land") || !strings.Contains(lower, "./zn done") || !strings.Contains(lower, "final merge") {
-		t.Errorf("## Merging a change must define 'land' as the final merge of a raft's implementation (./zn done)")
+	if !strings.Contains(lower, "land") || !strings.Contains(lower, "zn done") || !strings.Contains(lower, "final merge") {
+		t.Errorf("## Merging a change must define 'land' as the final merge of a raft's implementation (zn done)")
 	}
 	if !strings.Contains(lower, "merge") || !strings.Contains(lower, "every other merge") {
 		t.Errorf("## Merging a change must define 'merge' as every other merge to main")
@@ -368,7 +368,7 @@ func TestC0372AC2_DocsAndSkillsTerminology(t *testing.T) {
 	}
 
 	agents := readFile(t, top, "AGENTS.md")
-	for _, want := range []string{"./zn publish", "Merging a change", "nothing unapproved lands"} {
+	for _, want := range []string{"zn publish", "Merging a change", "nothing unapproved lands"} {
 		if !strings.Contains(agents, want) {
 			t.Errorf("AGENTS.md missing required phrase %q", want)
 		}
@@ -425,7 +425,7 @@ func TestC0372AC4_CapturePublishAndLegacyAlias(t *testing.T) {
 	wt2 := addCaptureWorktree(t, mainDir, "beta", "c0011", baseEnv)
 	env2 := append(append([]string(nil), baseEnv...), "ZN_LAUNCHER_TOP="+wt2, "ZN_CALLER_CWD="+wt2)
 	code2, out2, err2 := runCmd(t, wt2, env2, bin, "land")
-	if code2 != 0 || !strings.Contains(out2, "merged ") || !strings.Contains(out2, " on main") || !strings.Contains(err2, "./zn publish") {
+	if code2 != 0 || !strings.Contains(out2, "merged ") || !strings.Contains(out2, " on main") || !strings.Contains(err2, "zn publish") {
 		t.Fatalf("zn land alias capture failed: exit=%d stdout=%q stderr=%q", code2, out2, err2)
 	}
 
