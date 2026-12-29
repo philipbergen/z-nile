@@ -63,7 +63,7 @@ const loadPinnedJS = `
 async function loadPinned(facts, nowMs, withElk) {
   const vm = require("node:vm");
   const { live } = H.readApp(dir);
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: false, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: false, facts });
   const RealDate = h.box.Date || Date;
   h.box.Date = class extends RealDate {
     constructor(...a) { super(...(a.length ? a : [nowMs])); }
@@ -139,10 +139,10 @@ const facts = {
   // Load with ELK present (matching real browser index.html) so doneScope default bug cannot hide Most Recent / Done.
   const h = await loadPinned(facts, NOW_MS, true);
 
-  const probe = JSON.parse(vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return JSON.stringify({ placements: r.god && r.god.PLACEMENTS ? Array.from(r.god.PLACEMENTS) : null, hasDeadline: !!(r.god && typeof r.god.deadlineStatus === 'function'), dOver: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-06-13', " + NOW_MS + ", false) : null, dUrg: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-06-17', " + NOW_MS + ", false) : null, dSoon: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-06-20', " + NOW_MS + ", false) : null, dOk: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-07-05', " + NOW_MS + ", false) : null, dDone: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-06-10', " + NOW_MS + ", true) : null, dBad: r.god && r.god.deadlineStatus ? r.god.deadlineStatus('2026-02-30', " + NOW_MS + ", false) : null }); })()", h.box));
+  const probe = JSON.parse(vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return JSON.stringify({ placements: r.plan && r.plan.PLACEMENTS ? Array.from(r.plan.PLACEMENTS) : null, hasDeadline: !!(r.plan && typeof r.plan.deadlineStatus === 'function'), dOver: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-06-13', " + NOW_MS + ", false) : null, dUrg: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-06-17', " + NOW_MS + ", false) : null, dSoon: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-06-20', " + NOW_MS + ", false) : null, dOk: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-07-05', " + NOW_MS + ", false) : null, dDone: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-06-10', " + NOW_MS + ", true) : null, dBad: r.plan && r.plan.deadlineStatus ? r.plan.deadlineStatus('2026-02-30', " + NOW_MS + ", false) : null }); })()", h.box));
 
-  assert.deepEqual(probe.placements, ["running", "blocked", "blocking", "ready", "recent"], "R.god.PLACEMENTS uses owner-ruled 6-band precedence (done below divider)");
-  assert.equal(probe.hasDeadline, true, "R.god.deadlineStatus exists");
+  assert.deepEqual(probe.placements, ["running", "blocked", "blocking", "ready", "recent"], "R.plan.PLACEMENTS uses owner-ruled 6-band precedence (done below divider)");
+  assert.equal(probe.hasDeadline, true, "R.plan.deadlineStatus exists");
   assert.equal(probe.dOver.urgency, "overdue");
   assert.equal(probe.dOver.daysLeft, -2);
   assert.equal(probe.dUrg.urgency, "urgent");

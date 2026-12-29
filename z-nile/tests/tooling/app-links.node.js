@@ -57,7 +57,7 @@ const FACTS = {
 };
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: FACTS });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: FACTS });
   await h.flush();
 
   // 1. MD.safe cache isolation between linkProjects: false and true
@@ -129,7 +129,7 @@ const FACTS = {
     for (const k of n.kids || []) scan(k, anc);
   };
   scan(H.parse(h.elOf("#pg-body").innerHTML), null);
-  check("zero nested interactive elements in God View", bad.length === 0, bad.join(", "));
+  check("zero nested interactive elements in Grand Plan", bad.length === 0, bad.join(", "));
 
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-links crashed: " + (e && e.stack || e)); process.exit(1); });

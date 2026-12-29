@@ -127,87 +127,87 @@ func TestAC1_SidepaneTalkMockOrLive(t *testing.T) {
 
 	t.Run("live non-empty slot with no mock marker passes", func(t *testing.T) {
 		app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-			idx = stripMockBlock(idx, "god.sidepane-talk")
-			live = replaceSidepaneSlot(t, live, "god.sidepane-talk", `<div class="talk-bar"><code>zn talk f0020</code></div>`)
+			idx = stripMockBlock(idx, "plan.sidepane-talk")
+			live = replaceSidepaneSlot(t, live, "plan.sidepane-talk", `<div class="talk-bar"><code>zn talk f0020</code></div>`)
 			return idx, live
 		})
 		code, out := runAC8(root, app)
 		if code != 0 || !strings.Contains(out, "ok 1 - AC8:") {
-			t.Fatalf("expected AC8 to pass with live god.sidepane-talk slot (exit %d):\n%s", code, out)
+			t.Fatalf("expected AC8 to pass with live plan.sidepane-talk slot (exit %d):\n%s", code, out)
 		}
 	})
 
 	t.Run("empty or whitespace live slot fails", func(t *testing.T) {
 		for _, empty := range []string{"", "   "} {
 			app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-				idx = stripMockBlock(idx, "god.sidepane-talk")
-				live = replaceSidepaneSlot(t, live, "god.sidepane-talk", empty)
+				idx = stripMockBlock(idx, "plan.sidepane-talk")
+				live = replaceSidepaneSlot(t, live, "plan.sidepane-talk", empty)
 				return idx, live
 			})
 			code, out := runAC8(root, app)
 			if code == 0 {
-				t.Fatalf("expected AC8 to fail for empty/whitespace (%q) god.sidepane-talk slot:\n%s", empty, out)
+				t.Fatalf("expected AC8 to fail for empty/whitespace (%q) plan.sidepane-talk slot:\n%s", empty, out)
 			}
-			if !strings.Contains(out, "god.sidepane-talk") {
-				t.Fatalf("expected failure output to name god.sidepane-talk:\n%s", out)
+			if !strings.Contains(out, "plan.sidepane-talk") {
+				t.Fatalf("expected failure output to name plan.sidepane-talk:\n%s", out)
 			}
 		}
 	})
 
 	t.Run("unregistered mock removal (data-not-live) fails", func(t *testing.T) {
 		app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-			return stripMockBlock(idx, "god.sidepane-talk"), live
+			return stripMockBlock(idx, "plan.sidepane-talk"), live
 		})
 		code, out := runAC8(root, app)
 		if code == 0 {
-			t.Fatalf("expected AC8 to fail when god.sidepane-talk mock is removed without live registration:\n%s", out)
+			t.Fatalf("expected AC8 to fail when plan.sidepane-talk mock is removed without live registration:\n%s", out)
 		}
-		if !strings.Contains(out, "god.sidepane-talk") {
-			t.Fatalf("expected failure output to name god.sidepane-talk:\n%s", out)
+		if !strings.Contains(out, "plan.sidepane-talk") {
+			t.Fatalf("expected failure output to name plan.sidepane-talk:\n%s", out)
 		}
 	})
 
 	t.Run("mocked slot with wrong owner fails", func(t *testing.T) {
 		app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-			idx = strings.Replace(idx, `{ id: "god.sidepane-talk", title: "Sidepane talk and handover", where: "in God View Item Sidepane", route: "#/god", owner: "f0432" }`, `{ id: "god.sidepane-talk", title: "Sidepane talk and handover", where: "in God View Item Sidepane", route: "#/god", owner: "f9999" }`, 1)
+			idx = strings.Replace(idx, `{ id: "plan.sidepane-talk", title: "Sidepane talk and handover", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0432" }`, `{ id: "plan.sidepane-talk", title: "Sidepane talk and handover", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f9999" }`, 1)
 			return idx, live
 		})
 		code, out := runAC8(root, app)
 		if code == 0 {
-			t.Fatalf("expected AC8 to fail when god.sidepane-talk mock has wrong owner:\n%s", out)
+			t.Fatalf("expected AC8 to fail when plan.sidepane-talk mock has wrong owner:\n%s", out)
 		}
-		if !strings.Contains(out, "god.sidepane-talk") {
-			t.Fatalf("expected failure output to name god.sidepane-talk:\n%s", out)
+		if !strings.Contains(out, "plan.sidepane-talk") {
+			t.Fatalf("expected failure output to name plan.sidepane-talk:\n%s", out)
 		}
 	})
 
 	t.Run("live slot containing stray mock marker fails", func(t *testing.T) {
 		app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-			idx = stripMockBlock(idx, "god.sidepane-talk")
-			live = replaceSidepaneSlot(t, live, "god.sidepane-talk", `<div class="talk-bar" data-mock-of="god.sidepane-talk">stale</div>`)
+			idx = stripMockBlock(idx, "plan.sidepane-talk")
+			live = replaceSidepaneSlot(t, live, "plan.sidepane-talk", `<div class="talk-bar" data-mock-of="plan.sidepane-talk">stale</div>`)
 			return idx, live
 		})
 		code, out := runAC8(root, app)
 		if code == 0 {
-			t.Fatalf("expected AC8 to fail when live god.sidepane-talk still contains data-mock-of:\n%s", out)
+			t.Fatalf("expected AC8 to fail when live plan.sidepane-talk still contains data-mock-of:\n%s", out)
 		}
-		if !strings.Contains(out, "god.sidepane-talk") {
-			t.Fatalf("expected failure output to name god.sidepane-talk:\n%s", out)
+		if !strings.Contains(out, "plan.sidepane-talk") {
+			t.Fatalf("expected failure output to name plan.sidepane-talk:\n%s", out)
 		}
 	})
 
 	t.Run("sibling sidepane slot remains strict mock", func(t *testing.T) {
 		app := makeAppCopy(t, root, func(idx, live string) (string, string) {
-			idx = stripMockBlock(idx, "god.sidepane-tabs")
-			live = replaceSidepaneSlot(t, live, "god.sidepane-tabs", `<div class="live-tabs">tabs</div>`)
+			idx = stripMockBlock(idx, "plan.sidepane-tabs")
+			live = replaceSidepaneSlot(t, live, "plan.sidepane-tabs", `<div class="live-tabs">tabs</div>`)
 			return idx, live
 		})
 		code, out := runAC8(root, app)
 		if code == 0 {
-			t.Fatalf("expected AC8 to fail when sibling god.sidepane-tabs mock is replaced with live HTML:\n%s", out)
+			t.Fatalf("expected AC8 to fail when sibling plan.sidepane-tabs mock is replaced with live HTML:\n%s", out)
 		}
-		if !strings.Contains(out, "god.sidepane-tabs") {
-			t.Fatalf("expected failure output to name god.sidepane-tabs:\n%s", out)
+		if !strings.Contains(out, "plan.sidepane-tabs") {
+			t.Fatalf("expected failure output to name plan.sidepane-tabs:\n%s", out)
 		}
 	})
 }

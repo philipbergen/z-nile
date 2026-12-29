@@ -116,22 +116,22 @@ func TestAC1_SkipsDeletedKitHelpersAndKeepsStateGuard(t *testing.T) {
 	root := repoRoot(t)
 	specPath := filepath.Join(root, "z-nile", "tests", "acceptance", "f0578", "surfaces.test.mjs")
 
-	// Positive: removing god.stats along with now-unused money and prng helpers must pass AC2.
+	// Positive: removing plan.stats along with now-unused money and prng helpers must pass AC2.
 	noStatsDir := t.TempDir()
 	copyDir(t, filepath.Join(root, "z-nile", "app"), noStatsDir)
 	idxPath := filepath.Join(noStatsDir, "index.html")
 	idx := readFile(t, idxPath)
-	idx = regexp.MustCompile(`(?s)<script\s+data-mock="god\.stats">.*?</script>\s*`).ReplaceAllString(idx, "")
+	idx = regexp.MustCompile(`(?s)<script\s+data-mock="plan\.stats">.*?</script>\s*`).ReplaceAllString(idx, "")
 	idx = regexp.MustCompile(`(?m)^(?:const money =|function prng\().*\n`).ReplaceAllString(idx, "")
 	writeFile(t, idxPath, idx)
 	livePath := filepath.Join(noStatsDir, "live.js")
 	live := readFile(t, livePath)
-	live += "\n;(function(){if(globalThis.LiveApp&&LiveApp.result&&typeof LiveApp.result.register==='function'){LiveApp.result.register('god.stats',{part:()=>'<div data-live-stats=1>live</div>',paint(){},fetch(){},refresh(){},err:()=>null});}})();\n"
+	live += "\n;(function(){if(globalThis.LiveApp&&LiveApp.result&&typeof LiveApp.result.register==='function'){LiveApp.result.register('plan.stats',{part:()=>'<div data-live-stats=1>live</div>',paint(){},fetch(){},refresh(){},err:()=>null});}})();\n"
 	writeFile(t, livePath, live)
 
 	code, out := runNodeTest(root, noStatsDir, specPath, "^AC2:")
 	if code != 0 {
-		t.Fatalf("f0578/surfaces.test.mjs AC2 must pass when god.stats, money, and prng are removed (exit %d):\n%s", code, out)
+		t.Fatalf("f0578/surfaces.test.mjs AC2 must pass when plan.stats, money, and prng are removed (exit %d):\n%s", code, out)
 	}
 
 	// Negative: unfrozen KIT state must still fail AC2.

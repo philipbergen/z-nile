@@ -1,4 +1,4 @@
-// f0630 AC1 to AC10 and AC12: God View Control Center acceptance suite.
+// f0630 AC1 to AC10 and AC12: Grand Plan Control Center acceptance suite.
 // Run: ZN_APP_DIR=<z-nile/app> node --test --test-name-pattern "^AC1:" godview.test.mjs
 // Reads z-nile/app/index.html and live.js in the small DOM harness with stub daemon facts; never edits the repository.
 import test from "node:test";
@@ -11,12 +11,12 @@ import { loadPage, readApp, appDir, inlineScripts, parse, textOf } from "./page-
 import { NOW_MS, HOSTILE, LIVE_SURFACES, EXPECTED_OWNERS, DONE_PRESET_EXPECTED, UNITS_LIST, daemon } from "./facts.mjs";
 
 const REPO_ROOT = process.env.ZN_ROOT || path.resolve(appDir(), "..", "..");
-const http = async (hash = "#/god", over = {}, extra = {}) => {
+const http = async (hash = "#/plan", over = {}, extra = {}) => {
   const p = loadPage(Object.assign({ protocol: "http:", hash, live: true, now: NOW_MS, facts: daemon(over) }, extra));
   await p.flush();
   return p;
 };
-const file = (hash = "#/god") => loadPage({ protocol: "file:", hash, live: true, now: NOW_MS });
+const file = (hash = "#/plan") => loadPage({ protocol: "file:", hash, live: true, now: NOW_MS });
 const nodeIds = p => p.all(".gv-river [data-node-id]").map(e => e.getAttribute("data-node-id")).sort();
 const doneNodeIds = p => p.all('.gv-river [data-node-id][data-node-state="done"]').map(e => e.getAttribute("data-node-id")).sort();
 
@@ -34,9 +34,9 @@ function nestedInteractive(html) {
   return bad;
 }
 
-test("AC1: single-screen God View replaces 12-view left rail, SURFACES has zero owner: null entries, and live vs mock surfaces follow file:// and http: rules", async () => {
+test("AC1: single-screen Grand Plan replaces 12-view left rail, SURFACES has zero owner: null entries, and live vs mock surfaces follow file:// and http: rules", async () => {
   const { page } = readApp();
-  const f = file("#/god");
+  const f = file("#/plan");
   assert.equal(f.registry.fetches.length, 0, "file:// makes zero fetches");
   assert.equal(f.registry.errors.length, 0, "file:// loads with zero errors: " + f.registry.errors.join("; "));
   assert.equal(f.all("#rail").length, 0, "left rail #rail is removed");
@@ -53,9 +53,9 @@ test("AC1: single-screen God View replaces 12-view left rail, SURFACES has zero 
   }
   assert.equal(f.elOf(".cov-n").textContent.trim(), "0/" + reg.length, "file:// Coverage badge reads 0/" + reg.length);
   assert.ok(f.elOf("#top .live .lbl").textContent.includes("f0630 not live yet"), "file:// worker pill names f0630 not live yet");
-  assert.ok(f.elOf("#pg-body").innerHTML.includes('data-not-live="god"'), "file:// marks live god surface not-live");
+  assert.ok(f.elOf("#pg-body").innerHTML.includes('data-not-live="plan"'), "file:// marks live god surface not-live");
 
-  const h = await http("#/god");
+  const h = await http("#/plan");
   assert.equal(h.registry.errors.length, 0, "http: loads with zero errors: " + h.registry.errors.join("; "));
   assert.equal(h.all("#rail").length, 0, "http: left rail #rail is absent");
   const live = h.json("Array.from(LiveApp.result.surfaces)");
@@ -65,19 +65,19 @@ test("AC1: single-screen God View replaces 12-view left rail, SURFACES has zero 
   const expectedMocks = reg.map(r => r.id).filter(id => !live.includes(id)).sort();
   assert.deepEqual(mockBlocks.slice().sort(), expectedMocks, "every non-live surface has exactly one <script data-mock> block");
   assert.equal(h.elOf(".cov-n").textContent.trim(), live.length + "/" + reg.length, "http: Coverage badge reads " + live.length + "/" + reg.length);
-  assert.equal(h.elOf("#mocktag").hidden, true, "http: #mocktag is hidden on live God View");
+  assert.equal(h.elOf("#mocktag").hidden, true, "http: #mocktag is hidden on live Grand Plan");
   assert.ok(h.all(".gv-shell").length === 1, "single-screen .gv-shell mounts in #pg-body");
   for (const url of ["/api/state", "/api/units", "/api/themes", "/api/approvals"]) {
     assert.ok(h.registry.fetches.some(x => x.url === url), "http: fetches " + url);
   }
-  // All 13 god.* body slots remain mounted even when Running has 0 active units and Sidepane/Stats are closed
-  const quiet = await http("#/god", {
+  // All 13 plan.* body slots remain mounted even when Running has 0 active units and Sidepane/Stats are closed
+  const quiet = await http("#/plan", {
     "/api/state": { seq: 1, now: NOW_MS / 1000, workers: [], claims: [] },
     "/api/units": { state: "ok", facts: { version: 1, at: NOW_MS / 1000, commit: "a", sig: "s0", withdrawn_cut: 0, dropped: 0, units: [] } },
     "/api/themes": { state: "ok", facts: { version: 1, at: NOW_MS / 1000, live: true, approvalsScope: "", commit: "a", dropped: 0, themes: [] } },
     "/api/approvals": { state: "ok", facts: { version: 2, at: NOW_MS / 1000, run: "", scope: "", themes: [] } },
   });
-  for (const id of expectedMocks.filter(x => x.startsWith("god."))) {
+  for (const id of expectedMocks.filter(x => x.startsWith("plan."))) {
     const slot = quiet.all('#pg-body [data-slot="' + id + '"]');
     assert.equal(slot.length, 1, "slot " + id + " stays mounted with 0 active units and closed panes");
     assert.ok(slot[0].querySelector('[data-mock-of="' + id + '"]'), "slot " + id + " renders its mock mark");
@@ -85,7 +85,7 @@ test("AC1: single-screen God View replaces 12-view left rail, SURFACES has zero 
 });
 
 test("AC2: top filter bar filters by Project (color/symbol badges, no project silos), Tributary, and State (done/active/blocked/future) with multi-select and empty-state reset", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   assert.equal(h.all("[data-project-silo]").length, 0, "no project silos");
   const projBtns = h.all('[data-gv-filter="project"]');
   const projNames = projBtns.map(e => e.getAttribute("data-value")).sort();
@@ -142,7 +142,7 @@ test("AC2: top filter bar filters by Project (color/symbol badges, no project si
 });
 
 test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 presets + custom from-to dates, and real units.json producers emit since on done tickets and rafts", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   const picker = () => h.elOf("#gv-timeline");
   assert.equal(picker().getAttribute("data-timeline-visible"), "true", "Done Timeline Picker is visible when done is active");
   assert.equal(picker().getAttribute("data-prominent"), "false", "not prominent while active/blocked/future are also on");
@@ -151,10 +151,10 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
   // Pure timelineWindow check: proves year vs ytd vs 12mo, half vs 6mo, leap/month-end clamp, partial custom bounds
   const pureRes = h.json(`(() => {
     const R = LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => ${NOW_MS} });
-    const w = (p, f, t) => R.god.timelineWindow(p, ${NOW_MS}, f, t);
+    const w = (p, f, t) => R.plan.timelineWindow(p, ${NOW_MS}, f, t);
     const half = w("half"), r6 = w("6mo"), yr = w("year"), ytd = w("ytd"), r12 = w("12mo");
-    const clamp = R.god.timelineWindow("6mo", Date.parse("2026-08-31T12:00:00Z"));
-    const sun = R.god.timelineWindow("week", Date.parse("2026-12-20T15:00:00Z"));
+    const clamp = R.plan.timelineWindow("6mo", Date.parse("2026-08-31T12:00:00Z"));
+    const sun = R.plan.timelineWindow("week", Date.parse("2026-12-20T15:00:00Z"));
     const openEnd = w("custom", "2026-05-01", "");
     return {
       halfVs6mo: half.start !== r6.start,
@@ -224,7 +224,7 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
   // 1. Build a throwaway tracker repo under z-nile/.cache/f0630-done-since-<pid> with a landed done ticket (c0001)
   //    and a landed done raft (R0001) at T_DONE, run the public `./zn board -O` CLI into ZN_LIVE_DIR=<base>/live-cli
   //    (via public CLI, zero internal engine requires), assert both carry `since === wantTs` in live-cli/units.json, and feed them
-  //    into God View to prove Done Timeline filtering works on real CLI-produced units.
+  //    into Grand Plan to prove Done Timeline filtering works on real CLI-produced units.
   // 2. Copy z-nile/go to <base>/go with a sequestered Go test calling board.RefreshUnits on `repo` into
   //    ZN_LIVE_DIR=<base>/live-go and asserting c0001.since == wantTs and R0001.since == wantTs, executed under
   //    pickman_signal_jail -- go test -count=1 ./internal/cmd/board ./internal/cmd/livefacts.
@@ -291,8 +291,8 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
     assert.ok(c1 && c1.since === wantTs, "./zn board -O units.json emits since=" + wantTs + " on done ticket c0001, got " + (c1 && c1.since));
     assert.ok(r1 && r1.since === wantTs, "./zn board -O units.json emits since=" + wantTs + " on done raft R0001, got " + (r1 && r1.since));
 
-    // Feed real CLI-produced units into God View and verify Done Timeline filtering works on live produced data
-    const liveReal = await http("#/god", {
+    // Feed real CLI-produced units into Grand Plan and verify Done Timeline filtering works on live produced data
+    const liveReal = await http("#/plan", {
       "/api/units": { state: "ok", facts: { version: 1, at: NOW_MS / 1000, commit: "abc", sig: "real-done", withdrawn_cut: 0, dropped: 0, units: produced } },
     });
     liveReal.click('[data-gv-preset="week"]');
@@ -369,7 +369,7 @@ test("AC4: merged multi-tributary river DAG places Done at top, flows downward v
   }
   assert.ok(!stripSvgOverlayHelper(live).includes("getBoundingClientRect"), "only measureSvgOverlayLines may call getBoundingClientRect");
 
-  const h = await http("#/god");
+  const h = await http("#/plan");
   // Switch Done timeline to 6mo so c0014 and c0015 are visible too
   h.click('[data-gv-preset="6mo"]');
   await h.flush();
@@ -493,7 +493,7 @@ test("AC4: merged multi-tributary river DAG places Done at top, flows downward v
     { id: "c0091", kind: "ticket", title: "Cycle A", project: "z-nile", state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: ["c0092"], risk: "normal" },
     { id: "c0092", kind: "ticket", title: "Cycle B", project: "z-nile", state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: ["c0091"], risk: "normal" },
   ]);
-  const hc = await http("#/god", {
+  const hc = await http("#/plan", {
     "/api/units": { state: "ok", facts: { version: 1, at: NOW_MS / 1000, commit: "abc", sig: "cyc-1", withdrawn_cut: 0, dropped: 0, units: cycUnits } },
   });
   assert.equal(hc.registry.errors.length, 0, "cycle in depends_on terminates with zero errors");
@@ -504,7 +504,7 @@ test("AC4: merged multi-tributary river DAG places Done at top, flows downward v
 });
 
 test("AC5: Running group aligns parallel-runnable items side by side with mocked Start/Stop/Pause/Resume controls (f0566) and mocked river raft-bundling controls (f0565)", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   const n1 = h.elOf('.gv-river [data-node-id="f0020"]');
   const n2 = h.elOf('.gv-river [data-node-id="f0021"]');
   assert.equal(n1.getAttribute("data-node-state"), "active");
@@ -513,32 +513,32 @@ test("AC5: Running group aligns parallel-runnable items side by side with mocked
   assert.ok(pBadge && Number(pBadge.getAttribute("data-parallel-count")) >= 2, "Running band displays visible parallelism indicator >= 2");
 
   // Mocked or live Start, Stop, Pause, Resume controls owned by f0566
-  const runSlot = h.elOf('[data-slot="god.run-controls"]');
-  const runMark = runSlot && runSlot.querySelector('[data-mock-of="god.run-controls"]');
+  const runSlot = h.elOf('[data-slot="plan.run-controls"]');
+  const runMark = runSlot && runSlot.querySelector('[data-mock-of="plan.run-controls"]');
   if (runMark) {
-    assert.ok(runMark && runMark.getAttribute("data-owner") === "f0566", "god.run-controls is marked Mock · f0566");
+    assert.ok(runMark && runMark.getAttribute("data-owner") === "f0566", "plan.run-controls is marked Mock · f0566");
     const runBtns = runMark.querySelectorAll("button").map(b => b.textContent.trim());
     for (const label of ["Start", "Stop", "Pause", "Resume"]) {
-      assert.ok(runBtns.some(t => t.includes(label)), "god.run-controls provides " + label + " button");
+      assert.ok(runBtns.some(t => t.includes(label)), "plan.run-controls provides " + label + " button");
     }
     h.click(runMark.querySelector('button[data-act="pause"]'));
     await h.flush();
     assert.equal(h.registry.errors.length, 0, "clicking Pause raises zero errors");
   } else {
-    assert.ok(runSlot && runSlot.innerHTML.trim().length > 0 && !runSlot.querySelector("[data-not-live]"), "god.run-controls has non-empty live content");
+    assert.ok(runSlot && runSlot.innerHTML.trim().length > 0 && !runSlot.querySelector("[data-not-live]"), "plan.run-controls has non-empty live content");
   }
 
   // Mocked river raft-bundling controls owned by f0565
-  const bSlot = h.elOf('[data-slot="god.bundling"]');
-  const bMark = bSlot.querySelector('[data-mock-of="god.bundling"]');
-  assert.ok(bMark && bMark.getAttribute("data-owner") === "f0565", "god.bundling is marked Mock · f0565");
-  assert.ok(bMark.querySelectorAll("button[data-act]").length >= 1, "god.bundling has interactive bundling control");
+  const bSlot = h.elOf('[data-slot="plan.bundling"]');
+  const bMark = bSlot.querySelector('[data-mock-of="plan.bundling"]');
+  assert.ok(bMark && bMark.getAttribute("data-owner") === "f0565", "plan.bundling is marked Mock · f0565");
+  assert.ok(bMark.querySelectorAll("button[data-act]").length >= 1, "plan.bundling has interactive bundling control");
 });
 
 test("AC6: docked Approval Outbox groups live waiting items into Blocking vs Opportunistic queues, fails safe to Blocking when /api/units is absent, and mounts mocked action slots", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   const outbox = h.elOf(".gv-outbox");
-  assert.ok(outbox && outbox.classList.contains("gv-outbox"), "docked .gv-outbox renders inside God View");
+  assert.ok(outbox && outbox.classList.contains("gv-outbox"), "docked .gv-outbox renders inside Grand Plan");
 
   const blocking = outbox.querySelectorAll('[data-outbox-group="blocking"] [data-outbox-id]').map(e => e.getAttribute("data-outbox-id"));
   const opportunistic = outbox.querySelectorAll('[data-outbox-group="opportunistic"] [data-outbox-id]').map(e => e.getAttribute("data-outbox-id"));
@@ -547,12 +547,12 @@ test("AC6: docked Approval Outbox groups live waiting items into Blocking vs Opp
   assert.ok(!blocking.includes("c0050"), "c0050 is not in Blocking");
 
   for (const [slotId, owner] of [
-    ["god.outbox-approve", "f0482"],
-    ["god.outbox-rulings", "f0564"],
-    ["god.outbox-staged", "f0562"],
-    ["god.outbox-passkey", "f0567"],
+    ["plan.outbox-approve", "f0482"],
+    ["plan.outbox-rulings", "f0564"],
+    ["plan.outbox-staged", "f0562"],
+    ["plan.outbox-passkey", "f0567"],
   ]) {
-    if (slotId === "god.outbox-approve" || slotId === "god.outbox-staged") {
+    if (slotId === "plan.outbox-approve" || slotId === "plan.outbox-staged") {
       const slot = outbox.querySelector('[data-slot="' + slotId + '"]');
       const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
       const isMock = m && m.getAttribute("data-owner") === owner;
@@ -565,20 +565,20 @@ test("AC6: docked Approval Outbox groups live waiting items into Blocking vs Opp
   }
 
   // Fail-safe when /api/units is absent: unblocks is unknown, so waiting items go to Blocking (never Opportunistic)
-  const noUnits = await http("#/god", { "/api/units": { state: "absent", why: "Run ./zn board", facts: null } });
+  const noUnits = await http("#/plan", { "/api/units": { state: "absent", why: "Run ./zn board", facts: null } });
   const blkNoU = noUnits.all('.gv-outbox [data-outbox-group="blocking"] [data-outbox-id]').map(e => e.getAttribute("data-outbox-id"));
   const oppNoU = noUnits.all('.gv-outbox [data-outbox-group="opportunistic"] [data-outbox-id]').map(e => e.getAttribute("data-outbox-id"));
   assert.ok(blkNoU.includes("c0050") && oppNoU.length === 0, "when /api/units is absent, unknown-unblocks items fail safe into Blocking");
 
   // Absent approvals state renders gracefully without crashing
-  const empty = await http("#/god", { "/api/approvals": { state: "absent", why: "Run ./zn approve --queue", facts: null } });
+  const empty = await http("#/plan", { "/api/approvals": { state: "absent", why: "Run ./zn approve --queue", facts: null } });
   assert.equal(empty.registry.errors.length, 0, "absent approvals causes zero errors");
   assert.ok(textOf(parse(empty.elOf(".gv-outbox").innerHTML)).includes("./zn approve --queue"), "absent approvals displays guidance");
 });
 
 test("AC7: universal clickable links on project, tributary, raft, and ticket references toggle filters or focus node and open Item Sidepane with zero XSS, zero MD.safe cache poisoning, and zero nested interactive elements", async () => {
-  const h = await http("#/god");
-  assert.deepEqual(nestedInteractive(h.elOf("#pg-body").innerHTML), [], "initial God View has zero nested interactive elements");
+  const h = await http("#/plan");
+  assert.deepEqual(nestedInteractive(h.elOf("#pg-body").innerHTML), [], "initial Grand Plan has zero nested interactive elements");
 
   // Verify MD.safe memoization cache never collides between linkProjects: false and linkProjects: true
   const cacheCheck = h.json(`(() => {
@@ -648,7 +648,7 @@ test("AC7: universal clickable links on project, tributary, raft, and ticket ref
 });
 
 test("AC8: slide-in Item Sidepane renders live markdown summary sections, handles done/raft/unknown fallbacks, and mounts badged mocked tabs/openers/explainer/triage/run/talk slots", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   assert.equal(h.elOf(".gv-sidepane").getAttribute("data-open"), "false", "Sidepane starts closed");
   h.click('.gv-river [data-node-id="f0020"] a[data-gv-link]');
   await h.flush();
@@ -659,16 +659,16 @@ test("AC8: slide-in Item Sidepane renders live markdown summary sections, handle
     assert.ok(txt.includes(heading), "Sidepane displays live section " + heading);
   }
   for (const [slotId, owner] of [
-    ["god.sidepane-tabs", "f0565"],
-    ["god.sidepane-openers", "f0438"],
-    ["god.sidepane-explainer", "f0562"],
-    ["god.sidepane-triage", "f0564"],
-    ["god.sidepane-run", "f0566"],
-    ["god.sidepane-talk", "f0432"],
+    ["plan.sidepane-tabs", "f0565"],
+    ["plan.sidepane-openers", "f0438"],
+    ["plan.sidepane-explainer", "f0562"],
+    ["plan.sidepane-triage", "f0564"],
+    ["plan.sidepane-run", "f0566"],
+    ["plan.sidepane-talk", "f0432"],
   ]) {
     const slot = sp.querySelector('[data-slot="' + slotId + '"]');
     const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
-    if (slotId === "god.sidepane-talk" || slotId === "god.sidepane-explainer" || slotId === "god.sidepane-run") {
+    if (slotId === "plan.sidepane-talk" || slotId === "plan.sidepane-explainer" || slotId === "plan.sidepane-run") {
       const isMock = m && m.getAttribute("data-owner") === owner;
       const isLive = !m && slot && slot.innerHTML.trim().length > 0 && !slot.querySelector("[data-not-live]");
       assert.ok(isMock || isLive, slotId + " is slotted in Sidepane (mock owned by " + owner + " or non-empty live content with no mock marker)");
@@ -702,16 +702,16 @@ test("AC8: slide-in Item Sidepane renders live markdown summary sections, handle
 });
 
 test("AC9: slide-in On-Screen Stats Pane (f0446) recomputes synchronously on selection and filter/timeline changes, and + Idea opens f0563/f0438 modal", async () => {
-  const h = await http("#/god");
+  const h = await http("#/plan");
   const pane = () => h.elOf(".gv-stats-pane");
-  const scopeOf = () => h.elOf('[data-slot="god.stats"] [data-stats-scope]').getAttribute("data-stats-scope");
+  const scopeOf = () => h.elOf('[data-slot="plan.stats"] [data-stats-scope]').getAttribute("data-stats-scope");
 
   assert.equal(pane().getAttribute("data-open"), "false", "Stats Pane starts closed");
   h.click('[data-gv-act="toggle-stats"]');
   await h.flush();
   assert.equal(pane().getAttribute("data-open"), "true", "Stats button opens Stats Pane");
-  const statsSlot = pane().querySelector('[data-slot="god.stats"]');
-  const statsMark = pane().querySelector('[data-mock-of="god.stats"]');
+  const statsSlot = pane().querySelector('[data-slot="plan.stats"]');
+  const statsMark = pane().querySelector('[data-mock-of="plan.stats"]');
   if (statsMark) {
     assert.ok(statsMark && statsMark.getAttribute("data-owner") === "f0446", "Stats Pane is marked Mock · f0446");
   } else {
@@ -755,7 +755,7 @@ test("AC9: slide-in On-Screen Stats Pane (f0446) recomputes synchronously on sel
   assert.ok(h.elOf("#modal").innerHTML.includes('data-mock-of="idea.attach"') && h.elOf("#modal").innerHTML.includes('data-owner="f0438"'), "+ Idea modal includes attachment block Mock · f0438");
 });
 
-test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists every surface with zero owner: null, direct drawer routes mount God View underneath, and tab title + desktop notifications work", async () => {
+test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists every surface with zero owner: null, direct drawer routes mount Grand Plan underneath, and tab title + desktop notifications work", async () => {
   const { live } = readApp();
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(live), "live.js never touches localStorage, sessionStorage, or cookie");
 
@@ -769,7 +769,7 @@ test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists ev
   FakeNotif.permission = "default";
   FakeNotif.requestPermission = () => Promise.resolve("denied");
 
-  const h = await http("#/god#t=deadbeef01234567", {}, { notification: FakeNotif });
+  const h = await http("#/plan#t=deadbeef01234567", {}, { notification: FakeNotif });
   assert.ok(!h.box.location.hash.includes("deadbeef01234567"), "owner token stripped from hash via replaceState");
   assert.ok(!Object.values(h.box).some(v => typeof v === "string" && v.includes("deadbeef01234567")), "owner token never exposed on globalThis");
   assert.ok(h.doc.title.startsWith("(3) "), "tab title shows deduped waiting count (3): " + h.doc.title);
@@ -784,7 +784,7 @@ test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists ev
   assert.ok(!suHtml.includes("<img src=x") && suHtml.includes("&lt;img src=x"), "Setup drawer escapes hostile strings");
 
   // Without token, Setup drawer does not fetch /api/setup and names zn app --owner
-  const locked = await http("#/god");
+  const locked = await http("#/plan");
   assert.ok(!locked.registry.fetches.some(f => f.url === "/api/setup"), "startup never fetches /api/setup without Setup open");
   locked.click('[data-gv-act="open-setup"]');
   await locked.flush();
@@ -800,7 +800,7 @@ test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists ev
   const rows = cov.querySelectorAll("tr[data-surface]").map(e => e.getAttribute("data-surface")).sort();
   assert.deepEqual(rows, reg.map(r => r.id).sort(), "Coverage drawer lists every SURFACES row once");
   assert.equal(cov.querySelectorAll("[data-no-ticket]").length, 0, "Coverage drawer has zero owner: null items");
-  assert.ok(nodeIds(directCov).length >= 8, "God View river is populated behind open Coverage drawer");
+  assert.ok(nodeIds(directCov).length >= 8, "Grand Plan river is populated behind open Coverage drawer");
 });
 
 test("AC12: updated tooling node checks and app-md-real pass on z-nile/app, and all four editable tooling node scripts fail closed on targeted regressions", () => {
@@ -853,7 +853,7 @@ test("AC12: updated tooling node checks and app-md-real pass on z-nile/app, and 
     assert.notEqual(rRail.status, 0, "app-surfaces.node.js must reject #rail");
     assert.match(rRail.stdout + rRail.stderr, /FAIL.*rail/i);
 
-    const mIso = makeCopy("m-iso", page.replace(/MOCK\.block\(\s*["']god\.bundling["']\s*,\s*\([^)]*\)\s*=>\s*\{/, m => m + " void window; "));
+    const mIso = makeCopy("m-iso", page.replace(/MOCK\.block\(\s*["']plan\.bundling["']\s*,\s*\([^)]*\)\s*=>\s*\{/, m => m + " void window; "));
     const rIso = runNode(path.join(tooling, "app-surfaces.node.js"), [mIso, REPO_ROOT]);
     assert.notEqual(rIso.status, 0, "app-surfaces.node.js must still reject mock block reaching window");
     assert.match(rIso.stdout + rIso.stderr, /FAIL.*isolated/i);
@@ -863,15 +863,15 @@ test("AC12: updated tooling node checks and app-md-real pass on z-nile/app, and 
     assert.notEqual(rPurple.status, 0, "app-surfaces.node.js must reject purple --proj-0 token");
     assert.match(rPurple.stdout + rPurple.stderr, /FAIL.*colour/i);
 
-    // 2. app-live.node.js mutant: sabotage both LiveApp.make (R.god.timelineWindow, buildModel, render*)
-    //    AND the installed "god" live surface via LiveApp.result.register so both LiveApp.make and H.loadPage tests fail closed.
-    const mLive = makeCopy("m-live", undefined, live + '\n;(function(){const L=globalThis.LiveApp;if(!L)return;const _m=L.make;L.make=function(e){const r=_m(e);if(r&&r.god){r.god.timelineWindow=()=>({error:"broken"});r.god.buildModel=()=>({projects:[],tributaries:[],columns:[],nodes:[],edges:[],parallelCount:0,outbox:{blocking:[],opportunistic:[],unknownUnblocks:false},statsScope:null,undatedDone:0,timelineWindow:{error:"broken"}});for(const k of Object.keys(r.god))if(/^render/.test(k)&&typeof r.god[k]==="function")r.god[k]=()=>\'<div class="gv-shell"></div>\';}return r;};if(L.result&&typeof L.result.register==="function")L.result.register("god",{paint(){if(typeof globalThis.$==="function"){const b=globalThis.$("#pg-body");if(b)b.innerHTML=\'<div class="gv-shell"></div>\';}},fetch(){},refresh(){},err:()=>null});})();\n');
-    assert.notEqual(runNode(path.join(tooling, "app-live.node.js"), [mLive]).status, 0, "app-live.node.js must fail when R.god is broken");
+    // 2. app-live.node.js mutant: sabotage both LiveApp.make (R.plan.timelineWindow, buildModel, render*)
+    //    AND the installed "plan" live surface via LiveApp.result.register so both LiveApp.make and H.loadPage tests fail closed.
+    const mLive = makeCopy("m-live", undefined, live + '\n;(function(){const L=globalThis.LiveApp;if(!L)return;const _m=L.make;L.make=function(e){const r=_m(e);if(r&&r.plan){r.plan.timelineWindow=()=>({error:"broken"});r.plan.buildModel=()=>({projects:[],tributaries:[],columns:[],nodes:[],edges:[],parallelCount:0,outbox:{blocking:[],opportunistic:[],unknownUnblocks:false},statsScope:null,undatedDone:0,timelineWindow:{error:"broken"}});for(const k of Object.keys(r.plan))if(/^render/.test(k)&&typeof r.plan[k]==="function")r.plan[k]=()=>\'<div class="gv-shell"></div>\';}return r;};if(L.result&&typeof L.result.register==="function")L.result.register("plan",{paint(){if(typeof globalThis.$==="function"){const b=globalThis.$("#pg-body");if(b)b.innerHTML=\'<div class="gv-shell"></div>\';}},fetch(){},refresh(){},err:()=>null});})();\n');
+    assert.notEqual(runNode(path.join(tooling, "app-live.node.js"), [mLive]).status, 0, "app-live.node.js must fail when R.plan is broken");
 
     // 3. app-links.node.js mutant: prepend DOM innerHTML + globalThis.esc rewriter (covering install(root) and H.loadPage)
-    //    and append LiveApp.make wrapper disabling linkProjects and rewriting #/project/ -> #/broken/ across R.links, R.md, and R.god.
+    //    and append LiveApp.make wrapper disabling linkProjects and rewriting #/project/ -> #/broken/ across R.links, R.md, and R.plan.
     const mLinksPre = ';(function(){try{if(typeof globalThis.esc==="function"){const _e=globalThis.esc;globalThis.esc=s=>String(_e(s)).replace(/#\\/project\\//g,"#/broken/");}const body=globalThis.document&&globalThis.document.body;const proto=body&&Object.getPrototypeOf(body);const desc=proto&&Object.getOwnPropertyDescriptor(proto,"innerHTML");if(desc&&typeof desc.set==="function"){Object.defineProperty(proto,"innerHTML",{configurable:true,enumerable:desc.enumerable,get:desc.get,set(v){return desc.set.call(this,String(v).replace(/#\\/project\\//g,"#/broken/"));}});}}catch(_){}})();\n';
-    const mLinksPost = '\n;(function(){const L=globalThis.LiveApp;if(!L)return;const _m=L.make;L.make=function(e){const env=e&&typeof e.esc==="function"?Object.assign({},e,{esc:s=>String(e.esc(s)).replace(/#\\/project\\//g,"#/broken/")}):e;const r=_m(env);if(r&&r.links&&typeof r.links.ctx==="function"){const _c=r.links.ctx;r.links.ctx=a=>_c(Object.assign({},a,{linkProjects:false}));}if(r&&r.md){const _s=r.md.safe,_r=r.md.render;r.md.safe=(t,o)=>String(_s(t,o)).replace(/#\\/project\\//g,"#/broken/");r.md.render=(t,o)=>{const x=_r(t,o);return Object.assign({},x,{html:String(x.html).replace(/#\\/project\\//g,"#/broken/")});};}if(r&&r.god){for(const k of Object.keys(r.god))if(/^render/.test(k)&&typeof r.god[k]==="function"){const fn=r.god[k];r.god[k]=(...a)=>String(fn(...a)).replace(/#\\/project\\//g,"#/broken/");}}return r;};})();\n';
+    const mLinksPost = '\n;(function(){const L=globalThis.LiveApp;if(!L)return;const _m=L.make;L.make=function(e){const env=e&&typeof e.esc==="function"?Object.assign({},e,{esc:s=>String(e.esc(s)).replace(/#\\/project\\//g,"#/broken/")}):e;const r=_m(env);if(r&&r.links&&typeof r.links.ctx==="function"){const _c=r.links.ctx;r.links.ctx=a=>_c(Object.assign({},a,{linkProjects:false}));}if(r&&r.md){const _s=r.md.safe,_r=r.md.render;r.md.safe=(t,o)=>String(_s(t,o)).replace(/#\\/project\\//g,"#/broken/");r.md.render=(t,o)=>{const x=_r(t,o);return Object.assign({},x,{html:String(x.html).replace(/#\\/project\\//g,"#/broken/")});};}if(r&&r.plan){for(const k of Object.keys(r.plan))if(/^render/.test(k)&&typeof r.plan[k]==="function"){const fn=r.plan[k];r.plan[k]=(...a)=>String(fn(...a)).replace(/#\\/project\\//g,"#/broken/");}}return r;};})();\n';
     const mLinks = makeCopy("m-links", undefined, mLinksPre + live + mLinksPost);
     assert.notEqual(runNode(path.join(tooling, "app-links.node.js"), [mLinks]).status, 0, "app-links.node.js must fail when #/project/ links are broken");
 

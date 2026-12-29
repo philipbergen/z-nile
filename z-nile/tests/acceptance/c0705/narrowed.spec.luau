@@ -72,12 +72,12 @@ return t.spec("c0705 narrowed f0630 godview AC5 pinned", function(it)
 				'assert.equal(n2.getAttribute("data-node-state"), "active");',
 				'const pBadge = h.elOf("[data-parallel-count]");',
 				'assert.ok(pBadge && Number(pBadge.getAttribute("data-parallel-count")) >= 2, "Running band displays visible parallelism indicator >= 2");',
-				"const runSlot = h.elOf('[data-slot=\"god.run-controls\"]');",
+				"const runSlot = h.elOf('[data-slot=\"plan.run-controls\"]');",
 				"if (runMark) {",
 				'for (const label of ["Start", "Stop", "Pause", "Resume"]) {',
-				"const bSlot = h.elOf('[data-slot=\"god.bundling\"]');",
-				'assert.ok(bMark && bMark.getAttribute("data-owner") === "f0565", "god.bundling is marked Mock · f0565");',
-				'assert.ok(bMark.querySelectorAll("button[data-act]").length >= 1, "god.bundling has interactive bundling control");',
+				"const bSlot = h.elOf('[data-slot=\"plan.bundling\"]');",
+				'assert.ok(bMark && bMark.getAttribute("data-owner") === "f0565", "plan.bundling is marked Mock · f0565");',
+				'assert.ok(bMark.querySelectorAll("button[data-act]").length >= 1, "plan.bundling has interactive bundling control");',
 			}
 			for _, needle in kept do
 				t.expect(has(text, needle)).toBe(true)

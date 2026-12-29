@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-29 05:39	2 specs	0	0	test			56.195	6.969		56.195	tokens,ai
+2026-12-29 05:43	1 spec	0	0	test			0.933	0.861		0.933	tokens,ai
+2026-12-29 05:43	1 spec	0	0	test			0.616	0.680		0.616	tokens,ai
+2026-12-29 05:46	1 spec	0	0	test			0.645	0.699		0.645	tokens,ai
+2026-12-29 05:46	affected	0	0	test			10.125	15.936		10.125	tokens,ai
+2026-12-29 05:48	affected	0	0	test			136.397	38.960		136.397	tokens,ai
+2026-12-29 05:45	13 runs	0	0	other			408.271	137.448			tokens,ai
+2026-12-29 05:49	c0842: remove god wording in favor of Grand Plan and #/plan	735	715	build							tokens,wall,cpu,ai
+2026-12-29 05:49	static	0	0	test			14.379	18.294		14.379	tokens,ai
+2026-12-29 05:50	1 spec	0	0	test			13.089	6.640		13.089	tokens,ai
+2026-12-29 05:50	2 specs	0	0	test			5.006	3.066		5.006	tokens,ai
+2026-12-29 05:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

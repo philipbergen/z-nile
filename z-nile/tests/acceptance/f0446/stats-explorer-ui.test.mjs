@@ -221,17 +221,17 @@ function makeSandbox(opts = {}) {
   };
 
   const box = {
-    location: { protocol: opts.protocol || "http:", hash: opts.hash || "#/god", href: "http://127.0.0.1:45555/#/god" },
+    location: { protocol: opts.protocol || "http:", hash: opts.hash || "#/plan", href: "http://127.0.0.1:45555/#/plan" },
     history: { replaceState() {} },
     parseRoute() {
-      const first = String((box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "god");
+      const first = String((box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "plan");
       return { view: first, kind: null, id: null };
     },
     applyRoute() {},
     console: { error() {} },
-    st: { view: opts.view || "god", route: { view: opts.view || "god", kind: null, id: null } },
+    st: { view: opts.view || "plan", route: { view: opts.view || "plan", kind: null, id: null } },
     sim: { sel: null },
-    NAV: [["god", "chart", "Grand Plan"]],
+    NAV: [["plan", "chart", "Grand Plan"]],
     WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
     esc,
     mono: (s) => '<span class="mono">' + esc(s) + "</span>",
@@ -306,14 +306,14 @@ function makeSandbox(opts = {}) {
   };
 }
 
-test("AC4: god.stats mock removed from index.html, live surface registered, zero storage, WCAG AA STATS_CSS with zero color literals or purple", () => {
-  assert.ok(!page.includes('data-mock="god.stats"'), "index.html must delete <script data-mock=\"god.stats\">");
-  assert.ok(page.includes('id: "god.stats"'), "index.html must keep god.stats in SURFACES registry");
+test("AC4: plan.stats mock removed from index.html, live surface registered, zero storage, WCAG AA STATS_CSS with zero color literals or purple", () => {
+  assert.ok(!page.includes('data-mock="plan.stats"'), "index.html must delete <script data-mock=\"plan.stats\">");
+  assert.ok(page.includes('id: "plan.stats"'), "index.html must keep plan.stats in SURFACES registry");
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must not reference localStorage/sessionStorage/cookie");
 
   const { box } = makeSandbox({ protocol: "file:" });
   const liveSurfs = box.LiveApp && box.LiveApp.result && Array.from(box.LiveApp.result.surfaces || []);
-  assert.ok(liveSurfs.includes("god.stats"), "LiveApp.result.surfaces must register god.stats as live");
+  assert.ok(liveSurfs.includes("plan.stats"), "LiveApp.result.surfaces must register plan.stats as live");
 
   assert.ok(Array.isArray(box.LiveApp.STATS_RULES) && box.LiveApp.STATS_RULES.length > 0, "LiveApp.STATS_RULES must be exported");
   assert.ok(typeof box.LiveApp.STATS_CSS === "string" && box.LiveApp.STATS_CSS.length > 0, "LiveApp.STATS_CSS must be exported");
@@ -358,13 +358,13 @@ test("AC4: R.stats pure query supports 10 Grand Plan timeline presets, raft refu
   });
   assert.ok(html.includes('data-stats-scope="item:R0020"'), "selected raft must preserve data-stats-scope=\"item:R0020\"");
   assert.ok(!html.includes("<img"), "hostile strings must never become raw markup");
-  assert.ok(html.includes("<svg"), "god.stats pane must render an inline SVG chart");
+  assert.ok(html.includes("<svg"), "plan.stats pane must render an inline SVG chart");
   assert.ok(/list price/i.test(html), "dollar views must label figures as list price");
 });
 
-test("AC4: live god.stats pane saves views via POST /api/stats/views and auto-updates on SSE without reload", async () => {
+test("AC4: live plan.stats pane saves views via POST /api/stats/views and auto-updates on SSE without reload", async () => {
   const flush = () => new Promise((r) => setImmediate(r));
-  const s = makeSandbox({ protocol: "http:", view: "god", hash: "#/god" });
+  const s = makeSandbox({ protocol: "http:", view: "plan", hash: "#/plan" });
   s.box.renderView();
   await flush();
   await flush();
@@ -406,7 +406,7 @@ test("AC4: live god.stats pane saves views via POST /api/stats/views and auto-up
 });
 
 test("AC4: file:// keeps zero fetches and Approvals/closed Stats Pane do not eagerly fetch /api/stats", () => {
-  const sf = makeSandbox({ protocol: "file:", view: "god", hash: "#/god" });
+  const sf = makeSandbox({ protocol: "file:", view: "plan", hash: "#/plan" });
   assert.equal(sf.fetches.length, 0, "file:// must make zero fetches");
   const sa = makeSandbox({ protocol: "http:", view: "approvals", hash: "#/approvals" });
   sa.box.renderView();

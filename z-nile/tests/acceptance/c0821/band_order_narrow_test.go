@@ -159,7 +159,7 @@ func TestAC1_AcceptsFiveAndSixBandModes(t *testing.T) {
 	}
 
 	// 2. f0745-style 6-band layout (running, blocked, ready, recent, done) with different
-	// R.god.PLACEMENTS must pass (Q2 Option B: do not lock f0745 internals).
+	// R.plan.PLACEMENTS must pass (Q2 Option B: do not lock f0745 internals).
 	f0745App := buildStubApp(t, repoRoot, func(live string) string {
 		live = replaceGVPlacements(t, live, `const GV_PLACEMENTS = Object.freeze(["custom-six-band-internal"]);`)
 		return replaceGrandPlanBlock(t, live, stubSixBandBody(`
@@ -171,7 +171,7 @@ func TestAC1_AcceptsFiveAndSixBandModes(t *testing.T) {
         parts.push(renderGrandPlanSection("done", "Done", pick(["done-older"]), model.selectedId, model.sixRungs));`))
 	})
 	if err, out := runF0755AC1(t, repoRoot, f0755Spec, f0745App); err != nil {
-		t.Fatalf("6-band f0745-style stub (with non-default R.god.PLACEMENTS) must pass:\n%v\n%s", err, out)
+		t.Fatalf("6-band f0745-style stub (with non-default R.plan.PLACEMENTS) must pass:\n%v\n%s", err, out)
 	}
 
 	// 3. All 6 bands populated (including blocking) must pass.
@@ -283,7 +283,7 @@ func TestAC2_RejectsInvalidBandOrderAndInvariants(t *testing.T) {
 			},
 		},
 		{
-			name: "5-band wrong R.god.PLACEMENTS",
+			name: "5-band wrong R.plan.PLACEMENTS",
 			patch: func(live string) string {
 				live = replaceGVPlacements(t, live, `const GV_PLACEMENTS = Object.freeze(["blocking", "blocked", "running", "recent"]);`)
 				return replaceGrandPlanBlock(t, live, stubSixBandBody(`

@@ -1,5 +1,5 @@
 "use strict";
-// f0630: God View live layer checks (pure R.god engine + mounted app-page-harness integration).
+// f0630: Grand Plan live layer checks (pure R.plan engine + mounted app-page-harness integration).
 // Usage: node app-live.node.js <app folder>
 const fs = require("fs");
 const path = require("path");
@@ -96,20 +96,20 @@ function stripSvgOverlayHelper(src) {
 check("live.js has zero DOM measurement outside measureSvgOverlayLines", !/\b(offsetHeight|offsetTop|clientHeight|ResizeObserver)\b/.test(live) && !/\bgetBoundingClientRect\b/.test(stripSvgOverlayHelper(live)));
 check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionStorage|cookie)\b/.test(live));
 
-// 2. Pure R.god engine checks
+// 2. Pure R.plan engine checks
 (async () => {
   const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
   check("index.html keeps single-line esc", !!escLine);
   const f = sampleFacts();
   const pinNow = (p, ms = NOW_MS) => { p.box.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } }; return p; };
-  const h = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: f }));
+  const h = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: f }));
   await h.flush();
   h.run("renderView();");
   await h.flush();
 
   const res = h.json(`(() => {
     const R = LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => ${NOW_MS} });
-    const g = R.god;
+    const g = R.plan;
     const twMonth = g.timelineWindow("month", ${NOW_MS});
     const twWeekSun = g.timelineWindow("week", Date.parse("2026-12-20T15:00:00Z"));
     const twClamp = g.timelineWindow("6mo", Date.parse("2026-08-31T12:00:00Z"));
@@ -167,7 +167,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     };
   })()`);
 
-  check("R.god.PRESETS has 10 presets", res.presetsLen === 10, String(res.presetsLen));
+  check("R.plan.PRESETS has 10 presets", res.presetsLen === 10, String(res.presetsLen));
   check("timelineWindow month bounds valid", res.monthOk);
   check("timelineWindow ISO Sunday rolls back to Monday", res.sunOk);
   check("timelineWindow rolling 6mo clamps Aug 31 to Feb 28", res.clampOk);
@@ -183,26 +183,26 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   check("buildModel fails safe to Blocking when units absent", res.noUnitsUnknown === true && res.noUnitsOppLen === 0);
   check("renderShell/River/Outbox/TopFilters/Sidepane emit expected markup", res.shellOk && res.riverOk && res.outboxOk && res.topOk && res.spOk, JSON.stringify(res));
 
-  // 3. Mounted page checks (ensures installed "god" live surface works)
+  // 3. Mounted page checks (ensures installed "plan" live surface works)
   const nodes = h.all(".gv-river [data-node-id]");
-  check("mounted God View renders river nodes", nodes.length >= 6, String(nodes.length));
-  check("mounted God View defaults to grand-plan layout", h.elOf("[data-layout-mode]").getAttribute("data-layout-mode") === "grand-plan");
-  check("mounted God View renders Outbox", h.all(".gv-outbox [data-outbox-id]").length === 2);
-  check("mounted God View loads with zero errors", h.registry.errors.length === 0, h.registry.errors.join("; "));
-  check("mounted God View hides #mocktag", h.elOf("#mocktag").hidden === true);
+  check("mounted Grand Plan renders river nodes", nodes.length >= 6, String(nodes.length));
+  check("mounted Grand Plan defaults to grand-plan layout", h.elOf("[data-layout-mode]").getAttribute("data-layout-mode") === "grand-plan");
+  check("mounted Grand Plan renders Outbox", h.all(".gv-outbox [data-outbox-id]").length === 2);
+  check("mounted Grand Plan loads with zero errors", h.registry.errors.length === 0, h.registry.errors.join("; "));
+  check("mounted Grand Plan hides #mocktag", h.elOf("#mocktag").hidden === true);
 
   // 4. Filter & Stats reactivity
   h.click('[data-gv-filter="project"][data-value="snake"]');
   const snakeNodes = h.all(".gv-river [data-node-id]");
   check("project filter narrows to snake", snakeNodes.length >= 1 && snakeNodes.every(n => n.getAttribute("data-node-proj") === "snake"));
-  check("stats slot updates synchronously", h.elOf('[data-slot="god.stats"] [data-stats-scope]').getAttribute("data-stats-scope") === "filtered:" + snakeNodes.length);
+  check("stats slot updates synchronously", h.elOf('[data-slot="plan.stats"] [data-stats-scope]').getAttribute("data-stats-scope") === "filtered:" + snakeNodes.length);
   h.click('[data-gv-filter="project"][data-value="snake"]');
   await h.flush();
 
   // 5. F5: Healthy approvals clears absent-approvals warning; absent approvals shows why
   check("F5: healthy Outbox clears absent-approvals warning", !h.elOf(".gv-outbox").innerHTML.includes("Run ./zn approve --queue"));
   const hAbs = pinNow(H.loadPage({
-    dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS,
+    dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS,
     facts: sampleFacts({ "/api/approvals": { state: "absent", why: "Missing approvals queue test", facts: null } }),
   }));
   await hAbs.flush();
@@ -279,10 +279,10 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   await hTk.flush();
   check("F4: closed sidepane stays closed after renderView()", hTk.elOf(".gv-sidepane").getAttribute("data-open") === "false");
 
-  // 10. F3: saveSetup() repaints Setup drawer on #/god (success + error)
+  // 10. F3: saveSetup() repaints Setup drawer on #/plan (success + error)
   const suData = { mode: "in-repo", recommended_mode: "in-repo", project: "z-nile", default_project: "z-nile", tracker_address: "", gitignore: false, test_command: "true", webhook_url: "", preset: "default", bindings: [] };
   const hSu = pinNow(H.loadPage({
-    dir, protocol: "http:", hash: "#/god#t=deadbeef", live: true, now: NOW_MS,
+    dir, protocol: "http:", hash: "#/plan#t=deadbeef", live: true, now: NOW_MS,
     facts: Object.assign({}, f, { "/api/setup": suData }),
   }));
   await hSu.flush();
@@ -292,7 +292,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   await hSu.flush();
   const suBtn = hSu.elOf("#su-save");
   const suHtml = hSu.elOf('[data-drawer="setup"]').innerHTML;
-  check("F3: saveSetup re-enables #su-save and shows saved confirmation on #/god", !!suBtn && suBtn.getAttribute("disabled") == null && suHtml.includes("Configuration saved."), suHtml.slice(0, 200));
+  check("F3: saveSetup re-enables #su-save and shows saved confirmation on #/plan", !!suBtn && suBtn.getAttribute("disabled") == null && suHtml.includes("Configuration saved."), suHtml.slice(0, 200));
 
   // 11. Round-2 F2: River CSS stacking order keeps gv-cols untrapped and gv-band < gv-edges < gv-node < gv-col-h
   const zOf = sel => {
@@ -319,7 +319,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     hSwitch.elOf('[data-drawer="coverage"]').getAttribute("data-open") === "false" &&
     hSwitch.elOf('[data-drawer="setup"]').getAttribute("data-open") === "true");
 
-  // 13. f0482 review-002 F3 & F4 regressions: bare #t= -> #/god, Escape closes owner modal,
+  // 13. f0482 review-002 F3 & F4 regressions: bare #t= -> #/plan, Escape closes owner modal,
   // multi-question hash/source match, optionless data-q-text DOM read, all-answered hides question-open,
   // dispatch-only waitingItems, initial-paint Sidepane, OWN.busy suppression, post-POST re-fetch.
   const tok64 = "a1".repeat(32);
@@ -328,8 +328,8 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     dir, protocol: "http:", hash: "#t=" + tok64, live: true, now: NOW_MS, facts: fOwn,
   }));
   await hBare.flush();
-  check("f0482 F4: bare #t= redirects to #/god and keeps Setup closed",
-    hBare.box.location.hash === "#/god" &&
+  check("f0482 F4: bare #t= redirects to #/plan and keeps Setup closed",
+    hBare.box.location.hash === "#/plan" &&
     hBare.elOf('[data-drawer="setup"]').getAttribute("data-open") === "false",
     "hash=" + hBare.box.location.hash + " setup=" + hBare.elOf('[data-drawer="setup"]').getAttribute("data-open"));
 
@@ -380,7 +380,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   check("f0482 F3: initial-paint #/approvals/c0010 renders owner Sidepane question form",
     hMulti.elOf('[data-region="owner-sidepane"]').innerHTML.includes('data-q-text="Q1"'));
   check("f0482 F3: dispatch/unanswered question appears in Outbox",
-    hMulti.elOf('[data-slot="god.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
+    hMulti.elOf('[data-slot="plan.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
   const ta = hMulti.elOf('textarea[data-q-text="Q1"]');
   ta.value = "My free-text answer";
   const apBefore = apFetches, thBefore = thFetches;
@@ -404,11 +404,11 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     { id: "c0010", title: "Done Q", source: "dispatch", path: ".cache/dispatch/c0010/questions.md", sha256: h1, raw: "## Q1\n**Answer:** Done\n", sections: [{ key: "Q1", heading: "Done", prompt: "", options: [], answer: "Done" }], answered: true },
   ];
   const hDoneQ = pinNow(H.loadPage({
-    dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fDoneQ,
+    dir, protocol: "http:", hash: "#/plan#t=" + tok64, live: true, now: NOW_MS, facts: fDoneQ,
   }));
   await hDoneQ.flush();
   check("f0482 F3: all-answered questions hide question-open button in Outbox",
-    !hDoneQ.elOf('[data-slot="god.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
+    !hDoneQ.elOf('[data-slot="plan.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
 
   // 14. f0758: Grand Plan right-sidebar drill-down (buildTribDetail, reverseUnblocks, Back scroll restore).
   const fGp = sampleFacts();
@@ -421,7 +421,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     },
   };
   const hGp = pinNow(H.loadPage({
-    dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: fGp,
+    dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: fGp,
   }));
   await hGp.flush();
   hGp.click('[data-gp-open-trib="gameplay"]');
@@ -510,7 +510,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
         },
       },
     };
-    const h745 = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: F_NOW, facts: f745 }), F_NOW);
+    const h745 = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: F_NOW, facts: f745 }), F_NOW);
     for (let i = 0; i < 6; i++) await h745.flush();
     const axis = h745.elOf('[data-gp-axis="vertical"]');
     check("f0745: vertical axis and 6-band order rendered", !!axis &&
@@ -545,10 +545,10 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     // Undated done unit visibility check under preset=all (pure buildModel) vs default month
     const fUndated = JSON.parse(JSON.stringify(f745));
     fUndated["/api/units"].facts.units.push({ id: "c0705", kind: "ticket", title: "Undated done", project: "z-nile", state: "done", tributary: "epsilon", themes: ["epsilon"], raft: "", members: [], depends_on: [], risk: "normal" });
-    const hUn = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: F_NOW, facts: fUndated }), F_NOW);
+    const hUn = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: F_NOW, facts: fUndated }), F_NOW);
     for (let i = 0; i < 6; i++) await hUn.flush();
     check("f0745: undated done excluded in month preset", hUn.doc.querySelector('[data-col-trib="epsilon"]') === null);
-    const mAll = hUn.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => F_NOW }).god.buildModel({
+    const mAll = hUn.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => F_NOW }).plan.buildModel({
       unitsResp: fUndated["/api/units"], themesResp: fUndated["/api/themes"], approvalsResp: fUndated["/api/approvals"], stateResp: fUndated["/api/state"],
       layout: "grand-plan", timeline: { preset: "all", from: "", to: "" }, doneScope: "all", nowMs: F_NOW,
     });
@@ -599,16 +599,16 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
         },
       },
     };
-    const hRev = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: R_NOW, facts: fRev }), R_NOW);
+    const hRev = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: R_NOW, facts: fRev }), R_NOW);
     for (let i = 0; i < 6; i++) await hRev.flush();
     const spRev = () => hRev.elOf(".gv-sidepane");
 
     // F1: raft card shows Walk (2), walkthroughQueue contains R0800 (not f0801 or closed c0803)
     const rWalkBtn = hRev.doc.querySelector('[data-gp-open-walk="R0800"]');
     check("f0745 F1: trackerindex-shaped raft card renders Walk (2)", !!rWalkBtn && rWalkBtn.textContent.includes("2"));
-    const godApi = hRev.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => R_NOW }).god;
-    const mRev = godApi.buildModel({ unitsResp: fRev["/api/units"], themesResp: fRev["/api/themes"], approvalsResp: fRev["/api/approvals"], stateResp: fRev["/api/state"], layout: "grand-plan", nowMs: R_NOW });
-    const qRev = godApi.walkthroughQueue(mRev);
+    const planApi = hRev.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => R_NOW }).plan;
+    const mRev = planApi.buildModel({ unitsResp: fRev["/api/units"], themesResp: fRev["/api/themes"], approvalsResp: fRev["/api/approvals"], stateResp: fRev["/api/state"], layout: "grand-plan", nowMs: R_NOW });
+    const qRev = planApi.walkthroughQueue(mRev);
     check("f0745 F1: walkthroughQueue maps members to parent raft and skips closed",
       qRev.includes("R0800") && !qRev.includes("f0801") && !qRev.includes("c0803"));
 
@@ -651,7 +651,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
 
   // 17. f0757: Actions drawer pure helpers (buildActions, corner45Path, renderActionsDrawer), child mouseleave, and drawer scroll redraw.
   {
-    const gApi = h.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => NOW_MS }).god;
+    const gApi = h.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => NOW_MS }).plan;
     const mAct = gApi.buildModel({
       unitsResp: sampleFacts()["/api/units"],
       themesResp: sampleFacts()["/api/themes"],
@@ -679,8 +679,8 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     check("f0757: renderActionsDrawer shows explicit empty filter state and zero owner buttons in read-only",
       emptyDrawer.includes("No matching actions waiting.") && !emptyDrawer.includes("data-owner-act"));
 
-    // F1 & F2 regressions on mounted God View
-    const hOv = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: sampleFacts() }));
+    // F1 & F2 regressions on mounted Grand Plan
+    const hOv = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: sampleFacts() }));
     await hOv.flush();
     const riverEl = hOv.elOf(".gv-river");
     const drawerEl = hOv.elOf('[data-region="actions-drawer"]');
@@ -744,7 +744,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
       "/api/item/f0101": { state: "ok", item: { id: "f0101", kind: "ticket", title: "Old idea title", project: "z-nile", state: "backlog", status: "new", tributary: "ui", raft: "", members: [], design_stage: "draft", idea: "queued", idea_stage: "queued", captured: true, doc_hash: hIdea, problem: "Old problem", solution: "Old sol", non_goals: "None", depends_on: [], design: [], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {} } },
     };
     const hF4 = pinNow(H.loadPage({
-      dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fIdea,
+      dir, protocol: "http:", hash: "#/plan#t=" + tok64, live: true, now: NOW_MS, facts: fIdea,
       fetch: async (url, init) => {
         if (init && init.method === "POST" && url === "/api/ideas/edit") {
           return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, id: "f0101", hash: "b".repeat(64), scopeChanged: true, scopeLine: 'Scope decision (user, 2026-12-27): "New scope"' }) };
@@ -815,7 +815,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     };
     const editPostsF2 = [];
     const hF2 = pinNow(H.loadPage({
-      dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fUns,
+      dir, protocol: "http:", hash: "#/plan#t=" + tok64, live: true, now: NOW_MS, facts: fUns,
       fetch: async (url, init) => {
         if (init && init.method === "POST" && url === "/api/ideas/edit") {
           editPostsF2.push(JSON.parse(init.body));

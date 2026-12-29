@@ -215,7 +215,7 @@ func TestAC1_PassesOnFiveAndSixBandAppsAndFailsClosed(t *testing.T) {
     const GV_PLACEMENTS = Object.freeze(["blocked", "blocking", "running", "recent"]);`)
 			return replaceGrandPlanBlock(t, live, fiveBandSectionsJS)
 		})
-		err, out := runC0821(t, c0821Spec, dupDeclRepo, f0755Spec, "^TestAC2_RejectsInvalidBandOrderAndInvariants/5-band_wrong_R\\.god\\.PLACEMENTS$")
+		err, out := runC0821(t, c0821Spec, dupDeclRepo, f0755Spec, "^TestAC2_RejectsInvalidBandOrderAndInvariants/5-band_wrong_R\\.plan\\.PLACEMENTS$")
 		if err == nil || strings.Contains(out, "node probe failed") || strings.Contains(out, "ReferenceError") {
 			t.Fatalf("c0821 must fail closed before running node on duplicate GV_PLACEMENTS declaration:\n%v\n%s", err, out)
 		}
@@ -234,7 +234,7 @@ func TestAC2_RejectsInvalidInvariantsOnFiveAndSixBandApps(t *testing.T) {
 		"TestAC2_RejectsInvalidBandOrderAndInvariants/6-band_duplicate_tributary",
 		"TestAC2_RejectsInvalidBandOrderAndInvariants/6-band_terminal-only_leak",
 		"TestAC2_RejectsInvalidBandOrderAndInvariants/6-band_inverted_done_order",
-		"TestAC2_RejectsInvalidBandOrderAndInvariants/5-band_wrong_R.god.PLACEMENTS",
+		"TestAC2_RejectsInvalidBandOrderAndInvariants/5-band_wrong_R.plan.PLACEMENTS",
 	}
 
 	for _, tc := range []struct {

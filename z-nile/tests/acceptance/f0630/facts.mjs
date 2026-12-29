@@ -7,25 +7,25 @@ const ts = iso => Date.parse(iso) / 1000;
 
 export const HOSTILE = '"><img src=x onerror=1>';
 
-export const LIVE_SURFACES = ["god", "setup", "coverage"];
+export const LIVE_SURFACES = ["plan", "setup", "coverage"];
 
 export const EXPECTED_OWNERS = {
-  god: "f0630",
+  plan: "f0630",
   setup: "f0483",
   coverage: "f0578",
-  "god.run-controls": "f0566",
-  "god.bundling": "f0565",
-  "god.outbox-approve": "f0482",
-  "god.outbox-rulings": "f0564",
-  "god.outbox-staged": "f0562",
-  "god.outbox-passkey": "f0567",
-  "god.sidepane-tabs": "f0565",
-  "god.sidepane-openers": "f0438",
-  "god.sidepane-explainer": "f0562",
-  "god.sidepane-triage": "f0564",
-  "god.sidepane-run": "f0566",
-  "god.sidepane-talk": "f0432",
-  "god.stats": "f0446",
+  "plan.run-controls": "f0566",
+  "plan.bundling": "f0565",
+  "plan.outbox-approve": "f0482",
+  "plan.outbox-rulings": "f0564",
+  "plan.outbox-staged": "f0562",
+  "plan.outbox-passkey": "f0567",
+  "plan.sidepane-tabs": "f0565",
+  "plan.sidepane-openers": "f0438",
+  "plan.sidepane-explainer": "f0562",
+  "plan.sidepane-triage": "f0564",
+  "plan.sidepane-run": "f0566",
+  "plan.sidepane-talk": "f0432",
+  "plan.stats": "f0446",
   idea: "f0563",
   "idea.attach": "f0438",
 };
@@ -90,7 +90,7 @@ export const UNITS_LIST = [
     risk: "risky",
     depends_on: ["c0010"],
     problem: "See project pickman, project arcade, tributary engine, raft R0020, ticket f0030, missing f0999, and hostile " + HOSTILE,
-    solution: "Build unified God View connecting c0010 to f0030 across engine and ui.",
+    solution: "Build unified Grand Plan connecting c0010 to f0030 across engine and ui.",
     design: [{ heading: "Architecture", text: "Links to f0021 and R0020 in pickman and arcade.", size: 46 }],
   }),
   u("f0021", {
@@ -233,7 +233,7 @@ export function daemon(over = {}) {
             id: "ui",
             project: "z-nile",
             title: "UI",
-            purpose: "God View Control Center and live panes",
+            purpose: "Grand Plan Control Center and live panes",
             counts: { done: 4, flight: 2, approval: 2, owner: 0, open: 4 },
             workers: ["agy-1", "claude-2"],
             units: [
@@ -294,7 +294,7 @@ export function daemon(over = {}) {
             id: "ui",
             project: "z-nile",
             title: "UI",
-            purpose: "God View",
+            purpose: "Grand Plan",
             rafts: [
               {
                 id: "f0020",
@@ -310,11 +310,11 @@ export function daemon(over = {}) {
                     place: "origin/main",
                     idea: {
                       problem: "See project pickman, project arcade, tributary engine, raft R0020, ticket f0030, missing f0999, and hostile " + HOSTILE,
-                      solution: "Build unified God View connecting c0010 to f0030 across engine and ui.",
+                      solution: "Build unified Grand Plan connecting c0010 to f0030 across engine and ui.",
                     },
                     design: [{ heading: "Architecture", text: "Links to f0021 and R0020 in pickman and arcade." }],
                     extra: [
-                      { heading: "Acceptance criteria", text: "- AC1: renders God View for f0020" },
+                      { heading: "Acceptance criteria", text: "- AC1: renders Grand Plan for f0020" },
                       { heading: "Test plan", text: "- godview.test.mjs :: AC1" },
                     ],
                     comments: 0,

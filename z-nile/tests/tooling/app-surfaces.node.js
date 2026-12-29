@@ -56,7 +56,7 @@ function checkPage(page, fail) {
       for (const n of [fg, bg]) { const [h, sat] = hueSat(T[n]); if (h >= 235 && h <= 322 && sat >= 15) fail("FAIL colours " + n + ": " + T[n] + " is purple (hue " + Math.round(h) + ") in the " + k + " block"); }
     }
   }
-  if (/<nav\b[^>]*\bid\s*=\s*["']rail["']/i.test(page)) fail("FAIL rail: left rail #rail must not exist in single-screen God View");
+  if (/<nav\b[^>]*\bid\s*=\s*["']rail["']/i.test(page)) fail("FAIL rail: left rail #rail must not exist in single-screen Grand Plan");
 }
 
 /* ---- the page's scripts as a browser reads them: a script inside an HTML comment, or of a type that is not JavaScript, never runs */
@@ -253,7 +253,7 @@ async function checkSurfaces(app, root, page, live, fail) {
   for (const l of registryFails(reg, root)) fail(l);
   const ids = reg.map(r => r.id), row = id => reg.find(r => r.id === id), routeOf = id => { const r = row(id); return r && r.route ? r.route : "#/approvals"; }, ownerLabel = id => (row(id).owner || "no ticket yet");
   const facts = stubFacts(reg);
-  const h0 = load({ dir: app, protocol: "http:", hash: "#/god", live: true, facts });
+  const h0 = load({ dir: app, protocol: "http:", hash: "#/plan", live: true, facts });
   await h0.flush();
   const registered = surfacesOf(h0);
   for (const l of await lateFails(h0, reg, registered)) fail(l);

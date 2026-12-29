@@ -1,4 +1,4 @@
-// f0712 AC1, AC2, AC3 (UI), AC5: God View 6-rung ELK river, teleport portals, outbox, and live 5-tab sidepane.
+// f0712 AC1, AC2, AC3 (UI), AC5: Grand Plan 6-rung ELK river, teleport portals, outbox, and live 5-tab sidepane.
 // Run: ZN_APP_DIR=<z-nile/app> node --test --test-name-pattern "^AC1:" godview-elk.test.mjs
 // Uses app-page-harness.js and vendored elk.bundled.js; never modifies the repository.
 import test from "node:test";
@@ -121,7 +121,7 @@ async function flushElk(h) {
   }
 }
 
-async function mountWithElk(facts = buildFixture(), hash = "#/god") {
+async function mountWithElk(facts = buildFixture(), hash = "#/plan") {
   const { live } = H.readApp(APP_DIR);
   const p = H.loadPage({ dir: APP_DIR, protocol: "http:", hash, live: false, facts });
   p.box.Date = class extends Date {
@@ -140,7 +140,7 @@ test("AC1: 6-rung classifier separates Future and Backlog, keeps 5-tier helper c
   const h = await mountWithElk();
   const res = h.json(`(() => {
     const R = LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => ${NOW_MS} });
-    const g = R.god;
+    const g = R.plan;
     if (!Array.isArray(g.RUNGS) || typeof g.classifyRung !== "function") return { missing: true };
     const idx = new Map();
     const mk = (id, o) => { const x = Object.assign({ id, kind: "ticket", state: "backlog", members: [], depends_on: [] }, o); idx.set(id, x); return x; };
@@ -162,7 +162,7 @@ test("AC1: 6-rung classifier separates Future and Backlog, keeps 5-tier helper c
       back: ct(back),
     };
   })()`);
-  assert.ok(!res.missing, "R.god.RUNGS and R.god.classifyRung must be exported");
+  assert.ok(!res.missing, "R.plan.RUNGS and R.plan.classifyRung must be exported");
   assert.deepEqual(res.rungs, EXPECTED_RUNGS);
   assert.deepEqual(res.tiersPreserved, ["past", "current", "blocking", "blocked", "future"]);
   assert.equal(res.done, "past");
@@ -333,7 +333,7 @@ test("AC5: live 5-tab Item Sidepane fetches /api/item/<id> with full unclipped s
   ]) {
     assert.ok(fullText.includes(needle), "Sidepane displays unclipped content: " + needle);
   }
-  assert.ok(sp.querySelector('[data-slot="god.sidepane-tabs"] [data-mock-of="god.sidepane-tabs"]'), "god.sidepane-tabs mock slot stays mounted");
+  assert.ok(sp.querySelector('[data-slot="plan.sidepane-tabs"] [data-mock-of="plan.sidepane-tabs"]'), "plan.sidepane-tabs mock slot stays mounted");
 
   // Switching tabs updates aria-selected and panel visibility.
   h.click('[data-gv-sp-tab="tests"]');

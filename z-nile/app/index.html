@@ -153,7 +153,7 @@ table.tk{width:100%;border-collapse:collapse;font-size:13.5px}
 #srcbadge.warn{border-color:var(--back);color:var(--back);background:var(--back-bg)}
 #srcbadge.sim{border-color:var(--line-ui);color:var(--text-2);background:var(--surface-2)}
 
-/* God View Control Center (f0630, f0703, f0712): zero literal colors, zero purple names, zero opacity/filter dimming */
+/* Grand Plan Control Center (f0630, f0703, f0712): zero literal colors, zero purple names, zero opacity/filter dimming */
 .gv-filters{order:10;flex:1 0 100%;display:flex;flex-direction:column;gap:5px;padding-top:5px;border-top:1px solid var(--line-soft);min-width:0}
 .gv-filters-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .gv-filters-drawer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -170,8 +170,8 @@ table.tk{width:100%;border-collapse:collapse;font-size:13.5px}
 .gv-shell{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:8px;padding:6px 10px 8px;position:relative;overflow:hidden}
 .gv-shell[data-actions-open="true"]{grid-template-columns:268px minmax(0,1fr) 336px}
 .gv-shell[data-actions-open="false"]{grid-template-columns:minmax(0,1fr) 336px}
-#view[data-page="god-live"]{overflow:hidden}
-#view[data-page="god-live"] .page{height:100%;overflow:hidden}
+#view[data-page="plan-live"]{overflow:hidden}
+#view[data-page="plan-live"] .page{height:100%;overflow:hidden}
 .gv-main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:hidden}
 .gv-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;justify-content:space-between;flex:none}
 .gv-toolbar .mock-mark{padding:1px 5px;outline-width:1px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;font-size:11px}
@@ -379,7 +379,7 @@ svg.gv-edges[data-has-focus="true"] path.gv-edge[data-highlight="down"]{stroke:v
 .gp-ticket-title{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
 .gp-dep-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .gp-card-h{cursor:pointer}
-/* Temporal God View vertical axis, deadlines, ownership, and Approval Walkthrough (f0745): gold-e tokens only */
+/* Temporal Grand Plan vertical axis, deadlines, ownership, and Approval Walkthrough (f0745): gold-e tokens only */
 .gp-wrap[data-gp-axis="vertical"] .gp-band{border-left:3px solid var(--line-ui);padding-left:10px}
 .gp-wrap[data-gp-axis="vertical"] .gp-band[data-axis-state="active"]{border-left-color:var(--easy)}
 .gp-wrap[data-gp-axis="vertical"] .gp-band[data-axis-state="upcoming"]{border-left-color:var(--normal)}
@@ -496,22 +496,22 @@ const world = () => {
   return w;
 };
 const SURFACES = [
-  { id: "god", title: "God View Control Center", where: "single-screen river DAG, filters, outbox, and live sidepane", route: "#/god", owner: "f0630" },
+  { id: "plan", title: "Grand Plan Control Center", where: "single-screen river DAG, filters, outbox, and live sidepane", route: "#/plan", owner: "f0630" },
   { id: "setup", title: "Setup", where: "slide-in Setup drawer", route: "#/setup", owner: "f0483" },
   { id: "coverage", title: "Coverage", where: "slide-in Coverage drawer", route: "#/coverage", owner: "f0578" },
-  { id: "god.run-controls", title: "Running band controls", where: "in God View Running band", route: "#/god", owner: "f0566" },
-  { id: "god.bundling", title: "River raft-bundling controls", where: "in God View river toolbar", route: "#/god", owner: "f0565" },
-  { id: "god.outbox-approve", title: "Outbox approve and rework actions", where: "in God View docked Approval Outbox", route: "#/god", owner: "f0482" },
-  { id: "god.outbox-rulings", title: "Outbox rulings", where: "in God View docked Approval Outbox", route: "#/god", owner: "f0564", layout: "provisional" },
-  { id: "god.outbox-staged", title: "Outbox staged raft landing", where: "in God View docked Approval Outbox", route: "#/god", owner: "f0562" },
-  { id: "god.outbox-passkey", title: "Outbox passkey approval", where: "in God View docked Approval Outbox", route: "#/god", owner: "f0567", layout: "provisional" },
-  { id: "god.sidepane-tabs", title: "Sidepane multi-file markdown tabs", where: "in God View Item Sidepane", route: "#/god", owner: "f0565" },
-  { id: "god.sidepane-openers", title: "Sidepane mockup and attachment openers", where: "in God View Item Sidepane", route: "#/god", owner: "f0438", layout: "provisional" },
-  { id: "god.sidepane-explainer", title: "Sidepane explainer opener", where: "in God View Item Sidepane", route: "#/god", owner: "f0562" },
-  { id: "god.sidepane-triage", title: "Sidepane backlog triage", where: "in God View Item Sidepane", route: "#/god", owner: "f0564", layout: "provisional" },
-  { id: "god.sidepane-run", title: "Sidepane item run controls", where: "in God View Item Sidepane", route: "#/god", owner: "f0566" },
-  { id: "god.sidepane-talk", title: "Sidepane talk and handover", where: "in God View Item Sidepane", route: "#/god", owner: "f0432" },
-  { id: "god.stats", title: "On-Screen Stats Pane", where: "in God View slide-in Stats Pane", route: "#/god", owner: "f0446" },
+  { id: "plan.run-controls", title: "Running band controls", where: "in Grand Plan Running band", route: "#/plan", owner: "f0566" },
+  { id: "plan.bundling", title: "River raft-bundling controls", where: "in Grand Plan river toolbar", route: "#/plan", owner: "f0565" },
+  { id: "plan.outbox-approve", title: "Outbox approve and rework actions", where: "in Grand Plan docked Approval Outbox", route: "#/plan", owner: "f0482" },
+  { id: "plan.outbox-rulings", title: "Outbox rulings", where: "in Grand Plan docked Approval Outbox", route: "#/plan", owner: "f0564", layout: "provisional" },
+  { id: "plan.outbox-staged", title: "Outbox staged raft landing", where: "in Grand Plan docked Approval Outbox", route: "#/plan", owner: "f0562" },
+  { id: "plan.outbox-passkey", title: "Outbox passkey approval", where: "in Grand Plan docked Approval Outbox", route: "#/plan", owner: "f0567", layout: "provisional" },
+  { id: "plan.sidepane-tabs", title: "Sidepane multi-file markdown tabs", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0565" },
+  { id: "plan.sidepane-openers", title: "Sidepane mockup and attachment openers", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0438", layout: "provisional" },
+  { id: "plan.sidepane-explainer", title: "Sidepane explainer opener", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0562" },
+  { id: "plan.sidepane-triage", title: "Sidepane backlog triage", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0564", layout: "provisional" },
+  { id: "plan.sidepane-run", title: "Sidepane item run controls", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0566" },
+  { id: "plan.sidepane-talk", title: "Sidepane talk and handover", where: "in Grand Plan Item Sidepane", route: "#/plan", owner: "f0432" },
+  { id: "plan.stats", title: "On-Screen Stats Pane", where: "in Grand Plan slide-in Stats Pane", route: "#/plan", owner: "f0446" },
   { id: "idea", title: "New Idea modal", where: "the + Idea command modal overlay", route: null, owner: "f0563" },
   { id: "idea.attach", title: "Idea attachments", where: "inside the + Idea modal", route: null, owner: "f0438", layout: "provisional" },
 ];
@@ -567,7 +567,7 @@ const MOCK = (() => {
   };
 })();
 </script>
-<script data-mock="god.bundling">MOCK.block("god.bundling", () => {
+<script data-mock="plan.bundling">MOCK.block("plan.bundling", () => {
   const $w = world();
   let note = "No pending raft edits";
   return {
@@ -583,7 +583,7 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.outbox-rulings">MOCK.block("god.outbox-rulings", () => {
+<script data-mock="plan.outbox-rulings">MOCK.block("plan.outbox-rulings", () => {
   let ruled = 0;
   return {
     render() {
@@ -597,7 +597,7 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.outbox-passkey">MOCK.block("god.outbox-passkey", () => {
+<script data-mock="plan.outbox-passkey">MOCK.block("plan.outbox-passkey", () => {
   let signed = false;
   return {
     render() {
@@ -610,7 +610,7 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.sidepane-tabs">MOCK.block("god.sidepane-tabs", () => {
+<script data-mock="plan.sidepane-tabs">MOCK.block("plan.sidepane-tabs", () => {
   let tab = "summary";
   const tabs = [["summary", "Summary"], ["design", "Design"], ["tests", "Tests"], ["diff", "Diff"]];
   return {
@@ -625,7 +625,7 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.sidepane-openers">MOCK.block("god.sidepane-openers", () => {
+<script data-mock="plan.sidepane-openers">MOCK.block("plan.sidepane-openers", () => {
   let opened = "";
   return {
     render() {
@@ -640,7 +640,7 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.sidepane-triage">MOCK.block("god.sidepane-triage", () => {
+<script data-mock="plan.sidepane-triage">MOCK.block("plan.sidepane-triage", () => {
   let prio = "normal";
   return {
     render() {
@@ -677,20 +677,32 @@ const MOCK = (() => {
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-let st = { view: "god", route: { view: "god", kind: null, id: null, x: null }, menu: false };
+let st = { view: "plan", route: { view: "plan", kind: null, id: null, x: null }, menu: false };
 const clk = { paused: false, speed: 1 };
 const narrowNow = () => ({ chat: window.matchMedia("(max-width:1180px)").matches, queue: window.matchMedia("(max-width:880px)").matches });
 const settle = () => MOCK.set({ paused: clk.paused, speed: clk.speed, narrow: narrowNow() });
 function parseRoute() {
   const parts = (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
-  const a = parts[0] || "god";
-  if (a === "god" || a === "stats") return { view: "god", kind: a === "stats" ? "stats" : null, id: null, x: null };
+  const a = parts[0] || "plan";
+  if (a === "god") return { view: "plan", kind: null, id: null, x: null, canonical: "#/plan" };
+  if (a === "plan" || a === "stats") return { view: "plan", kind: a === "stats" ? "stats" : null, id: null, x: null };
   if (a === "setup" || a === "settings") return { view: "setup", kind: null, id: null, x: null };
   if (a === "coverage") return { view: "coverage", kind: null, id: null, x: null };
-  if (a === "approvals" || a === "ticket" || a === "raft" || a === "project" || a === "tributary") return { view: "god", kind: a, id: parts[1] || null, x: null };
-  return { view: "god", kind: null, id: null, x: null };
+  if (a === "approvals" || a === "ticket" || a === "raft" || a === "project" || a === "tributary") return { view: "plan", kind: a, id: parts[1] || null, x: null };
+  return { view: "plan", kind: null, id: null, x: null };
 }
-function surfaceOf(r) { r = r || {}; return r.view === "setup" || r.view === "coverage" ? r.view : "god"; }
+function normalizeCanonicalHash(r) {
+  const h = String(location.hash || "");
+  if (!r || !r.canonical || h === r.canonical) return;
+  if (/[#&]t=[0-9a-fA-F]+/.test(h)) return;
+  const base = String(location.href || location.pathname || "").split("#")[0];
+  if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+    try { history.replaceState(null, "", base + r.canonical); } catch (e) {}
+  } else {
+    location.hash = r.canonical;
+  }
+}
+function surfaceOf(r) { r = r || {}; return r.view === "setup" || r.view === "coverage" ? r.view : "plan"; }
 const partsOf = (main, place) => SURFACES.filter(s => s.id.indexOf(main + ".") === 0 && (s.place || "body") === place).map(s => s.id);
 const slot = id => '<div data-slot="' + id + '"></div>';
 function fillSlots(html, route) { return String(html).replace(/<div data-slot="([a-z0-9.-]+)"><\/div>/g, (all, id) => '<div data-slot="' + id + '">' + MOCK.render(id, route) + "</div>"); }
@@ -709,7 +721,7 @@ function ensurePage(kind) {
   const v = $("#view");
   if (v.dataset.page !== kind || !$("#pg-body")) { v.className = "view"; v.dataset.page = kind; v.innerHTML = '<div class="page"><header class="pg-h" id="pg-h"></header><div id="pg-body"></div></div>'; }
 }
-function liveText() { const g = SURFACES.find(s => s.id === "god"); return ["Workers: " + ((g && g.owner) || "no ticket yet") + " not live yet", "?"]; }
+function liveText() { const g = SURFACES.find(s => s.id === "plan"); return ["Workers: " + ((g && g.owner) || "no ticket yet") + " not live yet", "?"]; }
 function updateLive() { const b = $(".live"); if (!b) return; const [full, short] = liveText(); b.setAttribute("aria-label", full); const a = $(".lbl", b), s = $(".lbl2", b); if (a) a.textContent = full; if (s) s.textContent = short; }
 function renderRail() {
   const liveCount = liveIds().filter(id => SURFACES.some(s => s.id === id)).length;
@@ -740,7 +752,7 @@ function renderView() {
 function renderWorkers() { renderView(); }
 function render() { withFocus(renderTop); withFocus(renderView); }
 function applyRoute() {
-  const r = parseRoute(); st.route = r; st.view = r.view; st.menu = false; closeModal(true); $("#view").innerHTML = ""; render();
+  const r = parseRoute(); normalizeCanonicalHash(r); st.route = r; st.view = r.view; st.menu = false; closeModal(true); $("#view").innerHTML = ""; render();
 }
 function setMenu(on, back) { st.menu = on; withFocus(renderTop); if (on) { const f = $(".ctl-menu button"); if (f) f.focus(); } else if (back) { const m = byK("menu"); if (m) m.focus(); } }
 const marksOf = id => $$('[data-mock-of="' + id + '"]').filter(el => !el.closest("#modal") && !el.classList.contains("toast"));
@@ -804,7 +816,7 @@ window.addEventListener("hashchange", applyRoute);
 window.addEventListener("resize", () => { settle(); });
 function tickMock() { MOCK.tick(500); }
 settle();
-st.route = parseRoute(); st.view = st.route.view;
+st.route = parseRoute(); normalizeCanonicalHash(st.route); st.view = st.route.view;
 render();
 setInterval(tickMock, 500);
 </script>

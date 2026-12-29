@@ -119,7 +119,7 @@ func TestF0815AC1_TributarySchema(t *testing.T) {
 	f0815WriteFile(t, dir, ".trackers/z-nile/tributaries.toml", strings.Join([]string{
 		"[[tributary]]",
 		`name = "ui"`,
-		`purpose = "God view control center"`,
+		`purpose = "Grand Plan control center"`,
 		`deadline = "2027-01-15"`,
 		`poc = "philip"`,
 		`assignees = ["philip", "alice"]`,
@@ -236,7 +236,7 @@ func TestF0815AC3_TrackerIndexViews(t *testing.T) {
 	f0815WriteFile(t, dir, ".trackers/z-nile/tributaries.toml", strings.Join([]string{
 		"[[tributary]]",
 		`name = "ui"`,
-		`purpose = "God view control center"`,
+		`purpose = "Grand Plan control center"`,
 		`deadline = "2027-01-15"`,
 		`poc = "philip"`,
 		"assignees = [",
@@ -382,7 +382,7 @@ func TestF0815AC4_BoardFactsAndWebHandlers(t *testing.T) {
 	f0815WriteFile(t, dir, ".trackers/z-nile/tributaries.toml", strings.Join([]string{
 		"[[tributary]]",
 		`name = "ui"`,
-		`purpose = "God view"`,
+		`purpose = "Grand Plan"`,
 		`deadline = "2027-01-15"`,
 		`poc = "philip"`,
 		`assignees = ["philip", "alice"]`,
