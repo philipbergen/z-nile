@@ -304,7 +304,7 @@ func terminalForm(word string, rest []string) bool {
 	if has["--apply"] || has["--publish"] || has["--owner-apply"] || has["--owner-answer"] || has["--rule-approve"] || has["--rule-reject"] || has["--rule-revoke"] || has["--digest"] {
 		return true
 	}
-	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--rules"] && !has["--help"] && !has["--wait"]
+	return !has["--check"] && !has["--dry-run"] && !has["--queue"] && !has["--ruling"] && !has["--rules"] && !has["--help"] && !has["--wait"]
 }
 
 // formAfter is the owner-only command word when rest starts with one and the words after it make a terminal form.
@@ -401,19 +401,23 @@ func formOfWords(words []string, depth int) string {
 // names the command or the engine: the person's terminal has none to clear.
 func scrubsMarkers(command string) bool {
 	names := setOf(slices.Concat(AgentMarkers, AgentOwn)...)
+	scrubbed, mentionsApprove := false, false
 	for _, line := range strings.FieldsFunc(command, func(r rune) bool { return strings.ContainsRune("\n;&|", r) }) {
-		clears, marker, mentions := false, false, false
+		clears, marker, mentions, hasApprove := false, false, false, false
 		for _, tok := range strings.FieldsFunc(line, isSpace) {
 			bare := strings.Trim(tok, `'"`)
 			clears = clears || bare == "unset" || bare == "-u"
 			marker = marker || names[markerRe.FindString(bare)]
 			mentions = mentions || bare == "zn" || strings.HasSuffix(bare, "/zn") || bare == "znlive" || strings.HasSuffix(bare, "/znlive") || strings.Contains(bare, "engine/main")
+			hasApprove = hasApprove || bare == "approve"
 		}
 		if clears && marker && mentions {
 			return true
 		}
+		scrubbed = scrubbed || (clears && marker)
+		mentionsApprove = mentionsApprove || (mentions && hasApprove)
 	}
-	return false
+	return scrubbed && mentionsApprove
 }
 
 func terminalSay(form string) string {

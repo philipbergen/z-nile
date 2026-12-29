@@ -197,6 +197,42 @@ func TestStackResolveGuard(t *testing.T) {
 	}
 }
 
+func TestApproveDryRunAllowedAndRecordingRefused(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	bg := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo", Background: true}
+	for _, cmd := range []string{
+		`./zn approve --dry-run c0010`,
+		`./zn approve c0010 c0020 --dry-run`,
+		`./zn run --time 60 -- ./zn approve --dry-run c0010`,
+		`zn approve --dry-run c0010`,
+		`zn approve c0010 c0020 --dry-run`,
+		`zn run --time 60 -- zn approve --dry-run c0010`,
+	} {
+		if got := Check(cmd, ctx); !got.OK {
+			t.Errorf("fg %q refused: %+v", cmd, got)
+		}
+		if got := Check(cmd, bg); !got.OK {
+			t.Errorf("bg %q refused: %+v", cmd, got)
+		}
+	}
+	for _, cmd := range []string{
+		`./zn approve c0010`,
+		`./zn approve --dry-run --publish c0010`,
+		`./zn approve --dry-run --apply 20261215T000000Z-0a1b`,
+		`./zn approve --dry-run --rule-approve chore-easy`,
+		`./zn approve --dry-run --digest 20261215T000000Z-0a1b`,
+		`./zn approve c0010 --note --dry-run`,
+		`./zn approve c0010 -- --dry-run`,
+		`unset CLAUDECODE; ./zn approve --dry-run c0010`,
+		`env -u CLAUDECODE zn approve --dry-run c0010`,
+	} {
+		if got := Check(cmd, ctx); got.OK {
+			t.Errorf("expected %q to be refused, got OK", cmd)
+		}
+	}
+}
+
 func TestApproveWaitAllowedAndRecordingRefused(t *testing.T) {
 	t.Parallel()
 	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}

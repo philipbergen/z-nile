@@ -1,0 +1,12 @@
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/boundcmd/boundcmd.go
+z-nile/go/internal/boundcmd/boundcmd_test.go
+z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/batch.go
+z-nile/go/internal/cmd/approve/dryrun.go
+z-nile/go/internal/cmd/approve/dryrun_test.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/cmd/guardbash/guardbash_test.go
+z-nile/go/internal/cmd/stateutil/render.go
+z-nile/go/internal/porttest/testdata/port/golden-approve__refused.txt
+z-nile/go/internal/porttest/testdata/port/golden-approve__walk.txt

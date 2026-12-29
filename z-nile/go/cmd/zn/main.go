@@ -117,7 +117,8 @@ const usage = `usage: zn <command> ...
   compact [--force]                             renumber every item from 0001 (a fresh worktree on origin/main)
   remap                                         bring a branch from before a compaction onto the new ids
   migrate                                       rename legacy-named documents to <ID>.md (adds slug: to the frontmatter)
-  approve <issue-id> [--check|--publish]       record the human's approval, check it, or publish it to origin/main
+  approve <issue-id>... [--check|--publish|--dry-run]
+                                                record the human's approval, check it, publish it, or verify all preconditions read-only
   explain <issue-id>                            check an issue's explainer page against its current contract
   approve --wait --until <epoch> [--time <seconds>] <issue-id>...
                                                 wait for local or remote approval within a bounded arm and deadline

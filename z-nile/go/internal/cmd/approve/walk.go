@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>|<tributary>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageHelp   = "usage: approve <issue-id>... [--check|--publish|--dry-run] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>|<tributary>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageForms  = "usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageScope  = "usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue]"
 	usageRuling = "usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]"
@@ -248,7 +248,7 @@ func (c *command) run(args []string) (int, error) {
 		return c.wait(pos, opts)
 	}
 	if has(opts, "--rules") {
-		if len(pos) > 0 || has(opts, "--rule-approve", "--rule-reject", "--rule-revoke", "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+		if len(pos) > 0 || has(opts, "--rule-approve", "--rule-reject", "--rule-revoke", "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish", "--dry-run") {
 			return 0, stateutil.CLIFail("usage: approve --rules [--project <name>]")
 		}
 		if k := unknown(opts, "--rules", "--project"); k != "" {
@@ -277,7 +277,7 @@ func (c *command) run(args []string) (int, error) {
 		}
 	}
 	if ruleCount > 0 {
-		if ruleCount > 1 || len(pos) > 0 || has(opts, "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+		if ruleCount > 1 || len(pos) > 0 || has(opts, "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish", "--dry-run") {
 			return 0, stateutil.CLIFail("usage: approve --rule-approve|--rule-reject|--rule-revoke <rule-id> [--project <name>]")
 		}
 		if k := unknown(opts, chosenRule.flag, "--project"); k != "" {
@@ -297,7 +297,7 @@ func (c *command) run(args []string) (int, error) {
 		return c.decideRule(chosenRule.action, ruleID, proj)
 	}
 	if has(opts, "--digest") {
-		if len(pos) > 0 || has(opts, "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+		if len(pos) > 0 || has(opts, "--queue", "--walk", "--ruling", "--apply", "--check", "--publish", "--dry-run") {
 			return 0, stateutil.CLIFail("usage: approve --digest <run>")
 		}
 		if k := unknown(opts, "--digest"); k != "" {
@@ -314,7 +314,7 @@ func (c *command) run(args []string) (int, error) {
 		return c.single(pos, opts)
 	}
 	ruling, apply := has(opts, "--ruling"), has(opts, "--apply")
-	if ruling && apply || (ruling || apply) && has(opts, "--check", "--publish", "--queue", "--walk") {
+	if ruling && apply || (ruling || apply) && has(opts, "--check", "--publish", "--dry-run", "--queue", "--walk") {
 		return 0, stateutil.CLIFail(usageForms)
 	}
 	switch {
@@ -328,8 +328,8 @@ func (c *command) run(args []string) (int, error) {
 			return 0, stateutil.CLIFailf("usage: approve --apply <run> (unknown option %s)", k)
 		}
 		return c.apply(pos[0], "", nil)
-	case has(opts, "--check", "--publish"):
-		return 0, stateutil.CLIFail("usage: approve <issue-id> [--check|--publish] (a scope takes --queue, or no option)")
+	case has(opts, "--check", "--publish", "--dry-run"):
+		return 0, stateutil.CLIFail("usage: approve <issue-id> [--check|--publish|--dry-run] (a scope takes --queue, or no option)")
 	}
 	if k := unknown(opts, "--queue", "--walk"); k != "" {
 		return 0, stateutil.CLIFailf("%s (unknown option %s)", usageScope, k)

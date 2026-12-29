@@ -117,6 +117,8 @@ z-nile/go/internal/cmd/approve/approve_test.go
 z-nile/go/internal/cmd/approve/batch.go
 z-nile/go/internal/cmd/approve/batch_test.go
 z-nile/go/internal/cmd/approve/digest.go
+z-nile/go/internal/cmd/approve/dryrun.go
+z-nile/go/internal/cmd/approve/dryrun_test.go
 z-nile/go/internal/cmd/approve/f0420_test.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go

@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	usageSingle    = "usage: approve <issue-id> [--check|--publish]"
+	usageSingle    = "usage: approve <issue-id> [--check|--publish|--dry-run]"
 	provenanceFile = "provenance.md"
 	scratchPlace   = "a worktree of origin/main"
 )
@@ -123,11 +123,25 @@ func (c *command) single(pos []string, opts map[string][]string) (int, error) {
 	if len(pos) > 1 {
 		usage = usageBatch
 	}
-	if k := unknown(opts, "--check", "--publish"); k != "" {
+	if k := unknown(opts, "--check", "--publish", "--dry-run"); k != "" {
 		return 0, stateutil.CLIFailf("%s (unknown option %s)", usage, k)
 	}
-	if len(pos) == 0 || has(opts, "--check") && has(opts, "--publish") {
+	modes := 0
+	for _, f := range []string{"--check", "--publish", "--dry-run"} {
+		if has(opts, f) {
+			modes++
+		}
+	}
+	if len(pos) == 0 || modes > 1 {
 		return 0, stateutil.CLIFail(usage)
+	}
+	if has(opts, "--dry-run") {
+		for _, arg := range pos {
+			if !store.IsIssueID(arg) {
+				return 0, stateutil.CLIFailf("approve: %s is not an issue id", arg)
+			}
+		}
+		return c.dryRun(dedupeIDs(pos))
 	}
 	if len(pos) > 1 {
 		for _, arg := range pos {
