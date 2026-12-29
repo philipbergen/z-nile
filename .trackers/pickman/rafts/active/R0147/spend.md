@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0182 | chore |  | 168 | 1580 | 10.0 | 297564 |
 
-**Total:** +168 / -1580 lines, 10.0 agent-minutes, 297564 tokens over 158 records
-<!-- totals: added=168 removed=1580 minutes=10.0 records=158 tokens=297564 -->
+**Total:** +168 / -1580 lines, 10.0 agent-minutes, 297564 tokens over 220 records
+<!-- totals: added=168 removed=1580 minutes=10.0 records=220 tokens=297564 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,3 +13,4 @@
 | prep | 0 | 0 | 0.0 | 297564 |
 | design-review | 0 | 0 | 0.0 | 0 |
 | build | 168 | 1580 | 0.0 | 0 |
+| deliver | 0 | 0 | 0.0 | 0 |
