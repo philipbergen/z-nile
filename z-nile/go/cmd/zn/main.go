@@ -206,6 +206,8 @@ const usage = `usage: zn <command> ...
   eval <target> [--trials N] [--model <alias>]... [--holdout] [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--dry-run]
                                                 run a locked eval suite (also --relock --reason, --set-baseline <report.json>)
   metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
+  stats [--measure <m>] [--divide-by <d>] [--slice <s>] [--bucket <hour|day|week|month|year>] [--range <r>] [--from <d>] [--to <d>] [--json] [--refresh] [--views|--view <n>|--save <n>|--delete-view <n>]
+                                                interactive stats explorer facts, queries, and saved views
   outcome <record|list> ...                     record or list post-merge outcomes in <root>/outcomes.md
   live <op> [flags]                             the live layer (register, beat, claim, status, app, shutdown, ...): its daemon
   app [--open] [--owner] [--board] [--port N] [--page FILE]

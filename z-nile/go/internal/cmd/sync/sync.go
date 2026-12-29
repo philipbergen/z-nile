@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/reap"
 	"znile/internal/cmd/stateutil"
+	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/gitx"
 )
 
@@ -259,4 +260,5 @@ func refresh(ctx context.Context, env guardutil.Env, mainRoot string, opts Optio
 	warn(board.WarnApprovals, opts.RefreshApprovals(ctx, env, mainRoot))
 	warn(board.WarnThemes, opts.RefreshThemes(ctx, env, mainRoot, commit))
 	warn(board.WarnUnits, opts.RefreshUnits(ctx, env, mainRoot, commit))
+	_, _ = cmdstats.RefreshFacts(ctx, env)
 }

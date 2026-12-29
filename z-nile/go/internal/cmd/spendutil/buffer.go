@@ -18,25 +18,64 @@ const BufferHeader = "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\
 // ProfileBufferHeader is the 13-column TSV header line used when any row carries work_profile.
 const ProfileBufferHeader = BufferHeader + "\twork_profile"
 
+// ExtendedBufferHeader is the 22-column TSV header preserving work_profile at index 12 and appending telemetry at indices 13..21.
+const ExtendedBufferHeader = ProfileBufferHeader + "\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\tcli\tworker\talias"
+
 var bufferFlagOrder = []string{"tokens", "wall", "cpu", "ai", "test"}
 
-// BufferLine represents one 14-column (or 15-column with work_profile) line in .cache/measure.tsv.
+// IsValidReworkKind reports whether s is empty or one of the canonical rework_kind values.
+func IsValidReworkKind(s string) bool {
+	switch s {
+	case "", "first-pass", "review-finding", "send-back", "defect":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasExtendedRowFields(r Row) bool {
+	return r.TokensIn != nil || r.TokensOut != nil || r.TokensCached != nil || r.ListUSD != nil ||
+		r.ReworkKind != "" || r.SkillsSHA != "" || r.CLI != "" || r.Worker != "" || r.Alias != ""
+}
+
+func hasExtendedBufferFields(l BufferLine) bool {
+	return l.TokensIn != nil || l.TokensOut != nil || l.TokensCached != nil || l.ListUSD != nil ||
+		l.ReworkKind != "" || l.SkillsSHA != "" || l.CLI != "" || l.Worker != "" || l.Alias != ""
+}
+
+func fmtFloat6(v *float64) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprintf("%.6f", *v)
+}
+
+// BufferLine represents one 14-column, 15-column (with work_profile), or 24-column (with extended telemetry) line in .cache/measure.tsv.
 type BufferLine struct {
-	MS          int64
-	Kind        string
-	Phase       string
-	Subject     string
-	Wall        *float64
-	CPU         *float64
-	AI          *float64
-	Test        *float64
-	Tokens      *int64
-	Model       string
-	Unmeasured  string
-	ID          string
-	Branch      string
-	Head        string
-	WorkProfile string
+	MS           int64
+	Kind         string
+	Phase        string
+	Subject      string
+	Wall         *float64
+	CPU          *float64
+	AI           *float64
+	Test         *float64
+	Tokens       *int64
+	Model        string
+	Unmeasured   string
+	ID           string
+	Branch       string
+	Head         string
+	WorkProfile  string
+	TokensIn     *int64
+	TokensOut    *int64
+	TokensCached *int64
+	ListUSD      *float64
+	ReworkKind   string
+	SkillsSHA    string
+	CLI          string
+	Worker       string
+	Alias        string
 }
 
 // FoldResult holds the rows folded per issue ID and the buffer lines kept in .cache/measure.tsv.
@@ -136,7 +175,20 @@ func RenderBufferLine(line BufferLine) string {
 		cleanTSVCell(line.Branch),
 		cleanTSVCell(line.Head),
 	}
-	if line.WorkProfile != "" {
+	if hasExtendedBufferFields(line) {
+		cols = append(cols,
+			cleanTSVCell(line.WorkProfile),
+			fmtInt64Opt(line.TokensIn),
+			fmtInt64Opt(line.TokensOut),
+			fmtInt64Opt(line.TokensCached),
+			fmtFloat6(line.ListUSD),
+			cleanTSVCell(line.ReworkKind),
+			cleanTSVCell(line.SkillsSHA),
+			cleanTSVCell(line.CLI),
+			cleanTSVCell(line.Worker),
+			cleanTSVCell(line.Alias),
+		)
+	} else if line.WorkProfile != "" {
 		cols = append(cols, cleanTSVCell(line.WorkProfile))
 	}
 	return strings.Join(cols, "\t")
@@ -161,7 +213,7 @@ func ParseBuffer(text string) []BufferLine {
 		if len(parts) >= 15 {
 			profile = parts[14]
 		}
-		out = append(out, BufferLine{
+		bl := BufferLine{
 			MS:          int64(msVal),
 			Kind:        parts[1],
 			Phase:       parts[2],
@@ -177,7 +229,35 @@ func ParseBuffer(text string) []BufferLine {
 			Branch:      parts[12],
 			Head:        parts[13],
 			WorkProfile: profile,
-		})
+		}
+		if len(parts) > 15 {
+			bl.TokensIn = parseOptInt64(parts[15])
+		}
+		if len(parts) > 16 {
+			bl.TokensOut = parseOptInt64(parts[16])
+		}
+		if len(parts) > 17 {
+			bl.TokensCached = parseOptInt64(parts[17])
+		}
+		if len(parts) > 18 {
+			bl.ListUSD = parseOptFloat(parts[18])
+		}
+		if len(parts) > 19 {
+			bl.ReworkKind = parts[19]
+		}
+		if len(parts) > 20 {
+			bl.SkillsSHA = parts[20]
+		}
+		if len(parts) > 21 {
+			bl.CLI = parts[21]
+		}
+		if len(parts) > 22 {
+			bl.Worker = parts[22]
+		}
+		if len(parts) > 23 {
+			bl.Alias = parts[23]
+		}
+		out = append(out, bl)
 	}
 	return out
 }
@@ -322,18 +402,27 @@ func FoldBuffer(lines []BufferLine, ids []string, branch, head string, nowMS int
 				phase = "test"
 			}
 			addRow(dest(l), Row{
-				When:        whenFromMS(l.MS),
-				Subject:     l.Subject,
-				How:         "measured",
-				Phase:       phase,
-				Tokens:      l.Tokens,
-				Model:       l.Model,
-				Wall:        l.Wall,
-				CPU:         l.CPU,
-				AI:          l.AI,
-				Test:        l.Test,
-				Unmeasured:  BufferFlags(l.Unmeasured),
-				WorkProfile: l.WorkProfile,
+				When:         whenFromMS(l.MS),
+				Subject:      l.Subject,
+				How:          "measured",
+				Phase:        phase,
+				Tokens:       l.Tokens,
+				Model:        l.Model,
+				Wall:         l.Wall,
+				CPU:          l.CPU,
+				AI:           l.AI,
+				Test:         l.Test,
+				Unmeasured:   BufferFlags(l.Unmeasured),
+				WorkProfile:  l.WorkProfile,
+				TokensIn:     l.TokensIn,
+				TokensOut:    l.TokensOut,
+				TokensCached: l.TokensCached,
+				ListUSD:      l.ListUSD,
+				ReworkKind:   l.ReworkKind,
+				SkillsSHA:    l.SkillsSHA,
+				CLI:          l.CLI,
+				Worker:       l.Worker,
+				Alias:        l.Alias,
 			})
 		}
 	}
@@ -361,7 +450,7 @@ func FoldBuffer(lines []BufferLine, ids []string, branch, head string, nowMS int
 	return FoldResult{Rows: rows, Kept: kept}
 }
 
-// RenderTSVRow serializes one spend Row into a 12-column (or 13-column with WorkProfile) spend.d/*.tsv line.
+// RenderTSVRow serializes one spend Row into a 12-column, 13-column (with WorkProfile), or 22-column (with extended telemetry) spend.d/*.tsv line.
 func RenderTSVRow(r Row) string {
 	flags := BufferFlags(r.Unmeasured)
 	shownFloat := func(name string, v *float64) string {
@@ -390,17 +479,30 @@ func RenderTSVRow(r Row) string {
 		shownFloat("test", r.Test),
 		cleanTSVCell(flags),
 	}
-	if r.WorkProfile != "" {
+	if hasExtendedRowFields(r) {
+		cols = append(cols,
+			cleanTSVCell(r.WorkProfile),
+			fmtInt64Opt(r.TokensIn),
+			fmtInt64Opt(r.TokensOut),
+			fmtInt64Opt(r.TokensCached),
+			fmtFloat6(r.ListUSD),
+			cleanTSVCell(r.ReworkKind),
+			cleanTSVCell(r.SkillsSHA),
+			cleanTSVCell(r.CLI),
+			cleanTSVCell(r.Worker),
+			cleanTSVCell(r.Alias),
+		)
+	} else if r.WorkProfile != "" {
 		cols = append(cols, cleanTSVCell(r.WorkProfile))
 	}
 	return strings.Join(cols, "\t")
 }
 
-// ParseTSV parses a 12-column or 13-column (with work_profile) spend.d/*.tsv file.
+// ParseTSV parses a 12-column, 13-column (with work_profile), or 22-column (with extended telemetry) spend.d/*.tsv file.
 func ParseTSV(text string) ([]Row, error) {
 	rows := make([]Row, 0)
 	first := true
-	hasProfile := false
+	headerCols := 12
 	for _, raw := range strings.Split(text, "\n") {
 		if raw == "" {
 			continue
@@ -409,9 +511,11 @@ func ParseTSV(text string) ([]Row, error) {
 			first = false
 			switch raw {
 			case BufferHeader:
-				hasProfile = false
+				headerCols = 12
 			case ProfileBufferHeader:
-				hasProfile = true
+				headerCols = 13
+			case ExtendedBufferHeader:
+				headerCols = 22
 			default:
 				return nil, fmt.Errorf("not a measured tsv")
 			}
@@ -434,27 +538,74 @@ func ParseTSV(text string) ([]Row, error) {
 		}
 		added, _ := strconv.Atoi(parts[2])
 		removed, _ := strconv.Atoi(parts[3])
-		profile := ""
-		if hasProfile && len(parts) >= 13 {
-			profile = parts[12]
+		row := Row{
+			When:       parts[0],
+			Subject:    parts[1],
+			Added:      added,
+			Removed:    removed,
+			Minutes:    0,
+			How:        "measured",
+			Phase:      parts[4],
+			Tokens:     tok,
+			Model:      parts[6],
+			Wall:       numFloat("wall", parts[7]),
+			CPU:        numFloat("cpu", parts[8]),
+			AI:         numFloat("ai", parts[9]),
+			Test:       numFloat("test", parts[10]),
+			Unmeasured: flags,
 		}
-		rows = append(rows, Row{
-			When:        parts[0],
-			Subject:     parts[1],
-			Added:       added,
-			Removed:     removed,
-			Minutes:     0,
-			How:         "measured",
-			Phase:       parts[4],
-			Tokens:      tok,
-			Model:       parts[6],
-			Wall:        numFloat("wall", parts[7]),
-			CPU:         numFloat("cpu", parts[8]),
-			AI:          numFloat("ai", parts[9]),
-			Test:        numFloat("test", parts[10]),
-			Unmeasured:  flags,
-			WorkProfile: profile,
-		})
+		if headerCols >= 13 && len(parts) >= 13 {
+			row.WorkProfile = parts[12]
+		}
+		if headerCols >= 22 {
+			if len(parts) > 13 && parts[13] != "" {
+				v := parseOptInt64(parts[13])
+				if v == nil || *v < 0 {
+					return nil, fmt.Errorf("invalid tokens_in %q", parts[13])
+				}
+				row.TokensIn = v
+			}
+			if len(parts) > 14 && parts[14] != "" {
+				v := parseOptInt64(parts[14])
+				if v == nil || *v < 0 {
+					return nil, fmt.Errorf("invalid tokens_out %q", parts[14])
+				}
+				row.TokensOut = v
+			}
+			if len(parts) > 15 && parts[15] != "" {
+				v := parseOptInt64(parts[15])
+				if v == nil || *v < 0 {
+					return nil, fmt.Errorf("invalid tokens_cached %q", parts[15])
+				}
+				row.TokensCached = v
+			}
+			if len(parts) > 16 && parts[16] != "" {
+				v := parseOptFloat(parts[16])
+				if v == nil || *v < 0 {
+					return nil, fmt.Errorf("invalid list_usd %q", parts[16])
+				}
+				row.ListUSD = v
+			}
+			if len(parts) > 17 {
+				if !IsValidReworkKind(parts[17]) {
+					return nil, fmt.Errorf("invalid rework_kind %q", parts[17])
+				}
+				row.ReworkKind = parts[17]
+			}
+			if len(parts) > 18 {
+				row.SkillsSHA = parts[18]
+			}
+			if len(parts) > 19 {
+				row.CLI = parts[19]
+			}
+			if len(parts) > 20 {
+				row.Worker = parts[20]
+			}
+			if len(parts) > 21 {
+				row.Alias = parts[21]
+			}
+		}
+		rows = append(rows, row)
 	}
 	if first {
 		return nil, fmt.Errorf("empty")
@@ -462,49 +613,65 @@ func ParseTSV(text string) ([]Row, error) {
 	return rows, nil
 }
 
-// AppendTSV appends rendered TSV rows to existing spend.d/*.tsv text, staying 12-column until any side or row carries a profile.
+// AppendTSV appends rendered TSV rows to existing spend.d/*.tsv text, upgrading 12 -> 13 -> 22 columns cleanly.
 func AppendTSV(existing string, rows []Row) string {
-	needProfile := false
+	targetCols := 12
 	for _, r := range rows {
-		if r.WorkProfile != "" {
-			needProfile = true
+		if hasExtendedRowFields(r) {
+			targetCols = 22
 			break
 		}
+		if r.WorkProfile != "" && targetCols < 13 {
+			targetCols = 13
+		}
 	}
-	existingHasProfile := false
+	existingCols := 0
 	if existing != "" {
 		firstLine := existing
 		if nl := strings.IndexByte(existing, '\n'); nl >= 0 {
 			firstLine = existing[:nl]
 		}
-		if firstLine == ProfileBufferHeader {
-			existingHasProfile = true
-			needProfile = true
+		switch firstLine {
+		case ExtendedBufferHeader:
+			existingCols = 22
+		case ProfileBufferHeader:
+			existingCols = 13
+		default:
+			existingCols = 12
+		}
+		if existingCols > targetCols {
+			targetCols = existingCols
 		}
 	}
-	renderRow := func(r Row) string {
-		line := RenderTSVRow(r)
-		if needProfile && r.WorkProfile == "" {
-			return line + "\t"
+	padTo := func(line string, cols int) string {
+		cur := len(strings.Split(line, "\t"))
+		if cur < cols {
+			return line + strings.Repeat("\t", cols-cur)
 		}
 		return line
 	}
+	hdrFor := func(cols int) string {
+		switch cols {
+		case 22:
+			return ExtendedBufferHeader
+		case 13:
+			return ProfileBufferHeader
+		default:
+			return BufferHeader
+		}
+	}
 	body := make([]string, 0, len(rows))
 	for _, r := range rows {
-		body = append(body, renderRow(r))
+		body = append(body, padTo(RenderTSVRow(r), targetCols))
 	}
 	chunk := strings.Join(body, "\n")
 	if chunk != "" {
 		chunk += "\n"
 	}
 	if existing == "" {
-		hdr := BufferHeader
-		if needProfile {
-			hdr = ProfileBufferHeader
-		}
-		return hdr + "\n" + chunk
+		return hdrFor(targetCols) + "\n" + chunk
 	}
-	if needProfile && !existingHasProfile {
+	if targetCols > existingCols {
 		var upgraded []string
 		first := true
 		for _, line := range strings.Split(strings.TrimSuffix(existing, "\n"), "\n") {
@@ -513,13 +680,10 @@ func AppendTSV(existing string, rows []Row) string {
 			}
 			if first {
 				first = false
-				upgraded = append(upgraded, ProfileBufferHeader)
+				upgraded = append(upgraded, hdrFor(targetCols))
 				continue
 			}
-			if len(strings.Split(line, "\t")) == 12 {
-				line += "\t"
-			}
-			upgraded = append(upgraded, line)
+			upgraded = append(upgraded, padTo(line, targetCols))
 		}
 		return strings.Join(upgraded, "\n") + "\n" + chunk
 	}

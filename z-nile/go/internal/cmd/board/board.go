@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/stateutil"
+	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 )
@@ -284,6 +285,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) error
 	}
 	if main, err := cli.InMainCheckout(ctx, env.RepoRoot, env.Environ); err == nil && main { // a tree with no git has no main checkout
 		refreshFacts(ctx, env, env.RepoRoot, m, dropped, deps)
+		_, _ = cmdstats.RefreshFacts(ctx, env)
 	}
 	fmt.Fprintln(env.Stdout, out)
 	if only {

@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/host"
@@ -36,6 +37,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	if err := runFinish(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "finish", err)
 	}
+	_, _ = cmdstats.RefreshFacts(ctx, e)
 	return 0
 }
 

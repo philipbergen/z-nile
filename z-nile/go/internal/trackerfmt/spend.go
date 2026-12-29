@@ -15,23 +15,35 @@ const SpendTSVHeader = "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twal
 // ProfileSpendTSVHeader is the 13-column header used when any row carries work_profile.
 const ProfileSpendTSVHeader = SpendTSVHeader + "\twork_profile"
 
+// ExtendedSpendTSVHeader is the 22-column header preserving work_profile at index 12 and appending telemetry at indices 13..21.
+const ExtendedSpendTSVHeader = ProfileSpendTSVHeader + "\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\tcli\tworker\talias"
+
 // SpendRow represents one spend entry parsed from spend.md, spend.d/*.tsv, or refs/zn/state/spend.
 type SpendRow struct {
-	When        string
-	Subject     string
-	Added       int
-	Removed     int
-	Minutes     float64
-	How         string
-	Phase       string
-	Tokens      *int64
-	Model       string
-	Wall        *float64
-	CPU         *float64
-	AI          *float64
-	Test        *float64
-	Unmeasured  string
-	WorkProfile string
+	When         string
+	Subject      string
+	Added        int
+	Removed      int
+	Minutes      float64
+	How          string
+	Phase        string
+	Tokens       *int64
+	Model        string
+	Wall         *float64
+	CPU          *float64
+	AI           *float64
+	Test         *float64
+	Unmeasured   string
+	WorkProfile  string
+	TokensIn     *int64
+	TokensOut    *int64
+	TokensCached *int64
+	ListUSD      *float64
+	ReworkKind   string
+	SkillsSHA    string
+	CLI          string
+	Worker       string
+	Alias        string
 }
 
 // SpendTotals holds summed tokens and tenths-rounded minutes across spend rows.
@@ -88,7 +100,21 @@ func normSpendFlags(raw string) string {
 	return strings.Join(out, ",")
 }
 
-// RenderSpendTSVRow serializes one SpendRow into its canonical 12-column (or 13-column with WorkProfile) TSV line for deduplication.
+func hasExtendedSpendRow(r SpendRow) bool {
+	return r.TokensIn != nil || r.TokensOut != nil || r.TokensCached != nil || r.ListUSD != nil ||
+		r.ReworkKind != "" || r.SkillsSHA != "" || r.CLI != "" || r.Worker != "" || r.Alias != ""
+}
+
+func isValidSpendReworkKind(s string) bool {
+	switch s {
+	case "", "first-pass", "review-finding", "send-back", "defect":
+		return true
+	default:
+		return false
+	}
+}
+
+// RenderSpendTSVRow serializes one SpendRow into its canonical 12-column, 13-column (with WorkProfile), or 22-column (with extended telemetry) TSV line for deduplication.
 func RenderSpendTSVRow(r SpendRow) string {
 	flags := normSpendFlags(r.Unmeasured)
 	shownFloat := func(name string, v *float64) string {
@@ -102,6 +128,18 @@ func RenderSpendTSVRow(r SpendRow) string {
 			return ""
 		}
 		return strconv.FormatInt(*v, 10)
+	}
+	optInt := func(v *int64) string {
+		if v == nil {
+			return ""
+		}
+		return strconv.FormatInt(*v, 10)
+	}
+	optUSD := func(v *float64) string {
+		if v == nil {
+			return ""
+		}
+		return fmt.Sprintf("%.6f", *v)
 	}
 	cols := []string{
 		cleanSpendTSVCell(r.When),
@@ -117,17 +155,30 @@ func RenderSpendTSVRow(r SpendRow) string {
 		shownFloat("test", r.Test),
 		cleanSpendTSVCell(flags),
 	}
-	if r.WorkProfile != "" {
+	if hasExtendedSpendRow(r) {
+		cols = append(cols,
+			cleanSpendTSVCell(r.WorkProfile),
+			optInt(r.TokensIn),
+			optInt(r.TokensOut),
+			optInt(r.TokensCached),
+			optUSD(r.ListUSD),
+			cleanSpendTSVCell(r.ReworkKind),
+			cleanSpendTSVCell(r.SkillsSHA),
+			cleanSpendTSVCell(r.CLI),
+			cleanSpendTSVCell(r.Worker),
+			cleanSpendTSVCell(r.Alias),
+		)
+	} else if r.WorkProfile != "" {
 		cols = append(cols, cleanSpendTSVCell(r.WorkProfile))
 	}
 	return strings.Join(cols, "\t")
 }
 
-// ParseSpendTSV parses a 12-column or 13-column (with work_profile) spend.d/*.tsv or refs/zn/state/spend text into SpendRow values.
+// ParseSpendTSV parses a 12-column, 13-column (with work_profile), or 22-column (with extended telemetry) spend.d/*.tsv or refs/zn/state/spend text into SpendRow values.
 func ParseSpendTSV(text string) ([]SpendRow, error) {
 	rows := make([]SpendRow, 0)
 	first := true
-	hasProfile := false
+	headerCols := 12
 	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		if raw == "" {
 			continue
@@ -136,9 +187,11 @@ func ParseSpendTSV(text string) ([]SpendRow, error) {
 			first = false
 			switch raw {
 			case SpendTSVHeader:
-				hasProfile = false
+				headerCols = 12
 			case ProfileSpendTSVHeader:
-				hasProfile = true
+				headerCols = 13
+			case ExtendedSpendTSVHeader:
+				headerCols = 22
 			default:
 				return nil, fmt.Errorf("not a measured tsv")
 			}
@@ -166,27 +219,73 @@ func ParseSpendTSV(text string) ([]SpendRow, error) {
 		}
 		added, _ := strconv.Atoi(parts[2])
 		removed, _ := strconv.Atoi(parts[3])
-		profile := ""
-		if hasProfile && len(parts) >= 13 {
-			profile = parts[12]
+		row := SpendRow{
+			When:       parts[0],
+			Subject:    parts[1],
+			Added:      added,
+			Removed:    removed,
+			Minutes:    0,
+			How:        "measured",
+			Phase:      parts[4],
+			Tokens:     tok,
+			Model:      parts[6],
+			Wall:       numFloat("wall", parts[7]),
+			CPU:        numFloat("cpu", parts[8]),
+			AI:         numFloat("ai", parts[9]),
+			Test:       numFloat("test", parts[10]),
+			Unmeasured: flags,
 		}
-		rows = append(rows, SpendRow{
-			When:        parts[0],
-			Subject:     parts[1],
-			Added:       added,
-			Removed:     removed,
-			Minutes:     0,
-			How:         "measured",
-			Phase:       parts[4],
-			Tokens:      tok,
-			Model:       parts[6],
-			Wall:        numFloat("wall", parts[7]),
-			CPU:         numFloat("cpu", parts[8]),
-			AI:          numFloat("ai", parts[9]),
-			Test:        numFloat("test", parts[10]),
-			Unmeasured:  flags,
-			WorkProfile: profile,
-		})
+		if headerCols >= 13 && len(parts) >= 13 {
+			row.WorkProfile = parts[12]
+		}
+		if headerCols >= 22 {
+			parseOptI := func(idx int, label string) (*int64, error) {
+				if idx >= len(parts) || parts[idx] == "" {
+					return nil, nil
+				}
+				v, err := strconv.ParseInt(parts[idx], 10, 64)
+				if err != nil || v < 0 {
+					return nil, fmt.Errorf("invalid %s %q", label, parts[idx])
+				}
+				return &v, nil
+			}
+			var perr error
+			if row.TokensIn, perr = parseOptI(13, "tokens_in"); perr != nil {
+				return nil, perr
+			}
+			if row.TokensOut, perr = parseOptI(14, "tokens_out"); perr != nil {
+				return nil, perr
+			}
+			if row.TokensCached, perr = parseOptI(15, "tokens_cached"); perr != nil {
+				return nil, perr
+			}
+			if len(parts) > 16 && parts[16] != "" {
+				v, err := strconv.ParseFloat(parts[16], 64)
+				if err != nil || v < 0 {
+					return nil, fmt.Errorf("invalid list_usd %q", parts[16])
+				}
+				row.ListUSD = &v
+			}
+			if len(parts) > 17 {
+				if !isValidSpendReworkKind(parts[17]) {
+					return nil, fmt.Errorf("invalid rework_kind %q", parts[17])
+				}
+				row.ReworkKind = parts[17]
+			}
+			if len(parts) > 18 {
+				row.SkillsSHA = parts[18]
+			}
+			if len(parts) > 19 {
+				row.CLI = parts[19]
+			}
+			if len(parts) > 20 {
+				row.Worker = parts[20]
+			}
+			if len(parts) > 21 {
+				row.Alias = parts[21]
+			}
+		}
+		rows = append(rows, row)
 	}
 	if first {
 		return nil, fmt.Errorf("empty")

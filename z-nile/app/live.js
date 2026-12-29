@@ -4329,7 +4329,326 @@
       const none = rows.filter(r => !r.owner);
       return '<h2 id="cov-none">No ticket yet</h2>' + (none.length ? '<ul class="cov-none" aria-labelledby="cov-none">' + none.map(r => '<li data-no-ticket="' + esc(r.id) + '">' + esc(r.title) + " " + mono(r.id) + ": " + esc(r.where) + "</li>").join("") + "</ul>" : "<p>Every surface has a ticket.</p>");
     }
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, god, talk };
+    /* f0446: pure God View slide-in Stats Explorer (zero web storage, zero raft measure/slice). */
+    const ST_MEASURES = [
+      "list_usd", "tokens_in", "tokens_out", "tokens_cached", "tokens_total",
+      "ai_seconds", "wall_seconds", "gate_seconds",
+      "lines_added", "lines_removed", "lines_changed",
+      "tickets_feature", "tickets_chore", "tickets_defect",
+      "review_rounds", "findings", "guesses", "send_backs", "gate_runs", "landings",
+      "cache_hit_pct", "rework_pct", "cost_per_landed_line",
+      "first_round_finding_share", "unchanged_guess_share",
+      "idea_to_landed_seconds", "stage_seconds", "owner_wait_seconds", "worker_wait_seconds",
+    ];
+    const ST_DIVIDE = ["none", "hour", "day", "week", "month", "year", "ticket_feature", "ticket_chore", "ticket_defect", "ticket_all", "landed_line"];
+    const ST_SLICES = ["time", "ticket_type", "risk", "tributary", "project", "stage", "model", "alias", "cli", "worker", "pass_kind", "skills_sha", "work_profile"];
+    const ST_BUCKETS = ["hour", "day", "week", "month", "year"];
+    const ST_RANGES = ["24h", "7d", "30d", "90d", "1y", "all", "week", "month", "quarter", "half", "year", "6mo", "12mo", "ytd", "2year", "3year", "custom"];
+    const ST_RAFT_ERR = "rafts are neither a measure nor a slice (2026-11-21 ruling)";
+    const stIsRaft = s => String(s || "").toLowerCase().includes("raft");
+    const stPct = (a, b) => (b > 0 ? (100 * a) / b : null);
+    const stFmt = (v, unit) => {
+      if (v == null || !isFinite(v)) return "n/a";
+      if (unit === "USD (list price)") return "$" + v.toFixed(2) + " (list price)";
+      if (unit === "USD/line (list price)") return "$" + v.toFixed(4) + "/line (list price)";
+      if (unit === "percent") return v.toFixed(1) + "%";
+      if (unit === "seconds") return v.toFixed(1) + " s";
+      return Number.isInteger(v) ? String(v) : v.toFixed(2);
+    };
+    const stUnit = m => {
+      if (m === "list_usd") return "USD (list price)";
+      if (m === "cost_per_landed_line") return "USD/line (list price)";
+      if (m === "cache_hit_pct" || m === "rework_pct" || m === "first_round_finding_share" || m === "unchanged_guess_share") return "percent";
+      if (m.endsWith("_seconds")) return "seconds";
+      if (m.startsWith("tokens_")) return "tokens";
+      if (m.startsWith("lines_")) return "lines";
+      return "count";
+    };
+    const stRangeStart = (nowSec, r) => {
+      if (!r || r === "all" || r === "custom") return 0;
+      const d = new Date((nowSec > 0 ? nowSec : Math.floor(Date.now() / 1000)) * 1000);
+      if (r === "24h") return (d.getTime() - 86400000) / 1000;
+      if (r === "7d") return (d.getTime() - 7 * 86400000) / 1000;
+      if (r === "30d") return (d.getTime() - 30 * 86400000) / 1000;
+      if (r === "90d") return (d.getTime() - 90 * 86400000) / 1000;
+      if (r === "week") {
+        const wd = d.getUTCDay() || 7;
+        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (wd - 1)) / 1000;
+      }
+      if (r === "month") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000;
+      if (r === "quarter") return Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1) / 1000;
+      if (r === "half") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() >= 6 ? 6 : 0, 1) / 1000;
+      if (r === "year" || r === "ytd") return Date.UTC(d.getUTCFullYear(), 0, 1) / 1000;
+      const mo = r === "6mo" ? 6 : r === "2year" ? 24 : r === "3year" ? 36 : 12;
+      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - mo, d.getUTCDate()) / 1000;
+    };
+    const stBucket = (s, b) => {
+      const ep = s.epoch || (s.when ? Date.parse(s.when.replace(" ", "T") + "Z") / 1000 : 0);
+      if (!ep || !isFinite(ep)) return "unknown";
+      const iso = new Date(ep * 1000).toISOString();
+      if (b === "hour") return iso.slice(0, 13) + ":00";
+      if (b === "month") return iso.slice(0, 7);
+      if (b === "year") return iso.slice(0, 4);
+      if (b === "week") {
+        const dt = new Date(ep * 1000);
+        const day = dt.getUTCDay() || 7;
+        dt.setUTCDate(dt.getUTCDate() + 4 - day);
+        const yr = dt.getUTCFullYear();
+        const wk = Math.ceil((((dt - Date.UTC(yr, 0, 1)) / 86400000) + 1) / 7);
+        return yr + "-W" + String(wk).padStart(2, "0");
+      }
+      return iso.slice(0, 10);
+    };
+    const stKey = (s, sl, b) => {
+      if (sl === "time") return stBucket(s, b);
+      if (sl === "pass_kind") return s.rework_kind || "first-pass";
+      if (sl === "work_profile") return s.work_profile || "none";
+      return String(s[sl] || "none");
+    };
+    const ST_ADDITIVE = new Set([
+      "list_usd", "tokens_in", "tokens_out", "tokens_cached", "tokens_total",
+      "ai_seconds", "wall_seconds", "gate_seconds",
+      "lines_added", "lines_removed", "lines_changed",
+      "review_rounds", "findings", "guesses", "send_backs", "gate_runs", "landings",
+    ]);
+    const stDiv = (num, den) => (den > 0 && isFinite(num / den) ? num / den : null);
+    const stTimeUnits = (acc, unit) => {
+      if (!acc.hasEp) return 0;
+      const span = acc.maxEp - acc.minEp;
+      if (span < 1) return 1;
+      const sec = unit === "hour" ? 3600 : unit === "day" ? 86400 : unit === "week" ? 7 * 86400 : unit === "month" ? 30 * 86400 : 365 * 86400;
+      return Math.max(1, span / sec);
+    };
+    const stDenom = (acc, divideBy) => {
+      if (!divideBy || divideBy === "none") return 1;
+      if (divideBy === "hour" || divideBy === "day" || divideBy === "week" || divideBy === "month" || divideBy === "year") return stTimeUnits(acc, divideBy);
+      if (divideBy === "ticket_feature") return acc.feat.size;
+      if (divideBy === "ticket_chore") return acc.chore.size;
+      if (divideBy === "ticket_defect") return acc.defect.size;
+      if (divideBy === "ticket_all") return acc.all.size;
+      if (divideBy === "landed_line") return acc.ll;
+      return 1;
+    };
+    const stQuality = tickets => {
+      let fTot = 0, fR1 = 0, gTot = 0, gUn = 0, oWait = 0, wWait = 0, itlSum = 0, itlN = 0, stageSum = 0;
+      for (const tk of tickets) {
+        if (!tk) continue;
+        fTot += Number(tk.findings_total || 0);
+        fR1 += Number(tk.findings_round1 || 0);
+        gTot += Number(tk.guesses_total || 0);
+        gUn += Number(tk.guesses_unchanged || 0);
+        oWait += Number(tk.owner_wait_seconds || 0);
+        wWait += Number(tk.worker_wait_seconds || 0);
+        if (tk.idea_to_landed_seconds != null) { itlSum += Number(tk.idea_to_landed_seconds); itlN++; }
+        if (tk.stage_seconds && typeof tk.stage_seconds === "object") {
+          for (const k of Object.keys(tk.stage_seconds)) stageSum += Number(tk.stage_seconds[k] || 0);
+        }
+      }
+      return {
+        itlMean: itlN ? itlSum / itlN : null,
+        ownerWait: oWait,
+        workerWait: wWait,
+        firstRoundShare: stPct(fR1, fTot),
+        unchangedGuessShare: stPct(gUn, gTot),
+        stageSum,
+      };
+    };
+    const stAccVal = (a, measure, divideBy, qual) => {
+      const den = stDenom(a, divideBy);
+      if (measure === "tickets_feature") return stDiv(a.feat.size, den);
+      if (measure === "tickets_chore") return stDiv(a.chore.size, den);
+      if (measure === "tickets_defect") return stDiv(a.defect.size, den);
+      if (measure === "cache_hit_pct") return stPct(a.tc, a.tin + a.tc);
+      if (measure === "rework_pct") return stPct(a.rf + a.sb + a.df, a.fp + a.rf + a.sb + a.df);
+      if (measure === "cost_per_landed_line") return a.lusdn && a.ll ? stDiv(a.lusd, a.ll) : null;
+      if (measure === "first_round_finding_share") return qual.firstRoundShare;
+      if (measure === "unchanged_guess_share") return qual.unchangedGuessShare;
+      if (measure === "idea_to_landed_seconds") return qual.itlMean;
+      if (measure === "owner_wait_seconds") return qual.ownerWait;
+      if (measure === "worker_wait_seconds") return qual.workerWait;
+      if (measure === "stage_seconds") return stDiv(qual.stageSum, den);
+      if (measure === "list_usd") return a.usdn ? stDiv(a.raw, den) : null;
+      return stDiv(a.raw, den);
+    };
+    const stNewAcc = key => ({ key, fp: 0, rf: 0, sb: 0, df: 0, raw: 0, tin: 0, tc: 0, usd: 0, usdn: 0, lusd: 0, lusdn: 0, ll: 0, hasEp: false, minEp: 0, maxEp: 0, feat: new Set(), chore: new Set(), defect: new Set(), all: new Set() });
+    const stVal = (s, m) => {
+      if (m === "list_usd") return s.list_usd == null ? null : Number(s.list_usd);
+      if (m === "lines_changed") return Number(s.lines_changed != null ? s.lines_changed : (s.lines_added || 0) + (s.lines_removed || 0));
+      if (m === "tokens_total") return Number(s.tokens_total != null ? s.tokens_total : (s.tokens_in || 0) + (s.tokens_out || 0) + (s.tokens_cached || 0));
+      if (!ST_ADDITIVE.has(m)) return null;
+      return Number(s[m] || 0);
+    };
+    function stQuery(facts, q) {
+      const qr = Object.assign({ measure: "tokens_total", divide_by: "none", slice: "stage", time_bucket: "day", range: "all" }, q || {});
+      if (stIsRaft(qr.measure) || stIsRaft(qr.slice) || stIsRaft(qr.divide_by)) return { error: ST_RAFT_ERR };
+      if (!ST_MEASURES.includes(qr.measure)) return { error: "unknown measure: " + qr.measure };
+      if (!ST_SLICES.includes(qr.slice)) return { error: "unknown slice: " + qr.slice };
+      if (!ST_DIVIDE.includes(qr.divide_by)) return { error: "unknown divide_by: " + qr.divide_by };
+      const allSteps = (facts && Array.isArray(facts.steps)) ? facts.steps : [];
+      const allTickets = (facts && Array.isArray(facts.tickets)) ? facts.tickets : [];
+      const idSet = Array.isArray(qr.ticket_ids) && qr.ticket_ids.length ? new Set(qr.ticket_ids.filter(id => !String(id).startsWith("R"))) : null;
+      const minEp = qr.from ? Date.parse(qr.from) / 1000 : stRangeStart((facts && facts.at) || 0, qr.range);
+      const maxEp = qr.to ? Date.parse(qr.to + "T23:59:59Z") / 1000 : 0;
+      const ticketById = new Map();
+      const filteredTickets = [];
+      for (const tk of allTickets) {
+        if (!tk || String(tk.ticket_id || "").startsWith("R") || tk.ticket_type === "raft") continue;
+        if (idSet && !idSet.has(tk.ticket_id)) continue;
+        ticketById.set(tk.ticket_id, tk);
+        filteredTickets.push(tk);
+      }
+      const byKey = new Map();
+      const tot = stNewAcc("all");
+      for (const s of allSteps) {
+        if (!s || String(s.ticket_id || "").startsWith("R") || s.ticket_type === "raft") continue;
+        if (idSet && !idSet.has(s.ticket_id)) continue;
+        const ep = s.epoch || (s.when ? Date.parse(s.when.replace(" ", "T") + "Z") / 1000 : 0);
+        if (minEp > 0 && (!ep || ep < minEp)) continue;
+        if (maxEp > 0 && (!ep || ep > maxEp)) continue;
+        const k = stKey(s, qr.slice, qr.time_bucket);
+        if (!byKey.has(k)) byKey.set(k, stNewAcc(k));
+        const acc = byKey.get(k);
+        for (const t of [tot, acc]) {
+          if (ep > 0) {
+            if (!t.hasEp || ep < t.minEp) t.minEp = ep;
+            if (!t.hasEp || ep > t.maxEp) t.maxEp = ep;
+            t.hasEp = true;
+          }
+          if (s.ticket_id) {
+            t.all.add(s.ticket_id);
+            if (s.ticket_type === "feature") t.feat.add(s.ticket_id);
+            else if (s.ticket_type === "chore") t.chore.add(s.ticket_id);
+            else if (s.ticket_type === "defect") t.defect.add(s.ticket_id);
+          }
+          t.tin += Number(s.tokens_in || 0);
+          t.tc += Number(s.tokens_cached || 0);
+          if (s.list_usd != null) {
+            t.usd += Number(s.list_usd);
+            t.usdn++;
+            if (s.landed) { t.lusd += Number(s.list_usd); t.lusdn++; }
+          }
+          if (s.landed) t.ll += Number(s.lines_changed != null ? s.lines_changed : (s.lines_added || 0) + (s.lines_removed || 0));
+          let v = stVal(s, qr.measure);
+          if (v == null && !ST_ADDITIVE.has(qr.measure)) {
+            const fallback = Number(s.tokens_total != null ? s.tokens_total : (s.tokens_in || 0) + (s.tokens_out || 0) + (s.tokens_cached || 0)) || Number(s.ai_seconds || 0);
+            if (fallback > 0) v = fallback;
+          }
+          if (v != null && isFinite(v)) {
+            t.raw += v;
+            const rk = s.rework_kind || "first-pass";
+            if (rk === "review-finding") t.rf += v;
+            else if (rk === "send-back") t.sb += v;
+            else if (rk === "defect") t.df += v;
+            else t.fp += v;
+          }
+        }
+      }
+      const qual = stQuality(filteredTickets);
+      const rows = Array.from(byKey.values()).sort((a, b) => a.key.localeCompare(b.key)).map(a => {
+        const sTickets = [];
+        for (const id of a.all) { const tk = ticketById.get(id); if (tk) sTickets.push(tk); }
+        const sQual = stQuality(sTickets);
+        return {
+          key: a.key,
+          value: stAccVal(a, qr.measure, qr.divide_by, sQual),
+          first_pass: a.fp,
+          rework: { review_finding: a.rf, send_back: a.sb, defect: a.df, total: a.rf + a.sb + a.df },
+          rework_pct: stPct(a.rf + a.sb + a.df, a.fp + a.rf + a.sb + a.df),
+          cache_hit_pct: stPct(a.tc, a.tin + a.tc),
+        };
+      });
+      const rwTot = tot.rf + tot.sb + tot.df;
+      return {
+        measure: qr.measure, divide_by: qr.divide_by, slice: qr.slice, time_bucket: qr.time_bucket, range: qr.range,
+        unit: stUnit(qr.measure),
+        list_price_label: (qr.measure === "list_usd" || qr.measure === "cost_per_landed_line") ? "list price" : "",
+        total: stAccVal(tot, qr.measure, qr.divide_by, qual),
+        first_pass: tot.fp,
+        rework: { review_finding: tot.rf, send_back: tot.sb, defect: tot.df, total: rwTot },
+        rework_pct: stPct(rwTot, tot.fp + rwTot),
+        cache_hit_pct: stPct(tot.tc, tot.tin + tot.tc),
+        cost_per_landed_line: (tot.lusdn && tot.ll) ? tot.lusd / tot.ll : null,
+        idea_to_landed_mean_seconds: qual.itlMean,
+        owner_wait_seconds: qual.ownerWait,
+        worker_wait_seconds: qual.workerWait,
+        first_round_finding_share: qual.firstRoundShare,
+        unchanged_guess_share: qual.unchangedGuessShare,
+        rows,
+      };
+    }
+    function stChartSvg(res) {
+      const rows = (res && res.rows) || [];
+      if (!rows.length) return '<svg role="img" data-chart="empty" width="320" height="44" viewBox="0 0 320 44"><text x="8" y="26" font-size="12" fill="currentColor">No steps in current scope</text></svg>';
+      const maxV = Math.max(1, ...rows.map(r => (r.first_pass || 0) + (r.rework ? r.rework.total : 0)));
+      const rowH = 26, w = 340, labelW = 110, barMax = 210, h = rows.length * rowH + 14;
+      let bars = "";
+      rows.forEach((r, i) => {
+        const y = 8 + i * rowH;
+        const fpW = Math.round(((r.first_pass || 0) / maxV) * barMax);
+        const rfW = Math.round((((r.rework && r.rework.review_finding) || 0) / maxV) * barMax);
+        const sbW = Math.round((((r.rework && r.rework.send_back) || 0) / maxV) * barMax);
+        const dfW = Math.round((((r.rework && r.rework.defect) || 0) / maxV) * barMax);
+        bars += '<text x="4" y="' + (y + 13) + '" font-size="11" fill="currentColor">' + esc(r.key.slice(0, 14)) + "</text>" +
+          '<rect class="st-bar-fp" x="' + labelW + '" y="' + (y + 2) + '" width="' + fpW + '" height="14"/>' +
+          '<rect class="st-bar-rf" x="' + (labelW + fpW) + '" y="' + (y + 2) + '" width="' + rfW + '" height="14"/>' +
+          '<rect class="st-bar-sb" x="' + (labelW + fpW + rfW) + '" y="' + (y + 2) + '" width="' + sbW + '" height="14"/>' +
+          '<rect class="st-bar-df" x="' + (labelW + fpW + rfW + sbW) + '" y="' + (y + 2) + '" width="' + dfW + '" height="14"/>';
+      });
+      return '<svg role="img" data-chart="' + esc(res.measure || "") + '" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '">' + bars + "</svg>";
+    }
+    function stView(args) {
+      const a = args || {};
+      const sc = a.scope || { key: "filtered:0", label: "Filtered view (0 units)", count: 0, done: 0, active: 0, blocked: 0, future: 0 };
+      const q = Object.assign({ measure: "tokens_total", divide_by: "none", slice: "stage", time_bucket: "day", range: "all" }, a.query || {});
+      if (Array.isArray(sc.ticketIds)) q.ticket_ids = sc.ticketIds;
+      const facts = (a.resp && a.resp.facts) || null;
+      const views = Array.isArray(a.views) ? a.views : ((a.resp && Array.isArray(a.resp.views)) ? a.resp.views : []);
+      const res = stQuery(facts, q);
+      const sel = (id, list, cur) => '<select id="' + esc(id) + '" class="st-sel">' + list.map(x => '<option value="' + esc(x) + '"' + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>").join("") + "</select>";
+      const kpis = res.error ? '<p class="st-err">' + esc(res.error) + "</p>" :
+        '<div class="st-kpis">' +
+          '<div class="st-kpi"><span class="muted">Total</span><strong>' + esc(stFmt(res.total, res.unit)) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Cache hit</span><strong>' + esc(stFmt(res.cache_hit_pct, "percent")) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Rework</span><strong>' + esc(stFmt(res.rework_pct, "percent")) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Cost / landed line (list price)</span><strong>' + esc(stFmt(res.cost_per_landed_line, "USD/line (list price)")) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Idea → Landed</span><strong>' + esc(stFmt(res.idea_to_landed_mean_seconds, "seconds")) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Owner / Worker wait</span><strong>' + esc(res.owner_wait_seconds.toFixed(0) + "s / " + res.worker_wait_seconds.toFixed(0) + "s") + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">1st-round findings</span><strong>' + esc(stFmt(res.first_round_finding_share, "percent")) + "</strong></div>" +
+          '<div class="st-kpi"><span class="muted">Unchanged guesses</span><strong>' + esc(stFmt(res.unchanged_guess_share, "percent")) + "</strong></div>" +
+        "</div>" +
+        '<div class="st-rw"><span class="chip">First-pass: ' + esc(String(res.first_pass)) + '</span>' +
+          '<span class="chip">Review findings: ' + esc(String(res.rework.review_finding)) + '</span>' +
+          '<span class="chip">Send-backs: ' + esc(String(res.rework.send_back)) + '</span>' +
+          '<span class="chip">Defects: ' + esc(String(res.rework.defect)) + '</span>' +
+          '<span class="chip">Rework total: ' + esc(String(res.rework.total)) + "</span></div>";
+      const vBar = '<div class="st-views">' +
+        views.map(v => '<span class="st-vchip"><button type="button" class="btn ghost sm" data-st-load="' + esc(v.name) + '">' + esc(v.name) + '</button><button type="button" class="btn ghost sm" data-st-del="' + esc(v.name) + '" aria-label="Delete ' + esc(v.name) + '">×</button></span>').join("") +
+        '<input id="st-view-name" type="text" placeholder="Save view name" value="' + esc(a.viewName || "") + '"/>' +
+        '<button type="button" id="st-view-save" class="btn sm">Save view</button></div>';
+      const note = a.err ? '<p class="st-err">' + esc(a.err) + "</p>" : (!a.resp || a.resp.state === "absent" ? '<p class="muted">' + esc((a.resp && a.resp.why) || "Stats: simulated") + "</p>" : "");
+      const customDates = q.range === "custom" ? '<input id="st-from" type="date" aria-label="From date" value="' + esc(q.from || "") + '"/><input id="st-to" type="date" aria-label="To date" value="' + esc(q.to || "") + '"/>' : "";
+      const sliceTable = res.error || !res.rows.length ? "" :
+        '<div class="tkw"><table class="tk st-table"><thead><tr><th scope="col">Slice</th><th scope="col">Value</th><th scope="col">First-pass</th><th scope="col">Review finding</th><th scope="col">Send-back</th><th scope="col">Defect</th><th scope="col">Rework %</th><th scope="col">Cache hit %</th></tr></thead><tbody>' +
+        res.rows.map(r => "<tr><td>" + esc(r.key) + "</td><td>" + esc(stFmt(r.value, res.unit)) + "</td><td>" + esc(String(r.first_pass)) + "</td><td>" + esc(String(r.rework.review_finding)) + "</td><td>" + esc(String(r.rework.send_back)) + "</td><td>" + esc(String(r.rework.defect)) + "</td><td>" + esc(stFmt(r.rework_pct, "percent")) + "</td><td>" + esc(stFmt(r.cache_hit_pct, "percent")) + "</td></tr>").join("") +
+        "</tbody></table></div>";
+      return '<div class="gv-sp-sec st-root" data-stats-scope="' + esc(sc.key || "filtered:0") + '">' +
+        "<p><strong>" + esc(sc.label || "Filtered view") + "</strong></p>" +
+        '<div class="gv-slot-row">' +
+          '<span class="chip">Total: ' + esc(String(sc.count || 0)) + "</span>" +
+          '<span class="chip c-ok">Done: ' + esc(String(sc.done || 0)) + "</span>" +
+          '<span class="chip c-wait">Active: ' + esc(String(sc.active || 0)) + "</span>" +
+          '<span class="chip c-normal">Blocked: ' + esc(String(sc.blocked || 0)) + "</span>" +
+          '<span class="chip c-trib">Future: ' + esc(String(sc.future || 0)) + "</span></div>" +
+        note +
+        '<div class="st-ctrls">' + sel("st-measure", ST_MEASURES, q.measure) + sel("st-divide", ST_DIVIDE, q.divide_by) + sel("st-slice", ST_SLICES, q.slice) + (q.slice === "time" ? sel("st-bucket", ST_BUCKETS, q.time_bucket) : "") + sel("st-range", ST_RANGES, q.range) + customDates + "</div>" +
+        vBar + kpis +
+        '<div class="st-chart">' + (res.error ? "" : stChartSvg(res)) + "</div>" +
+        sliceTable +
+        "</div>";
+    }
+    const stats = { MEASURES: ST_MEASURES, DIVIDE_BY: ST_DIVIDE, SLICES: ST_SLICES, TIME_BUCKETS: ST_BUCKETS, RANGES: ST_RANGES, query: stQuery, chartSvg: stChartSvg, view: stView };
+
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, god, talk, stats };
   }
 
   /* f0588: the colour pairs of the Approvals list, as data: the css is made from them and a test checks each pair in both themes
@@ -4602,6 +4921,25 @@
     return out;
   }
 
+  /* f0446: slide-in On-Screen Stats Pane colour pairs (gold-e tokens, WCAG 2.1 AA in light and dark, zero purple). */
+  const STATS_RULES = [
+    { sel: ".st-root", kind: "text", fg: "--text", bg: "--surface" },
+    { sel: ".st-kpi", kind: "border", fg: "--line-ui", bg: "--surface" },
+    { sel: ".st-kpi", kind: "text", fg: "--text", bg: "--surface" },
+    { sel: ".st-sel", kind: "text", fg: "--text", bg: "--surface-2" },
+    { sel: ".st-err", kind: "text", fg: "--back", bg: "--back-bg" },
+  ];
+  const STATS_CSS =
+    ".st-root{display:grid;gap:10px;color:var(--text);background:var(--surface)}" +
+    ".st-ctrls,.st-views,.st-rw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}" +
+    ".st-sel{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line-ui);border-radius:8px;padding:4px 8px}" +
+    ".st-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}" +
+    ".st-kpi{display:grid;gap:2px;padding:6px 8px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);color:var(--text)}" +
+    ".st-err{padding:6px 8px;border:1px solid var(--back);border-radius:8px;background:var(--back-bg);color:var(--back);font-weight:600}" +
+    ".st-chart{overflow-x:auto;border:1px solid var(--line-ui);border-radius:8px;padding:6px;background:var(--surface)}" +
+    ".st-bar-fp{fill:var(--ok)}.st-bar-rf{fill:var(--back)}.st-bar-sb{fill:var(--risky)}.st-bar-df{fill:var(--land)}" +
+    ".st-vchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line-ui);border-radius:8px;padding:0 2px}";
+
   /* ------------------------------------------------------------------ wiring into the page */
   const CSS = "#srcbadge{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--text-2);box-shadow:var(--shadow);pointer-events:none}" +
     "#srcbadge button{pointer-events:auto}" +
@@ -4625,7 +4963,7 @@
     ".su-inline{display:inline-flex;gap:8px;align-items:center}.su-cli{font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.su-chip{border:1px solid var(--line);border-radius:8px;padding:2px 7px;background:var(--surface-2)}" +
     ".su-new{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--wait-bg,var(--tint));color:var(--accent);border:1px solid var(--line)}" +
     ".su-warn{border:1px solid var(--wait);border-radius:12px;padding:10px 14px}.su-ok{color:var(--ok);font-weight:600;margin:0}.su-bind{display:grid;grid-template-columns:160px 100px 1fr;gap:8px;margin-top:6px;align-items:center}" +
-    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS + AP_CSS + GV_CSS + OWNER_CSS;
+    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS + AP_CSS + GV_CSS + OWNER_CSS + STATS_CSS;
 
 
   function install(g) {
@@ -5568,15 +5906,66 @@
         }).catch(() => {});
       } catch (_e) {}
     }
-    function syncStatsSlot(model) {
-      scheduleElkRoute(model);
-      const mockApi = typeof MOCK !== "undefined" ? MOCK : g.MOCK;
-      if (mockApi && typeof mockApi.set === "function") {
-        mockApi.set({ scope: model.statsScope });
+    const ST = { resp: null, etag: "", err: null, views: [], query: { measure: "tokens_total", divide_by: "none", slice: "stage", time_bucket: "day", range: "all" }, viewName: "", busy: false, lastModel: null };
+    function statsScopeWithTickets(model) {
+      const sc = model && model.statsScope ? Object.assign({}, model.statsScope) : { key: "filtered:0", label: "Filtered view (0 units)", count: 0, done: 0, active: 0, blocked: 0, future: 0 };
+      const byId = (model && model.byId) || {};
+      if (sc.key && sc.key.startsWith("item:")) {
+        const id = sc.key.slice(5);
+        const item = byId[id];
+        if (item && Array.isArray(item.members) && item.members.length) sc.ticketIds = item.members.filter(m => !String(m).startsWith("R"));
+        else if (!id.startsWith("R")) sc.ticketIds = [id];
+        else sc.ticketIds = [];
+      } else if (model && Array.isArray(model.nodes)) {
+        const ids = [];
+        for (const n of model.nodes) {
+          if (n && Array.isArray(n.members) && n.members.length) {
+            for (const m of n.members) if (!String(m).startsWith("R")) ids.push(m);
+          } else if (n && n.id && !String(n.id).startsWith("R")) ids.push(n.id);
+        }
+        sc.ticketIds = Array.from(new Set(ids));
       }
+      return sc;
+    }
+    function renderStatsSlot(model) {
+      return R.stats.view({ scope: statsScopeWithTickets(model), resp: ST.resp, err: ST.err, query: ST.query, views: ST.views, viewName: ST.viewName });
+    }
+    function refreshStats() {
+      if (!LIVE.on || !GV.statsOpen || ST.busy) return;
+      ST.busy = true;
+      const hdrs = ST.etag ? { "If-None-Match": ST.etag } : {};
+      g.fetch("/api/stats", { cache: "no-store", headers: hdrs }).then(r => {
+        if (r.status === 304) return { unchanged: true };
+        const etag = r.headers && typeof r.headers.get === "function" ? (r.headers.get("etag") || "") : "";
+        return r.text().then(txt => ({ ok: r.ok, status: r.status, etag, data: txt ? JSON.parse(txt) : null }));
+      }).then(res => {
+        if (res.unchanged) return;
+        if (!res.ok) { ST.err = "HTTP " + res.status; return; }
+        ST.resp = res.data;
+        ST.etag = res.etag || ST.etag;
+        ST.views = (res.data && Array.isArray(res.data.views)) ? res.data.views : ST.views;
+        ST.err = null;
+        if (ST.lastModel) syncStatsSlot(ST.lastModel);
+      }).catch(e => { ST.err = e && e.message ? e.message : String(e); }).then(() => { ST.busy = false; });
+    }
+    function postStatsView(payload) {
+      if (!LIVE.on) return;
+      g.fetch("/api/stats/views", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).then(r => r.text().then(txt => ({ ok: r.ok, status: r.status, data: txt ? JSON.parse(txt) : null }))).then(res => {
+        if (!res.ok) { ST.err = (res.data && res.data.why) || ("HTTP " + res.status); }
+        else { ST.views = (res.data && Array.isArray(res.data.views)) ? res.data.views : ST.views; ST.err = null; }
+        if (ST.lastModel) syncStatsSlot(ST.lastModel);
+      }).catch(e => { ST.err = e && e.message ? e.message : String(e); if (ST.lastModel) syncStatsSlot(ST.lastModel); });
+    }
+    function syncStatsSlot(model) {
+      ST.lastModel = model;
+      scheduleElkRoute(model);
       const el = typeof g.document.querySelector === "function" ? g.document.querySelector('[data-slot="god.stats"]') : null;
-      if (el && mockApi && typeof mockApi.render === "function") {
-        el.innerHTML = mockApi.render("god.stats", st.route);
+      if (el) {
+        el.innerHTML = renderStatsSlot(model);
       }
     }
     function paintGodTop(model) {
@@ -6911,6 +7300,9 @@
     liveSurface("god.sidepane-talk", {
       part: () => renderGodTalkSlot(),
     });
+    liveSurface("god.stats", {
+      part: () => renderStatsSlot(ST.lastModel || godModel()),
+    });
     liveSurface("god", {
       paint() { applyGodRoute(); paintGod(true); },
       fetch: refreshGodAll,
@@ -7001,7 +7393,7 @@
           paintGod(true);
           return;
         }
-        const actBtn = e.target.closest("[data-gv-act]");
+        const actBtn = e.target.closest("[data-gv-act]") || e.target.closest('[data-gv-act="toggle-stats"]');
         if (actBtn) {
           const act = actBtn.getAttribute("data-gv-act");
           if (act === "queue-toggle") {
@@ -7129,6 +7521,10 @@
             GV.statsOpen = !GV.statsOpen;
             if (!GV.statsOpen) clearDrawerRoute();
             paintGodDrawers();
+            if (GV.statsOpen) {
+              syncStatsSlot(ST.lastModel || godModel());
+              refreshStats();
+            }
             return;
           }
           if (act === "open-setup") {
@@ -8066,9 +8462,48 @@
        closed stream is reopened here, with a growing pause, and the badge says why */
     let delay = 1000;
     function subscribe() {
+      doc.addEventListener("input", e => {
+        if (e && e.target && e.target.id === "st-view-name") ST.viewName = e.target.value || "";
+      });
+      doc.addEventListener("change", e => {
+        const t = e && e.target;
+        if (!t) return;
+        if (t.id === "st-measure") { ST.query.measure = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-divide") { ST.query.divide_by = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-slice") { ST.query.slice = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-bucket") { ST.query.time_bucket = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-range") { ST.query.range = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-from") { ST.query.from = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        else if (t.id === "st-to") { ST.query.to = t.value; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+      });
+      doc.addEventListener("click", e => {
+        if (!e || !e.target || typeof e.target.closest !== "function") return;
+        if (!isGodPage() && e.target.closest('[data-gv-act="toggle-stats"]')) {
+          GV.statsOpen = !GV.statsOpen;
+          if (GV.statsOpen) refreshStats();
+          return;
+        }
+        if (e.target.closest("#st-view-save")) {
+          const name = (ST.viewName || "").trim();
+          if (name) postStatsView({ action: "save", view: Object.assign({ name }, ST.query) });
+          return;
+        }
+        const del = e.target.closest("[data-st-del]");
+        if (del) {
+          const name = del.getAttribute("data-st-del");
+          if (name) postStatsView({ action: "delete", name });
+          return;
+        }
+        const ld = e.target.closest("[data-st-load]");
+        if (ld) {
+          const name = ld.getAttribute("data-st-load");
+          const v = ST.views.find(x => x.name === name);
+          if (v) { ST.query = { measure: v.measure, divide_by: v.divide_by, slice: v.slice, time_bucket: v.time_bucket, range: v.range, from: v.from, to: v.to }; if (ST.lastModel) syncStatsSlot(ST.lastModel); }
+        }
+      });
       const es = new g.EventSource("/api/events");
       es.onopen = () => { LIVE.stream = true; LIVE.why = ""; delay = 1000; updateBadge(); };
-      es.onmessage = () => refresh();
+      es.onmessage = () => { refresh(); if (GV.statsOpen) refreshStats(); };
       es.onerror = () => {
         LIVE.stream = false;
         if (es.readyState === 2) {
@@ -8108,6 +8543,6 @@
     return { missing: [], get surfaces() { return Object.keys(SURF); }, register: liveSurface };
   }
 
-  root.LiveApp = { make, install, sanitizeSvg, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS, OWNER_RULES, OWNER_CSS };
+  root.LiveApp = { make, install, sanitizeSvg, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS, OWNER_RULES, OWNER_CSS, STATS_RULES, STATS_CSS };
   root.LiveApp.result = install(root);
 })(globalThis);

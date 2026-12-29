@@ -17,6 +17,12 @@ type optsState struct {
 	raft, project, tributary, risk, model      string
 	pid, round                                 int
 	tokens, seconds, wall, since               int64
+	tokensIn, tokensOut, tokensCached          int64
+	listUSD, gateSeconds                       float64
+	linesAdded, linesRemoved                   int
+	gateRuns, landings, reviewRounds           int
+	findings, guesses, sendBacks               int
+	skillsSHA, workProfile, reworkKind, alias  string
 	timeout                                    float64
 	follow                                     bool
 	limit                                      limits
@@ -49,7 +55,8 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"bus-sync-every": &o.busSyncEvery, "repo-root": &o.repoRoot,
 		"state": &o.state, "channel": &o.channel, "bind": &o.bindSHA, "tip": &o.tip, "fork-base": &o.forkBase,
 		"slot": &o.slot, "result": &o.result, "sha": &o.sha, "why": &o.why,
-		"train-land-timeout": &o.trainLandTimeout, "train-verify-timeout": &o.trainVerifyTimeout} {
+		"train-land-timeout": &o.trainLandTimeout, "train-verify-timeout": &o.trainVerifyTimeout,
+		"skills-sha": &o.skillsSHA, "work-profile": &o.workProfile, "rework-kind": &o.reworkKind, "alias": &o.alias} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.poolMax, "pool-max", 0, "serve: max warm test pool workers (named --dir only)")
@@ -67,6 +74,19 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&o.board, "board", false, "app: return the /board URL serving .cache/board.html")
 	fs.BoolVar(&o.urlStderr, "url-stderr", false, "app: write the app URL to stderr instead of stdout")
 	fs.Int64Var(&o.tokens, "tokens", 0, "tokens")
+	fs.Int64Var(&o.tokensIn, "tokens-in", 0, "input tokens")
+	fs.Int64Var(&o.tokensOut, "tokens-out", 0, "output tokens")
+	fs.Int64Var(&o.tokensCached, "tokens-cached", 0, "cached input tokens")
+	fs.Float64Var(&o.listUSD, "list-usd", 0, "CLI-reported list-price dollars")
+	fs.Float64Var(&o.gateSeconds, "gate-seconds", 0, "gate machine seconds")
+	fs.IntVar(&o.linesAdded, "lines-added", 0, "lines added")
+	fs.IntVar(&o.linesRemoved, "lines-removed", 0, "lines removed")
+	fs.IntVar(&o.gateRuns, "gate-runs", 0, "gate run count")
+	fs.IntVar(&o.landings, "landings", 0, "landing count")
+	fs.IntVar(&o.reviewRounds, "review-rounds", 0, "review round count")
+	fs.IntVar(&o.findings, "findings", 0, "finding count")
+	fs.IntVar(&o.guesses, "guesses", 0, "guess count")
+	fs.IntVar(&o.sendBacks, "send-backs", 0, "send-back count")
 	fs.Int64Var(&o.seconds, "seconds", 0, "AI seconds")
 	fs.Int64Var(&o.wall, "wall", 0, "wall-clock seconds")
 	fs.Int64Var(&o.since, "since", 0, "events after this seq")
@@ -100,7 +120,12 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 		Session: session, Mode: o.mode, Account: o.account, Unit: o.unit, Activity: o.activity, Action: o.action, Step: o.step,
 		Needs: o.needs, Tags: live.Tags{Raft: o.raft, Project: o.project, Tributary: o.tributary, Risk: o.risk,
 			Round: o.round, Model: o.model},
-		Outcome: o.outcome, Tokens: o.tokens, Seconds: o.seconds, Wall: o.wall, Ref: o.ref, Reason: o.reason, Kind: kind,
+		Outcome: o.outcome, Tokens: o.tokens, TokensIn: o.tokensIn, TokensOut: o.tokensOut, TokensCached: o.tokensCached,
+		Seconds: o.seconds, Wall: o.wall, GateSeconds: o.gateSeconds,
+		LinesAdded: o.linesAdded, LinesRemoved: o.linesRemoved, GateRuns: o.gateRuns, Landings: o.landings,
+		ReviewRounds: o.reviewRounds, Findings: o.findings, Guesses: o.guesses, SendBacks: o.sendBacks,
+		SkillsSHA: o.skillsSHA, WorkProfile: o.workProfile, ReworkKind: o.reworkKind, Alias: o.alias,
+		Ref: o.ref, Reason: o.reason, Kind: kind,
 		Follow: o.follow, Timeout: o.timeout, Port: o.port, Page: o.page, Owner: o.owner, Skill: o.skill, Done: o.done,
 		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total,
 		State: o.state, Channel: o.channel}
@@ -109,6 +134,10 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 	}
 	if len(o.limit) > 0 {
 		r.Limit = o.limit
+	}
+	if o.visited["list-usd"] {
+		usd := o.listUSD
+		r.ListUSD = &usd
 	}
 	if o.visited["since"] {
 		s := o.since

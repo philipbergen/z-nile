@@ -32,12 +32,29 @@ type Event struct {
 	Needs    string   `json:"needs,omitempty"`
 	Limits   []string `json:"limits,omitempty"`
 	Tags
-	Outcome string `json:"outcome,omitempty"`
-	Tokens  int64  `json:"tokens,omitempty"`
-	Seconds int64  `json:"seconds,omitempty"` // AI seconds
-	Wall    int64  `json:"wall,omitempty"`    // wall-clock seconds, when a caller measures them apart
-	Ref     string `json:"ref,omitempty"`
-	Reason  string `json:"reason,omitempty"`
+	Outcome      string   `json:"outcome,omitempty"`
+	Tokens       int64    `json:"tokens,omitempty"`
+	TokensIn     int64    `json:"tokens_in,omitempty"`
+	TokensOut    int64    `json:"tokens_out,omitempty"`
+	TokensCached int64    `json:"tokens_cached,omitempty"`
+	ListUSD      *float64 `json:"list_usd,omitempty"`
+	Seconds      int64    `json:"seconds,omitempty"` // AI seconds
+	Wall         int64    `json:"wall,omitempty"`    // wall-clock seconds, when a caller measures them apart
+	GateSeconds  float64  `json:"gate_seconds,omitempty"`
+	LinesAdded   int      `json:"lines_added,omitempty"`
+	LinesRemoved int      `json:"lines_removed,omitempty"`
+	GateRuns     int      `json:"gate_runs,omitempty"`
+	Landings     int      `json:"landings,omitempty"`
+	ReviewRounds int      `json:"review_rounds,omitempty"`
+	Findings     int      `json:"findings,omitempty"`
+	Guesses      int      `json:"guesses,omitempty"`
+	SendBacks    int      `json:"send_backs,omitempty"`
+	SkillsSHA    string   `json:"skills_sha,omitempty"`
+	WorkProfile  string   `json:"work_profile,omitempty"`
+	ReworkKind   string   `json:"rework_kind,omitempty"`
+	Alias        string   `json:"alias,omitempty"`
+	Ref          string   `json:"ref,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
 	// Worker fields of a registered event, so a replay restores the worker.
 	PID     int      `json:"pid,omitempty"`
 	Start   string   `json:"start,omitempty"`
@@ -138,8 +155,25 @@ type Request struct {
 	Tags
 	Outcome      string   `json:"outcome,omitempty"`
 	Tokens       int64    `json:"tokens,omitempty"`
+	TokensIn     int64    `json:"tokens_in,omitempty"`
+	TokensOut    int64    `json:"tokens_out,omitempty"`
+	TokensCached int64    `json:"tokens_cached,omitempty"`
+	ListUSD      *float64 `json:"list_usd,omitempty"`
 	Seconds      int64    `json:"seconds,omitempty"`
 	Wall         int64    `json:"wall,omitempty"`
+	GateSeconds  float64  `json:"gate_seconds,omitempty"`
+	LinesAdded   int      `json:"lines_added,omitempty"`
+	LinesRemoved int      `json:"lines_removed,omitempty"`
+	GateRuns     int      `json:"gate_runs,omitempty"`
+	Landings     int      `json:"landings,omitempty"`
+	ReviewRounds int      `json:"review_rounds,omitempty"`
+	Findings     int      `json:"findings,omitempty"`
+	Guesses      int      `json:"guesses,omitempty"`
+	SendBacks    int      `json:"send_backs,omitempty"`
+	SkillsSHA    string   `json:"skills_sha,omitempty"`
+	WorkProfile  string   `json:"work_profile,omitempty"`
+	ReworkKind   string   `json:"rework_kind,omitempty"`
+	Alias        string   `json:"alias,omitempty"`
 	Ref          string   `json:"ref,omitempty"`
 	Reason       string   `json:"reason,omitempty"`
 	Kind         string   `json:"kind,omitempty"` // emit: the kind; events: the filter

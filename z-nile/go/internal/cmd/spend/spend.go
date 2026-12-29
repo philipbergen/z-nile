@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/gitx"
 	"znile/internal/store"
 	"znile/internal/workprofile"
@@ -378,6 +379,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		fmt.Fprintf(e.Stderr, "spend: the row is committed, but .cache/measure.tsv was not updated: %v\n", berr)
 	}
 	stateutil.DefaultEmitter().Poke(ctx, e, "bus:spend", "")
+	_, _ = cmdstats.RefreshFacts(ctx, e)
 	for _, share := range kept {
 		var emitTok *int64
 		var emitAI *float64

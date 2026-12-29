@@ -121,22 +121,58 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		subject = "measured"
 	}
 	profile, _ := workprofile.RawFromEnv(e.Environ)
+	if explicit := optStr(opts, "--work-profile"); explicit != "" {
+		profile = explicit
+	}
+	reworkKind := optStr(opts, "--rework-kind")
+	if !spendutil.IsValidReworkKind(reworkKind) {
+		return stateutil.CLIFailf("record: unknown --rework-kind %q (use first-pass, review-finding, send-back, or defect)", reworkKind)
+	}
+	listUSD := optFloat(opts, "--list-usd")
+	if listUSD != nil && *listUSD < 0 {
+		return stateutil.CLIFail("record: --list-usd must not be negative")
+	}
+	tokensIn := optInt64(opts, "--tokens-in")
+	if tokensIn != nil && *tokensIn < 0 {
+		return stateutil.CLIFail("record: --tokens-in must not be negative")
+	}
+	tokensOut := optInt64(opts, "--tokens-out")
+	if tokensOut != nil && *tokensOut < 0 {
+		return stateutil.CLIFail("record: --tokens-out must not be negative")
+	}
+	tokensCached := optInt64(opts, "--tokens-cached")
+	if tokensCached != nil && *tokensCached < 0 {
+		return stateutil.CLIFail("record: --tokens-cached must not be negative")
+	}
+	skillsSHA := optStr(opts, "--skills-sha")
+	if skillsSHA == "" && (tokensIn != nil || tokensOut != nil || tokensCached != nil || listUSD != nil || reworkKind != "") {
+		skillsSHA = spendutil.SkillsSHA(ctx, root, e.Environ)
+	}
 	line := spendutil.BufferLine{
-		MS:          0,
-		Kind:        kind,
-		Phase:       phase,
-		Subject:     subject,
-		Wall:        wall,
-		CPU:         cpu,
-		AI:          optFloat(opts, "--ai"),
-		Test:        testSec,
-		Tokens:      optInt64(opts, "--tokens"),
-		Model:       optStr(opts, "--model"),
-		Unmeasured:  strings.Join(missing, ","),
-		ID:          optStr(opts, "--id"),
-		Branch:      branch,
-		Head:        head,
-		WorkProfile: profile,
+		MS:           0,
+		Kind:         kind,
+		Phase:        phase,
+		Subject:      subject,
+		Wall:         wall,
+		CPU:          cpu,
+		AI:           optFloat(opts, "--ai"),
+		Test:         testSec,
+		Tokens:       optInt64(opts, "--tokens"),
+		Model:        optStr(opts, "--model"),
+		Unmeasured:   strings.Join(missing, ","),
+		ID:           optStr(opts, "--id"),
+		Branch:       branch,
+		Head:         head,
+		WorkProfile:  profile,
+		TokensIn:     tokensIn,
+		TokensOut:    tokensOut,
+		TokensCached: tokensCached,
+		ListUSD:      listUSD,
+		ReworkKind:   reworkKind,
+		SkillsSHA:    skillsSHA,
+		CLI:          optStr(opts, "--cli"),
+		Worker:       optStr(opts, "--worker"),
+		Alias:        optStr(opts, "--alias"),
 	}
 	if err := spendutil.AppendBufferLine(root, line); err != nil {
 		return stateutil.CLIFail("record: could not append the measurement")

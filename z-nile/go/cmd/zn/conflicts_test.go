@@ -26,6 +26,11 @@ func TestConflictOkAllowlist(t *testing.T) {
 		args []string
 		want bool
 	}{
+		{"stats bare", "stats", nil, true},
+		{"stats measure", "stats", []string{"--measure", "list_usd"}, true},
+		{"stats refresh", "stats", []string{"--refresh"}, false},
+		{"stats save", "stats", []string{"--save", "my-view"}, false},
+		{"stats delete-view", "stats", []string{"--delete-view", "my-view"}, false},
 		{"status bare", "status", nil, true},
 		{"status fresh", "status", []string{"--fresh"}, true},
 		{"status one id", "status", []string{"c0010"}, true},
@@ -115,9 +120,9 @@ func TestEveryNativeCommandClassified(t *testing.T) {
 			continue
 		}
 		ok := conflictOk(name, nil)
-		if name == "raft-plan" {
+		if name == "raft-plan" || name == "stats" {
 			if !ok {
-				t.Fatalf("expected raft-plan bare to be conflict-OK")
+				t.Fatalf("expected %s bare to be conflict-OK", name)
 			}
 			continue
 		}

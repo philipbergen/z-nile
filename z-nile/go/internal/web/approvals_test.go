@@ -162,7 +162,7 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // and committed/worktree explainer.html (under a strict no-script CSP) from the hot in-memory index; they never accept input or record approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/ideas/challenge", "/api/ideas/edit", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/talk", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/board", "/elk.bundled.js", "/explainer/", "/live.js"}
+	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/ideas/challenge", "/api/ideas/edit", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/stats", "/api/stats/views", "/api/talk", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/board", "/elk.bundled.js", "/explainer/", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -191,7 +191,7 @@ func TestNoRouteOrMethodCanApprove(t *testing.T) {
 		}
 	}
 	for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-		for _, path := range []string{"/api/approvals", "/api/ruling", "/"} {
+		for _, path := range []string{"/api/approvals", "/api/stats", "/api/ruling", "/"} {
 			req := httptest.NewRequest(m, path, strings.NewReader(`{"ticket":"c0001"}`))
 			req.Host = r.host
 			rec := httptest.NewRecorder()

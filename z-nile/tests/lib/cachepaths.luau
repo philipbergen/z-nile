@@ -426,7 +426,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return filepath.Join(repoRoot, ".cache", "live")'] = "f0432: default live state dir fallback for zn talk; ensures 0700 non-symlink talk subdir before writing 0600 context pack",
 	},
 	["z-nile/go/internal/web/web.go"] = {
-		["BoardPath     string        // local board HTML path (<canonicalRepo>/.cache/board.html) for GET /board"] = "f0432: struct field doc comment; writes nothing",
+		["BoardPath      string        // local board HTML path (<canonicalRepo>/.cache/board.html) for GET /board"] = "f0432: struct field doc comment; writes nothing",
 	},
 	["z-nile/go/internal/livecmd/serve.go"] = {
 		["root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live"] = "a comment after code; the line computes a root from a real path and writes nothing",

@@ -27,21 +27,30 @@ const (
 
 // Row represents one spend entry from spend.md or spend.d/*.tsv.
 type Row struct {
-	When        string
-	Subject     string
-	Added       int
-	Removed     int
-	Minutes     float64
-	How         string
-	Phase       string
-	Tokens      *int64
-	Model       string
-	Wall        *float64
-	CPU         *float64
-	AI          *float64
-	Test        *float64
-	Unmeasured  string
-	WorkProfile string
+	When         string
+	Subject      string
+	Added        int
+	Removed      int
+	Minutes      float64
+	How          string
+	Phase        string
+	Tokens       *int64
+	Model        string
+	Wall         *float64
+	CPU          *float64
+	AI           *float64
+	Test         *float64
+	Unmeasured   string
+	WorkProfile  string
+	TokensIn     *int64
+	TokensOut    *int64
+	TokensCached *int64
+	ListUSD      *float64
+	ReworkKind   string
+	SkillsSHA    string
+	CLI          string
+	Worker       string
+	Alias        string
 }
 
 // Totals holds summed lines, minutes, record count, and tokens across spend rows.
@@ -501,7 +510,16 @@ func sameRow(a, b Row) bool {
 		sameFloat64Ptr(a.AI, b.AI) &&
 		sameFloat64Ptr(a.Test, b.Test) &&
 		a.Unmeasured == b.Unmeasured &&
-		a.WorkProfile == b.WorkProfile
+		a.WorkProfile == b.WorkProfile &&
+		sameInt64Ptr(a.TokensIn, b.TokensIn) &&
+		sameInt64Ptr(a.TokensOut, b.TokensOut) &&
+		sameInt64Ptr(a.TokensCached, b.TokensCached) &&
+		sameFloat64Ptr(a.ListUSD, b.ListUSD) &&
+		a.ReworkKind == b.ReworkKind &&
+		a.SkillsSHA == b.SkillsSHA &&
+		a.CLI == b.CLI &&
+		a.Worker == b.Worker &&
+		a.Alias == b.Alias
 }
 
 // LedgerExtends reports whether every row in prefix equals the corresponding leading row in rows.

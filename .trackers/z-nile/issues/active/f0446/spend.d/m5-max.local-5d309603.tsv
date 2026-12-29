@@ -1,0 +1,47 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 19:54	12 runs	0	0	other			58.101	126.365			tokens,ai
+2026-12-27 19:54	f0446: implement stats explorer core, telemetry, web routes, and live god.stats pane	3975	317	build							tokens,wall,cpu,ai
+2026-12-27 20:01	2 runs	0	0	other			21.763	0.206			tokens,ai
+2026-12-28 00:11	static	0	0	test			109.520	986.644		109.520	tokens,ai
+2026-12-28 00:11	R0553/f0446: update gostatus_test.go command count 103 -> 104 for stats	2	2	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:14	static	0	0	test			103.585	940.362		103.585	tokens,ai
+2026-12-28 00:14	R0553/f0446: sort live-cli.watch.txt	2	2	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:16	static	0	0	test			107.812	994.625		107.812	tokens,ai
+2026-12-28 00:16	1 spec	0	0	test			5.419	3.905		5.419	tokens,ai
+2026-12-28 00:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=19304885 in=18212442 out=1092443	0	0	build	19304885	gemini-helium-medium					wall,cpu,ai
+2026-12-28 00:18	2 runs	0	0	other			7.581	10.300			tokens,ai
+2026-12-28 00:23	R0553: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 05:31	9 runs	0	0	other			15.177	1.427			tokens,ai
+2026-12-28 05:31	f0446: fix final-review-001 F2-F5	414	63	code-review							tokens,wall,cpu,ai
+2026-12-28 05:32	R0553: final-refute-001 and handoff (F1 escalated)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 06:46	5 runs	0	0	other			6.831	2.109			tokens,ai
+2026-12-28 06:47	f0446: classify stats in conflicts.go and mark F1 resolved by c0831	12	2	build							tokens,wall,cpu,ai
+2026-12-28 06:50	R0553: add preserve_approval.go to live-cli.watch.txt and update handoff (AC5 vs c0485 escalated)	1	0	build							tokens,wall,cpu,ai
+2026-12-28 15:37	f0446: update AC5 check.sh and zz-stats/SKILL.md to bare zn stats (owner Option A)	1	1	build							tokens,wall,cpu,ai
+2026-12-28 15:47	static	0	0	test			273.360	21.476		273.360	tokens,ai
+2026-12-28 15:49	static	0	0	test			114.773	17.974		114.773	tokens,ai
+2026-12-28 15:55	static	0	0	test			299.409	19.145		299.409	tokens,ai
+2026-12-28 16:00	static	0	0	test			282.272	18.600		282.272	tokens,ai
+2026-12-28 16:00	1 spec	0	0	test			7.479	3.944		7.479	tokens,ai
+2026-12-28 16:06	static	0	0	test			211.305	18.911		211.305	tokens,ai
+2026-12-28 16:06	1 spec	0	0	test			10.614	5.622		10.614	tokens,ai
+2026-12-28 16:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=22425438 in=21158112 out=1267326	0	0	build	22425438	gemini-helium-medium					wall,cpu,ai
+2026-12-28 16:11	3 runs	0	0	other			1.047	1.268			tokens,ai
+2026-12-28 16:18	static	0	0	test			332.680	14.650		332.680	tokens,ai
+2026-12-28 16:19	1 spec	0	0	test			3.124	2.525		3.124	tokens,ai
+2026-12-28 16:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=22456404 in=21186665 out=1269739	0	0	build	22456404	gemini-helium-medium					wall,cpu,ai
+2026-12-28 16:23	15 runs	0	0	other			12.530	52.377			tokens,ai
+2026-12-28 16:24	R0553: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 16:32	affected	0	0	test			143.955	27.534		143.955	tokens,ai
+2026-12-29 01:15	affected	0	0	test			217.473	21.313		217.473	tokens,ai
+2026-12-29 03:20	R0553: update cachepaths allowlist spacing for gofmt-aligned BoardPath	1	1	build							tokens,wall,cpu,ai
+2026-12-29 04:17	affected	0	0	test			144.561	26.950		144.561	tokens,ai
+2026-12-29 05:17	affected	0	0	test			134.024	14.443		134.024	tokens,ai
+2026-12-29 05:17	3 runs	0	0	other			0.287	0.329			tokens,ai
+2026-12-29 05:17	R0553: drop god.sidepane-talk mock block restored during rebase (f0432 is live on main)	0	14	build							tokens,wall,cpu,ai
+2026-12-29 05:21	affected	0	0	test			213.392	15.690		213.392	tokens,ai
+2026-12-29 05:25	affected	0	0	test			125.396	23.362		125.396	tokens,ai
+2026-12-29 05:26	static	0	0	test			5.028	13.523		5.028	tokens,ai
+2026-12-29 05:29	static	0	0	test			120.709	13.301		120.709	tokens,ai
+2026-12-29 05:29	1 spec	0	0	test			3.610	2.940		3.610	tokens,ai
+2026-12-29 05:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=23550163 in=22227520 out=1322643	0	0	build	23550163	gemini-helium-medium					wall,cpu,ai

@@ -29,6 +29,7 @@ description: Report cost per issue (agent active time, lines) and the rework rat
    - Suggest concrete process changes, for example a new review checklist item, a meta spec, or a stronger acceptance proxy. Offer to file them as chores.
    - Read the **Trust streaks** table as evidence for the owner's trust settings, never as a switch that changes one.
 3. **Don't commit the report.** It's computed on demand, which avoids merge conflicts. The source of truth is each issue's `spend.md` (typed rows) and `spend.d/<writer>.tsv` (measured rows).
+   - For interactive exploration, saved views, `list price` dollars, 3-kind rework, `cache_hit_pct`, lifecycle/wait durations, and live God View stats pane refreshes, use `zn stats` (`--measure`, `--divide-by`, `--slice`, `--bucket`, `--range`, `--from`/`--to`, `--json`, `--refresh`, `--views`, `--view`, `--save`, `--delete-view`). Rafts are neither a measure nor a slice (2026-11-21 ruling).
 4. **Caveat**: measured columns (wall, cpu, ai, test, tokens) are what the tool recorded. `reported` is typed minutes from older rows, kept apart from measured time. A cell the tool could not read says `unmeasured` and is not a guess. An old row with no measured cells still sums its typed minutes as reported.
 
 ## Lessons

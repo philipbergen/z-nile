@@ -21,6 +21,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/rework"
 	"znile/internal/cmd/stateutil"
+	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/cmd/trace"
 	"znile/internal/cmd/tributarydesc"
 	"znile/internal/completion"
@@ -50,6 +51,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	if err := runDone(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "done", err)
 	}
+	_, _ = cmdstats.RefreshFacts(ctx, e)
 	return 0
 }
 

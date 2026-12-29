@@ -2,6 +2,8 @@ package spendutil
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +18,44 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
 )
+
+// SkillsSHA returns the 12-hex SHA-256 digest of HEAD:z-nile/skills and HEAD:z-nile/templates/prompt.md, or "" if unavailable.
+func SkillsSHA(ctx context.Context, root string, env []string) string {
+	if root == "" {
+		return ""
+	}
+	out, _, code, err := cli.GitRun(ctx, root, env, "rev-parse", "HEAD:z-nile/skills", "HEAD:z-nile/templates/prompt.md")
+	if err != nil || code != 0 {
+		return ""
+	}
+	lines := strings.Fields(out)
+	if len(lines) < 2 {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(lines[0] + "\n" + lines[1] + "\n"))
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+// InferReworkKind classifies a step as first-pass, review-finding, send-back, or defect.
+func InferReworkKind(phase, subject, docType string, hasOpenSendBack, hasPriorReviewFindings bool) string {
+	if docType == "defect" {
+		return "defect"
+	}
+	if hasOpenSendBack {
+		return "send-back"
+	}
+	low := strings.ToLower(subject)
+	if hasPriorReviewFindings || strings.Contains(low, "refute") || strings.Contains(low, "review-00") || strings.Contains(low, "fix review") {
+		return "review-finding"
+	}
+	_ = phase
+	return "first-pass"
+}
+
+// ReadWorkProfile reads the trimmed ZN_WORK_PROFILE value from env, or "" when unset.
+func ReadWorkProfile(env []string) string {
+	return strings.TrimSpace(cli.EnvLookup(env, "ZN_WORK_PROFILE"))
+}
 
 // PlannedFile describes one planned spend.d/<writer>.tsv write and its rollback state.
 type PlannedFile struct {

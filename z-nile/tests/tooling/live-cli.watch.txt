@@ -544,6 +544,10 @@ z-nile/go/internal/cmd/stateutil/stateutil_test.go
 z-nile/go/internal/cmd/stateutil/stophelper.go
 z-nile/go/internal/cmd/staticcache/staticcache.go
 z-nile/go/internal/cmd/staticcache/staticcache_test.go
+z-nile/go/internal/cmd/stats/collect.go
+z-nile/go/internal/cmd/stats/facts.go
+z-nile/go/internal/cmd/stats/stats.go
+z-nile/go/internal/cmd/stats/stats_test.go
 z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/status/status_test.go
 z-nile/go/internal/cmd/stop/stop.go
@@ -985,6 +989,10 @@ z-nile/go/internal/statebus/validate.go
 z-nile/go/internal/statebus/validate_test.go
 z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/staticcache/staticcache_test.go
+z-nile/go/internal/stats/query.go
+z-nile/go/internal/stats/stats_test.go
+z-nile/go/internal/stats/types.go
+z-nile/go/internal/stats/views.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/store_test.go
@@ -1112,6 +1120,8 @@ z-nile/go/internal/web/page.go
 z-nile/go/internal/web/page_test.go
 z-nile/go/internal/web/queue.go
 z-nile/go/internal/web/setup.go
+z-nile/go/internal/web/stats.go
+z-nile/go/internal/web/stats_test.go
 z-nile/go/internal/web/talk.go
 z-nile/go/internal/web/themes.go
 z-nile/go/internal/web/themes_test.go
