@@ -1,0 +1,101 @@
+pickman/tests/acceptance/c0155/narrowed.spec.luau
+	every pad button beyond today's seven has an action of its own: none of the seven's, and no other added button's
+	f0146's case passes on Pad as it is, and with more buttons (f0126's ButtonY, f0143's ButtonL3)
+	f0146's case still fails when any of today's seven entries changes action or is missing
+	f0146's spec is still there, and f0146's check.sh still runs it
+pickman/tests/acceptance/f0027/place.spec.luau
+	Controls reads the None area per event: its converted point is what Touch.track gets
+	Controls tracks UserInputService touches and does not turn the default thumbstick on
+	the keyboard path is unchanged: the action map, the high-priority bind, and the Intent remote
+pickman/tests/acceptance/f0027/screen.spec.luau
+	a non-finite origin component counts as 0 on that axis only
+	an area with a zero origin, or none at all, leaves the point as it is
+	subtracts the None area's top-left: a finger at screen (550, 320) reports (491, 262)
+	the screen size is the None area's size; the device-safe ViewportSize is only the fallback
+pickman/tests/acceptance/f0028/look.spec.luau
+	a large look delta clamps pitch at MAX_PITCH and keeps yaw in (-pi, pi]
+pickman/tests/acceptance/f0028/place.spec.luau
+	Main passes Camera.snap and Camera.holdMouse into Controls
+	the mouse delta reaches View.look only when no touch is holding the mouse
+pickman/tests/acceptance/f0029/button.spec.luau
+	pins the HUD blocks on the notched phone and the wide desktop
+	the minimum touch target is 44 px
+pickman/tests/acceptance/f0029/jump.spec.luau
+	DangerHud passes UserInputService.TouchEnabled as the touch argument, still once per render step
+	a 320 px tall landscape screen under a 58 px top bar: the radar clears LEVEL, and the clamp wins
+	bandTop is how far the core-UI area's top sits below the device area's, never negative
+	on a screen too short for that, the radar stops below the top text band
+	on a touch screen the radar sits one margin above the higher jump button, same right edge
+	portrait and landscape samples: the radar and the power bar miss both jump buttons
+	the jump buttons are Roblox's two touch jump placements, small up to a 500 px side
+	the jump buttons are measured in the touch GUI's frame below the band top
+	without the touch argument, or with false, the radar is d0105's box, whatever the band top
+pickman/tests/acceptance/f0029/phone.spec.luau
+	1920x1080 with no inset is still today's HUD, and a notched phone moves only the safe rect
+pickman/tests/acceptance/f0029/place.spec.luau
+	HudView lays out the full screen from the None area, with ViewportSize only as the fallback
+	HudView reads the device cutout, lays out in viewport pixels, and does not let the engine inset it again
+	the PickmanHud step itself reads both inset areas and the screen size; nothing reads them elsewhere
+	touch controls are non-active frames, and the HUD still sends nothing
+pickman/tests/acceptance/f0110/adapters.spec.luau
+	HudView draws a non-active Fire frame at Touch.buttons' fire rectangle on a touch screen
+	HudView places the buttons in the safe rectangle the device's insets leave, as the snap control
+	HudView re-lays the buttons when the screen changes
+	HudView sends nothing, and Main hands HudView.buttons to Controls.start
+	a screen without touch does not show the buttons
+pickman/tests/acceptance/f0110/buttons.spec.luau
+	on every sample the fire button is at least 44 px, inside the safe rectangle, and misses the HUD
+pickman/tests/acceptance/f0110/fold.spec.luau
+	a finger down on the fire button fires once at once, and its moves and lift do nothing
+	the given state is never changed
+pickman/tests/acceptance/f0126/controls.spec.luau
+	F and Y going down each send the pick once; going up sends nothing
+	HudView draws the PICK button at Touch.buttons' pick rectangle, gold, captioned PICK, on touch only
+	HudView places the PICK button by the layout's inset, and again when the screen turns
+	the keyboard's F and the controller's Y are bound to the pick
+pickman/tests/acceptance/f0126/parts.spec.luau
+	F is the pick key; the other keys are as they were
+	Game.power with a factor lengthens the period; without one it is the level's
+	Ghosts.useMaze swaps in a copy of the maze, and refuses another layout
+	Hud.boonBanner names the latest boon for two real seconds from the step it came in
+	Hud.pickProgress is the share of the pick done at the shown tick, nil without a pick
+	Movement.halt refuses a player between centres
+	Movement.halt stops a player on a centre, with no buffered turn left and the run restarted
+	Movement.nextCentre is 0 and the player's tile on a centre, else the distance to the tile ahead
+	Movement.resume sets a halted player going when the way ahead is open, and not into a wall
+	View.frameMaze is the layout with the frame's holes open, and the layout itself with none
+	View.wallColor: the flash wins, then a marked wall's gold, then the edible green, else blue
+	View.walls without marks is the same runs as before; with marks each marked wall is a run of its own
+	View.wallsKey changes exactly when the holes or the marks change
+	a ghost walks into a hole when it is the way to its target
+	a hop's length: the default is Hop.TICKS, as before
+	a length that is not a whole number of steps counts as Hop.TICKS
+	a long hop rises as high, lasts Hop.LONG_TICKS, is airborne 15 steps and cools down after landing
+	a marked wall in a column the tunnel margin repeats is gold in its copy too
+	every boon has a banner of its own
+	the marks' gold stands at least 30 (CIE76) from every ghost and ghost look, and from the walls' blue and green
+	the pick's bar and the boon's banner sit in the safe area, clear of every other HUD block and the radar
+	the runs with marks cover exactly the same wall tiles, each once
+	the step's maze replaces the set's: a later step with the plain maze closes the hole again
+pickman/tests/acceptance/f0126/touch.spec.luau
+	a tap on it emits one pick, on the finger going down, and nothing on its move or lift
+	it is at least 44 px, inside the safe area, and clear of every HUD block, both radars and the pick's own bar and banner
+pickman/tests/acceptance/f0143/controls.spec.luau
+	Left twice never boosts; only the forward intent folds
+	W twice within the window sends Forward, Forward, Boost; a slow pair sends no Boost
+	a quick double push of the left stick up boosts (its own Taps); a slow one does not
+	a stick held up is one push; a tilt between STEER_OFF and STEER_ON from rest is none
+	a triple tap boosts once; one W after the cooldown does not boost by itself
+	every Forward the stick emits is a push, a turn into up included; the stick and W never pair
+	the D-pad's Up folds with the keys: a double tap of it boosts
+	the left stick's click (ButtonL3) sends Boost alone, with no Forward, and is sunk
+pickman/tests/acceptance/f0143/place.spec.luau
+	Controls requires Logic/Boost, sends Boost.INTENT, never the string, and reads the client's clock
+	Main hands Boost.status to HudView.boost and the frame's boosted to Camera.boosted; Camera widens by Boost.fov
+	game-design.md states the boost's trigger and numbers; architecture.md declares Session -> Boost
+pickman/tests/acceptance/f0158/clear.spec.luau
+	every accepted overlap names a real screen, and at check time still happens there
+	every dot is inside the screen
+	no dot overlaps a HUD box it is not allowed to (desktop)
+	no dot overlaps a HUD box it is not allowed to (touch)
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
