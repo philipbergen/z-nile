@@ -2,10 +2,10 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| c0842 | chore |  | 1058 | 719 | 0.0 | 1354728 |
+| c0842 | chore |  | 1058 | 719 | 0.0 | 1781378 |
 
-**Total:** +1058 / -719 lines, 0.0 agent-minutes, 1354728 tokens over 17 records
-<!-- totals: added=1058 removed=719 minutes=0.0 records=17 tokens=1354728 -->
+**Total:** +1058 / -719 lines, 0.0 agent-minutes, 1781378 tokens over 27 records
+<!-- totals: added=1058 removed=719 minutes=0.0 records=27 tokens=1781378 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,3 +13,4 @@
 | prep | 323 | 4 | 0.0 | 578577 |
 | design-review | 0 | 0 | 0.0 | 703770 |
 | build | 735 | 715 | 0.0 | 0 |
+| code-review | 0 | 0 | 0.0 | 426650 |
