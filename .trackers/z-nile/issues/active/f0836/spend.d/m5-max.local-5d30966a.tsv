@@ -27,3 +27,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-29 06:22	2 runs	0	0	other			602.998	7.190			tokens,ai
 2026-12-29 06:22	R0587: finalize raft document	0	0	deliver							tokens,wall,cpu,ai
 2026-12-29 06:23	R0587: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:25	f0836: refresh explainer.html contract hash	0	0	deliver							tokens,wall,cpu,ai
