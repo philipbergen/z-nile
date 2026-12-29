@@ -1,6 +1,6 @@
 # Trace: R0500
 
-Commit: bfd9c996df559a75b964414514f6a84297d1b24b
+Commit: 483b742f84fd0dc70b0495e6d9b8d8c0b4efa804
 
 ## Claims
 
@@ -23,6 +23,7 @@ Commit: bfd9c996df559a75b964414514f6a84297d1b24b
 | z-nile/check.sh |  |
 | z-nile/go/cmd/zn/commands.go |  |
 | z-nile/go/cmd/zn/commands_test.go |  |
+| z-nile/go/cmd/zn/conflicts_test.go |  |
 | z-nile/go/cmd/zn/main.go |  |
 | z-nile/go/cmd/zn/wave_b3.go |  |
 | z-nile/go/cmd/zn/wave_b3_test.go |  |
