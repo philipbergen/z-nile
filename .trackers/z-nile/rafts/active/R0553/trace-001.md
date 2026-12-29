@@ -1,6 +1,6 @@
 # Trace: R0553
 
-Commit: 4e9504d39eabcd0d557bffab8bd8e96fe1f6f0b0
+Commit: 272346aa46280f0c96543ee7038a7ccc121613b4
 
 ## Claims
 
@@ -75,3 +75,4 @@ Commit: 4e9504d39eabcd0d557bffab8bd8e96fe1f6f0b0
 | z-nile/go/internal/web/stats.go | f0446:S11, f0446:S12, f0446:AC1, f0446:AC3 |
 | z-nile/go/internal/web/stats_test.go | f0446:AC1, f0446:AC3 |
 | z-nile/go/internal/web/web.go | f0446:AC1, f0446:AC3 |
+| z-nile/tests/lib/cachepaths.luau | f0446:AC1 |
