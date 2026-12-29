@@ -28,3 +28,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-29 06:22	R0587: finalize raft document	0	0	deliver							tokens,wall,cpu,ai
 2026-12-29 06:23	R0587: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
 2026-12-29 06:25	f0836: refresh explainer.html contract hash	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:41	affected	0	0	test			35.510	10.627		35.510	tokens,ai
+2026-12-29 06:33	6 runs	0	0	other			50.374	48.292			tokens,ai
+2026-12-29 06:43	R0587: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
