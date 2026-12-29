@@ -14,3 +14,8 @@
 - guess: none
 - rejected: a677f3ad7198f8f9a8c8a48e01fc835a356b86ce920e65b37c23b7fa53e87b20
 - owner: Run one hash-quoted design review round for staged Go prep and land it
+
+## W4 (design, 2026-12-29T06:57:20Z)
+- guess: none
+- rejected: a677f3ad7198f8f9a8c8a48e01fc835a356b86ce920e65b37c23b7fa53e87b20
+- owner: One verification round (013) of design-refute-012's fixes; refresh the stage onto origin/main keeping W2/W3
