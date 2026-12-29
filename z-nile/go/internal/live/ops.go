@@ -118,11 +118,40 @@ func Validate(r Request) (field, why string) {
 	texts := []struct{ name, v string }{{"reason", r.Reason}, {"ref", r.Ref}, {"action", r.Action}, {"step", r.Step},
 		{"raft", r.Raft}, {"project", r.Project}, {"tributary", r.Tributary}, {"risk", r.Risk}, {"model", r.Model},
 		{"mode", r.Mode}, {"outcome", r.Outcome}, {"page", r.Page}, {"skill", r.Skill}, {"done", r.Done}, {"now", r.Now},
-		{"next", r.Next}}
+		{"next", r.Next}, {"skills_sha", r.SkillsSHA}, {"work_profile", r.WorkProfile}, {"rework_kind", r.ReworkKind}, {"alias", r.Alias}}
 	for _, f := range texts {
 		if w := badText(f.v); w != "" {
 			return f.name, w
 		}
+	}
+	switch r.ReworkKind {
+	case "", "first-pass", "review-finding", "send-back", "defect":
+	default:
+		return "rework_kind", "must be first-pass, review-finding, send-back or defect"
+	}
+	if r.ListUSD != nil && *r.ListUSD < 0 {
+		return "list_usd", "must not be negative"
+	}
+	if r.GateSeconds < 0 {
+		return "gate_seconds", "must not be negative"
+	}
+	if r.TokensIn < 0 {
+		return "tokens_in", "must not be negative"
+	}
+	if r.TokensOut < 0 {
+		return "tokens_out", "must not be negative"
+	}
+	if r.TokensCached < 0 {
+		return "tokens_cached", "must not be negative"
+	}
+	if r.LinesAdded < 0 {
+		return "lines_added", "must not be negative"
+	}
+	if r.LinesRemoved < 0 {
+		return "lines_removed", "must not be negative"
+	}
+	if r.GateRuns < 0 || r.Landings < 0 || r.ReviewRounds < 0 || r.Findings < 0 || r.Guesses < 0 || r.SendBacks < 0 {
+		return "counts", "must not be negative"
 	}
 	if r.Kind != "" && !kindRe.MatchString(r.Kind) {
 		return "kind", "must be lower-case words, such as review-filed"
@@ -494,7 +523,12 @@ func (c *Core) emitOp(r Request) Reply {
 		return c.usage("kind " + r.Kind + " belongs to an op of its own")
 	}
 	e, err := c.emit(Event{Kind: r.Kind, Worker: r.Worker, Unit: r.Unit, Activity: r.Activity, Tags: r.Tags,
-		Outcome: r.Outcome, Tokens: r.Tokens, Seconds: r.Seconds, Wall: r.Wall, Ref: r.Ref, Reason: r.Reason})
+		Outcome: r.Outcome, Tokens: r.Tokens, TokensIn: r.TokensIn, TokensOut: r.TokensOut, TokensCached: r.TokensCached,
+		ListUSD: r.ListUSD, Seconds: r.Seconds, Wall: r.Wall, GateSeconds: r.GateSeconds,
+		LinesAdded: r.LinesAdded, LinesRemoved: r.LinesRemoved, GateRuns: r.GateRuns, Landings: r.Landings,
+		ReviewRounds: r.ReviewRounds, Findings: r.Findings, Guesses: r.Guesses, SendBacks: r.SendBacks,
+		SkillsSHA: r.SkillsSHA, WorkProfile: r.WorkProfile, ReworkKind: r.ReworkKind, Alias: r.Alias,
+		Ref: r.Ref, Reason: r.Reason})
 	if err != nil {
 		return c.failed(err)
 	}

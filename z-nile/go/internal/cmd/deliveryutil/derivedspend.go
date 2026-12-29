@@ -185,7 +185,7 @@ func UnionSpendTSV(ours, theirs string) (string, bool) {
 	if ours == "" && theirs == "" {
 		return "", false
 	}
-	needProfile := false
+	targetCols := 12
 	seen := make(map[string]bool)
 	rows := make([]string, 0)
 	addRows := func(text string) {
@@ -196,17 +196,33 @@ func UnionSpendTSV(ours, theirs string) (string, bool) {
 			}
 			if first {
 				first = false
-				if line == spendutil.ProfileBufferHeader {
-					needProfile = true
+				switch line {
+				case spendutil.ExtendedBufferHeader:
+					targetCols = 22
+				case spendutil.ProfileBufferHeader:
+					if targetCols < 13 {
+						targetCols = 13
+					}
 				}
 				continue
 			}
 			parts := strings.Split(line, "\t")
 			key := line
-			if len(parts) == 13 && parts[12] == "" {
+			// Trim trailing empty optional columns for deduplication parity across 12/13/22-col lines.
+			trimmed := len(parts)
+			for trimmed > 12 && parts[trimmed-1] == "" {
+				trimmed--
+			}
+			if trimmed == 12 {
 				key = strings.Join(parts[:12], "\t")
-			} else if len(parts) >= 13 && parts[12] != "" {
-				needProfile = true
+			} else if trimmed == 13 {
+				key = strings.Join(parts[:13], "\t")
+				if targetCols < 13 {
+					targetCols = 13
+				}
+			} else if trimmed > 13 {
+				key = strings.Join(parts[:trimmed], "\t")
+				targetCols = 22
 			}
 			if !seen[key] {
 				seen[key] = true
@@ -217,16 +233,20 @@ func UnionSpendTSV(ours, theirs string) (string, bool) {
 	addRows(ours)
 	addRows(theirs)
 	var b strings.Builder
-	if needProfile {
+	switch targetCols {
+	case 22:
+		b.WriteString(spendutil.ExtendedBufferHeader)
+	case 13:
 		b.WriteString(spendutil.ProfileBufferHeader)
-	} else {
+	default:
 		b.WriteString(spendutil.BufferHeader)
 	}
 	b.WriteByte('\n')
 	for _, row := range rows {
 		b.WriteString(row)
-		if needProfile && len(strings.Split(row, "\t")) == 12 {
-			b.WriteByte('\t')
+		cur := len(strings.Split(row, "\t"))
+		if cur < targetCols {
+			b.WriteString(strings.Repeat("\t", targetCols-cur))
 		}
 		b.WriteByte('\n')
 	}

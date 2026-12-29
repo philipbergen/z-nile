@@ -66,8 +66,19 @@ func cleanEnvAC2(extra ...string) []string {
 	}
 	out := make([]string, 0, len(os.Environ())+len(extra))
 	for _, kv := range os.Environ() {
-		k, _, ok := strings.Cut(kv, "=")
+		k, v, ok := strings.Cut(kv, "=")
 		if !ok || strip[k] || strings.HasPrefix(k, "ZN_DISPATCH") {
+			continue
+		}
+		if k == "PATH" {
+			var parts []string
+			for _, dir := range filepath.SplitList(v) {
+				s := filepath.ToSlash(filepath.Clean(dir))
+				if dir != "" && !strings.HasSuffix(s, "/z-nile/bin") && s != "z-nile/bin" {
+					parts = append(parts, dir)
+				}
+			}
+			out = append(out, "PATH="+strings.Join(parts, string(filepath.ListSeparator)))
 			continue
 		}
 		out = append(out, kv)
@@ -200,7 +211,8 @@ func TestAC2_StatsMeasuresSlicesReworkLifecycleAndRaftRefusal(t *testing.T) {
 	mustGitAC2(t, repo, env, "config", "user.name", "f0446")
 	mustGitAC2(t, repo, env, "config", "user.email", "f0446@example.invalid")
 
-	writeFileAC2(t, filepath.Join(repo, "z-nile", "projects.toml"), "[projects.z-nile]\nroot = \".trackers/z-nile\"\n")
+	writeFileAC2(t, filepath.Join(repo, "z-nile", "projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFileAC2(t, filepath.Join(repo, ".trackers", "next"), "100\n")
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "tributaries.toml"),
 		"[[tributary]]\nname = \"core\"\npurpose = \"Core work\"\n\n[[tributary]]\nname = \"ui\"\npurpose = \"UI work\"\n")
 	writeFileAC2(t, filepath.Join(repo, "z-nile", "skills", "z-design", "SKILL.md"), "# z-design\n")

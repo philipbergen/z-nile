@@ -38,6 +38,8 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/themes":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
 	"/api/units":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
 	"/api/queue":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.queue(w, r) },
+	"/api/stats":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.statsGet(w, r) },
+	"/api/stats/views":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleStatsViews(w, r) },
 	"/api/setup":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
 	"/api/approve":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleApprove(w, r) },
 	"/api/answer":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleAnswer(w, r) },
@@ -64,6 +66,7 @@ var postOnlyRoutes = map[string]bool{
 	"/api/workers/spawn":   true,
 	"/api/run/control":     true,
 	"/api/talk":            true,
+	"/api/stats/views":     true,
 }
 
 // Routes lists the paths of routes (plus prefix routes answered by ServeHTTP) in sorted order.

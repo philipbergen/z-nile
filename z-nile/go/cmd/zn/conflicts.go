@@ -62,6 +62,11 @@ func conflictOk(name string, args []string) bool {
 		return true
 	}
 	switch name {
+	case "stats":
+		return !slices.ContainsFunc(args, func(a string) bool {
+			return a == "--refresh" || a == "--save" || strings.HasPrefix(a, "--save=") ||
+				a == "--delete-view" || strings.HasPrefix(a, "--delete-view=")
+		})
 	case "status":
 		return statusReadOnlyArgs(args)
 	case "raft-plan":

@@ -232,6 +232,7 @@ Every finding made while designing or delivering a raft (a review finding, a fai
 - `zn check <id>`
 - `zn ready <id>`
 - `zn metrics [--include-active]`
+- `zn stats [--measure <m>] [--divide-by <d>] [--slice <s>] [--bucket <hour|day|week|month|year>] [--range <r>] [--from <d>] [--to <d>] [--json] [--refresh] [--views|--view <n>|--save <n>|--delete-view <n>]`
 - `zn outcome record --merged <sha> --kind <revert|fix-forward|incident|post-merge-check> --ref <id> --summary "<text>" [--filed-at <RFC3339>] [--project <name>] [--match-finding <token>]... [--flagged yes|no]` and `zn outcome list [--project <name>]` (f0706: append/list rows in `<root>/outcomes.md`; `record` refuses in the main checkout with an origin)
 - `zn spend <id> --phase <phase> [--begin]`
 - `zn audit`

@@ -249,20 +249,22 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 		dispatchDir = filepath.Join(repo, ".cache", "dispatch")
 	}
 	h := &web.Handler{
-		Core:          a.core,
-		Index:         a.index,
-		QueueExplicit: a.queueExplicit,
-		PagePath:      page,
-		Addr:          addr,
-		Pages:         pages,
-		FactsPath:     filepath.Join(a.dir, "approvals.json"),
-		ThemesPath:    filepath.Join(a.dir, "themes.json"),
-		UnitsPath:     filepath.Join(a.dir, "units.json"),
-		QueuePath:     filepath.Join(a.dir, "queue.json"),
-		DispatchDir:   dispatchDir,
-		Setup:         daemonSetupBackend{root: sroot, liveDir: a.dir},
-		Actions:       a.engine,
-		Talk:          a.engine,
+		Core:           a.core,
+		Index:          a.index,
+		QueueExplicit:  a.queueExplicit,
+		PagePath:       page,
+		Addr:           addr,
+		Pages:          pages,
+		FactsPath:      filepath.Join(a.dir, "approvals.json"),
+		ThemesPath:     filepath.Join(a.dir, "themes.json"),
+		UnitsPath:      filepath.Join(a.dir, "units.json"),
+		QueuePath:      filepath.Join(a.dir, "queue.json"),
+		StatsPath:      filepath.Join(a.dir, "stats.json"),
+		StatsViewsPath: filepath.Join(a.dir, "stats-views.json"),
+		DispatchDir:    dispatchDir,
+		Setup:          daemonSetupBackend{root: sroot, liveDir: a.dir},
+		Actions:        a.engine,
+		Talk:           a.engine,
 	}
 	if repo := a.canonRepo(); repo != "" {
 		h.BoardPath = filepath.Join(repo, ".cache", "board.html")

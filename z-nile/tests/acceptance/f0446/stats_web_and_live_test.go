@@ -71,8 +71,19 @@ func cleanEnvAC3(extra ...string) []string {
 	}
 	out := make([]string, 0, len(os.Environ())+len(extra))
 	for _, kv := range os.Environ() {
-		k, _, ok := strings.Cut(kv, "=")
+		k, v, ok := strings.Cut(kv, "=")
 		if !ok || strip[k] || strings.HasPrefix(k, "ZN_DISPATCH") {
+			continue
+		}
+		if k == "PATH" {
+			var parts []string
+			for _, dir := range filepath.SplitList(v) {
+				s := filepath.ToSlash(filepath.Clean(dir))
+				if dir != "" && !strings.HasSuffix(s, "/z-nile/bin") && s != "z-nile/bin" {
+					parts = append(parts, dir)
+				}
+			}
+			out = append(out, "PATH="+strings.Join(parts, string(filepath.ListSeparator)))
 			continue
 		}
 		out = append(out, kv)
@@ -149,7 +160,8 @@ func TestAC3_StatsWebRoutesSavedViewsAndLiveUpdates(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "spend.d"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("[projects.z-nile]\nroot = \".trackers/z-nile\"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(repo, ".trackers", "next"), []byte("100\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(repo, "z-nile", "skills", "z-design", "SKILL.md"), []byte("# skill\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(repo, "z-nile", "templates", "prompt.md"), []byte("# prompt\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "f0010.md"),
@@ -226,8 +238,8 @@ func TestAC3_StatsWebRoutesSavedViewsAndLiveUpdates(t *testing.T) {
 	}
 
 	// 4. Test zn live emit with additive telemetry fields.
-	emitCode, emitOut, emitErr := runBinAC3(t, repo, env, liveBin, "emit", "--dir", stateDir, "--sock-dir", sockDir,
-		"--kind", "spent", "--unit", "f0010", "--tokens", "1500", "--tokens-in", "1000", "--tokens-out", "500",
+	emitCode, emitOut, emitErr := runBinAC3(t, repo, env, liveBin, "emit", "spent", "--dir", stateDir, "--sock-dir", sockDir,
+		"--unit", "f0010", "--tokens", "1500", "--tokens-in", "1000", "--tokens-out", "500",
 		"--tokens-cached", "3000", "--list-usd", "0.6", "--gate-seconds", "12.5", "--lines-added", "50", "--lines-removed", "10",
 		"--gate-runs", "1", "--landings", "1", "--skills-sha", "aabbccddeeff", "--work-profile", "fast", "--rework-kind", "first-pass", "--alias", "heavy")
 	if emitCode != 0 {

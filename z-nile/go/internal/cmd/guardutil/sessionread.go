@@ -29,16 +29,21 @@ var (
 	AgentOwn     = agentenv.Own
 )
 
-// SessionPart holds partial token and AI-time metrics parsed from a CLI transcript.
+// SessionPart holds partial token, cached-token, CLI list-price USD, and AI-time metrics parsed from a CLI transcript.
 type SessionPart struct {
-	HasTokens bool
-	Tokens    int64
-	HasAI     bool
-	AI        float64
-	HasInOut  bool
-	In        int64
-	Out       int64
-	Model     string
+	HasTokens    bool
+	Tokens       int64
+	HasAI        bool
+	AI           float64
+	HasInOut     bool
+	In           int64
+	Out          int64
+	HasCached    bool
+	TokensCached int64
+	HasListUSD   bool
+	ListUSD      float64
+	CLI          string
+	Model        string
 }
 
 // SessionFound pairs a CLI name with its optional SessionPart reading.
@@ -49,13 +54,21 @@ type SessionFound struct {
 
 // SessionRead holds the combined transcript reading across CLIs for a span or running session.
 type SessionRead struct {
-	HasTokens  bool
-	Tokens     int64
-	HasAI      bool
-	AI         float64
-	Model      string
-	Note       string
-	Unmeasured string
+	HasTokens    bool
+	Tokens       int64
+	HasInOut     bool
+	In           int64
+	Out          int64
+	HasCached    bool
+	TokensCached int64
+	HasListUSD   bool
+	ListUSD      float64
+	CLI          string
+	HasAI        bool
+	AI           float64
+	Model        string
+	Note         string
+	Unmeasured   string
 }
 
 var (
@@ -65,7 +78,10 @@ var (
 	jsonIDRe        = regexp.MustCompile(`"id":"([^"]+)"`)
 	jsonInTokRe     = regexp.MustCompile(`"input_tokens":([0-9]+)`)
 	jsonCacheTokRe  = regexp.MustCompile(`"cache_creation_input_tokens":([0-9]+)`)
+	jsonCacheReadRe = regexp.MustCompile(`"cache_read_input_tokens":([0-9]+)`)
+	jsonCachedInRe  = regexp.MustCompile(`"cached_input_tokens":([0-9]+)`)
 	jsonOutTokRe    = regexp.MustCompile(`"output_tokens":([0-9]+)`)
+	jsonCostUSDRe   = regexp.MustCompile(`"(?:costUSD|cost_usd|total_cost_usd)"\s*:\s*([0-9]+(?:\.[0-9]+)?)`)
 	jsonModelRe     = regexp.MustCompile(`"model":"([^"]+)"`)
 	jsonNumTSRe     = regexp.MustCompile(`"timestamp":([0-9]+)`)
 	jsonTotTokRe    = regexp.MustCompile(`"totalTokens":([0-9]+)`)
@@ -74,8 +90,13 @@ var (
 	jsonGrokModelRe = regexp.MustCompile(`"model_id":"([^"]+)"`)
 	jsonKimiInRe    = regexp.MustCompile(`"inputOther":([0-9]+\.?[0-9]*)`)
 	jsonKimiCreRe   = regexp.MustCompile(`"inputCacheCreation":([0-9]+\.?[0-9]*)`)
+	jsonKimiReadRe  = regexp.MustCompile(`"inputCacheRead":([0-9]+\.?[0-9]*)`)
 	jsonKimiOutRe   = regexp.MustCompile(`"output":([0-9]+\.?[0-9]*)`)
 	jsonKimiCwdRe   = regexp.MustCompile(`"cwd":"([^"]*)"`)
+	jsonCurInRe     = regexp.MustCompile(`"(?:inputTokens|input_tokens)"\s*:\s*([0-9]+)`)
+	jsonCurWriteRe  = regexp.MustCompile(`"cacheWriteTokens"\s*:\s*([0-9]+)`)
+	jsonCurOutRe    = regexp.MustCompile(`"(?:outputTokens|output_tokens)"\s*:\s*([0-9]+)`)
+	jsonCurReadRe   = regexp.MustCompile(`"(?:cacheReadTokens|cache_read_input_tokens|cachedInputTokens)"\s*:\s*([0-9]+)`)
 	nonWordDashRe   = regexp.MustCompile(`[^A-Za-z0-9-]`)
 )
 
@@ -133,12 +154,18 @@ func AgyPath(env map[string]string) string {
 }
 
 type agyStepRec struct {
-	Type         string   `json:"type"`
-	Status       string   `json:"status"`
-	Model        string   `json:"model"`
-	CreatedAt    string   `json:"created_at"`
-	InputTokens  *float64 `json:"input_tokens"`
-	OutputTokens *float64 `json:"output_tokens"`
+	Type                 string   `json:"type"`
+	Status               string   `json:"status"`
+	Model                string   `json:"model"`
+	CreatedAt            string   `json:"created_at"`
+	InputTokens          *float64 `json:"input_tokens"`
+	OutputTokens         *float64 `json:"output_tokens"`
+	CacheReadTokens      *float64 `json:"cache_read_tokens"`
+	CacheReadInputTokens *float64 `json:"cache_read_input_tokens"`
+	CachedInputTokens    *float64 `json:"cached_input_tokens"`
+	CostUSD              *float64 `json:"cost_usd"`
+	TotalCostUSD         *float64 `json:"total_cost_usd"`
+	CostUSDCamel         *float64 `json:"costUSD"`
 }
 
 func parseAgyStep(line string) *agyStepRec {
@@ -303,7 +330,10 @@ func ParseClaude(text, sinceIso, untilIso string) *SessionPart {
 	saw := false
 	prev := ""
 	ai := 0.0
-	var inn, outn, cache int64
+	var inn, outn, cache, cachedRead int64
+	var costUSD float64
+	sawCost := false
+	sawCached := false
 	model := ""
 	sawTokens := false
 	seen := make(map[string]bool)
@@ -330,20 +360,31 @@ func ParseClaude(text, sinceIso, untilIso string) *SessionPart {
 				ai += isoDelta(prev, ts)
 			}
 			if assistant && !again {
-				var i, c, o int64
+				var i, c, o, cr int64
 				if m := jsonInTokRe.FindStringSubmatch(line); m != nil {
 					i, _ = strconv.ParseInt(m[1], 10, 64)
 				}
 				if m := jsonCacheTokRe.FindStringSubmatch(line); m != nil {
 					c, _ = strconv.ParseInt(m[1], 10, 64)
 				}
+				if m := jsonCacheReadRe.FindStringSubmatch(line); m != nil {
+					cr, _ = strconv.ParseInt(m[1], 10, 64)
+					sawCached = true
+				}
 				if m := jsonOutTokRe.FindStringSubmatch(line); m != nil {
 					o, _ = strconv.ParseInt(m[1], 10, 64)
 				}
-				if i+c+o > 0 {
+				if m := jsonCostUSDRe.FindStringSubmatch(line); m != nil {
+					if v, err := strconv.ParseFloat(m[1], 64); err == nil && v >= 0 {
+						costUSD += v
+						sawCost = true
+					}
+				}
+				if i+c+o > 0 || cr > 0 {
 					sawTokens = true
 					inn += i
 					cache += c
+					cachedRead += cr
 					outn += o
 				}
 				if model == "" {
@@ -361,14 +402,19 @@ func ParseClaude(text, sinceIso, untilIso string) *SessionPart {
 		return nil
 	}
 	p := &SessionPart{
-		HasTokens: sawTokens,
-		Tokens:    inn + cache + outn,
-		HasAI:     true,
-		AI:        ai,
-		HasInOut:  true,
-		In:        inn,
-		Out:       outn,
-		Model:     model,
+		HasTokens:    sawTokens,
+		Tokens:       inn + cache + outn,
+		HasAI:        true,
+		AI:           ai,
+		HasInOut:     true,
+		In:           inn + cache,
+		Out:          outn,
+		HasCached:    sawCached,
+		TokensCached: cachedRead,
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          "claude",
+		Model:        model,
 	}
 	return p
 }
@@ -376,8 +422,9 @@ func ParseClaude(text, sinceIso, untilIso string) *SessionPart {
 // ParseGrokUpdates reduces Grok's updates.jsonl token climbs over [sinceUnix, untilUnix].
 func ParseGrokUpdates(text string, sinceUnix, untilUnix int64) *SessionPart {
 	hasPrev := false
-	var prev, sum int64
-	saw := false
+	var prev, sum, cached int64
+	var costUSD float64
+	saw, sawCached, sawCost := false, false, false
 	for _, line := range strings.Split(text, "\n") {
 		tm := jsonNumTSRe.FindStringSubmatch(line)
 		tokm := jsonTotTokRe.FindStringSubmatch(line)
@@ -396,6 +443,21 @@ func ParseGrokUpdates(text string, sinceUnix, untilUnix int64) *SessionPart {
 			} else {
 				sum += tok - prev
 			}
+			if m := jsonCacheReadRe.FindStringSubmatch(line); m != nil {
+				v, _ := strconv.ParseInt(m[1], 10, 64)
+				cached += v
+				sawCached = true
+			} else if m := jsonCachedInRe.FindStringSubmatch(line); m != nil {
+				v, _ := strconv.ParseInt(m[1], 10, 64)
+				cached += v
+				sawCached = true
+			}
+			if m := jsonCostUSDRe.FindStringSubmatch(line); m != nil {
+				if v, err := strconv.ParseFloat(m[1], 64); err == nil && v >= 0 {
+					costUSD += v
+					sawCost = true
+				}
+			}
 			prev = tok
 			hasPrev = true
 		}
@@ -403,7 +465,15 @@ func ParseGrokUpdates(text string, sinceUnix, untilUnix int64) *SessionPart {
 	if !saw {
 		return nil
 	}
-	return &SessionPart{HasTokens: true, Tokens: sum}
+	return &SessionPart{
+		HasTokens:    true,
+		Tokens:       sum,
+		HasCached:    sawCached,
+		TokensCached: cached,
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          "grok",
+	}
 }
 
 // ParseGrokEvents reduces Grok's events.jsonl AI time and model over [sinceIso, untilIso].
@@ -441,41 +511,111 @@ func ParseGrokEvents(text, sinceIso, untilIso string) *SessionPart {
 
 // ParseKimi reduces Kimi's wire.jsonl usage.record token counts.
 func ParseKimi(text string) *SessionPart {
-	tokens := 0.0
-	saw := false
+	tokens, inn, outTok, cached := 0.0, 0.0, 0.0, 0.0
+	costUSD := 0.0
+	saw, sawCached, sawCost := false, false, false
 	for _, line := range strings.Split(text, "\n") {
 		if !strings.Contains(line, `"usage.record"`) {
 			continue
 		}
-		var other, created, out float64
+		var other, created, read, out float64
 		if m := jsonKimiInRe.FindStringSubmatch(line); m != nil {
 			other, _ = strconv.ParseFloat(m[1], 64)
 		}
 		if m := jsonKimiCreRe.FindStringSubmatch(line); m != nil {
 			created, _ = strconv.ParseFloat(m[1], 64)
 		}
+		if m := jsonKimiReadRe.FindStringSubmatch(line); m != nil {
+			read, _ = strconv.ParseFloat(m[1], 64)
+			sawCached = true
+		}
 		if m := jsonKimiOutRe.FindStringSubmatch(line); m != nil {
 			out, _ = strconv.ParseFloat(m[1], 64)
 		}
+		if m := jsonCostUSDRe.FindStringSubmatch(line); m != nil {
+			if v, err := strconv.ParseFloat(m[1], 64); err == nil && v >= 0 {
+				costUSD += v
+				sawCost = true
+			}
+		}
 		if strings.Contains(line, `"inputOther"`) || strings.Contains(line, `"output"`) {
 			saw = true
+			inn += other + created
+			cached += read
+			outTok += out
 			tokens += other + created + out
 		}
 	}
 	if !saw {
 		return nil
 	}
-	return &SessionPart{HasTokens: true, Tokens: int64(tokens)}
+	return &SessionPart{
+		HasTokens:    true,
+		Tokens:       int64(tokens),
+		HasInOut:     true,
+		In:           int64(inn),
+		Out:          int64(outTok),
+		HasCached:    sawCached,
+		TokensCached: int64(cached),
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          "kimi",
+	}
 }
 
-// ParseCursor detects whether a Cursor agent transcript contains timestamp or token metadata.
+// ParseCursor detects whether a Cursor agent transcript contains timestamp or token metadata and extracts available counts.
 func ParseCursor(text string) *SessionPart {
 	hasTS := strings.Contains(text, `"timestamp"`) || strings.Contains(text, `"createdAt"`)
 	hasTok := strings.Contains(text, `"input_tokens"`) || strings.Contains(text, `"inputTokens"`)
 	if !hasTS && !hasTok {
 		return nil
 	}
-	return &SessionPart{}
+	var inn, out, cached int64
+	var costUSD float64
+	sawTok, sawCached, sawCost := false, false, false
+	for _, line := range strings.Split(text, "\n") {
+		var i, w, o, cr int64
+		if m := jsonCurInRe.FindStringSubmatch(line); m != nil {
+			i, _ = strconv.ParseInt(m[1], 10, 64)
+			sawTok = true
+		}
+		if m := jsonCurWriteRe.FindStringSubmatch(line); m != nil {
+			w, _ = strconv.ParseInt(m[1], 10, 64)
+			sawTok = true
+		}
+		if m := jsonCurOutRe.FindStringSubmatch(line); m != nil {
+			o, _ = strconv.ParseInt(m[1], 10, 64)
+			sawTok = true
+		}
+		if m := jsonCurReadRe.FindStringSubmatch(line); m != nil {
+			cr, _ = strconv.ParseInt(m[1], 10, 64)
+			sawCached = true
+		}
+		if m := jsonCostUSDRe.FindStringSubmatch(line); m != nil {
+			if v, err := strconv.ParseFloat(m[1], 64); err == nil && v >= 0 {
+				costUSD += v
+				sawCost = true
+			}
+		}
+		inn += i + w
+		out += o
+		cached += cr
+	}
+	if !sawTok && !sawCached && !sawCost {
+		return &SessionPart{CLI: "cursor"}
+	}
+	return &SessionPart{
+		HasTokens:    sawTok || sawCached,
+		Tokens:       inn + out,
+		HasInOut:     sawTok,
+		In:           inn,
+		Out:          out,
+		HasCached:    sawCached,
+		TokensCached: cached,
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          "cursor",
+	}
 }
 
 // ParseAgy reduces agy's transcript.jsonl steps over [sinceIso, untilIso].
@@ -485,7 +625,9 @@ func ParseAgy(text, sinceIso, untilIso string) *SessionPart {
 	if !okS || !okU {
 		return nil
 	}
-	var inn, out int64
+	var inn, out, cached int64
+	var costUSD float64
+	sawCached, sawCost := false, false
 	model := ""
 	saw := false
 	for _, line := range strings.Split(text, "\n") {
@@ -504,27 +646,53 @@ func ParseAgy(text, sinceIso, untilIso string) *SessionPart {
 		if step.OutputTokens != nil {
 			out += int64(*step.OutputTokens)
 		}
+		if step.CacheReadTokens != nil {
+			cached += int64(*step.CacheReadTokens)
+			sawCached = true
+		} else if step.CacheReadInputTokens != nil {
+			cached += int64(*step.CacheReadInputTokens)
+			sawCached = true
+		} else if step.CachedInputTokens != nil {
+			cached += int64(*step.CachedInputTokens)
+			sawCached = true
+		}
+		switch {
+		case step.CostUSD != nil && *step.CostUSD >= 0:
+			costUSD += *step.CostUSD
+			sawCost = true
+		case step.TotalCostUSD != nil && *step.TotalCostUSD >= 0:
+			costUSD += *step.TotalCostUSD
+			sawCost = true
+		case step.CostUSDCamel != nil && *step.CostUSDCamel >= 0:
+			costUSD += *step.CostUSDCamel
+			sawCost = true
+		}
 		model = step.Model
 	}
 	if !saw {
 		return nil
 	}
 	return &SessionPart{
-		HasTokens: true,
-		Tokens:    inn + out,
-		HasInOut:  true,
-		In:        inn,
-		Out:       out,
-		Model:     model,
+		HasTokens:    true,
+		Tokens:       inn + out,
+		HasInOut:     true,
+		In:           inn,
+		Out:          out,
+		HasCached:    sawCached,
+		TokensCached: cached,
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          "agy",
+		Model:        model,
 	}
 }
 
 // CombineSessions merges per-CLI SessionFound parts into one SessionRead summary.
 func CombineSessions(found []SessionFound) SessionRead {
-	var tokens int64
-	ai := 0.0
-	sawTokens, sawAI := false, false
-	model := ""
+	var tokens, inn, outTok, cached int64
+	ai, costUSD := 0.0, 0.0
+	sawTokens, sawInOut, sawCached, sawCost, sawAI := false, false, false, false, false
+	model, cliName := "", ""
 	notes := make([]string, 0, len(found))
 	for _, f := range found {
 		p := f.Part
@@ -533,13 +701,31 @@ func CombineSessions(found []SessionFound) SessionRead {
 			continue
 		}
 		bits := []string{f.CLI}
+		if cliName == "" {
+			if p.CLI != "" {
+				cliName = p.CLI
+			} else {
+				cliName = f.CLI
+			}
+		}
 		if p.HasTokens {
 			sawTokens = true
 			tokens += p.Tokens
 			bits = append(bits, fmt.Sprintf("tokens=%d", p.Tokens))
 			if p.HasInOut {
+				sawInOut = true
+				inn += p.In
+				outTok += p.Out
 				bits = append(bits, fmt.Sprintf("in=%d out=%d", p.In, p.Out))
 			}
+			if p.HasCached {
+				sawCached = true
+				cached += p.TokensCached
+			}
+		}
+		if p.HasListUSD {
+			sawCost = true
+			costUSD += p.ListUSD
 		}
 		if p.HasAI {
 			sawAI = true
@@ -559,13 +745,21 @@ func CombineSessions(found []SessionFound) SessionRead {
 		flags = append(flags, "ai")
 	}
 	return SessionRead{
-		HasTokens:  sawTokens,
-		Tokens:     tokens,
-		HasAI:      sawAI,
-		AI:         ai,
-		Model:      model,
-		Note:       strings.Join(notes, "; "),
-		Unmeasured: strings.Join(flags, ","),
+		HasTokens:    sawTokens,
+		Tokens:       tokens,
+		HasInOut:     sawInOut,
+		In:           inn,
+		Out:          outTok,
+		HasCached:    sawCached,
+		TokensCached: cached,
+		HasListUSD:   sawCost,
+		ListUSD:      costUSD,
+		CLI:          cliName,
+		HasAI:        sawAI,
+		AI:           ai,
+		Model:        model,
+		Note:         strings.Join(notes, "; "),
+		Unmeasured:   strings.Join(flags, ","),
 	}
 }
 
@@ -641,6 +835,17 @@ func addPart(into, part *SessionPart) {
 		into.HasInOut = true
 		into.In += part.In
 		into.Out += part.Out
+	}
+	if part.HasCached {
+		into.HasCached = true
+		into.TokensCached += part.TokensCached
+	}
+	if part.HasListUSD {
+		into.HasListUSD = true
+		into.ListUSD += part.ListUSD
+	}
+	if part.CLI != "" && into.CLI == "" {
+		into.CLI = part.CLI
 	}
 	if part.Model != "" && into.Model == "" {
 		into.Model = part.Model

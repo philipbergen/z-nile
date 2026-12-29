@@ -85,6 +85,7 @@ var nativeGoCommands = []string{
 	"stamp",
 	"start",
 	"static-cache",
+	"stats",
 	"status",
 	"stop",
 	"sync",

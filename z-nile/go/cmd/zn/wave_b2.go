@@ -12,6 +12,7 @@ import (
 	cmdprovenance "znile/internal/cmd/provenance"
 	cmdrecord "znile/internal/cmd/record"
 	cmdspend "znile/internal/cmd/spend"
+	cmdstats "znile/internal/cmd/stats"
 	cmdwho "znile/internal/cmd/who"
 )
 
@@ -20,7 +21,7 @@ func isWaveB2Cmd(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "provenance", "who", "record", "spend", "metrics", "outcome":
+	case "provenance", "who", "record", "spend", "stats", "metrics", "outcome":
 		return true
 	}
 	return false
@@ -38,6 +39,8 @@ func runWaveB2Cmd(ctx context.Context, name string, args []string, env guardutil
 		return cmdspend.Run(ctx, env, args)
 	case "metrics":
 		return cmdmetrics.Run(ctx, env, args)
+	case "stats":
+		return cmdstats.Run(ctx, env, args)
 	case "outcome":
 		return cmdoutcome.Run(ctx, env, args)
 	}
@@ -80,7 +83,7 @@ func dispatchWaveB2(args []string, d deps) (int, bool) {
 		}
 	}
 	ctx := d.context()
-	if name != "metrics" {
+	if name != "metrics" && name != "stats" {
 		if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
 			fmt.Fprintln(stderr, err.Error())
 			return 1, true
