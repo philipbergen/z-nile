@@ -1,0 +1,5 @@
+raft: R0590
+main: bce52f0497781ee7175fe0f21c8ae406e5b0f247
+tree: 75c4ea60ccb4163b8a044958cd8df56fa3eb1005d0ea176e0fa1e0cd7e2566ee
+gate: affected
+when: 2026-12-29T07:12:10Z
