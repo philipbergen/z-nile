@@ -796,9 +796,9 @@ run_specs() { # run_specs <home> [spec paths relative to the home]
   shift
   if [[ $h == . ]]; then
     [[ -f tests/run.luau ]] || runner=z-nile/tests/run
-    lune run "$runner" -- "$@"
+    env -u GOTMPDIR lune run "$runner" -- "$@"
   else
-    (cd "$h" && lune run tests/run -- "$@")
+    (cd "$h" && env -u GOTMPDIR lune run tests/run -- "$@")
   fi
 }
 for i in "${!names[@]}"; do
