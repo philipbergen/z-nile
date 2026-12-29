@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3b7a41ac881067d6b83c2fde5d09fefc2281aac7cda224f300bfd5d971a1d6c7">
+<title>f0850: Auto exec ui on rebuild</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  .page:has(.compare.stacked) {
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0850</span>
+      <span class="pill ok">feature · normal</span>
+      <span class="pill teal">tributary: ui</span>
+      <span class="pill">contract 3b7a41ac8810</span>
+    </div>
+    <h1>f0850: Auto exec ui on rebuild</h1>
+    <p class="lead">When the running <code>znlive</code> binary is replaced by a newer build, it drains active requests and pool workers, calls <code>syscall.Exec</code> in place while keeping the lock and HTTP listener open on the same port, and signals open browser tabs via SSE <code>hello.build</code> to reload automatically.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, rebuilding <code>zn</code> / <code>znlive</code> makes the running UI daemon notice its binary changed and exit, leaving open browser tabs disconnected until someone runs <code>zn app</code> again. With this change, the daemon drains cleanly, replaces itself in place with the new binary on the exact same port and lock, and open tabs reconnect and reload automatically once they see the new build id.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Same PID, continuous flock, same loopback HTTP port (whether started with <code>--http</code> or enabled dynamically via <code>app</code>), and automatic browser reload onto the latest HTML/JS/backend.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Owner tokens stay strictly in memory and are cleared on drain: read-only tabs stay read-only and are never elevated, and HTTP-off daemons stay HTTP-off across rebuilds.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare stacked">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">exit on replace</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 150">
+          <rect x="20" y="34" width="170" height="78" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="105" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Binary replaced</text>
+          <text x="105" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">watch() sees stat change</text>
+          <line x1="190" y1="73" x2="245" y2="73" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="243,67 255,73 243,79" fill="var(--accent)"/>
+          <rect x="258" y="34" width="180" height="78" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="348" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Daemon calls stop()</text>
+          <text x="348" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">Drops lock, socket, HTTP</text>
+          <line x1="438" y1="73" x2="493" y2="73" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="491,67 503,73 491,79" fill="var(--accent)"/>
+          <rect x="506" y="34" width="170" height="78" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="591" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Browser stranded</text>
+          <text x="591" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">"run ./zn app" in badge</text>
+          <line x1="676" y1="73" x2="731" y2="73" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="729,67 741,73 729,79" fill="var(--accent)"/>
+          <rect x="744" y="34" width="116" height="78" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="802" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Manual restart</text>
+          <text x="802" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">User runs zn app</text>
+        </svg>
+      </div>
+      <p class="caption"><code>serve.go</code> detects a rebuilt binary and exits, dropping the HTTP listener and leaving open tabs dead until <code>zn app</code> is run by hand.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">10 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Daemon restart &amp; FD handoff</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/livecmd/reexec.go</code><span class="desc">New pure helpers (<code>classifyBinaryChange</code>, <code>reexecArgs</code>, <code>reexecEnv</code>) and stdlib FD/exec adapters.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/reexec_test.go</code><span class="desc">New unit tests covering classification, arg normalization, and env stripping.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/serve.go</code><span class="desc">Normalize paths before <code>os.Chdir("/")</code>, inherit lock/HTTP FDs, drain and <code>execReplace</code> on valid replacement.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/appd.go</code><span class="desc">Adopt inherited listener, dup raw fd, snapshot HTTP state without owner token, <code>closeKeep</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/client.go</code><span class="desc">Update two stale <code>exits within 10 s</code> messages to <code>restarts within 10 s</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>SSE build signal, UI reload &amp; tests</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/web/web.go</code><span class="desc">Include <code>"build": BuildID</code> in the initial SSE <code>hello</code> event.</span></li>
+            <li><code class="path">z-nile/go/internal/web/web_test.go</code><span class="desc">Add unit test verifying SSE <code>hello</code> carries <code>web.BuildID</code>.</span></li>
+            <li><code class="path">z-nile/app/live.js</code><span class="desc">Track <code>LIVE.build</code>, reload once on mismatched <code>hello.build</code>, use 250 ms initial retry, update badge text.</span></li>
+            <li><code class="path">z-nile/go/cmd/znlive/znlive_test.go</code><span class="desc">Update <code>TestBinaryReplacedExits</code> for in-place exec and non-executable clean exit.</span></li>
+            <li><code class="path">z-nile/tests/tooling/live-cli.watch.txt</code><span class="desc">Register new <code>reexec.go</code> for <code>TestLiveSpecsWatchEveryGoSource</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">drain, exec, reload</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 150">
+          <rect x="20" y="34" width="160" height="78" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="100" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Binary replaced</text>
+          <text x="100" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">Executable &amp; nonzero</text>
+          <line x1="180" y1="73" x2="225" y2="73" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="223,67 235,73 223,79" fill="var(--ok-fg)"/>
+          <rect x="238" y="34" width="185" height="78" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="330" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">Drain &amp; wipe tokens</text>
+          <text x="330" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">RPCs, SSE, pool, snapshot</text>
+          <line x1="423" y1="73" x2="468" y2="73" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="466,67 478,73 466,79" fill="var(--ok-fg)"/>
+          <rect x="481" y="34" width="190" height="78" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="576" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">syscall.Exec same PID</text>
+          <text x="576" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">Inherit lock + HTTP fd</text>
+          <line x1="671" y1="73" x2="716" y2="73" stroke="var(--teal-fg)" stroke-width="2"/>
+          <polygon points="714,67 726,73 714,79" fill="var(--teal-fg)"/>
+          <rect x="729" y="34" width="131" height="78" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="794" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Tab reloads</text>
+          <text x="794" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">New hello.build</text>
+        </svg>
+      </div>
+      <p class="caption">A valid executable replacement drains safely, keeps the flock and loopback HTTP port across <code>syscall.Exec</code>, and emits a new <code>hello.build</code> so <code>live.js</code> reloads once. Non-executable replacements still exit cleanly.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: In-place syscall.Exec vs spawn-and-exit</h3>
+        <div class="tag-row">Decision D1</div>
+        <ul class="pros">
+          <li>Keeps the same PID for supervisors, status checks, and test cleanups; avoids orphan daemons.</li>
+        </ul>
+        <ul class="cons">
+          <li>Updates <code>TestBinaryReplacedExits</code> and adds POSIX FD helpers in <code>reexec.go</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Inherited lock + HTTP listener FDs</h3>
+        <div class="tag-row">Decision D2</div>
+        <ul class="pros">
+          <li>Eliminates lock takeover races and keeps the TCP accept queue open on the exact same port during exec.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires strict validation, immediate env unset, and restoring <code>FD_CLOEXEC</code> on startup (with <code>http.last</code> fallback).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: SSE hello.build reload &amp; no token persistence</h3>
+        <div class="tag-row">Decision D3</div>
+        <ul class="pros">
+          <li>Reuses <code>web.BuildID</code> in the existing SSE <code>hello</code> event with zero extra polling and zero token leakage.</li>
+        </ul>
+        <ul class="cons">
+          <li>Owner tabs reload in read-only mode and must re-run <code>zn app --owner</code> after a binary rebuild.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0850 · zn-contract 3b7a41ac8810 · self-contained explainer · run zn explain f0850</footer>
+
+</div>
+</body>
+</html>
