@@ -176,11 +176,13 @@ func serve(o *optsState, opts Options) int {
 	if root != "" {
 		bus := &statebus.Bus{RepoRoot: root, Remote: "origin"}
 		idx = trackerindex.New(trackerindex.Config{
-			RepoRoot:  root,
-			LiveCore:  core,
-			Bus:       bus,
-			LostAfter: lostAfter,
+			RepoRoot:       root,
+			LiveCore:       core,
+			Bus:            bus,
+			LostAfter:      lostAfter,
+			AsyncWithdrawn: true,
 		})
+		defer idx.Close()
 		bs = newBusSyncer(core, bus, idx, lostAfter, stderr)
 		webIdx = webIndexAdapter{idx: idx}
 		// Pre-warm the hot tracker index before serving requests so the first client RPC/HTTP hit is already warm.

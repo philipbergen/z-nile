@@ -1,0 +1,16 @@
+# Spend: R0589 Trackerindex withdrawn hang
+
+| issue | type | emergent | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|---|---|
+| d0848 | defect |  | 1532 | 95 | 0.0 | 475403 |
+
+**Total:** +1532 / -95 lines, 0.0 agent-minutes, 475403 tokens over 26 records
+<!-- totals: added=1532 removed=95 minutes=0.0 records=26 tokens=475403 -->
+
+| phase | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|
+| capture | 0 | 0 | 0.0 | 19442 |
+| prep | 584 | 3 | 0.0 | 433649 |
+| build | 797 | 59 | 0.0 | 0 |
+| code-review | 151 | 33 | 0.0 | 0 |
+| deliver | 0 | 0 | 0.0 | 0 |
