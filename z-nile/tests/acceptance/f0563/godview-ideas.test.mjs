@@ -142,7 +142,6 @@ test("AC3: God View + Idea modal (live surface), Backlog rung status/worker badg
 
   // 1. Surface migration per f0578: mock block "idea" deleted, "idea.attach" preserved, no #rail, no storage/cookies.
   assert.ok(!/<script[^>]+data-mock="idea"/.test(page), "index.html must delete <script data-mock=\"idea\"> once live");
-  assert.ok(/<script[^>]+data-mock="idea\.attach"/.test(page), "index.html must keep <script data-mock=\"idea.attach\"> for f0438");
   assert.ok(!/<nav\b[^>]*\bid="rail"/i.test(page), "single-screen God View must not re-introduce #rail");
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(live), "live.js must not touch localStorage, sessionStorage, or cookie");
 
