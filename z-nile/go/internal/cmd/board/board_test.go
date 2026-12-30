@@ -680,3 +680,45 @@ console.log(JSON.stringify(results));
 		t.Errorf("gamma #closed-items must be hidden and empty: %+v", gamma)
 	}
 }
+
+func TestProvItemsReusesBusSpend(t *testing.T) {
+	t.Parallel()
+	r := &reader{
+		dir: t.TempDir(),
+		issues: []rawItem{
+			{
+				id:  "c0010",
+				dir: ".trackers/z-nile/issues/c0010",
+				committedSpend: []spendutil.Row{
+					{When: "2026-12-01 10:00", Phase: "prep", Model: "m1"},
+				},
+			},
+			{
+				id:      "c0020",
+				dir:     ".trackers/z-nile/issues/c0020",
+				noSpend: true,
+			},
+		},
+		rafts: []rawItem{
+			{id: "R0010", dir: ".trackers/z-nile/rafts/R0010"},
+		},
+		busSpend: map[string][]spendutil.Row{
+			"c0010": {
+				{When: "2026-12-02 11:00", Phase: "build", Model: "m2"},
+			},
+		},
+	}
+	items := r.provItems()
+	if len(items) != 2 {
+		t.Fatalf("provItems len = %d; want 2 (c0010 and R0010, skipping noSpend c0020)", len(items))
+	}
+	if items[0].id != "c0010" || len(items[0].spend) != 2 {
+		t.Fatalf("c0010 provItem = %+v; want 2 unioned spend rows", items[0])
+	}
+	if items[0].spend[0].Phase != "prep" || items[0].spend[1].Phase != "build" {
+		t.Fatalf("c0010 spend phases = %+v; want prep then build", items[0].spend)
+	}
+	if items[1].id != "R0010" || !items[1].raft {
+		t.Fatalf("raft provItem = %+v", items[1])
+	}
+}

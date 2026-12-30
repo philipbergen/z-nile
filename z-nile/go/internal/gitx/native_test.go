@@ -779,6 +779,45 @@ func TestFetchAnswerLeavesHiddenRefsToGit(t *testing.T) {
 	}
 }
 
+// TestNativeRepoCachesAlternatesReplaceAndPackIdx verifies pack/alternates/replace caches invalidate immediately on change.
+func TestNativeRepoCachesAlternatesReplaceAndPackIdx(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.txt", "original\n")
+	gittest.Run(t, dir, env, "add", "a.txt")
+	gittest.Run(t, dir, env, "commit", "-q", "-m", "a")
+	origOID := strings.TrimSpace(gittest.Run(t, dir, env, "rev-parse", "HEAD:a.txt"))
+	gittest.Run(t, dir, env, "repack", "-a", "-d", "-q")
+
+	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: env, Files: true})
+	defer r.Close()
+	obj, ok, err := r.Read(origOID)
+	if !ok || err != nil || string(obj.Data) != "original\n" {
+		t.Fatalf("initial packed Read = %q, %v, %v", obj.Data, ok, err)
+	}
+	if r.Starts() != 0 {
+		t.Fatalf("expected 0 git starts for packed read, got %d", r.Starts())
+	}
+	// Create a replace object and verify the Reader immediately stops serving the stale cached object.
+	write("b.txt", "replaced\n")
+	replOID := strings.TrimSpace(gittest.Run(t, dir, env, "hash-object", "-w", "b.txt"))
+	gittest.Run(t, dir, env, "replace", origOID, replOID)
+
+	obj2, ok, err := r.Read(origOID)
+	if !ok || err != nil || string(obj2.Data) != "replaced\n" {
+		t.Fatalf("replaced Read = %q, %v, %v; want replaced\\n", obj2.Data, ok, err)
+	}
+	if r.Starts() == 0 {
+		t.Fatal("expected Reader to fall back to git after refs/replace was added")
+	}
+}
+
 // final-review-001 F6: a probe of the git program (`git var`, the build's own config files) that hangs ends at its
 // timeout as "cannot say", and is not remembered: a later call, the git answering now, gets the answer.
 func TestGitProbesEndAndAreNotRememberedWhenSlow(t *testing.T) {
@@ -817,5 +856,33 @@ esac
 	}
 	if !gitx.GitBuildFilesOK(git, answer) {
 		t.Error("gitBuildFiles kept the hanging git's silence")
+	}
+}
+
+// TestNativeLsTreeClosesPackFiles verifies gitx.Native closes packed .idx/.pack descriptors on return.
+// serial: measures process-wide /dev/fd count, so parallel tests must not open or close descriptors during measurement.
+func TestNativeLsTreeClosesPackFiles(t *testing.T) {
+	dir, env := readerRepo(t, "sha1")
+	gittest.Run(t, dir, env, "repack", "-a", "-d", "-q")
+	countFDs := func() int {
+		entries, err := os.ReadDir("/dev/fd")
+		if err != nil {
+			t.Skipf("/dev/fd unavailable: %v", err)
+		}
+		return len(entries)
+	}
+	// Warm up once before measuring.
+	if out, _, _, _, ok := gitx.Native(dir, env, []string{"ls-tree", "-r", "--name-only", "HEAD"}); !ok || out == "" {
+		t.Fatalf("warm ls-tree failed: ok=%v out=%q", ok, out)
+	}
+	before := countFDs()
+	for i := 0; i < 20; i++ {
+		if out, _, _, _, ok := gitx.Native(dir, env, []string{"ls-tree", "-r", "--name-only", "HEAD"}); !ok || out == "" {
+			t.Fatalf("ls-tree[%d] failed: ok=%v out=%q", i, ok, out)
+		}
+	}
+	after := countFDs()
+	if after > before+2 {
+		t.Fatalf("gitx.Native leaked file descriptors: before=%d after=%d (20 iterations)", before, after)
 	}
 }

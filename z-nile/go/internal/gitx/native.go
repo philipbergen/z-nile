@@ -82,6 +82,7 @@ func Native(dir string, env []string, args []string) (stdout, stderr string, cod
 		}
 		return "", "", 0, nil, false
 	}
+	defer r.closeFiles()
 	r.git = gitPath
 	out, found, okForm := r.answer(form, vars, pairs)
 	if !okForm {
@@ -326,6 +327,92 @@ type nativeRepo struct {
 	packedRead               bool
 	packedOK                 bool
 	packedStamp              fileStamp // the packed-refs file the cached read was made of
+	altRead                  bool
+	altOK                    bool
+	altStamp                 fileStamp
+	replaceRead              bool
+	replaceOK                bool
+	replaceDirStamp          fileStamp
+	replacePackedStamp       fileStamp
+	packDirRead              bool
+	packDirStamp             fileStamp
+	packIdxs                 []string
+	packFiles                map[string]*cachedPackIdx
+	trees                    map[string][]byte // immutable SHA-1 tree objects by OID (cleared when replace/alternates active)
+}
+
+// cachedPackIdx holds an open version-2 pack index handle, optional open pack handle, and parsed fanout table.
+type cachedPackIdx struct {
+	stamp    fileStamp
+	file     *os.File
+	packFile *os.File
+	fanout   [256]uint32
+	total    int64
+}
+
+func (pf *cachedPackIdx) close() {
+	if pf == nil {
+		return
+	}
+	if pf.file != nil {
+		_ = pf.file.Close()
+		pf.file = nil
+	}
+	if pf.packFile != nil {
+		_ = pf.packFile.Close()
+		pf.packFile = nil
+	}
+}
+
+func (r *nativeRepo) closeFiles() {
+	if r == nil {
+		return
+	}
+	for k, pf := range r.packFiles {
+		pf.close()
+		delete(r.packFiles, k)
+	}
+	r.packFiles = nil
+	r.trees = nil
+}
+
+// zlibPool reuses *zlib.Reader buffers across loose and packed object reads.
+var zlibPool sync.Pool
+
+func acquireZlib(src io.Reader) (io.ReadCloser, error) {
+	if v := zlibPool.Get(); v != nil {
+		zr := v.(io.ReadCloser)
+		if err := zr.(zlib.Resetter).Reset(src, nil); err == nil {
+			return zr, nil
+		}
+		_ = zr.Close()
+	}
+	return zlib.NewReader(src)
+}
+
+func releaseZlib(zr io.ReadCloser) {
+	if zr != nil {
+		zlibPool.Put(zr)
+	}
+}
+
+// looseBufPool reuses scratch buffers for loose object decompression to avoid io.ReadAll growth churn.
+var looseBufPool = sync.Pool{
+	New: func() any {
+		return new(bytes.Buffer)
+	},
+}
+
+func acquireLooseBuf() *bytes.Buffer {
+	b := looseBufPool.Get().(*bytes.Buffer)
+	b.Reset()
+	return b
+}
+
+func releaseLooseBuf(b *bytes.Buffer) {
+	if b != nil && b.Cap() <= 1<<20 {
+		looseBufPool.Put(b)
+	}
 }
 
 // fileStamp tells one version of a file from another: its inode (a rewrite renames a new file in), size and time.
@@ -334,6 +421,21 @@ type fileStamp struct {
 	ino    uint64
 	size   int64
 	mtime  int64
+}
+
+func lstampOf(path string) (fileStamp, bool) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fileStamp{}, true
+	}
+	if err != nil {
+		return fileStamp{}, false
+	}
+	st := fileStamp{exists: true, size: info.Size(), mtime: info.ModTime().UnixNano()}
+	if sys, ok := info.Sys().(*syscall.Stat_t); ok {
+		st.ino = uint64(sys.Ino)
+	}
+	return st, true
 }
 
 func stampOf(path string) (fileStamp, bool) {
@@ -786,28 +888,55 @@ func (r *nativeRepo) objectSized(oid string, body bool) (typ string, size int64,
 		return "tree", 0, []byte{}, true
 	}
 	objects := filepath.Join(r.common, "objects")
-	if _, err := os.Lstat(filepath.Join(objects, "info", "alternates")); !errors.Is(err, fs.ErrNotExist) {
+	if !r.noAlternates(objects) {
+		r.trees = nil
 		return "", 0, nil, false
 	}
 	if !r.noReplaceRefs() {
+		r.trees = nil
 		return "", 0, nil, false
+	}
+	if cached, hit := r.trees[oid]; hit {
+		if body {
+			return "tree", int64(len(cached)), bytes.Clone(cached), true
+		}
+		return "tree", int64(len(cached)), nil, true
+	}
+	cacheTree := func(kind string, sz int64, data []byte) {
+		if kind == "tree" && data != nil && sz <= 256<<10 {
+			if r.trees == nil {
+				r.trees = make(map[string][]byte)
+			}
+			if len(r.trees) < 512 {
+				r.trees[oid] = bytes.Clone(data)
+			}
+		}
 	}
 	if f, err := os.Open(filepath.Join(objects, oid[:2], oid[2:])); err == nil {
 		defer f.Close()
-		zr, err := zlib.NewReader(f)
+		zr, err := acquireZlib(f)
 		if err != nil {
 			return "", 0, nil, false
 		}
-		raw, err := io.ReadAll(io.LimitReader(zr, 1<<20))
-		if err != nil {
+		defer releaseZlib(zr)
+		buf := acquireLooseBuf()
+		defer releaseLooseBuf(buf)
+		if _, err := io.Copy(buf, io.LimitReader(zr, 1<<20)); err != nil {
 			return "", 0, nil, false
 		}
-		header, rest, found := bytes.Cut(raw, []byte{0})
+		header, rest, found := bytes.Cut(buf.Bytes(), []byte{0})
 		kind, sizeText, _ := strings.Cut(string(header), " ")
-		if n, err := strconv.Atoi(sizeText); !found || err != nil || n != len(rest) {
+		n, err := strconv.Atoi(sizeText)
+		if !found || err != nil || n != len(rest) {
 			return "", 0, nil, false
 		}
-		return kind, int64(len(rest)), rest, true
+		if !body {
+			return kind, int64(len(rest)), nil, true
+		}
+		out := make([]byte, len(rest))
+		copy(out, rest)
+		cacheTree(kind, int64(len(out)), out)
+		return kind, int64(len(out)), out, true
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", 0, nil, false
 	}
@@ -815,37 +944,158 @@ func (r *nativeRepo) objectSized(oid string, body bool) (typ string, size int64,
 	if err != nil {
 		return "", 0, nil, false
 	}
-	idxs, err := filepath.Glob(filepath.Join(objects, "pack", "pack-*.idx"))
-	if err != nil {
+	idxs, ok := r.packIndexes(objects)
+	if !ok {
 		return "", 0, nil, false
 	}
 	for _, idx := range idxs {
-		off, found, okIdx := packOffset(idx, want)
+		pf, okIdx := r.openPackIdx(idx)
 		if !okIdx {
 			return "", 0, nil, false
 		}
+		off, found, okOff := packOffsetCached(pf, want)
+		if !okOff {
+			return "", 0, nil, false
+		}
 		if found {
-			return packObject(strings.TrimSuffix(idx, ".idx")+".pack", off, body)
+			if pf.packFile == nil {
+				pfPath := strings.TrimSuffix(idx, ".idx") + ".pack"
+				pfObj, oerr := os.Open(pfPath)
+				if oerr != nil {
+					return "", 0, nil, false
+				}
+				pf.packFile = pfObj
+			}
+			typ, sz, content, okObj := packObjectFile(pf.packFile, off, body)
+			if okObj && body {
+				cacheTree(typ, sz, content)
+			}
+			return typ, sz, content, okObj
 		}
 	}
 	return "", 0, nil, false
 }
 
+// noAlternates returns true when objects/info/alternates does not exist, caching by Lstat fileStamp.
+func (r *nativeRepo) noAlternates(objects string) bool {
+	altPath := filepath.Join(objects, "info", "alternates")
+	st, ok := lstampOf(altPath)
+	if !ok {
+		return false
+	}
+	if r.altRead && r.altStamp == st {
+		return r.altOK
+	}
+	r.altRead = true
+	r.altStamp = st
+	r.altOK = !st.exists
+	return r.altOK
+}
+
 // noReplaceRefs is true when no refs/replace/ ref (which git reads objects through) exists.
 func (r *nativeRepo) noReplaceRefs() bool {
-	if ents, err := os.ReadDir(filepath.Join(r.common, "refs", "replace")); err == nil && len(ents) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+	repDir := filepath.Join(r.common, "refs", "replace")
+	dirSt, ok := stampOf(repDir)
+	if !ok {
+		return false
+	}
+	packedSt, ok := stampOf(filepath.Join(r.common, "packed-refs"))
+	if !ok {
+		return false
+	}
+	if r.replaceRead && r.replaceDirStamp == dirSt && r.replacePackedStamp == packedSt {
+		return r.replaceOK
+	}
+	r.replaceRead = true
+	r.replaceDirStamp = dirSt
+	r.replacePackedStamp = packedSt
+	if ents, err := os.ReadDir(repDir); err == nil && len(ents) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+		r.replaceOK = false
 		return false
 	}
 	packed, ok := r.packedRefs()
 	if !ok {
+		r.replaceOK = false
 		return false
 	}
 	for name := range packed {
 		if strings.HasPrefix(name, "refs/replace/") {
+			r.replaceOK = false
 			return false
 		}
 	}
+	r.replaceOK = true
 	return true
+}
+
+// packIndexes returns the cached pack-*.idx listing for objects/pack, re-globbing only when the directory stamp changes.
+func (r *nativeRepo) packIndexes(objects string) ([]string, bool) {
+	packDir := filepath.Join(objects, "pack")
+	st, ok := stampOf(packDir)
+	if !ok {
+		return nil, false
+	}
+	if r.packDirRead && r.packDirStamp == st {
+		return r.packIdxs, true
+	}
+	idxs, err := filepath.Glob(filepath.Join(packDir, "pack-*.idx"))
+	if err != nil {
+		return nil, false
+	}
+	r.packDirRead = true
+	r.packDirStamp = st
+	r.packIdxs = idxs
+	if len(r.packFiles) > 0 {
+		keep := make(map[string]bool, len(idxs))
+		for _, idx := range idxs {
+			keep[idx] = true
+		}
+		for k, pf := range r.packFiles {
+			if !keep[k] {
+				pf.close()
+				delete(r.packFiles, k)
+			}
+		}
+	}
+	return idxs, true
+}
+
+// openPackIdx returns a cached open version-2 pack index handle for idx, re-opening only on fileStamp change.
+func (r *nativeRepo) openPackIdx(idx string) (*cachedPackIdx, bool) {
+	st, ok := stampOf(idx)
+	if !ok || !st.exists {
+		if pf, exists := r.packFiles[idx]; exists {
+			pf.close()
+			delete(r.packFiles, idx)
+		}
+		return nil, false
+	}
+	if pf, exists := r.packFiles[idx]; exists && pf.stamp == st {
+		return pf, true
+	}
+	if pf, exists := r.packFiles[idx]; exists {
+		pf.close()
+		delete(r.packFiles, idx)
+	}
+	f, err := os.Open(idx)
+	if err != nil {
+		return nil, false
+	}
+	head := make([]byte, 8+256*4)
+	if _, err := f.ReadAt(head, 0); err != nil || !bytes.Equal(head[:8], []byte{0xff, 't', 'O', 'c', 0, 0, 0, 2}) {
+		_ = f.Close()
+		return nil, false
+	}
+	pf := &cachedPackIdx{stamp: st, file: f}
+	for i := range 256 {
+		pf.fanout[i] = binary.BigEndian.Uint32(head[8+4*i:])
+	}
+	pf.total = int64(pf.fanout[255])
+	if r.packFiles == nil {
+		r.packFiles = make(map[string]*cachedPackIdx)
+	}
+	r.packFiles[idx] = pf
+	return pf, true
 }
 
 // packOffset finds an object in a version-2 pack index: its offset in the pack, found false when the index lacks it.
@@ -859,34 +1109,44 @@ func packOffset(idx string, want []byte) (int64, bool, bool) {
 	if _, err := f.ReadAt(head, 0); err != nil || !bytes.Equal(head[:8], []byte{0xff, 't', 'O', 'c', 0, 0, 0, 2}) {
 		return 0, false, false
 	}
-	fan := func(i int) uint32 { return binary.BigEndian.Uint32(head[8+4*i:]) }
-	total := int64(fan(255))
-	lo, hi := int64(0), int64(fan(int(want[0])))
-	if want[0] > 0 {
-		lo = int64(fan(int(want[0]) - 1))
+	pf := &cachedPackIdx{file: f}
+	for i := range 256 {
+		pf.fanout[i] = binary.BigEndian.Uint32(head[8+4*i:])
 	}
-	name := make([]byte, 20)
+	pf.total = int64(pf.fanout[255])
+	return packOffsetCached(pf, want)
+}
+
+// packOffsetCached finds an object in an already-open cachedPackIdx.
+func packOffsetCached(pf *cachedPackIdx, want []byte) (int64, bool, bool) {
+	f := pf.file
+	total := pf.total
+	lo, hi := int64(0), int64(pf.fanout[int(want[0])])
+	if want[0] > 0 {
+		lo = int64(pf.fanout[int(want[0])-1])
+	}
+	var name [20]byte
 	for lo < hi {
 		mid := (lo + hi) / 2
-		if _, err := f.ReadAt(name, 8+256*4+mid*20); err != nil {
+		if _, err := f.ReadAt(name[:], 8+256*4+mid*20); err != nil {
 			return 0, false, false
 		}
-		switch c := bytes.Compare(name, want); {
+		switch c := bytes.Compare(name[:], want); {
 		case c == 0:
-			word := make([]byte, 4)
+			var word [4]byte
 			at := 8 + 256*4 + total*20 + total*4 + mid*4
-			if _, err := f.ReadAt(word, at); err != nil {
+			if _, err := f.ReadAt(word[:], at); err != nil {
 				return 0, false, false
 			}
-			off := binary.BigEndian.Uint32(word)
+			off := binary.BigEndian.Uint32(word[:])
 			if off&0x80000000 == 0 {
 				return int64(off), true, true
 			}
-			big := make([]byte, 8)
-			if _, err := f.ReadAt(big, 8+256*4+total*20+total*8+int64(off&0x7fffffff)*8); err != nil {
+			var big [8]byte
+			if _, err := f.ReadAt(big[:], 8+256*4+total*20+total*8+int64(off&0x7fffffff)*8); err != nil {
 				return 0, false, false
 			}
-			return int64(binary.BigEndian.Uint64(big)), true, true
+			return int64(binary.BigEndian.Uint64(big[:])), true, true
 		case c < 0:
 			lo = mid + 1
 		default:
@@ -896,16 +1156,11 @@ func packOffset(idx string, want []byte) (int64, bool, bool) {
 	return 0, false, true
 }
 
-// packObject reads the whole object at off in a pack: its type and, with body, its content; ok is false for a
-// deltified one.
-func packObject(pack string, off int64, body bool) (string, int64, []byte, bool) {
-	f, err := os.Open(pack)
-	if err != nil {
-		return "", 0, nil, false
-	}
-	defer f.Close()
-	head := make([]byte, 16)
-	n, _ := f.ReadAt(head, off)
+// packObjectFile reads the whole object at off from an open pack file: its type and, with body, its content;
+// ok is false for a deltified one.
+func packObjectFile(f *os.File, off int64, body bool) (string, int64, []byte, bool) {
+	var head [16]byte
+	n, _ := f.ReadAt(head[:], off)
 	if n == 0 {
 		return "", 0, nil, false
 	}
@@ -931,10 +1186,11 @@ func packObject(pack string, off int64, body bool) (string, int64, []byte, bool)
 	if size > 1<<20 {
 		return "", 0, nil, false
 	}
-	zr, err := zlib.NewReader(io.NewSectionReader(f, off+int64(i), 1<<40))
+	zr, err := acquireZlib(io.NewSectionReader(f, off+int64(i), 1<<40))
 	if err != nil {
 		return "", 0, nil, false
 	}
+	defer releaseZlib(zr)
 	content := make([]byte, size)
 	if _, err := io.ReadFull(zr, content); err != nil {
 		return "", 0, nil, false
@@ -2774,6 +3030,7 @@ func fetchOutcome(dir string, env []string, args []string) (missing string, ok b
 	if !ok {
 		return "", false
 	}
+	defer local.closeFiles()
 	local.git = gitPath
 	entries, ok := local.configFiles(vars)
 	if !ok {

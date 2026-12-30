@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 19:18	15 runs	0	0	other			260.453	25.889			tokens,ai
+2026-12-30 19:18	c0858: implement R1-R5 caches, snapshot reuse, and cluster hoisting (blocked on pre-existing AC4 failures)	1213	164	build							tokens,wall,cpu,ai
+2026-12-30 19:37	static	0	0	test			373.821	51.196		373.821	tokens,ai
+2026-12-30 19:38	c0858: guard nil Tracker receiver in activeSnap	4	1	build							tokens,wall,cpu,ai
+2026-12-30 19:45	static	0	0	test			262.371	31.709		262.371	tokens,ai
+2026-12-30 19:45	1 spec	0	0	test			16.535	5.044		16.535	tokens,ai
+2026-12-30 19:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 19:51	affected	0	0	test			182.107	25.387		182.107	tokens,ai
+2026-12-30 19:52	R0598: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 19:53	1 run	0	0	other			5.713	6.570			tokens,ai
+2026-12-30 19:54	R0598: fix F1 FD leaks/idle release, F3 tree slice copy, F4 dead packObject	122	19	build							tokens,wall,cpu,ai
+2026-12-30 19:57	8 runs	0	0	other			172.709	96.148			tokens,ai
+2026-12-30 19:58	R0598: final-refute-001, OC1/E4 measurements, and handoff for Q1	0	0	code-review							tokens,wall,cpu,ai
+2026-12-30 20:01	R0598: defer F2/OC1 to c0866 per owner ruling	0	0	code-review							tokens,wall,cpu,ai
+2026-12-30 20:04	c0858: mark TestNativeLsTreeClosesPackFiles serial (reads /dev/fd)	1	1	build							tokens,wall,cpu,ai
+2026-12-30 20:08	static	0	0	test			188.613	27.242		188.613	tokens,ai
+2026-12-30 20:08	1 spec	0	0	test			5.399	3.873		5.399	tokens,ai
+2026-12-30 20:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 20:09	R0598: trace-002 for finished layer 725224800b	0	0	code-review							tokens,wall,cpu,ai
+2026-12-30 20:17	affected	0	0	test			417.419	14.348		417.419	tokens,ai
+2026-12-30 20:19	R0598: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 20:30	affected	0	0	test			599.464	12.006		599.464	tokens,ai
+2026-12-30 20:36	affected	0	0	test			312.588	25.437		312.588	tokens,ai
+2026-12-30 20:36	R0598: bind c0858	1325	170	deliver	46028934	gemini-helium-high					wall,cpu,ai

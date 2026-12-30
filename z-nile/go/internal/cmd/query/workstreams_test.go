@@ -97,3 +97,15 @@ func TestWorkstreamsCommand(t *testing.T) {
 		t.Fatalf("workstreams unknown = (%d, %q)", c, e)
 	}
 }
+
+// serial: testing.AllocsPerRun requires a non-parallel test.
+func TestPathOverlapsZeroAlloc(t *testing.T) {
+	allocs := testing.AllocsPerRun(1000, func() {
+		_ = query.PathOverlaps("z-nile/go/internal/cmd/query", "z-nile/go/internal/cmd/query/workstreams.go")
+		_ = query.PathOverlaps("z-nile/go/internal/cmd/query", "z-nile/go/internal/cmd/query2")
+		_ = query.PathOverlaps("a/b", "a/b")
+	})
+	if allocs != 0 {
+		t.Fatalf("PathOverlaps allocs = %.2f; want 0", allocs)
+	}
+}

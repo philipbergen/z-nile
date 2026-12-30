@@ -87,30 +87,32 @@ type refRow struct{ sha, name string }
 
 // reader holds what origin/main has, read in a few batches.
 type reader struct {
-	ctx        context.Context
-	env        guardutil.Env
-	tracker    *store.Tracker
-	reg        projects.Registry
-	main       string // origin/main's commit
-	mainRoot   string // the main checkout, "" when git cannot say
-	profile    *workprofile.Profile
-	names      []string
-	inTree     map[string]bool
-	byID       map[string]at
-	docBlobs   map[string]string
-	busRecs    map[string]statebus.StatusRecord
-	docs       map[string]string // a path on origin/main -> its text, "" when it has none
-	refs       []refRow
-	tips       map[string]map[int]tip       // active raft -> position -> layer
-	order      map[string][]string          // active raft -> ordered member IDs (added.Place)
-	onLayers   map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
-	promoted   map[string]map[string]string // issue folder -> promoted spec -> text
-	holders    map[string]holder
-	hotStatus  map[string][2]string // optional pre-overlaid (status, stamp) from znlive hot index
-	hotBranch  string               // optional pre-resolved current branch name (avoids git branch)
-	hotBranchS bool
-	preCodeOff bool
-	harvestOn  bool
+	ctx             context.Context
+	env             guardutil.Env
+	tracker         *store.Tracker
+	reg             projects.Registry
+	main            string // origin/main's commit
+	mainRoot        string // the main checkout, "" when git cannot say
+	profile         *workprofile.Profile
+	names           []string
+	inTree          map[string]bool
+	byID            map[string]at
+	docBlobs        map[string]string
+	busRecs         map[string]statebus.StatusRecord
+	docs            map[string]string // a path on origin/main -> its text, "" when it has none
+	refs            []refRow
+	tips            map[string]map[int]tip       // active raft -> position -> layer
+	order           map[string][]string          // active raft -> ordered member IDs (added.Place)
+	onLayers        map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
+	promoted        map[string]map[string]string // issue folder -> promoted spec -> text
+	holders         map[string]holder
+	hotStatus       map[string][2]string // optional pre-overlaid (status, stamp) from znlive hot index
+	hotBranch       string               // optional pre-resolved current branch name (avoids git branch)
+	hotBranchS      bool
+	preCodeOff      bool
+	harvestOn       bool
+	groupedByLoaded bool
+	groupedBy       map[string]string
 }
 
 // holder is the newest ready commit of a raft.
@@ -1725,9 +1727,12 @@ func (r *reader) issueFact(id string) IssueFact {
 			// readied alone when `ready <issue>` accepts it, its dependencies taken as done: the one decision, so the walk never answers
 			// ready for what ready refuses
 			v := deliveryutil.CheckSingleReady(r.ctx, r.env.RepoRoot, r.env.Environ, id, r.names, r.read, deliveryutil.SingleReadyOpts{
-				OnMembers:    fact.Deps,
-				PreCodeKnown: true,
-				PreCodeOff:   r.preCodeOff,
+				OnMembers:       fact.Deps,
+				PreCodeKnown:    true,
+				PreCodeOff:      r.preCodeOff,
+				EffectiveStatus: fact.Status,
+				GroupedByKnown:  true,
+				GroupedBy:       r.groupedByFor(id),
 			})
 			fact.ReadyWhy, fact.GroupedBy, fact.DesignReviewed = v.Why, v.GroupedBy, v.Reviewed
 			fact.Light = v.Why == "" && v.Light
@@ -1744,6 +1749,30 @@ func (r *reader) issueFact(id string) IssueFact {
 		fact.Questions = questions.IsUnanswered(qText)
 	}
 	return fact
+}
+
+// groupedByFor returns the first non-done raft ID whose issues: list contains id, computing the map once per reader.
+func (r *reader) groupedByFor(id string) string {
+	if !r.groupedByLoaded {
+		r.groupedByLoaded = true
+		r.groupedBy = make(map[string]string)
+		for _, p := range r.names {
+			pid, a, ok := slotOf(p)
+			if !ok || !store.IsRaftID(pid) || a.state == "done" {
+				continue
+			}
+			rt, rok, rerr := r.read(p)
+			if rerr != nil || !rok {
+				continue
+			}
+			for _, mid := range frontmatter.IDList(cli.LenientFront(rt)["issues"]) {
+				if _, exists := r.groupedBy[mid]; !exists {
+					r.groupedBy[mid] = pid
+				}
+			}
+		}
+	}
+	return r.groupedBy[id]
 }
 
 // read returns a file of origin/main, from what is loaded when it is.

@@ -53,14 +53,19 @@ type Reader struct {
 
 	starts atomic.Int64
 
-	mu       sync.Mutex
-	closed   bool
-	fallback bool // the first batch process could not serve its first request: one process per read (R9)
-	batches  int  // batch processes started
-	hexLen   int  // the repository's object name width, 0 until a header says it
-	proc     *batchProc
-	idle     *time.Timer
-	idleGen  uint64
+	mu                sync.Mutex
+	closed            bool
+	fallback          bool // the first batch process could not serve its first request: one process per read (R9)
+	batches           int  // batch processes started
+	hexLen            int  // the repository's object name width, 0 until a header says it
+	proc              *batchProc
+	idle              *time.Timer
+	idleGen           uint64
+	nativeRepo        *nativeRepo
+	nativeConfigStamp fileStamp
+	nativeHeadStamp   fileStamp
+	nativeCommonStamp fileStamp
+	nativeTried       bool
 }
 
 // batchProc is one running `git cat-file --batch-command`.
@@ -263,6 +268,11 @@ func (r *Reader) Close() error {
 	}
 	r.closed = true
 	r.stopIdleLocked()
+	if r.nativeRepo != nil {
+		r.nativeRepo.closeFiles()
+		r.nativeRepo = nil
+	}
+	r.nativeTried = false
 	if r.proc != nil {
 		p := r.proc
 		r.proc = nil
@@ -377,6 +387,73 @@ func (r *Reader) readLocked(rev string) (Object, bool, error) {
 	return Object{OID: h.oid, Type: h.typ, Data: data}, true, nil
 }
 
+// nativeRepoLocked returns the retained *nativeRepo when its config, HEAD, and commondir stamps still match,
+// re-opening on invalidation and failing closed (closing pack index handles) on any stamp error or mismatch.
+func (r *Reader) nativeRepoLocked() *nativeRepo {
+	if r.nativeRepo != nil {
+		cfgSt, cfgOK := stampOf(filepath.Join(r.nativeRepo.common, "config"))
+		headSt, headOK := stampOf(filepath.Join(r.nativeRepo.gitdir, "HEAD"))
+		commonSt, commonOK := stampOf(filepath.Join(r.nativeRepo.gitdir, "commondir"))
+		if cfgOK && headOK && commonOK &&
+			cfgSt == r.nativeConfigStamp &&
+			headSt == r.nativeHeadStamp &&
+			commonSt == r.nativeCommonStamp {
+			return r.nativeRepo
+		}
+		r.nativeRepo.closeFiles()
+		r.nativeRepo = nil
+		r.nativeTried = false
+	}
+	if r.nativeTried {
+		return nil
+	}
+	r.nativeTried = true
+	env := r.opts.Env
+	if env == nil {
+		env = osEnviron()
+	}
+	vars := lastValues(env)
+	if !nativeEnvOK(vars) {
+		return nil
+	}
+	pairs, rest := splitConfigPairs(r.opts.Args)
+	if len(rest) != 0 || len(r.opts.Args) > 0 && pairs == nil {
+		return nil
+	}
+	for _, p := range pairs {
+		if !nativeSafeKey(p) {
+			return nil
+		}
+	}
+	if _, ok := readGit(r.opts.Dir, env, vars, r.opts.Args); !ok {
+		return nil
+	}
+	cwd, ok := canonicalDir(r.opts.Dir)
+	if !ok {
+		return nil
+	}
+	ceiling, ok := ceilingOf(cwd, vars)
+	if !ok {
+		return nil
+	}
+	repo, ok := openNative(cwd, ceiling)
+	if !ok {
+		return nil
+	}
+	cfgSt, cfgOK := stampOf(filepath.Join(repo.common, "config"))
+	headSt, headOK := stampOf(filepath.Join(repo.gitdir, "HEAD"))
+	commonSt, commonOK := stampOf(filepath.Join(repo.gitdir, "commondir"))
+	if !cfgOK || !headOK || !commonOK {
+		repo.closeFiles()
+		return nil
+	}
+	r.nativeRepo = repo
+	r.nativeConfigStamp = cfgSt
+	r.nativeHeadStamp = headSt
+	r.nativeCommonStamp = commonSt
+	return repo
+}
+
 // nativeLocked answers a request from the repository's own object files when Native can be sure of cat-file's answer
 // (f0643) and its options allow it (Files): a real git under an environment Native reads, no -c pair it does not know, a work tree Native opens, and an
 // object that lies whole (loose, or undeltified in a pack). ok is false otherwise, and the batch process answers.
@@ -384,36 +461,8 @@ func (r *Reader) nativeLocked(mode, rev string) (header, []byte, bool) {
 	if !r.opts.Files {
 		return header{}, nil, false
 	}
-	env := r.opts.Env
-	if env == nil {
-		env = osEnviron()
-	}
-	vars := lastValues(env)
-	if !nativeEnvOK(vars) {
-		return header{}, nil, false
-	}
-	pairs, rest := splitConfigPairs(r.opts.Args)
-	if len(rest) != 0 || len(r.opts.Args) > 0 && pairs == nil {
-		return header{}, nil, false
-	}
-	for _, p := range pairs {
-		if !nativeSafeKey(p) {
-			return header{}, nil, false
-		}
-	}
-	if _, ok := readGit(r.opts.Dir, env, vars, r.opts.Args); !ok {
-		return header{}, nil, false
-	}
-	cwd, ok := canonicalDir(r.opts.Dir)
-	if !ok {
-		return header{}, nil, false
-	}
-	ceiling, ok := ceilingOf(cwd, vars)
-	if !ok {
-		return header{}, nil, false
-	}
-	repo, ok := openNative(cwd, ceiling)
-	if !ok {
+	repo := r.nativeRepoLocked()
+	if repo == nil {
 		return header{}, nil, false
 	}
 	oid, missing, ok := repo.revObject(rev)
@@ -448,6 +497,8 @@ func (r *Reader) requestLocked(mode, rev string) (header, []byte, error) {
 		return header{}, nil, fmt.Errorf("gitx: git cat-file --batch-command: %w", err)
 	}
 	if h, data, ok := r.nativeLocked(mode, rev); ok {
+		r.stopIdleLocked()
+		r.armIdleLocked()
 		return h, data, nil
 	}
 	r.stopIdleLocked()
@@ -487,13 +538,19 @@ func (r *Reader) requestLocked(mode, rev string) (header, []byte, error) {
 	return header{}, nil, batchErr("--batch-command", what, p.stderr.firstLine())
 }
 
-// dropLocked ends a process its context already ended.
+// dropLocked ends a process its context already ended and releases cached nativeRepo handles.
 func (r *Reader) dropLocked() {
 	r.stopIdleLocked()
 	if r.proc != nil {
 		p := r.proc
 		r.proc = nil
 		p.end()
+	}
+	if r.nativeRepo != nil {
+		repo := r.nativeRepo
+		r.nativeRepo = nil
+		r.nativeTried = false
+		repo.closeFiles()
 	}
 }
 
@@ -609,22 +666,30 @@ func (r *Reader) stopIdleLocked() {
 	}
 }
 
-// armIdleLocked ends the batch process after Idle without a request (R10).
+// armIdleLocked ends the batch process and releases cached nativeRepo handles after Idle without a request (R10).
 func (r *Reader) armIdleLocked() {
-	if r.proc == nil || r.closed {
+	if (r.proc == nil && r.nativeRepo == nil) || r.closed {
 		return
 	}
 	gen := r.idleGen
 	r.idle = time.AfterFunc(r.opts.Idle, func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if gen != r.idleGen || r.proc == nil {
+		if gen != r.idleGen || (r.proc == nil && r.nativeRepo == nil) {
 			return
 		}
 		p := r.proc
 		r.proc = nil
+		repo := r.nativeRepo
+		r.nativeRepo = nil
+		r.nativeTried = false
 		r.idle = nil
-		p.end()
+		if p != nil {
+			p.end()
+		}
+		if repo != nil {
+			repo.closeFiles()
+		}
 	})
 }
 
@@ -1001,6 +1066,7 @@ func refAmbiguous(top, name string) (ambiguous, ok bool) {
 	if !okRepo {
 		return false, false
 	}
+	defer r.closeFiles()
 	_, found, okDwim := r.dwim(name)
 	if !okDwim {
 		return false, false

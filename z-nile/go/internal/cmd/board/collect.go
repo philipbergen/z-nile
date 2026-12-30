@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/ideawork"
+	"znile/internal/store"
 	"znile/internal/trackerfmt"
 	"znile/internal/tributaryplan"
 )
@@ -811,6 +812,11 @@ func (c *collector) addStats() {
 
 // collect reads the tracker of the checkout env.RepoRoot into the model of its board, and the documents the model leaves out.
 func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Dropped, error) {
+	m, dropped, _, err := collectWithSnapshot(ctx, env)
+	return m, dropped, err
+}
+
+func collectWithSnapshot(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Dropped, *store.Snapshot, error) {
 	r := &reader{
 		ctx:     ctx,
 		dir:     env.RepoRoot,
@@ -820,7 +826,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 		plans:   map[string]map[string][]string{},
 	}
 	if err := r.read(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	c := &collector{
 		reader:  r,
@@ -865,10 +871,10 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	c.addViews()
 	c.dateDone()
 	if err := c.addColumns(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := c.countRounds(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	c.addCharts()
 	c.addStats()
@@ -894,7 +900,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	}
 	c.m.Problems = append(r.problems, problems...)
 	slices.Sort(c.m.Problems)
-	return c.m, r.dropped, nil
+	return c.m, r.dropped, r.snapshot(), nil
 }
 
 // addBudgets populates Model.Budgets from origin/main:z-nile/budgets.toml and refs/zn/state/budget.

@@ -152,6 +152,7 @@ func nativeBlobs(dir string, env []string, contents [][]byte) ([]string, bool) {
 	if !ok {
 		return nil, false
 	}
+	defer r.closeFiles()
 	oids := make([]string, len(contents))
 	for i, c := range contents {
 		if oids[i], ok = r.writeObject("blob", c); !ok {
@@ -167,6 +168,7 @@ func nativeTrees(dir string, env []string, batch []treeToWrite) bool {
 	if !ok {
 		return false
 	}
+	defer r.closeFiles()
 	for _, t := range batch {
 		for _, e := range t.entries {
 			if e.Mode == "160000" {
@@ -194,6 +196,7 @@ func nativeTreeDiff(dir string, env []string, a, b string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	defer r.closeFiles()
 	var out strings.Builder
 	if !r.diffTrees(a, b, "", &out) {
 		return "", false
@@ -309,6 +312,7 @@ func nativeCommit(dir string, env []string, tree string, parents []string, messa
 	if !ok {
 		return "", false
 	}
+	defer r.closeFiles()
 	entries, ok := r.configFiles(vars)
 	if !ok {
 		return "", false
@@ -376,7 +380,11 @@ func nativeCommit(dir string, env []string, tree string, parents []string, messa
 // changed) whenever git might do otherwise or say something.
 func nativeUpdateRef(dir string, env []string, ref, newOID, oldOID string) bool {
 	r, vars, ok := writeRepo(dir, env)
-	if !ok || !validOID(newOID) || newOID == ZeroOID || !r.refWritable(vars, ref) {
+	if !ok {
+		return false
+	}
+	defer r.closeFiles()
+	if !validOID(newOID) || newOID == ZeroOID || !r.refWritable(vars, ref) {
 		return false
 	}
 	if has, okHas := r.hasObject(newOID); !okHas || !has {
@@ -495,6 +503,7 @@ func nativeDeleteRefs(dir string, env []string, refs []string, oldOID string) bo
 	if !ok {
 		return false
 	}
+	defer r.closeFiles()
 	seen := map[string]bool{}
 	for _, ref := range refs {
 		if seen[ref] || !r.refWritable(vars, ref) {

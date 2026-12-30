@@ -350,14 +350,24 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 // skippedIssues returns a sorted line per backlog issue in no raft that is not picked. all holds every project's issues.
 func skippedIssues(issues, all []IssueFact, in *Input) []string {
 	var lines []string
+	var rafts []RaftFact
+	if in != nil {
+		rafts = in.Rafts
+	}
+	var groups []query.CoupledGroup
+	var groupsBuilt bool
+	getGroups := func() []query.CoupledGroup {
+		if !groupsBuilt {
+			groupsBuilt = true
+			allCI, allCR := clusterInputs(all, rafts)
+			groups = query.PartitionCoupledGroups(allCI, allCR)
+		}
+		return groups
+	}
 	for _, i := range issues {
 		if in != nil && in.PausedUnits[i.ID] {
 			lines = append(lines, i.ID+": paused by owner")
 			continue
-		}
-		var rafts []RaftFact
-		if in != nil {
-			rafts = in.Rafts
 		}
 		action, why := issuePick(i, all, 1, Free(i.ID, in), rafts)
 		if action == "" && why != "" {
@@ -365,14 +375,14 @@ func skippedIssues(issues, all []IssueFact, in *Input) []string {
 				lines = append(lines, i.ID+": "+why)
 				continue
 			}
-			if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in, nil); handled && clusterWhy != "" {
+			if _, handled, clusterWhy := evalClusterCandidateWithGroups(i, all, rafts, 1, in, getGroups()); handled && clusterWhy != "" {
 				lines = append(lines, i.ID+": "+clusterWhy)
 				continue
 			}
 			lines = append(lines, i.ID+": "+why)
 			continue
 		}
-		if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in, nil); handled && clusterWhy != "" {
+		if _, handled, clusterWhy := evalClusterCandidateWithGroups(i, all, rafts, 1, in, getGroups()); handled && clusterWhy != "" {
 			lines = append(lines, i.ID+": "+clusterWhy)
 		}
 	}
@@ -440,6 +450,16 @@ func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier i
 	allCI, allCR := clusterInputs(all, rafts)
 	ci, cr := query.FilterClusterScope(allCI, allCR, scope)
 	groups := query.PartitionCoupledGroups(ci, cr)
+	return evalClusterCandidateWithGroups(i, all, rafts, tier, in, groups)
+}
+
+func evalClusterCandidateWithGroups(i IssueFact, all []IssueFact, rafts []RaftFact, tier int, in *Input, groups []query.CoupledGroup) (d Decision, handled bool, skipWhy string) {
+	if in != nil && in.RaftRequired != nil && !*in.RaftRequired {
+		return Decision{}, false, ""
+	}
+	if i.Raft != "" || i.Added || i.BudgetWhy != "" || i.Status != "prepared" || !i.DesignReady || i.ReworkOpen != nil || i.Solo {
+		return Decision{}, false, ""
+	}
 	var g *query.CoupledGroup
 	for idx := range groups {
 		if slices.Contains(groups[idx].Members, i.ID) {

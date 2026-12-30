@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -63,10 +64,62 @@ type Item struct {
 	Root  string
 }
 
+// Snapshot is an immutable single-pass in-memory view of a tracker's issues and rafts.
+type Snapshot struct {
+	BaseDir       string
+	Issues        []Item
+	Rafts         []Item
+	Docs          map[string]string
+	Front         map[string]map[string]string
+	MembersByRaft map[string][]Item
+	ByID          map[string]Item
+}
+
+type snapshotCtxKey struct{}
+
+// WithSnapshot attaches snap to ctx so downstream tracker callers can reuse it without rescanning disk.
+func WithSnapshot(ctx context.Context, snap *Snapshot) context.Context {
+	if snap == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, snapshotCtxKey{}, snap)
+}
+
+// SnapshotFrom returns the Snapshot attached to ctx, or nil when none is present.
+func SnapshotFrom(ctx context.Context) *Snapshot {
+	if ctx == nil {
+		return nil
+	}
+	snap, _ := ctx.Value(snapshotCtxKey{}).(*Snapshot)
+	return snap
+}
+
 // Tracker locates and reads tracker items across all project roots under BaseDir.
 type Tracker struct {
 	BaseDir  string
 	Registry projects.Registry
+	snap     *Snapshot
+}
+
+// WithSnapshot returns a shallow copy of t that serves reads from snap when its BaseDir matches.
+func (t *Tracker) WithSnapshot(snap *Snapshot) *Tracker {
+	cp := *t
+	if snap != nil && filepath.Clean(snap.BaseDir) == filepath.Clean(t.baseDir()) {
+		cp.snap = snap
+	} else {
+		cp.snap = nil
+	}
+	return &cp
+}
+
+func (t *Tracker) activeSnap() *Snapshot {
+	if t == nil || t.snap == nil {
+		return nil
+	}
+	if filepath.Clean(t.snap.BaseDir) == filepath.Clean(t.baseDir()) {
+		return t.snap
+	}
+	return nil
 }
 
 func isFourDigits(s string) bool {
@@ -252,6 +305,13 @@ func (t *Tracker) Find(id string) (*Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	if snap := t.activeSnap(); snap != nil {
+		if it, ok := snap.ByID[id]; ok {
+			cp := it
+			return &cp, nil
+		}
+		return nil, nil
+	}
 	type hit struct {
 		dir   string
 		state State
@@ -316,9 +376,126 @@ func (t *Tracker) Get(id string) (*Item, error) {
 	return item, nil
 }
 
+func (t *Tracker) scanItem(relDir, name string, kind Kind, state State, root string) (Item, string, *frontmatter.Document, error) {
+	doc, err := t.docIn(relDir, name)
+	if err != nil {
+		return Item{}, "", nil, err
+	}
+	absPath, err := t.resolveRel(doc)
+	if err != nil {
+		return Item{}, "", nil, err
+	}
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		return Item{}, "", nil, fmt.Errorf("%s: read %s: %w", doc, doc, err)
+	}
+	raw := string(data)
+	fm, err := frontmatter.Parse(raw)
+	if err != nil {
+		return Item{}, "", nil, fmt.Errorf("%s: %w", doc, err)
+	}
+	slug, ok := fm.Get("slug")
+	if !ok || slug == "" {
+		return Item{}, "", nil, fmt.Errorf("%s has no slug: in its frontmatter; add slug: <kebab-case-words>", doc)
+	}
+	return Item{
+		ID:    name,
+		Kind:  kind,
+		State: state,
+		Dir:   relDir,
+		Doc:   doc,
+		Slug:  slug,
+		Root:  root,
+	}, raw, fm, nil
+}
+
+// Snapshot scans every registered root and state once for both issues and rafts, reading each document once.
+func (t *Tracker) Snapshot() (*Snapshot, error) {
+	snap := &Snapshot{
+		BaseDir:       t.baseDir(),
+		Issues:        make([]Item, 0),
+		Rafts:         make([]Item, 0),
+		Docs:          make(map[string]string),
+		Front:         make(map[string]map[string]string),
+		MembersByRaft: make(map[string][]Item),
+		ByID:          make(map[string]Item),
+	}
+	seen := make(map[string]string)
+	for _, kind := range []Kind{KindIssue, KindRaft} {
+		for _, root := range t.Roots() {
+			for _, state := range stateOrder {
+				relBase := KindDir(kind, root) + "/" + stateDirs[state]
+				absBase, err := t.resolveRel(strings.TrimSuffix(relBase, "/"))
+				if err != nil {
+					return nil, err
+				}
+				if !isDir(absBase) {
+					continue
+				}
+				entries, err := os.ReadDir(absBase)
+				if err != nil {
+					return nil, fmt.Errorf("read %s: %w", relBase, err)
+				}
+				for _, e := range entries {
+					name := e.Name()
+					var valid bool
+					if kind == KindRaft {
+						valid = IsRaftID(name)
+					} else {
+						valid = IsIssueID(name)
+					}
+					if !valid {
+						continue
+					}
+					if !e.IsDir() && !isDir(filepath.Join(absBase, name)) {
+						continue
+					}
+					relDir := relBase + name
+					if prev, dup := seen[name]; dup {
+						return nil, fmt.Errorf("duplicate id %s: %s, %s", name, prev, relDir)
+					}
+					seen[name] = relDir
+					item, raw, fm, err := t.scanItem(relDir, name, kind, state, root)
+					if err != nil {
+						return nil, err
+					}
+					snap.ByID[name] = item
+					snap.Docs[item.Doc] = raw
+					snap.Front[name] = fm.Fields
+					if kind == KindRaft {
+						snap.Rafts = append(snap.Rafts, item)
+					} else {
+						snap.Issues = append(snap.Issues, item)
+						if r, ok := fm.Get("raft"); ok && r != "" {
+							snap.MembersByRaft[r] = append(snap.MembersByRaft[r], item)
+						}
+					}
+				}
+			}
+		}
+	}
+	sort.Slice(snap.Issues, func(i, j int) bool { return snap.Issues[i].ID < snap.Issues[j].ID })
+	sort.Slice(snap.Rafts, func(i, j int) bool { return snap.Rafts[i].ID < snap.Rafts[j].ID })
+	for r := range snap.MembersByRaft {
+		list := snap.MembersByRaft[r]
+		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+	}
+	return snap, nil
+}
+
 // All returns every item of kind across all registered roots and states, sorted by ID.
 func (t *Tracker) All(kind Kind) ([]Item, error) {
+	if snap := t.activeSnap(); snap != nil {
+		src := snap.Issues
+		if kind == KindRaft {
+			src = snap.Rafts
+		}
+		out := make([]Item, len(src))
+		copy(out, src)
+		return out, nil
+	}
 	out := make([]Item, 0)
+	seen := make(map[string]string)
 	for _, root := range t.Roots() {
 		for _, state := range stateOrder {
 			relBase := KindDir(kind, root) + "/" + stateDirs[state]
@@ -344,16 +521,19 @@ func (t *Tracker) All(kind Kind) ([]Item, error) {
 				if !valid {
 					continue
 				}
-				if !isDir(filepath.Join(absBase, name)) {
+				if !e.IsDir() && !isDir(filepath.Join(absBase, name)) {
 					continue
 				}
-				item, err := t.Find(name)
+				relDir := relBase + name
+				if prev, dup := seen[name]; dup {
+					return nil, fmt.Errorf("duplicate id %s: %s, %s", name, prev, relDir)
+				}
+				seen[name] = relDir
+				item, _, _, err := t.scanItem(relDir, name, kind, state, root)
 				if err != nil {
 					return nil, err
 				}
-				if item != nil {
-					out = append(out, *item)
-				}
+				out = append(out, item)
 			}
 		}
 	}
@@ -363,8 +543,22 @@ func (t *Tracker) All(kind Kind) ([]Item, error) {
 	return out, nil
 }
 
+// FrontMap returns the pre-parsed frontmatter map for id when backed by a Snapshot.
+func (t *Tracker) FrontMap(id string) (map[string]string, bool) {
+	if snap := t.activeSnap(); snap != nil {
+		fm, ok := snap.Front[id]
+		return fm, ok
+	}
+	return nil, false
+}
+
 // ReadFront reads and parses the frontmatter document at repo-relative relPath.
 func (t *Tracker) ReadFront(relPath string) (*frontmatter.Document, error) {
+	if snap := t.activeSnap(); snap != nil {
+		if raw, ok := snap.Docs[relPath]; ok {
+			return frontmatter.Parse(raw)
+		}
+	}
 	absPath, err := t.resolveRel(relPath)
 	if err != nil {
 		return nil, err
@@ -420,20 +614,54 @@ func (t *Tracker) TypeOf(item Item) (string, error) {
 
 // Members returns all issue items whose raft frontmatter field equals raftID, sorted by ID.
 func (t *Tracker) Members(raftID string) ([]Item, error) {
-	issues, err := t.All(KindIssue)
-	if err != nil {
-		return nil, err
+	if snap := t.activeSnap(); snap != nil {
+		src := snap.MembersByRaft[raftID]
+		out := make([]Item, len(src))
+		copy(out, src)
+		return out, nil
 	}
 	out := make([]Item, 0)
-	for _, issue := range issues {
-		fm, err := t.ReadFront(issue.Doc)
-		if err != nil {
-			return nil, err
-		}
-		if r, ok := fm.Get("raft"); ok && r == raftID {
-			out = append(out, issue)
+	seen := make(map[string]string)
+	for _, root := range t.Roots() {
+		for _, state := range stateOrder {
+			relBase := KindDir(KindIssue, root) + "/" + stateDirs[state]
+			absBase, err := t.resolveRel(strings.TrimSuffix(relBase, "/"))
+			if err != nil {
+				return nil, err
+			}
+			if !isDir(absBase) {
+				continue
+			}
+			entries, err := os.ReadDir(absBase)
+			if err != nil {
+				return nil, fmt.Errorf("read %s: %w", relBase, err)
+			}
+			for _, e := range entries {
+				name := e.Name()
+				if !IsIssueID(name) {
+					continue
+				}
+				if !e.IsDir() && !isDir(filepath.Join(absBase, name)) {
+					continue
+				}
+				relDir := relBase + name
+				if prev, dup := seen[name]; dup {
+					return nil, fmt.Errorf("duplicate id %s: %s, %s", name, prev, relDir)
+				}
+				seen[name] = relDir
+				item, _, fm, err := t.scanItem(relDir, name, KindIssue, state, root)
+				if err != nil {
+					return nil, err
+				}
+				if r, ok := fm.Get("raft"); ok && r == raftID {
+					out = append(out, item)
+				}
+			}
 		}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].ID < out[j].ID
+	})
 	return out, nil
 }
 

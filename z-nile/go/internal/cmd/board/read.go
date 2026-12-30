@@ -20,7 +20,6 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
-	"znile/internal/cmd/who"
 	"znile/internal/projects"
 	"znile/internal/questions"
 	"znile/internal/statebus"
@@ -30,18 +29,19 @@ import (
 
 // rawItem is one item folder as it was read.
 type rawItem struct {
-	id            string
-	state         string // backlog, active or done, from the directory
-	project       string
-	front         map[string]string
-	rawDoc        string
-	body          string
-	dir           string          // relative to the checkout
-	asks          bool            // it holds questions.md
-	ideaReview    string          // text of idea-review-001.md when read
-	hasIdeaReview bool            // true when idea-review-001.md exists
-	spend         []spendutil.Row // of its spend.md alone
-	noSpend       bool            // its spend.md does not parse
+	id             string
+	state          string // backlog, active or done, from the directory
+	project        string
+	front          map[string]string
+	rawDoc         string
+	body           string
+	dir            string          // relative to the checkout
+	asks           bool            // it holds questions.md
+	ideaReview     string          // text of idea-review-001.md when read
+	hasIdeaReview  bool            // true when idea-review-001.md exists
+	spend          []spendutil.Row // of its spend.md + spend.d + bus filtered by life
+	committedSpend []spendutil.Row // of its spend.md + spend.d alone (unfiltered)
+	noSpend        bool            // its spend.md does not parse
 }
 
 // retiredRaft is a raft folded into another, its keeper.
@@ -60,6 +60,7 @@ type reader struct {
 	projects []Project
 	rafts    []rawItem
 	issues   []rawItem
+	allIss   []rawItem // all scanned issues, including closed, for store.Snapshot
 	retired  []retiredRaft
 	dropped  []livefacts.Dropped
 	defined  map[string][]query.Tributary // by project name
@@ -161,14 +162,11 @@ func (r *reader) scan(p Project, kind string, isID func(string) bool) ([]rawItem
 			if ok {
 				item.state, item.project = state, p.Name
 				if r.busRecs != nil {
-					if rec, exists := r.busRecs[item.id]; exists {
-						if raw, rerr := os.ReadFile(r.abs(item.dir + "/" + item.id + ".md")); rerr == nil {
-							blob := gitBlobSHA1(raw)
-							_, stamp, applied := stateutil.EffectiveStatusOverlayFor(item.front, state, blob, r.busRecs, item.id)
-							if applied && stamp != "" {
-								item.front["status"] = stamp
-							}
-							_ = rec
+					if _, exists := r.busRecs[item.id]; exists {
+						blob := gitBlobSHA1([]byte(item.rawDoc))
+						_, stamp, applied := stateutil.EffectiveStatusOverlayFor(item.front, state, blob, r.busRecs, item.id)
+						if applied && stamp != "" {
+							item.front["status"] = stamp
 						}
 					}
 				}
@@ -272,7 +270,7 @@ func (r *reader) readPlans(p Project) error {
 	return nil
 }
 
-// readSpend reads an issue's spend.md plus refs/zn/state/spend rows filtered by its current life.
+// readSpend reads an issue's spend.md and spend.d/* plus refs/zn/state/spend rows filtered by its current life.
 func (r *reader) readSpend(i *rawItem) error {
 	path := i.dir + "/spend.md"
 	var base []spendutil.Row
@@ -287,15 +285,25 @@ func (r *reader) readSpend(i *rawItem) error {
 			i.noSpend = true
 			return nil
 		}
-		base = ledger.Rows
+		base = append(base, ledger.Rows...)
 	}
+	absDir := r.abs(i.dir)
+	measured, merr := spendutil.ReadMeasured(absDir)
+	if merr != nil {
+		msg := strings.ReplaceAll(merr.Error(), filepath.ToSlash(absDir), filepath.ToSlash(i.dir))
+		r.problem("%s", msg)
+		i.noSpend = true
+		return nil
+	}
+	committed := append(base, measured...)
+	i.committedSpend = committed
 	lifeCut := strings.TrimSpace(i.front["created"])
 	if len(lifeCut) >= 10 {
 		lifeCut = lifeCut[:10]
 	} else {
 		lifeCut = ""
 	}
-	i.spend = spendutil.UnionRows(base, r.busSpend[i.id], lifeCut)
+	i.spend = spendutil.UnionRows(committed, r.busSpend[i.id], lifeCut)
 	return nil
 }
 
@@ -321,6 +329,7 @@ func (r *reader) read() error {
 			return err
 		}
 		for _, i := range issues {
+			r.allIss = append(r.allIss, i)
 			if cli.IsClosed(i.front) {
 				r.drop(i, "issue", "closed", project.Name)
 				continue
@@ -400,15 +409,96 @@ func (r *reader) provItems() []provItem {
 		if i.noSpend {
 			continue
 		}
-		rows, err := who.SpendOf(r.dir, i.dir)
-		if err != nil {
-			r.problem("%s", err)
-			continue
+		rows := spendutil.UnionRows(i.committedSpend, r.busSpend[i.id], "")
+		refs := make([]stateutil.SpendRef, 0, len(rows))
+		for _, row := range rows {
+			refs = append(refs, stateutil.SpendRef{
+				When:  row.When,
+				Phase: row.Phase,
+				Model: row.Model,
+			})
 		}
-		items = append(items, provItem{id: i.id, dir: i.dir, spend: rows})
+		items = append(items, provItem{id: i.id, dir: i.dir, spend: refs})
 	}
 	for _, raft := range r.rafts {
 		items = append(items, provItem{id: raft.id, raft: true, dir: raft.dir})
 	}
 	return items
+}
+
+// snapshot builds an immutable store.Snapshot from the already-read issues and rafts without touching disk.
+func (r *reader) snapshot() *store.Snapshot {
+	snap := &store.Snapshot{
+		BaseDir:       r.dir,
+		Issues:        make([]store.Item, 0, len(r.allIss)),
+		Rafts:         make([]store.Item, 0, len(r.rafts)),
+		Docs:          make(map[string]string, len(r.allIss)+len(r.rafts)),
+		Front:         make(map[string]map[string]string, len(r.allIss)+len(r.rafts)),
+		MembersByRaft: make(map[string][]store.Item),
+		ByID:          make(map[string]store.Item, len(r.allIss)+len(r.rafts)),
+	}
+	rootByProj := make(map[string]string, len(r.projects))
+	for _, p := range r.projects {
+		rootByProj[p.Name] = p.Root
+	}
+	stateOf := func(s string) store.State {
+		switch s {
+		case "active":
+			return store.StateActive
+		case "done":
+			return store.StateDone
+		default:
+			return store.StateBacklog
+		}
+	}
+	for _, i := range r.allIss {
+		slug := i.front["slug"]
+		if slug == "" {
+			continue
+		}
+		doc := i.dir + "/" + i.id + ".md"
+		it := store.Item{
+			ID:    i.id,
+			Kind:  store.KindIssue,
+			State: stateOf(i.state),
+			Dir:   i.dir,
+			Doc:   doc,
+			Slug:  slug,
+			Root:  rootByProj[i.project],
+		}
+		snap.Issues = append(snap.Issues, it)
+		snap.ByID[it.ID] = it
+		snap.Docs[doc] = i.rawDoc
+		snap.Front[it.ID] = i.front
+		if raft := i.front["raft"]; raft != "" {
+			snap.MembersByRaft[raft] = append(snap.MembersByRaft[raft], it)
+		}
+	}
+	for _, rf := range r.rafts {
+		slug := rf.front["slug"]
+		if slug == "" {
+			continue
+		}
+		doc := rf.dir + "/" + rf.id + ".md"
+		it := store.Item{
+			ID:    rf.id,
+			Kind:  store.KindRaft,
+			State: stateOf(rf.state),
+			Dir:   rf.dir,
+			Doc:   doc,
+			Slug:  slug,
+			Root:  rootByProj[rf.project],
+		}
+		snap.Rafts = append(snap.Rafts, it)
+		snap.ByID[it.ID] = it
+		snap.Docs[doc] = rf.rawDoc
+		snap.Front[it.ID] = rf.front
+	}
+	slices.SortFunc(snap.Issues, func(a, b store.Item) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(snap.Rafts, func(a, b store.Item) int { return strings.Compare(a.ID, b.ID) })
+	for k := range snap.MembersByRaft {
+		list := snap.MembersByRaft[k]
+		slices.SortFunc(list, func(a, b store.Item) int { return strings.Compare(a.ID, b.ID) })
+	}
+	return snap
 }

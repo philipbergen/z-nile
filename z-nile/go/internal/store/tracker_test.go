@@ -203,3 +203,57 @@ root = ".trackers/z-nile"
 		t.Fatalf("duplicate id err = %v", err)
 	}
 }
+
+func TestSnapshotSinglePassAndWithSnapshot(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	writeTrackerFile(t, base, "z-nile/projects.toml", `
+retired = []
+
+[[project]]
+name = "z-nile"
+root = ".trackers/z-nile"
+`)
+	writeTrackerFile(t, base, ".trackers/z-nile/rafts/active/R0010/R0010.md", "---\nid: R0010\ntype: chore\nslug: main\n---\n")
+	writeTrackerFile(t, base, ".trackers/z-nile/issues/active/c0020/c0020.md", "---\nid: c0020\ntype: chore\nslug: two\nraft: R0010\n---\n")
+	writeTrackerFile(t, base, ".trackers/z-nile/issues/f0010/f0010.md", "---\nid: f0010\ntype: feature\nslug: one\nraft: R0010\n---\n")
+	writeTrackerFile(t, base, ".trackers/z-nile/issues/done/c0005/c0005.md", "---\nid: c0005\ntype: chore\nslug: old\n---\n")
+
+	tr, err := store.OpenTracker(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := tr.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Issues) != 3 || len(snap.Rafts) != 1 {
+		t.Fatalf("snap counts = %d issues, %d rafts", len(snap.Issues), len(snap.Rafts))
+	}
+	if snap.Front["c0020"]["raft"] != "R0010" || snap.Docs[".trackers/z-nile/issues/active/c0020/c0020.md"] == "" {
+		t.Fatalf("snap Front/Docs missing c0020: %+v", snap.Front["c0020"])
+	}
+	// Context round-trip
+	if got := store.SnapshotFrom(store.WithSnapshot(t.Context(), snap)); got != snap {
+		t.Fatal("SnapshotFrom did not return attached snapshot")
+	}
+	// Delete backing file to prove WithSnapshot serves from memory without disk reads.
+	if err := os.Remove(filepath.Join(base, ".trackers/z-nile/issues/active/c0020/c0020.md")); err != nil {
+		t.Fatal(err)
+	}
+	cached := tr.WithSnapshot(snap)
+	if it, err := cached.Find("c0020"); err != nil || it == nil || it.Slug != "two" {
+		t.Fatalf("cached Find(c0020) = %+v, %v", it, err)
+	}
+	members, err := cached.Members("R0010")
+	if err != nil || len(members) != 2 || members[0].ID != "c0020" || members[1].ID != "f0010" {
+		t.Fatalf("cached Members(R0010) = %+v, %v", members, err)
+	}
+	fm, err := cached.ReadFront(".trackers/z-nile/issues/active/c0020/c0020.md")
+	if err != nil {
+		t.Fatalf("cached ReadFront: %v", err)
+	}
+	if slug, ok := fm.Get("slug"); !ok || slug != "two" {
+		t.Fatalf("cached ReadFront slug = %q, %v", slug, ok)
+	}
+}

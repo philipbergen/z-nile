@@ -2067,3 +2067,55 @@ func TestDigestApplyRaftConflictAndAutoLand(t *testing.T) {
 		t.Fatalf("expected RunDone([R0010]), got %v (out=%q err=%q)", doneCalls, out.String(), errBuf.String())
 	}
 }
+
+func TestRefreshAllReusesContextSnapshotAndMemoizesMode(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	env := guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"PATH=/usr/bin:/bin", "HOME=" + dir},
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nrisk: normal\ndesign: draft\n---\n")
+	gittest.Run(t, dir, env.Environ, "init", "-q", "-b", "main")
+	gittest.Run(t, dir, env.Environ, "add", "-A")
+	gittest.Run(t, dir, env.Environ, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+
+	tr, err := store.OpenTracker(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := tr.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := store.WithSnapshot(context.Background(), snap)
+	g, err := newGatherer(ctx, env, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.reader.snap != snap {
+		t.Fatal("newGatherer did not reuse Snapshot from ctx")
+	}
+	// Verify collapsedRaftMode memoizes per unit key.
+	m1 := g.reader.collapsedRaftMode(g.tracker, "", "c0010", "---\nrisk: normal\ntype: chore\n---\n")
+	if m1 == "" {
+		t.Fatal("collapsedRaftMode returned empty mode")
+	}
+	m2 := g.reader.collapsedRaftMode(g.tracker, "", "c0010", "---\nrisk: risky\ntype: feature\n---\n")
+	if m2 != m1 {
+		t.Fatalf("collapsedRaftMode was not memoized: first=%q second=%q", m1, m2)
+	}
+}
