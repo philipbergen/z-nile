@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3c3d4e01b9de4e0a86876ed50f9a7f36cf5ef1f8bb079305643185501092b3a5">
+<title>c0866: Board rss and approve gitrun</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 520px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line);
+    font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2);
+  }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0866</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">velocity</span>
+      <span class="pill">contract 3c3d4e01b9de</span>
+    </div>
+    <h1>c0866: Board rss and approve gitrun</h1>
+    <p class="lead">Eliminate the 900–1,050 MB peak RSS spike and 25–37s wall time in <code>zn sync --board-only</code> by fixing five profiled waste sites in place — with zero schema, CLI, or output changes.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">measured on 12,858-file .trackers/ corpus</span>
+    </div>
+    <p style="margin:0">Fresh phase-by-phase profiling of <code>board.RefreshMainCheckout</code> and <code>approve.RefreshAll</code> showed why a board refresh takes 25.0s and 1,050 MB RSS: <code>readProvenance</code> buffers every historical markdown body in RAM (+355 MB live), <code>EncodeJSON</code> builds a 23.8 MB JSON string through reflection maps and string joins (539 MB alloc), <code>approve.reader</code> walks the entire repo tree 12 times and runs <code>rev-parse --short origin/main</code> 55 times plus duplicate acceptance diffs, and <code>lessons.LoadRuled</code> scans the whole tracker even when zero lessons are tagged <code>ruled</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p><code>zn sync --board-only</code> drops below 10s wall time and 250 MB peak RSS on the real ~12,800-file corpus, verified by black-box GC churn checks (AC1–AC3) and real-corpus measurement (OC1).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Output files (<code>board.html</code>, <code>approvals.json</code>, <code>themes.json</code>, <code>units.json</code>, <code>queue.json</code>, <code>brief.md</code>), existing exported signatures, and <code>gitx/reader.go</code> stay unchanged. <code>data.kalloc.1024</code> and UI layout are untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare stacked">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">25.02s wall · 1,049.9 MB max RSS</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 175">
+          <rect x="20" y="30" width="160" height="90" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="100" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">readProvenance</text>
+          <text x="100" y="80" text-anchor="middle" font-size="11" fill="var(--text)">BatchBlobs map[string]string</text>
+          <text x="100" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--warn-fg)">+355 MB live · 1.65s</text>
+
+          <line x1="180" y1="75" x2="210" y2="75" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="208,70 218,75 208,80" fill="var(--accent)"/>
+
+          <rect x="220" y="30" width="160" height="90" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="300" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">EncodeJSON + Render</text>
+          <text x="300" y="80" text-anchor="middle" font-size="11" fill="var(--text)">reflect map + strings.Join</text>
+          <text x="300" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--warn-fg)">539 MB alloc · 2x copy</text>
+
+          <line x1="380" y1="75" x2="410" y2="75" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="408,70 418,75 408,80" fill="var(--accent)"/>
+
+          <rect x="420" y="30" width="220" height="90" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="530" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">approve.reader</text>
+          <text x="530" y="74" text-anchor="middle" font-size="11" fill="var(--text)">12x full ls-tree -r (562 MB)</text>
+          <text x="530" y="90" text-anchor="middle" font-size="11" fill="var(--text)">55x rev-parse --short (2.75s)</text>
+          <text x="530" y="106" text-anchor="middle" font-size="11" font-weight="600" fill="var(--warn-fg)">2x CollectAcceptance (5.36s)</text>
+
+          <line x1="640" y1="75" x2="670" y2="75" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="668,70 678,75 668,80" fill="var(--accent)"/>
+
+          <rect x="680" y="30" width="220" height="90" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="790" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">lessons.LoadRuled</text>
+          <text x="790" y="80" text-anchor="middle" font-size="11" fill="var(--text)">scans all 12,858 tracker files</text>
+          <text x="790" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--warn-fg)">5.02s · 122 MB (0 ruled!)</text>
+
+          <text x="460" y="150" text-anchor="middle" font-size="12" fill="var(--text-2)">Peak RSS compounds because board HTML bytes and rawDoc slices stay live while approve.RefreshAll runs.</text>
+        </svg>
+      </div>
+      <p class="caption">Every red stage does redundant work or holds full file bodies in RAM when only tiny metadata is needed.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">15 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Provenance streaming (R1)</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/batch.go</code><span class="desc">Add streaming <code>StreamBlobs</code> via <code>gitx.Reader.Read</code> with fail-closed <code>cat-file --batch</code> fallback.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/who/who.go</code><span class="desc">Add <code>FrontOfBytes</code> extracting only <code>status</code> and <code>raft</code> from the leading frontmatter block.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/boardprov.go</code><span class="desc">Stream document commits in <code>readMainline</code>, retaining full text only for compaction maps.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Board encoding &amp; buffer release (R2, R5)</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/board/encode.go</code><span class="desc">Add <code>EncodeJSONTo</code> streaming into one buffer with cached sorted struct fields.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/render.go</code><span class="desc">Add <code>RenderBytes</code> assembling the HTML page and streamed JSON in one buffer.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board.go</code><span class="desc">Add <code>WriteMainBoardHTMLBytes</code> and clear the page buffer before <code>refreshFacts</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/collect.go</code><span class="desc">Clear <code>r.allIss</code> and <code>rawDoc</code> after building <code>snap</code> so GC reclaims them before <code>approve</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board_test.go</code><span class="desc">Add streaming provenance and <code>EncodeJSONTo</code>/<code>RenderBytes</code> parity unit tests.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Approve reader &amp; gather (R3)</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/approve/place.go</code><span class="desc">Direct blob reads in <code>text</code>, OID-cached <code>listSubtree</code>, memoized <code>revShort</code>, cached <code>CollectAcceptanceSummary</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/gather.go</code><span class="desc">Use <code>listSubtree</code> in <code>addOriginActiveTickets</code> and pass <code>readyRecs</code> into <code>loadUnit</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve_test.go</code><span class="desc">Unit tests for subtree OID cache, <code>revShort</code> memoization, and summary/readyRecs reuse.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Lessons &amp; acceptance (R4, AC1–AC4)</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/lessons/lessons.go</code><span class="desc">Short-circuit <code>LoadRuled</code> when zero skill lessons carry tag <code>ruled</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/lessons/lessons_test.go</code><span class="desc">Unit tests for no-ruled short-circuit and with-ruled tie-breaking parity.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0866/acceptance/c0866_test.go</code><span class="desc">Black-box Go acceptance tests for AC1–AC3.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0866/check.sh</code><span class="desc">Executable acceptance checks AC1–AC4 (including <code>gofmt</code>, <code>go vet</code>, <code>sigguard</code>, and Go test suites).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">target &lt;10s wall · &lt;250 MB peak RSS</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 175">
+          <rect x="20" y="30" width="160" height="90" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="100" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">StreamBlobs</text>
+          <text x="100" y="80" text-anchor="middle" font-size="11" fill="var(--text)">FrontOfBytes per blob</text>
+          <text x="100" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ok-fg)">drops body immediately</text>
+
+          <line x1="180" y1="75" x2="210" y2="75" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="208,70 218,75 208,80" fill="var(--ok-fg)"/>
+
+          <rect x="220" y="30" width="160" height="90" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="300" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">EncodeJSONTo</text>
+          <text x="300" y="80" text-anchor="middle" font-size="11" fill="var(--text)">1 buffer + sync.Map fields</text>
+          <text x="300" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ok-fg)">write &amp; release page</text>
+
+          <line x1="380" y1="75" x2="410" y2="75" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="408,70 418,75 408,80" fill="var(--ok-fg)"/>
+
+          <rect x="420" y="30" width="220" height="90" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="530" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Subtree approve.reader</text>
+          <text x="530" y="74" text-anchor="middle" font-size="11" fill="var(--text)">OID-cached listSubtree (0.01s)</text>
+          <text x="530" y="90" text-anchor="middle" font-size="11" fill="var(--text)">memoized revShort + readyRecs</text>
+          <text x="530" y="106" text-anchor="middle" font-size="11" font-weight="600" fill="var(--teal-fg)">1x CollectAcceptance cached</text>
+
+          <line x1="640" y1="75" x2="670" y2="75" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="668,70 678,75 668,80" fill="var(--ok-fg)"/>
+
+          <rect x="680" y="30" width="220" height="90" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="790" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">LoadRuled fast path</text>
+          <text x="790" y="80" text-anchor="middle" font-size="11" fill="var(--text)">reads skill lesson files only</text>
+          <text x="790" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ok-fg)">full Load only if ruled &gt; 0</text>
+
+          <text x="460" y="150" text-anchor="middle" font-size="12" fill="var(--text-2)">Same exact output bytes, zero new cache files or daemons, zero changes to gitx/reader.go.</text>
+        </svg>
+      </div>
+      <p class="caption">Each hot stage streams or scopes its work strictly to the data it actually consumes, releasing dead buffers before the next phase starts.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">D2–D5 from decisions.md</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>D2: Stream provenance frontmatter</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Drops the +355 MB live heap spike in <code>readProvenance</code> immediately.</li>
+          <li>Preserves <code>guardutil.BatchBlobs</code> and <code>who.Fronts</code> unchanged.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds two small exported helpers (<code>StreamBlobs</code>, <code>FrontOfBytes</code>).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D3: Single-buffer EncodeJSONTo</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Preserves byte-for-byte custom JSON rules (empty maps/structs as <code>[]</code>, <code>&lt;</code> escaped).</li>
+          <li>Eliminates ~500 MB of temporary maps, slices, and builders.</li>
+        </ul>
+        <ul class="cons">
+          <li>Caches sorted field metadata once per <code>reflect.Type</code> in a <code>sync.Map</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D4: Subtree ls-tree &amp; memoize in approve</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>160x faster subtree listing (0.01s vs 1.60s) using existing <code>gitx.Reader</code>.</li>
+          <li>Eliminates 54 duplicate <code>rev-parse --short</code> subprocesses and duplicate diffs.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds small per-reader in-memory caches scoped to one refresh call.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D5: Short-circuit LoadRuled</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Saves 5.02s and 122 MB when zero lessons carry tag <code>ruled</code>.</li>
+          <li>Falls back to full <code>lessons.Load</code> when any <code>ruled</code> lesson exists.</li>
+        </ul>
+        <ul class="cons">
+          <li>Repos with <code>ruled</code> lessons still run the full tracker scan for tie-breaking.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0866 · zn-contract 3c3d4e01b9de · self-contained explainer · run zn explain c0866</footer>
+
+</div>
+</body>
+</html>
