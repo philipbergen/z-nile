@@ -1,0 +1,12 @@
+z-nile/go/internal/cmd/cli/cli_test.go
+z-nile/go/internal/cmd/cli/env.go
+z-nile/go/internal/cmd/dispatch/gitguard.go
+z-nile/go/internal/gitx/memo.go
+z-nile/go/internal/gitx/native.go
+z-nile/go/internal/gitx/native_test.go
+z-nile/go/internal/gitx/nativewrite.go
+z-nile/go/internal/gitx/plumbing.go
+z-nile/go/internal/gitx/reader.go
+z-nile/go/internal/gitx/reader_test.go
+z-nile/go/internal/gitx/session.go
+z-nile/go/internal/gitx/session_test.go

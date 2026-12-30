@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/gittest"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -362,5 +364,63 @@ func TestGitRunResolvesGitFromEnvPATH(t *testing.T) {
 	stdout, stderr, code, err = cli.GitRun(context.Background(), dir, []string{"HOME=" + t.TempDir()}, "--version")
 	if err != nil || code != 0 || !strings.HasPrefix(stdout, "git version ") {
 		t.Fatalf("GitRun without PATH key = (%q, %q, %d, %v); want system git version", stdout, stderr, code, err)
+	}
+}
+
+// TestGitRunSessionCacheAndInvalidate verifies cli.GitRun calls a stand-in git once on fallthrough
+// (no double Native pass before Recall) and invalidates session state on mutating git subcommands.
+func TestGitRunSessionCacheAndInvalidate(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	env := gittest.Env(t)
+	gittest.Run(t, dir, env, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, dir, env, "add", "f.txt")
+	gittest.Run(t, dir, env, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+
+	wantTop := strings.TrimSpace(gittest.Run(t, dir, env, "rev-parse", "--show-toplevel"))
+	if out, _, code, err := cli.GitRun(ctx, dir, env, "rev-parse", "--show-toplevel"); err != nil || code != 0 || strings.TrimSpace(out) != wantTop {
+		t.Fatalf("session GitRun rev-parse = (%q, %d, %v), want %q", out, code, err, wantTop)
+	}
+
+	logFile := filepath.Join(t.TempDir(), "git-calls.log")
+	stubDir := t.TempDir()
+	realGit, err := gitx.LookGitInEnv(dir, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stubScript := "#!/bin/sh\necho \"$*\" >> \"" + logFile + "\"\nexec \"" + realGit + "\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(stubDir, "git"), []byte(stubScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubEnv := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			stubEnv = append(stubEnv, "PATH="+stubDir+string(filepath.ListSeparator)+strings.TrimPrefix(kv, "PATH="))
+			continue
+		}
+		stubEnv = append(stubEnv, kv)
+	}
+	if _, _, code, err := cli.GitRun(ctx, dir, stubEnv, "rev-parse", "--show-toplevel"); err != nil || code != 0 {
+		t.Fatalf("stubbed GitRun failed: %d %v", code, err)
+	}
+	callsRaw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(callsRaw)), "\n"); len(lines) != 1 {
+		t.Fatalf("expected 1 git call for stubbed GitRun, got %d: %q", len(lines), string(callsRaw))
+	}
+
+	if _, stderr, code, err := cli.GitRun(ctx, dir, env, "config", "core.worktree", "."); err != nil || code != 0 {
+		t.Fatalf("cli.GitRun config core.worktree failed: %d %v %s", code, err, stderr)
+	}
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}); ok {
+		t.Fatal("expected mutating cli.GitRun to invalidate session cache")
 	}
 }

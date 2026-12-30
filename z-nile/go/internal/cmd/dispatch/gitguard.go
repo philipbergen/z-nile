@@ -502,6 +502,8 @@ func (d *dispatcher) tripwire(before snapshot) (vetResult, error) {
 }
 
 func (d *dispatcher) tripwireState(before snapshot, stateDir string, since time.Time, writeJailed bool) (vetResult, error) {
+	// The step just finished as an external process and may have edited .git/config or refs outside gitx.
+	gitx.InvalidateSession(d.ctx)
 	if stateDir != "" {
 		vs, err := collectViolations(stateDir, since)
 		if err != nil {

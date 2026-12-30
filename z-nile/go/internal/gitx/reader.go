@@ -390,6 +390,7 @@ func (r *Reader) readLocked(rev string) (Object, bool, error) {
 // nativeRepoLocked returns the retained *nativeRepo when its config, HEAD, and commondir stamps still match,
 // re-opening on invalidation and failing closed (closing pack index handles) on any stamp error or mismatch.
 func (r *Reader) nativeRepoLocked() *nativeRepo {
+	invalidated := false
 	if r.nativeRepo != nil {
 		cfgSt, cfgOK := stampOf(filepath.Join(r.nativeRepo.common, "config"))
 		headSt, headOK := stampOf(filepath.Join(r.nativeRepo.gitdir, "HEAD"))
@@ -400,6 +401,8 @@ func (r *Reader) nativeRepoLocked() *nativeRepo {
 			commonSt == r.nativeCommonStamp {
 			return r.nativeRepo
 		}
+		InvalidateSession(r.ctx)
+		invalidated = true
 		r.nativeRepo.closeFiles()
 		r.nativeRepo = nil
 		r.nativeTried = false
@@ -428,15 +431,20 @@ func (r *Reader) nativeRepoLocked() *nativeRepo {
 	if _, ok := readGit(r.opts.Dir, env, vars, r.opts.Args); !ok {
 		return nil
 	}
-	cwd, ok := canonicalDir(r.opts.Dir)
+	cwd, ok := sessionCanonicalDir(r.ctx, r.opts.Dir)
 	if !ok {
 		return nil
 	}
-	ceiling, ok := ceilingOf(cwd, vars)
+	ceiling, ok := ceilingOfCtx(r.ctx, cwd, vars)
 	if !ok {
 		return nil
 	}
-	repo, ok := openNative(cwd, ceiling)
+	var repo *nativeRepo
+	if invalidated {
+		repo, ok = openNative(cwd, ceiling)
+	} else {
+		repo, ok = sessionOpenNativeMeta(r.ctx, cwd, ceiling)
+	}
 	if !ok {
 		return nil
 	}
@@ -902,15 +910,18 @@ func ReadAnswer(ctx context.Context, dir string, env []string, args []string) (s
 	if len(form) < 2 {
 		return "", "", 0, nil, false
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	var miss func(r *Reader, top string) (string, int, bool)
 	switch {
 	case form[0] == "show" && len(form) == 2:
-		miss = pathMiss(form[1])
+		miss = pathMissCtx(ctx, form[1])
 	case form[0] == "cat-file" && len(form) == 3 && form[1] == "-e":
 		if strings.Contains(form[2], ":") {
-			miss = pathMiss(form[2])
+			miss = pathMissCtx(ctx, form[2])
 		} else {
-			miss = objectMiss(form[2])
+			miss = objectMissCtx(ctx, form[2])
 		}
 	case form[0] == "rev-parse":
 		miss = quietMiss(form[1:])
@@ -918,12 +929,9 @@ func ReadAnswer(ctx context.Context, dir string, env []string, args []string) (s
 	if miss == nil {
 		return "", "", 0, nil, false
 	}
-	top, isTop := workTreeTop(dir)
+	top, isTop := workTreeTopCtx(ctx, dir)
 	if !isTop {
 		return "", "", 0, nil, false
-	}
-	if ctx == nil {
-		ctx = context.Background()
 	}
 	r := ReaderFor(ctx, ReaderOptions{Dir: dir, Env: env, Args: pairs})
 	if r == nil {
@@ -940,9 +948,9 @@ func ReadAnswer(ctx context.Context, dir string, env []string, args []string) (s
 	return "", said, c, exit, true
 }
 
-// workTreeTop is dir made canonical when it is the top of a work tree (it holds .git).
-func workTreeTop(dir string) (string, bool) {
-	cdir, ok := canonicalDir(dir)
+// workTreeTopCtx is dir made canonical (via ctx's session cache when present) when it is the top of a work tree.
+func workTreeTopCtx(ctx context.Context, dir string) (string, bool) {
+	cdir, ok := sessionCanonicalDir(ctx, dir)
 	if !ok {
 		return "", false
 	}
@@ -955,9 +963,9 @@ func workTreeTop(dir string) (string, bool) {
 // plainRev is a revision a miss may name: a plain ref name or a full object name.
 func plainRev(rev string) bool { return plainRefName(rev) || isFullHex(rev) }
 
-// pathMiss answers `<rev>:<path>` naming nothing: the path's miss when rev names an object (or is a full object
+// pathMissCtx answers `<rev>:<path>` naming nothing: the path's miss when rev names an object (or is a full object
 // name), the revision's when rev is a ref name that names nothing.
-func pathMiss(spec string) func(r *Reader, top string) (string, int, bool) {
+func pathMissCtx(ctx context.Context, spec string) func(r *Reader, top string) (string, int, bool) {
 	rev, path, _ := strings.Cut(spec, ":")
 	if rev == "" || !plainRev(rev) || path == "" || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "./") ||
 		strings.HasPrefix(path, "../") || strings.HasSuffix(path, "/") || strings.Contains(path, "//") ||
@@ -974,7 +982,7 @@ func pathMiss(spec string) func(r *Reader, top string) (string, int, bool) {
 			return "", 0, false
 		}
 		if !revHas && !isFullHex(rev) {
-			if amb, okAmb := refAmbiguous(top, rev); !okAmb || amb {
+			if amb, okAmb := refAmbiguousCtx(ctx, top, rev); !okAmb || amb {
 				return "", 0, false
 			}
 			return "fatal: invalid object name '" + rev + "'.\n", 128, true
@@ -990,9 +998,9 @@ func pathMiss(spec string) func(r *Reader, top string) (string, int, bool) {
 	}
 }
 
-// objectMiss answers `cat-file -e <rev>` of an absent object: exit 1 for a full object name, git's "Not a valid
+// objectMissCtx answers `cat-file -e <rev>` of an absent object: exit 1 for a full object name, git's "Not a valid
 // object name" for a ref name that names nothing.
-func objectMiss(rev string) func(r *Reader, top string) (string, int, bool) {
+func objectMissCtx(ctx context.Context, rev string) func(r *Reader, top string) (string, int, bool) {
 	if !plainRev(rev) {
 		return nil
 	}
@@ -1003,7 +1011,7 @@ func objectMiss(rev string) func(r *Reader, top string) (string, int, bool) {
 		if isFullHex(rev) {
 			return "", 1, true
 		}
-		if amb, okAmb := refAmbiguous(top, rev); !okAmb || amb {
+		if amb, okAmb := refAmbiguousCtx(ctx, top, rev); !okAmb || amb {
 			return "", 0, false
 		}
 		return "fatal: Not a valid object name " + rev + "\n", 128, true
@@ -1059,14 +1067,14 @@ func quietMiss(args []string) func(r *Reader, top string) (string, int, bool) {
 	}
 }
 
-// refAmbiguous says whether name could name more than one ref (git's message then differs); ok is false when the
+// refAmbiguousCtx says whether name could name more than one ref (git's message then differs); ok is false when the
 // refs cannot be read.
-func refAmbiguous(top, name string) (ambiguous, ok bool) {
-	r, okRepo := openNative(top, "")
+func refAmbiguousCtx(ctx context.Context, top, name string) (ambiguous, ok bool) {
+	r, release, okRepo := acquireSessionRepo(ctx, top, "")
 	if !okRepo {
 		return false, false
 	}
-	defer r.closeFiles()
+	defer release()
 	_, found, okDwim := r.dwim(name)
 	if !okDwim {
 		return false, false

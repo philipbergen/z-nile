@@ -2,10 +2,14 @@ package gitx_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"znile/internal/gittest"
 	"znile/internal/gitx"
 )
 
@@ -81,4 +85,158 @@ func TestSessionReaderOutlivesSlowSteps(t *testing.T) {
 	if r := gitx.PoolReader(gitx.ReaderOptions{Dir: dir, Env: env}); r == nil || gitx.IdleOf(r) >= time.Second {
 		t.Errorf("a pooled Reader ends after %v idle; want under 1s", gitx.IdleOf(r))
 	}
+}
+
+// TestSessionCanonicalDirAndRepoCacheLRU verifies relative-path os.Chdir safety, failure non-caching,
+// LRU eviction at sessionNativeCap=64 closing pack FDs, and race-free concurrent invalidation.
+// serial: calls os.Chdir and measures process-wide /dev/fd count.
+func TestSessionCanonicalDirAndRepoCacheLRU(t *testing.T) {
+	base := t.TempDir()
+	env := gittest.Env(t)
+	r1 := filepath.Join(base, "r1")
+	r2 := filepath.Join(base, "r2")
+	for _, d := range []string{r1, r2} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gittest.Run(t, d, env, "init", "-q", "-b", "main")
+		if err := os.WriteFile(filepath.Join(d, "f.txt"), []byte(filepath.Base(d)+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gittest.Run(t, d, env, "add", "f.txt")
+		gittest.Run(t, d, env, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+		gittest.Run(t, d, env, "repack", "-a", "-d", "-q")
+	}
+	want1, err := filepath.EvalSymlinks(r1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want2, err := filepath.EvalSymlinks(r2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+
+	// Relative "." must track os.Chdir rather than returning stale r1.
+	// affected: local (saves and restores process cwd around os.Chdir into t.TempDir)
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	if err := os.Chdir(r1); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, ".", env, []string{"rev-parse", "--show-toplevel"}); !ok || e != nil || code != 0 || strings.TrimSpace(out) != want1 {
+		t.Fatalf("relative '.' in r1 = (%q, %d, %v, %v), want %q", out, code, e, ok, want1)
+	}
+	if err := os.Chdir(r2); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, ".", env, []string{"rev-parse", "--show-toplevel"}); !ok || e != nil || code != 0 || strings.TrimSpace(out) != want2 {
+		t.Fatalf("relative '.' in r2 = (%q, %d, %v, %v), want %q", out, code, e, ok, want2)
+	}
+
+	// Missing directory failure must not be cached; creating the repo later succeeds.
+	missing := filepath.Join(base, "later")
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, missing, env, []string{"rev-parse", "--show-toplevel"}); ok {
+		t.Fatalf("expected failure for missing dir %s", missing)
+	}
+	if err := os.MkdirAll(missing, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, missing, env, "init", "-q", "-b", "main")
+	wantMissing, err := filepath.EvalSymlinks(missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, missing, env, []string{"rev-parse", "--show-toplevel"}); !ok || e != nil || code != 0 || strings.TrimSpace(out) != wantMissing {
+		t.Fatalf("later-created repo = (%q, %d, %v, %v), want %q", out, code, e, ok, wantMissing)
+	}
+
+	// Concurrent reads + invalidations must be race-free.
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				if id%2 == 0 && j%5 == 0 {
+					gitx.InvalidateSession(ctx)
+				}
+				_, _, _, _, _ = gitx.NativeWithContext(ctx, r1, env, []string{"rev-parse", "--show-toplevel"})
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	// LRU cap eviction (64) over 70 distinct symlink aliases must not leak open pack FDs.
+	countFDs := func() int {
+		entries, err := os.ReadDir("/dev/fd")
+		if err != nil {
+			t.Skipf("/dev/fd unavailable: %v", err)
+		}
+		return len(entries)
+	}
+	template := filepath.Join(base, "tpl")
+	if err := os.MkdirAll(template, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, template, env, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(template, "p.txt"), []byte("packed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, template, env, "add", "p.txt")
+	gittest.Run(t, template, env, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+	gittest.Run(t, template, env, "repack", "-a", "-d", "-q")
+
+	repos := make([]string, 72)
+	for i := range repos {
+		dst := filepath.Join(base, "repo-"+filepath.Base(t.TempDir()))
+		if err := copyDirSimple(template, dst); err != nil {
+			t.Fatal(err)
+		}
+		repos[i] = dst
+	}
+	for i := 0; i < 64; i++ {
+		if out, _, _, _, ok := gitx.NativeWithContext(ctx, repos[i], env, []string{"ls-tree", "-r", "--name-only", "HEAD"}); !ok || out == "" {
+			t.Fatalf("warm repo[%d] ls-tree failed", i)
+		}
+	}
+	before := countFDs()
+	for i := 64; i < len(repos); i++ {
+		if out, _, _, _, ok := gitx.NativeWithContext(ctx, repos[i], env, []string{"ls-tree", "-r", "--name-only", "HEAD"}); !ok || out == "" {
+			t.Fatalf("evict repo[%d] ls-tree failed", i)
+		}
+	}
+	after := countFDs()
+	if after > before+4 {
+		t.Fatalf("LRU eviction leaked FDs: before=%d after=%d (added %d repos past cap 64)", before, after, len(repos)-64)
+	}
+}
+
+func copyDirSimple(src, dst string) error {
+	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, info.Mode())
+	})
 }

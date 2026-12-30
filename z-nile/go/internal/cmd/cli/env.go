@@ -67,27 +67,37 @@ func GitRun(ctx context.Context, dir string, env []string, args ...string) (stdo
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()
 	}
-	gitPath, lookErr := gitx.LookGitInEnv(dir, lookupEnv)
-	if lookErr != nil {
-		return "", "", -1, lookErr
-	}
 	if ctx.Err() != nil {
+		gitPath, lookErr := gitx.LookGitInEnv(dir, lookupEnv)
+		if lookErr != nil {
+			return "", "", -1, lookErr
+		}
 		return runGit(ctx, gitPath, dir, env, args)
 	}
-	if errOut, code, e, ok := gitx.FetchAnswer(dir, env, args); ok {
+	if errOut, code, e, ok := gitx.FetchAnswerWithContext(ctx, dir, env, args); ok {
 		return "", errOut, code, e // a quiet fetch from a local origin whose outcome is sure (f0643)
 	}
-	if out, errOut, code, e, ok := gitx.NativeWrite(dir, env, args); ok {
+	if out, errOut, code, e, ok := gitx.NativeWriteWithContext(ctx, dir, env, args); ok {
 		return out, errOut, code, e
 	}
-	if out, errOut, code, e, ok := gitx.Native(dir, env, args); ok {
+	if out, errOut, code, e, ok := gitx.NativeWithContext(ctx, dir, env, args); ok {
 		return out, errOut, code, e
 	}
 	if out, errOut, code, e, ok := gitx.ReadAnswer(ctx, dir, env, args); ok {
 		return out, errOut, code, e
 	}
+	gitPath, lookErr := gitx.LookGitInEnv(dir, lookupEnv)
+	if lookErr != nil {
+		return "", "", -1, lookErr
+	}
 	// A location, remote or config query is answered by the memo while the files its answer depends on are unchanged.
-	return gitx.Ask(dir, env, args, func() (string, string, int, error) { return runGit(ctx, gitPath, dir, env, args) })
+	return gitx.RecallWithContext(ctx, dir, env, args, func() (string, string, int, error) {
+		out, errOut, code, runErr := runGit(ctx, gitPath, dir, env, args)
+		if !gitx.IsReadOnlyGitArgs(args) {
+			gitx.InvalidateSession(ctx)
+		}
+		return out, errOut, code, runErr
+	})
 }
 
 // runGit starts one git for GitRun.

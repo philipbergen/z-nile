@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 23:17	4 runs	0	0	other			14.229	11.092			tokens,ai
+2026-12-30 23:19	c0867: per-session canonicalDir, openNative, LookGit, and ceiling cache	819	72	build							tokens,wall,cpu,ai
+2026-12-30 23:19	c0867: annotate os.Getwd in session_test.go for modtest	1	0	build							tokens,wall,cpu,ai
+2026-12-30 23:23	static	0	0	test			182.722	30.412		182.722	tokens,ai
+2026-12-30 23:23	c0867: invalidate session before dispatch tripwireState	2	0	build							tokens,wall,cpu,ai
+2026-12-30 23:33	static	0	0	test			467.162	20.602		467.162	tokens,ai
+2026-12-30 23:36	static	0	0	test			149.326	13.323		149.326	tokens,ai
+2026-12-30 23:36	1 spec	0	0	test			3.652	2.728		3.652	tokens,ai
+2026-12-30 23:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

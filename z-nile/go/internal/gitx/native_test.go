@@ -886,3 +886,58 @@ func TestNativeLsTreeClosesPackFiles(t *testing.T) {
 		t.Fatalf("gitx.Native leaked file descriptors: before=%d after=%d (20 iterations)", before, after)
 	}
 }
+
+// TestNativeWithContextAndReadOnlyAllowlist verifies NativeWithContext parity, FetchAnswerWithContext,
+// and edge cases of IsReadOnlyGitArgs including leading -c pairs, symbolic-ref, remote, and config writes.
+func TestNativeWithContextAndReadOnlyAllowlist(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+
+	wantTop := strings.TrimSpace(gittest.Run(t, dir, env, "rev-parse", "--show-toplevel"))
+	out, errOut, code, err, ok := gitx.NativeWithContext(ctx, dir, env, []string{"rev-parse", "--show-toplevel"})
+	if !ok || err != nil || code != 0 || errOut != "" || strings.TrimSpace(out) != wantTop {
+		t.Fatalf("NativeWithContext = (%q, %q, %d, %v, %v), want %q", out, errOut, code, err, ok, wantTop)
+	}
+	if _, _, _, ok := gitx.FetchAnswerWithContext(ctx, dir, env, []string{"fetch", "-q", "origin"}); ok {
+		t.Fatal("FetchAnswerWithContext unexpectedly answered missing origin")
+	}
+
+	roCases := [][]string{
+		{"rev-parse", "--show-toplevel"},
+		{"-c", "core.quotepath=false", "rev-parse", "HEAD"},
+		{"symbolic-ref", "--short", "HEAD"},
+		{"remote"},
+		{"remote", "-v"},
+		{"remote", "get-url", "origin"},
+		{"worktree", "list", "--porcelain"},
+		{"branch", "--show-current"},
+		{"config", "--get", "user.name"},
+	}
+	for _, args := range roCases {
+		if !gitx.IsReadOnlyGitArgs(args) {
+			t.Errorf("IsReadOnlyGitArgs(%v) = false, want true", args)
+		}
+	}
+	rwCases := [][]string{
+		{},
+		{"-c"},
+		{"-c", "noequals", "rev-parse", "HEAD"},
+		{"-c", "=emptykey", "rev-parse", "HEAD"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"symbolic-ref", "--unknown", "HEAD"},
+		{"remote", "add", "origin", "/tmp/x"},
+		{"branch", "topic"},
+		{"worktree", "add", "/tmp/wt"},
+		{"config", "core.worktree", "."},
+		{"fetch", "-q", "origin"},
+		{"push", "origin", "main"},
+		{"unknown"},
+	}
+	for _, args := range rwCases {
+		if gitx.IsReadOnlyGitArgs(args) {
+			t.Errorf("IsReadOnlyGitArgs(%v) = true, want false", args)
+		}
+	}
+}

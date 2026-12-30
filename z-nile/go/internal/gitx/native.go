@@ -32,6 +32,11 @@ import (
 // would word): the caller then runs git. code and err are what a run of git would give (err is an *exec.ExitError for
 // a non-zero exit).
 func Native(dir string, env []string, args []string) (stdout, stderr string, code int, err error, ok bool) {
+	return NativeWithContext(context.Background(), dir, env, args)
+}
+
+// NativeWithContext answers a read-only git query using ctx's session canonicalDir and nativeRepo caches when present.
+func NativeWithContext(ctx context.Context, dir string, env []string, args []string) (stdout, stderr string, code int, err error, ok bool) {
 	if env == nil {
 		env = osEnviron()
 	}
@@ -48,7 +53,7 @@ func Native(dir string, env []string, args []string) (stdout, stderr string, cod
 			return "", "", 0, nil, false
 		}
 	}
-	gitPath, okGit := readGit(dir, env, vars, args)
+	gitPath, okGit := readGitCtx(ctx, dir, env, vars, args)
 	if !okGit {
 		return "", "", 0, nil, false
 	}
@@ -65,15 +70,15 @@ func Native(dir string, env []string, args []string) (stdout, stderr string, cod
 		}
 		return "", "", 0, nil, false
 	}
-	cwd, okDir := canonicalDir(dir)
+	cwd, okDir := sessionCanonicalDir(ctx, dir)
 	if !okDir {
 		return "", "", 0, nil, false
 	}
-	ceiling, okCeiling := ceilingOf(cwd, vars)
+	ceiling, okCeiling := ceilingOfCtx(ctx, cwd, vars)
 	if !okCeiling {
 		return "", "", 0, nil, false
 	}
-	r, okRepo := openNative(cwd, ceiling)
+	r, release, okRepo := acquireSessionRepo(ctx, cwd, ceiling)
 	if !okRepo {
 		if diesOutside(form) && noRepository(cwd, ceiling) {
 			if exit := exitStatus(128); exit != nil {
@@ -82,7 +87,7 @@ func Native(dir string, env []string, args []string) (stdout, stderr string, cod
 		}
 		return "", "", 0, nil, false
 	}
-	defer r.closeFiles()
+	defer release()
 	r.git = gitPath
 	out, found, okForm := r.answer(form, vars, pairs)
 	if !okForm {
@@ -218,11 +223,15 @@ func nativeGit(gitPath string) bool {
 // once as ZN_REAL_GIT unless an argument sends it to `zn wrap` (a push word, a -c or --config-env). ok is false for
 // any other git (a stand-in a test puts on PATH runs, so what it records or refuses stays the same).
 func readGit(dir string, env []string, vars map[string]string, args []string) (string, bool) {
-	gitPath, err := LookGitInEnv(dir, env)
+	return readGitCtx(context.Background(), dir, env, vars, args)
+}
+
+func readGitCtx(ctx context.Context, dir string, env []string, vars map[string]string, args []string) (string, bool) {
+	gitPath, isNative, err := sessionLookGit(ctx, dir, env)
 	if err != nil {
 		return "", false
 	}
-	if nativeGit(gitPath) {
+	if isNative {
 		return gitPath, true
 	}
 	if !gitWrapper(gitPath) {
@@ -569,6 +578,10 @@ func diesOutside(form []string) bool {
 // ancestor of cwd, or "" when none is; git never looks at that folder or above it. ok is false for a list git reads
 // in a way Native does not (an empty entry, after which entries are not made real).
 func ceilingOf(cwd string, vars map[string]string) (string, bool) {
+	return ceilingOfCtx(context.Background(), cwd, vars)
+}
+
+func ceilingOfCtx(ctx context.Context, cwd string, vars map[string]string) (string, bool) {
 	raw, set := vars["GIT_CEILING_DIRECTORIES"]
 	if !set || raw == "" {
 		return "", true
@@ -581,8 +594,8 @@ func ceilingOf(cwd string, vars map[string]string) (string, bool) {
 		if !filepath.IsAbs(entry) {
 			continue
 		}
-		real, err := filepath.EvalSymlinks(entry)
-		if err != nil {
+		real, ok := sessionCanonicalDir(ctx, entry)
+		if !ok {
 			continue
 		}
 		real = strings.TrimSuffix(real, "/")
@@ -2975,7 +2988,12 @@ func (r *nativeRepo) remoteURLs(name string, push bool, vars map[string]string) 
 // option, transfer or upload-pack setting is configured. A skipped fetch leaves only FETCH_HEAD unwritten. ok is false
 // otherwise, and whenever Native cannot read something: the caller runs git.
 func FetchAnswer(dir string, env []string, args []string) (stderr string, code int, err error, ok bool) {
-	missing, ok := fetchOutcome(dir, env, args)
+	return FetchAnswerWithContext(context.Background(), dir, env, args)
+}
+
+// FetchAnswerWithContext answers a quiet local fetch using ctx's session canonicalDir and nativeRepo caches when present.
+func FetchAnswerWithContext(ctx context.Context, dir string, env []string, args []string) (stderr string, code int, err error, ok bool) {
+	missing, ok := fetchOutcomeCtx(ctx, dir, env, args)
 	switch {
 	case !ok:
 		return "", 0, nil, false
@@ -2989,9 +3007,9 @@ func FetchAnswer(dir string, env []string, args []string) (stderr string, code i
 	return "", 0, nil, true
 }
 
-// fetchOutcome is the fetch's outcome when it is sure: missing names the first source in full the remote lacks, and is
+// fetchOutcomeCtx is the fetch's outcome when it is sure: missing names the first source in full the remote lacks, and is
 // empty when the fetch would change no ref.
-func fetchOutcome(dir string, env []string, args []string) (missing string, ok bool) {
+func fetchOutcomeCtx(ctx context.Context, dir string, env []string, args []string) (missing string, ok bool) {
 	if env == nil {
 		env = osEnviron()
 	}
@@ -3014,23 +3032,23 @@ func fetchOutcome(dir string, env []string, args []string) (missing string, ok b
 		return "", false
 	}
 	remote, specs := args[i], args[i+1:]
-	gitPath, ok := readGit(dir, env, vars, args)
+	gitPath, ok := readGitCtx(ctx, dir, env, vars, args)
 	if !ok {
 		return "", false
 	}
-	cwd, ok := canonicalDir(dir)
+	cwd, ok := sessionCanonicalDir(ctx, dir)
 	if !ok {
 		return "", false
 	}
-	ceiling, ok := ceilingOf(cwd, vars)
+	ceiling, ok := ceilingOfCtx(ctx, cwd, vars)
 	if !ok {
 		return "", false
 	}
-	local, ok := openNative(cwd, ceiling)
+	local, release, ok := acquireSessionRepo(ctx, cwd, ceiling)
 	if !ok {
 		return "", false
 	}
-	defer local.closeFiles()
+	defer release()
 	local.git = gitPath
 	entries, ok := local.configFiles(vars)
 	if !ok {
@@ -3068,7 +3086,7 @@ func fetchOutcome(dir string, env []string, args []string) (missing string, ok b
 		}
 		url = urls[0]
 	}
-	there, ok := openRemoteRepo(url)
+	there, ok := openRemoteRepoCtx(ctx, url)
 	if !ok {
 		return "", false
 	}
@@ -3140,10 +3158,10 @@ func fetchOutcome(dir string, env []string, args []string) (missing string, ok b
 	return "", true
 }
 
-// openRemoteRepo opens the repository a fetch from the path url reads: a bare one, or a work tree's .git folder, owned
-// by this user, in the files ref format, with no setting that hides or changes what it advertises.
-func openRemoteRepo(url string) (*nativeRepo, bool) {
-	dir, ok := canonicalDir(url)
+// openRemoteRepoCtx opens the repository a fetch from the path url reads, using ctx's session canonicalDir cache
+// while keeping the remote repo checks themselves uncached.
+func openRemoteRepoCtx(ctx context.Context, url string) (*nativeRepo, bool) {
+	dir, ok := sessionCanonicalDir(ctx, url)
 	if !ok || hasGitComponent(dir) {
 		return nil, false
 	}
