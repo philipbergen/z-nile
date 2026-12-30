@@ -2,8 +2,10 @@
 package trackerindex
 
 import (
+	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"znile/internal/decisions"
@@ -359,6 +361,8 @@ type Config struct {
 	LostRemoveAfter time.Duration
 	Clock           func() time.Time
 	Loader          LoaderHooks
+	// AsyncWithdrawn moves withdrawn-stub git log scans onto an owned background goroutine outside idx.mu.
+	AsyncWithdrawn bool
 }
 
 // ListQuery specifies optional filter parameters for QueryList.
@@ -516,12 +520,14 @@ type Index struct {
 
 	mu                 sync.RWMutex
 	snap               *Snapshot
+	snapPtr            atomic.Pointer[Snapshot]
 	invalidated        bool
-	hits               int64
-	misses             int64
-	treeSkips          int64
-	incrementalRebuild int64
-	fullRebuild        int64
+	hits               atomic.Int64
+	misses             atomic.Int64
+	treeSkips          atomic.Int64
+	incrementalRebuild atomic.Int64
+	fullRebuild        atomic.Int64
+	compactionMap      map[string]string
 
 	// Cached parsed bus records keyed by their composite local|remote ref SHA.
 	busStatusSHA string
@@ -539,19 +545,28 @@ type Index struct {
 	wtRefsSig string
 	wtWaiting []WorktreeWaiting
 
-	// Cached ready holders, done timestamps, templates, withdrawn stubs, and layer branches.
+	// Cached ready holders, done timestamps, templates, and layer branches.
 	holdersSHA    string
 	holders       map[string]ReadyHolder
 	doneAtSHA     string
 	doneAt        map[string]float64
 	templatesSHA  string
 	templates     map[string]bool
-	withdrawnSHA  string
-	withdrawn     []WithdrawnStub
-	withdrawnCut  int
 	layerRefsSig  string
 	layerBranches map[string]string
 	layerBuilt    map[string]bool
+
+	// Strict lock order: idx.mu -> withdrawnMu (never reversed).
+	withdrawnMu        sync.Mutex
+	withdrawnRaw       []trackerfmt.Withdrawn
+	withdrawnSHA       string
+	withdrawnTarget    string
+	withdrawnFailedSHA string
+	withdrawnRunning   bool
+	withdrawnClosed    bool
+	withdrawnCtx       context.Context
+	withdrawnCancel    context.CancelFunc
+	withdrawnWg        sync.WaitGroup
 
 	// Cached commit->root tree SHA LRU (bounded to 256).
 	commitTree map[string]string

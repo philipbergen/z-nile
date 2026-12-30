@@ -1,0 +1,4 @@
+z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/types.go
+z-nile/go/internal/trackerindex/withdrawn_test.go

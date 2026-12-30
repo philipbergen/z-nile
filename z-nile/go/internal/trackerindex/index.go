@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"znile/internal/added"
@@ -54,8 +53,9 @@ var (
 		":(glob)tracker/issues/done/**",
 		":(glob)tracker/rafts/done/**",
 	}
-	doneRowDayRe  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
-	doneRowTimeRe = regexp.MustCompile(`^[ T]([0-9]{2}:[0-9]{2})`)
+	doneRowDayRe         = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
+	doneRowTimeRe        = regexp.MustCompile(`^[ T]([0-9]{2}:[0-9]{2})`)
+	withdrawnScanTimeout = 60 * time.Second
 )
 
 // New creates a hot in-memory tracker Index configured by cfg.
@@ -72,37 +72,51 @@ func New(cfg Config) *Index {
 	if cfg.GitCommonDir == "" && cfg.RepoRoot != "" {
 		cfg.GitCommonDir = ResolveGitCommonDir(cfg.RepoRoot)
 	}
-	if cfg.GitCommonDir == "" && cfg.RepoRoot != "" {
-		cfg.GitCommonDir = ResolveGitCommonDir(cfg.RepoRoot)
-	}
-	return &Index{
+	idx := &Index{
 		cfg:        cfg,
 		commitTree: make(map[string]string),
 	}
+	if cfg.AsyncWithdrawn {
+		idx.withdrawnCtx, idx.withdrawnCancel = context.WithCancel(context.Background())
+	}
+	return idx
+}
+
+// Close cancels any in-flight background withdrawn scan and waits for its goroutine to exit.
+func (idx *Index) Close() {
+	idx.withdrawnMu.Lock()
+	idx.withdrawnClosed = true
+	cancel := idx.withdrawnCancel
+	idx.withdrawnMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	idx.withdrawnWg.Wait()
 }
 
 // Invalidate marks the cached snapshot stale so the next Get re-verifies refs and state.
 func (idx *Index) Invalidate() {
 	idx.mu.Lock()
 	idx.invalidated = true
+	idx.withdrawnMu.Lock()
+	idx.withdrawnFailedSHA = ""
+	idx.withdrawnMu.Unlock()
 	idx.mu.Unlock()
 }
 
-// Stats returns cache hit, miss, tree-skip, and rebuild counters for idx.
+// Stats returns cache hit, miss, tree-skip, and rebuild counters for idx without acquiring idx.mu.
 func (idx *Index) Stats() Stats {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
 	st := Stats{
-		Hits:                atomic.LoadInt64(&idx.hits),
-		Misses:              idx.misses,
-		TreeSkips:           idx.treeSkips,
-		IncrementalRebuilds: idx.incrementalRebuild,
-		FullRebuilds:        idx.fullRebuild,
+		Hits:                idx.hits.Load(),
+		Misses:              idx.misses.Load(),
+		TreeSkips:           idx.treeSkips.Load(),
+		IncrementalRebuilds: idx.incrementalRebuild.Load(),
+		FullRebuilds:        idx.fullRebuild.Load(),
 	}
-	if idx.snap != nil {
-		st.MainCommitSHA = idx.snap.Key.MainCommitSHA
-		st.TrackerTreeSHA = idx.snap.Key.TrackerTreeSHA
-		st.ItemCount = len(idx.snap.Items)
+	if snap := idx.snapPtr.Load(); snap != nil {
+		st.MainCommitSHA = snap.Key.MainCommitSHA
+		st.TrackerTreeSHA = snap.Key.TrackerTreeSHA
+		st.ItemCount = len(snap.Items)
 	}
 	return st
 }
@@ -238,7 +252,7 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 	if snap != nil && !inv {
 		fast := idx.currentFastKey(snap)
 		if fastKeysMatch(snap.Key, fast) {
-			atomic.AddInt64(&idx.hits, 1)
+			idx.hits.Add(1)
 			return snap, true, nil
 		}
 	}
@@ -254,28 +268,34 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 
 	// Re-check under write lock in case another goroutine just rebuilt.
 	if idx.snap != nil && !idx.invalidated && fastKeysMatch(idx.snap.Key, fast) {
-		atomic.AddInt64(&idx.hits, 1)
+		idx.hits.Add(1)
 		return idx.snap, true, nil
 	}
 
-	idx.misses++
+	idx.misses.Add(1)
 	idx.invalidated = false
 
 	// Case 2: MainCommitSHA unchanged -> live/bus/worktree delta only (0 git tree reads).
 	if idx.snap != nil && idx.snap.Key.MainCommitSHA == fast.MainCommitSHA && fast.MainCommitSHA != "" {
+		if idx.cfg.AsyncWithdrawn {
+			idx.maybeScheduleWithdrawnLocked(fast.MainCommitSHA)
+		}
 		next, err := idx.applyOverlaysLocked(ctx, idx.snap, fast)
 		if err != nil {
 			return nil, false, err
 		}
 		idx.snap = next
+		idx.snapPtr.Store(next)
 		return next, false, nil
 	}
 
 	// Case 3: MainCommitSHA changed -> check TrackerTreeSHA via lightweight ls-tree.
 	if idx.snap != nil && fast.MainCommitSHA != "" {
+		prevMainSHA := idx.snap.Key.MainCommitSHA
 		treeSHA, mainTreeSHA, err := idx.computeTrackerTreeSHA(ctx, fast.MainCommitSHA, idx.snap.Projects)
 		if err == nil && treeSHA != "" && treeSHA == idx.snap.Key.TrackerTreeSHA {
-			idx.treeSkips++
+			idx.syncWithdrawnOnNonDeletionLocked(prevMainSHA, fast.MainCommitSHA)
+			idx.treeSkips.Add(1)
 			fast.MainTreeSHA = mainTreeSHA
 			fast.TrackerTreeSHA = treeSHA
 			next, err := idx.applyOverlaysLocked(ctx, idx.snap, fast)
@@ -283,17 +303,20 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 				return nil, false, err
 			}
 			idx.snap = next
+			idx.snapPtr.Store(next)
 			return next, false, nil
 		}
 		// Case 4: TrackerTreeSHA changed -> incremental diff rebuild if projects.toml did not change.
-		if err == nil && idx.snap.Key.MainCommitSHA != "" {
+		if err == nil && prevMainSHA != "" {
 			next, ok, incErr := idx.tryIncrementalRebuildLocked(ctx, idx.snap, fast, mainTreeSHA, treeSHA)
 			if incErr != nil {
 				return nil, false, incErr
 			}
 			if ok {
-				idx.incrementalRebuild++
+				idx.syncWithdrawnOnNonDeletionLocked(prevMainSHA, fast.MainCommitSHA)
+				idx.incrementalRebuild.Add(1)
 				idx.snap = next
+				idx.snapPtr.Store(next)
 				return next, false, nil
 			}
 		}
@@ -304,8 +327,9 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	idx.fullRebuild++
+	idx.fullRebuild.Add(1)
 	idx.snap = next
+	idx.snapPtr.Store(next)
 	return next, false, nil
 }
 
@@ -1455,26 +1479,25 @@ func extractPromotedSpecs(reg projects.Registry, entries []treeBlobEntry, blobs 
 	return out
 }
 
-func (idx *Index) loadWithdrawnLocked(ctx context.Context, mainSHA string, byID map[string]*IndexedItem, compactionMap map[string]string) ([]WithdrawnStub, int) {
-	if mainSHA == "" {
+func applyWithdrawnFilter(raw []trackerfmt.Withdrawn, exists map[string]bool, compactionMap map[string]string) ([]WithdrawnStub, int) {
+	if len(raw) == 0 {
 		return []WithdrawnStub{}, 0
 	}
-	if idx.withdrawnSHA == mainSHA && idx.withdrawn != nil {
-		return idx.withdrawn, idx.withdrawnCut
+	filtered := make([]trackerfmt.Withdrawn, 0, len(raw))
+	for _, w := range raw {
+		if exists[w.ID] {
+			continue
+		}
+		item := w
+		if to, ok := compactionMap[w.ID]; ok {
+			item.Fate = "renumbered"
+			item.To = to
+		}
+		filtered = append(filtered, item)
 	}
-	args := append([]string{"log", mainSHA, "--no-renames", "--diff-filter=D", "--format=@@%x09%cs%x09%s", "--name-only", "--"}, deletedDocPath...)
-	logOut, err := idx.runGit(ctx, args...)
-	if err != nil {
-		return []WithdrawnStub{}, 0
-	}
-	exists := make(map[string]bool, len(byID))
-	for id := range byID {
-		exists[id] = true
-	}
-	parsed := trackerfmt.ParseWithdrawn(logOut, exists, compactionMap)
-	kept := min(len(parsed), trackerfmt.WithdrawnMax)
+	kept := min(len(filtered), trackerfmt.WithdrawnMax)
 	stubs := make([]WithdrawnStub, 0, kept)
-	for _, w := range parsed[:kept] {
+	for _, w := range filtered[:kept] {
 		kind := "ticket"
 		if strings.HasPrefix(w.ID, "R") {
 			kind = "raft"
@@ -1488,11 +1511,201 @@ func (idx *Index) loadWithdrawnLocked(ctx context.Context, mainSHA string, byID 
 			To:      w.To,
 		})
 	}
-	cut := len(parsed) - kept
+	return stubs, len(filtered) - kept
+}
+
+func cloneSnapshotWithWithdrawn(cur *Snapshot, stubs []WithdrawnStub, cut int) *Snapshot {
+	return &Snapshot{
+		Key:                cur.Key,
+		BuiltAt:            cur.BuiltAt,
+		Projects:           cur.Projects,
+		Tributaries:        cur.Tributaries,
+		Items:              cur.Items,
+		ItemIDs:            cur.ItemIDs,
+		AllDirs:            cur.AllDirs,
+		Withdrawn:          stubs,
+		WithdrawnCut:       cut,
+		WorktreeApprovals:  cur.WorktreeApprovals,
+		Deps:               cur.Deps,
+		ReverseDeps:        cur.ReverseDeps,
+		Members:            cur.Members,
+		Claims:             cur.Claims,
+		Workers:            cur.Workers,
+		Problems:           cur.Problems,
+		SharedNumbers:      cur.SharedNumbers,
+		ReadyHolders:       cur.ReadyHolders,
+		DoneAt:             cur.DoneAt,
+		PreCodeApprovalOff: cur.PreCodeApprovalOff,
+	}
+}
+
+func (idx *Index) runWithdrawnLog(ctx context.Context, mainSHA string) ([]trackerfmt.Withdrawn, error) {
+	args := append([]string{"log", mainSHA, "--no-renames", "--diff-filter=D", "--format=@@%x09%cs%x09%s", "--name-only", "--"}, deletedDocPath...)
+	logOut, err := idx.runGit(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	return trackerfmt.ParseWithdrawn(logOut, nil, nil), nil
+}
+
+func (idx *Index) isWithdrawnClosed() bool {
+	idx.withdrawnMu.Lock()
+	closed := idx.withdrawnClosed
+	idx.withdrawnMu.Unlock()
+	return closed
+}
+
+func (idx *Index) scheduleWithdrawnUnderLock(mainSHA string) {
+	if idx.withdrawnClosed || idx.withdrawnSHA == mainSHA || idx.withdrawnFailedSHA == mainSHA {
+		return
+	}
+	idx.withdrawnTarget = mainSHA
+	if idx.withdrawnRunning {
+		return
+	}
+	idx.withdrawnRunning = true
+	idx.withdrawnWg.Add(1)
+	go idx.runWithdrawnWorker(mainSHA) // owner: Index; ends when Close cancels withdrawnCtx or no newer target remains
+}
+
+func (idx *Index) maybeScheduleWithdrawnLocked(mainSHA string) {
+	if mainSHA == "" || !idx.cfg.AsyncWithdrawn {
+		return
+	}
+	idx.withdrawnMu.Lock()
+	idx.scheduleWithdrawnUnderLock(mainSHA)
+	idx.withdrawnMu.Unlock()
+}
+
+func (idx *Index) syncWithdrawnOnNonDeletionLocked(prevMainSHA, newMainSHA string) {
+	if newMainSHA == "" {
+		return
+	}
+	idx.withdrawnMu.Lock()
+	if prevMainSHA != "" && idx.withdrawnSHA == prevMainSHA {
+		idx.withdrawnSHA = newMainSHA
+		idx.withdrawnMu.Unlock()
+		return
+	}
+	if idx.cfg.AsyncWithdrawn {
+		idx.scheduleWithdrawnUnderLock(newMainSHA)
+	}
+	idx.withdrawnMu.Unlock()
+}
+
+func (idx *Index) runWithdrawnWorker(initialSHA string) {
+	defer idx.withdrawnWg.Done()
+	targetSHA := initialSHA
+	for targetSHA != "" {
+		idx.withdrawnMu.Lock()
+		parentCtx := idx.withdrawnCtx
+		closed := idx.withdrawnClosed
+		idx.withdrawnMu.Unlock()
+		if closed || parentCtx == nil || parentCtx.Err() != nil {
+			idx.withdrawnMu.Lock()
+			idx.withdrawnRunning = false
+			idx.withdrawnMu.Unlock()
+			return
+		}
+
+		scanCtx, cancel := context.WithTimeout(parentCtx, withdrawnScanTimeout)
+		raw, err := idx.runWithdrawnLog(scanCtx, targetSHA)
+		scanErr := scanCtx.Err()
+		cancel()
+
+		if scanErr != nil && parentCtx.Err() != nil {
+			idx.withdrawnMu.Lock()
+			idx.withdrawnRunning = false
+			idx.withdrawnMu.Unlock()
+			return
+		}
+
+		if err != nil {
+			idx.withdrawnMu.Lock()
+			if idx.withdrawnClosed {
+				idx.withdrawnRunning = false
+				idx.withdrawnMu.Unlock()
+				return
+			}
+			idx.withdrawnFailedSHA = targetSHA
+			if idx.withdrawnTarget != "" && idx.withdrawnTarget != targetSHA {
+				targetSHA = idx.withdrawnTarget
+				idx.withdrawnMu.Unlock()
+				continue
+			}
+			idx.withdrawnRunning = false
+			idx.withdrawnMu.Unlock()
+			return
+		}
+
+		idx.withdrawnMu.Lock()
+		if idx.withdrawnClosed {
+			idx.withdrawnRunning = false
+			idx.withdrawnMu.Unlock()
+			return
+		}
+		idx.withdrawnRaw = raw
+		idx.withdrawnSHA = targetSHA
+		idx.withdrawnFailedSHA = ""
+		idx.withdrawnMu.Unlock()
+
+		// Strict lock order: acquire idx.mu without holding withdrawnMu.
+		idx.mu.Lock()
+		if idx.snap != nil && !idx.isWithdrawnClosed() {
+			exists := make(map[string]bool, len(idx.snap.Items))
+			for id := range idx.snap.Items {
+				exists[id] = true
+			}
+			stubs, cut := applyWithdrawnFilter(raw, exists, idx.compactionMap)
+			updated := cloneSnapshotWithWithdrawn(idx.snap, stubs, cut)
+			idx.snap = updated
+			idx.snapPtr.Store(updated)
+		}
+		idx.mu.Unlock()
+
+		idx.withdrawnMu.Lock()
+		if idx.withdrawnClosed || idx.withdrawnTarget == "" || idx.withdrawnTarget == targetSHA {
+			idx.withdrawnRunning = false
+			idx.withdrawnMu.Unlock()
+			return
+		}
+		targetSHA = idx.withdrawnTarget
+		idx.withdrawnMu.Unlock()
+	}
+}
+
+func (idx *Index) requestWithdrawnLocked(ctx context.Context, mainSHA string, byID map[string]*IndexedItem, compactionMap map[string]string) ([]WithdrawnStub, int) {
+	if mainSHA == "" {
+		return []WithdrawnStub{}, 0
+	}
+	exists := make(map[string]bool, len(byID))
+	for id := range byID {
+		exists[id] = true
+	}
+	if idx.cfg.AsyncWithdrawn {
+		idx.withdrawnMu.Lock()
+		cachedRaw := idx.withdrawnRaw
+		idx.scheduleWithdrawnUnderLock(mainSHA)
+		idx.withdrawnMu.Unlock()
+		return applyWithdrawnFilter(cachedRaw, exists, compactionMap)
+	}
+
+	idx.withdrawnMu.Lock()
+	cachedSHA := idx.withdrawnSHA
+	cachedRaw := idx.withdrawnRaw
+	idx.withdrawnMu.Unlock()
+	if cachedSHA == mainSHA && cachedRaw != nil {
+		return applyWithdrawnFilter(cachedRaw, exists, compactionMap)
+	}
+	raw, err := idx.runWithdrawnLog(ctx, mainSHA)
+	if err != nil {
+		return []WithdrawnStub{}, 0
+	}
+	idx.withdrawnMu.Lock()
 	idx.withdrawnSHA = mainSHA
-	idx.withdrawn = stubs
-	idx.withdrawnCut = cut
-	return stubs, cut
+	idx.withdrawnRaw = raw
+	idx.withdrawnMu.Unlock()
+	return applyWithdrawnFilter(raw, exists, compactionMap)
 }
 
 func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapshot, error) {
@@ -1650,7 +1863,8 @@ func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapsh
 
 	promotedSpecs := extractPromotedSpecs(reg, entries, blobs)
 	allDirs, byID := parseDirItems(reg, rootToProj, entries, blobs, templates, promotedSpecs, preCodeOff)
-	withdrawn, withdrawnCut := idx.loadWithdrawnLocked(ctx, fast.MainCommitSHA, byID, compactionMap)
+	idx.compactionMap = compactionMap
+	withdrawn, withdrawnCut := idx.requestWithdrawnLocked(ctx, fast.MainCommitSHA, byID, compactionMap)
 
 	base := &Snapshot{
 		Key:                fast,

@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-29 06:32	2 runs	0	0	other			47.851	9.699			tokens,ai
+2026-12-29 06:32	d0848: async withdrawn-stub loader and lock-free Stats	792	53	build							tokens,wall,cpu,ai
+2026-12-29 06:35	affected	0	0	test			160.673	33.615		160.673	tokens,ai
+2026-12-29 06:38	4 runs	0	0	other			306.837	34.425			tokens,ai
+2026-12-29 06:38	d0848: fix load-sensitive assertion and log verification	5	6	build							tokens,wall,cpu,ai
+2026-12-29 06:41	static	0	0	test			106.406	15.362		106.406	tokens,ai
+2026-12-29 06:41	1 spec	0	0	test			5.259	3.810		5.259	tokens,ai
+2026-12-29 06:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-29 06:42	affected	0	0	test			4.557	5.286		4.557	tokens,ai
+2026-12-29 06:43	2 runs	0	0	other			207.081	66.482			tokens,ai
+2026-12-29 06:43	R0589: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:48	affected	0	0	test			7.460	7.611		7.460	tokens,ai
+2026-12-29 06:51	R0589: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-29 06:53	2 runs	0	0	other			37.904	0.196			tokens,ai
+2026-12-29 06:53	d0848: fix final-review-001 F1 and F2	151	33	code-review							tokens,wall,cpu,ai
+2026-12-29 06:55	affected	0	0	test			144.850	30.876		144.850	tokens,ai
+2026-12-29 06:55	R0589: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 06:57	affected	0	0	test			5.310	10.827		5.310	tokens,ai
+2026-12-29 06:59	R0589: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-29 06:59	static	0	0	test			3.150	9.102		3.150	tokens,ai
+2026-12-29 07:00	R0589: final-refute-002 and handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 07:03	static	0	0	test			145.730	16.556		145.730	tokens,ai
+2026-12-29 07:04	1 spec	0	0	test			2.887	2.341		2.887	tokens,ai
+2026-12-29 07:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=24678989 in=23277070 out=1401919	0	0	build	24678989	gemini-helium-medium					wall,cpu,ai
+2026-12-29 07:08	affected	0	0	test			103.826	16.631		103.826	tokens,ai
+2026-12-30 17:59	18 runs	0	0	other			116777.858	14783.313			tokens,ai
+2026-12-30 18:05	R0589: bind d0848	916	60	deliver	29639853	gemini-helium-medium					wall,cpu,ai
