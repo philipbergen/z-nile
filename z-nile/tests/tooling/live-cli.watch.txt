@@ -348,6 +348,7 @@ z-nile/go/internal/cmd/idutil/evals_test.go
 z-nile/go/internal/cmd/idutil/ids.go
 z-nile/go/internal/cmd/idutil/idutil_test.go
 z-nile/go/internal/cmd/idutil/keeprecords.go
+z-nile/go/internal/cmd/kzone/kzone.go
 z-nile/go/internal/cmd/land/land.go
 z-nile/go/internal/cmd/land/land_test.go
 z-nile/go/internal/cmd/land/scope.go
@@ -752,6 +753,7 @@ z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
 z-nile/go/internal/ideawork/ideawork.go
 z-nile/go/internal/ideawork/ideawork_test.go
+z-nile/go/internal/kzone/kzone.go
 z-nile/go/internal/leadtime/leadtime.go
 z-nile/go/internal/lessonareas/lessonareas.go
 z-nile/go/internal/live/core.go

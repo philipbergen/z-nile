@@ -129,6 +129,17 @@ a.chip { text-decoration: none; }
 #charts .chart { width: 100%; max-width: 640px; }
 #problems { margin: 8px 0; }
 #notice { margin: 8px 12px; }
+/* d0426: kernel zone badge — zero purple, matches kzone-mockup.html */
+:root { --kz-ok: #146c34; --kz-ok-bg: #d9f6e2; --kz-warn: #7a4a00; --kz-warn-bg: #fbefc6; --kz-refuse: #b4123a; --kz-refuse-bg: #fde0e6; }
+@media (prefers-color-scheme: dark) {
+  :root { --kz-ok: #86efac; --kz-ok-bg: #123824; --kz-warn: #fcd34d; --kz-warn-bg: #372d10; --kz-refuse: #fda4af; --kz-refuse-bg: #41202b; }
+}
+.kzone-badge { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.2 ui-monospace, monospace; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.kzone-badge[hidden] { display: none; }
+.kzone-badge.ok { color: var(--kz-ok); background: var(--kz-ok-bg); border-color: color-mix(in srgb, var(--kz-ok) 30%, transparent); }
+.kzone-badge.warn { color: var(--kz-warn); background: var(--kz-warn-bg); border-color: color-mix(in srgb, var(--kz-warn) 35%, transparent); }
+.kzone-badge.refuse { color: var(--kz-refuse); background: var(--kz-refuse-bg); border-color: color-mix(in srgb, var(--kz-refuse) 40%, transparent); }
+.kzone-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 dl.run { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
 dl.run dt { color: var(--mut); }
 dl.run dd { margin: 0; }
@@ -143,6 +154,7 @@ table.prov td.mut { color: var(--mut); }
 <h1>pickman tracker</h1>
 <nav><button id="tab-flow">Flow</button><button id="tab-board">Board</button><button id="tab-rafts">Rafts</button><button id="tab-issues">Issues</button></nav>
 <button id="stats-toggle" type="button">Stats</button>
+<span id="kzone-badge" class="kzone-badge" hidden></span>
 <input id="search" placeholder="Jump to an id (press /)" autocomplete="off" spellcheck="false">
 </header>
 <div id="notice">{{NOTICE}}</div>
@@ -800,6 +812,7 @@ table.prov td.mut { color: var(--mut); }
       if (statsHtml !== undefined && stats) stats.innerHTML = statsHtml;
       model = next;
       index();
+      renderKzone();
       if (!has(projectNames, project)) { project = model.projects.length ? model.projects[0].name : ""; trFilter = ""; }
       if (trFilter !== "" && !tributariesOf(project).some(function (r) { return r.name === trFilter; })) trFilter = "";
       sel = current ? idsOf(view).indexOf(current) : -1;
@@ -858,6 +871,22 @@ table.prov td.mut { color: var(--mut); }
     });
   }
 
+  function fmtKzoneNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function renderKzone() {
+    var el = $("kzone-badge");
+    if (!el) return;
+    var k = model && model.kzone;
+    if (!k || !k.available) { el.hidden = true; el.className = "kzone-badge"; el.textContent = ""; el.title = ""; return; }
+    var count = k.count == null ? 0 : k.count;
+    var st = k.state === "refuse" ? "refuse" : (k.state === "warn" ? "warn" : "ok");
+    var suffix = st === "refuse" ? " · reboot now" : (st === "warn" ? " · reboot due" : "");
+    el.hidden = false;
+    el.className = "kzone-badge " + st;
+    el.innerHTML = '<span class="kzone-dot" aria-hidden="true"></span>' +
+      esc("data.kalloc.1024 " + fmtKzoneNum(count) + " / " + fmtKzoneNum(k.warn) + " / " + fmtKzoneNum(k.refuse) + suffix);
+    el.title = "data.kalloc.1024: " + count + " in use (warn " + k.warn + ", refuse " + k.refuse + ")";
+  }
+  renderKzone();
   var start = "";
   try { start = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* malformed: no match */ }
   if (!(start && go(start))) switchView(view);

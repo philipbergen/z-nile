@@ -844,6 +844,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 		Ranges:      chartRanges,
 		Range:       defaultRange,
 		NoPass:      c.facts.noPass,
+		Kzone:       c.facts.kzone,
 	}
 	for n, raft := range r.rafts {
 		c.raftAt[raft.id] = n

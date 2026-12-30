@@ -98,7 +98,7 @@ func TestEveryNativeCommandClassified(t *testing.T) {
 	// Every command in nativeGoCommands must be intentionally classified: either conflict-OK (bare or via
 	// pre-runLocal / form-gated rules) or explicitly refused.
 	preRunLocal := map[string]bool{
-		"app": true, "gocache": true, "hook": true, "init": true, "install": true,
+		"app": true, "gocache": true, "hook": true, "init": true, "install": true, "kzone": true,
 		"live": true, "release": true, "replace-file": true, "run": true, "tmp": true,
 		"upgrade": true, "version": true, "wrap": true,
 	}

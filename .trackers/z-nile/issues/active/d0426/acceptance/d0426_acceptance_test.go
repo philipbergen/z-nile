@@ -389,6 +389,7 @@ func TestD0426AC3_SpecRunnerGuard(t *testing.T) {
 		{".luaurc", ".luaurc"},
 		{"z-nile/.luaurc", "z-nile/.luaurc"},
 		{"z-nile/projects.toml", "z-nile/projects.toml"},
+		{"z-nile/lib/fence.sh", "z-nile/lib/fence.sh"},
 		{"z-nile/tests/run.luau", "z-nile/tests/run.luau"},
 	} {
 		dst := filepath.Join(fx, filepath.FromSlash(pair[1]))
@@ -398,6 +399,9 @@ func TestD0426AC3_SpecRunnerGuard(t *testing.T) {
 		if err := os.WriteFile(dst, mustRead(t, filepath.Join(root, filepath.FromSlash(pair[0]))), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Symlink(zn, filepath.Join(fx, "zn")); err != nil {
+		t.Fatal(err)
 	}
 	if out, err := exec.Command("cp", "-R", filepath.Join(root, "z-nile", "tests", "lib"), filepath.Join(home, "tests", "lib")).CombinedOutput(); err != nil {
 		t.Fatalf("cp tests/lib: %v\n%s", err, out)

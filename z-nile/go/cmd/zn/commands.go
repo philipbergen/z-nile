@@ -38,6 +38,7 @@ var nativeGoCommands = []string{
 	"idea",
 	"init",
 	"install",
+	"kzone",
 	"land",
 	"lessons",
 	"list",

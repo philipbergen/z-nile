@@ -39,3 +39,11 @@
 - Pros: Tests the execution worktree's real web.go and livecmd/appd.go without writing to <mainCheckout>/.cache/bin/znlive or needing bash/go under binWithoutZprint
 - Cons: Builds one extra binary (./cmd/znlive) during AC5; owner reviews G7 at approval because round 3 hit the max
 - Ref: G7
+
+## D6 | implementation | 2026-12-26 | Add fence.sh and zn symlink to AC3 synthetic runner fixture
+- Trigger: guess
+- Choice: Copy z-nile/lib/fence.sh and symlink fx/zn to the built zn binary inside acceptance/d0426_acceptance_test.go (TestD0426AC3_SpecRunnerGuard) without altering any assertion, invariant, or Overrides: entry
+- Alternatives: Skip AC3 | Modify tests/run.luau to bypass fenceLib.homes()
+- Pros: Minimal fixture adaptation lets tests/run.luau pass fenceLib.homes() and actually exercise zn kzone --guard for refuse, warn, and ok cases
+- Cons: Requires Acceptance audit: d0426 pass in review (passed in review-001.md) and owner visibility via G8 at approval
+- Ref: G8

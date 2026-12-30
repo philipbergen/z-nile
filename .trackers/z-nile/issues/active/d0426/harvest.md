@@ -10,3 +10,8 @@
 - design-review-002 F2 (erred z-design, upstream zz-test): one-off: dropped backend `/api/state` check, omitted `live: true` on `file://`, and left Design §5 ambiguous on comma formatting and DOM removal
 - design-review-002 F3 (erred z-design, upstream zz-test): one-off: omitted `ok`-state (`< warn`) assertion in `AC4`, leaving rejected Option 2 able to pass
 - design-review-003 F1 (erred zz-review): one-off: round 2 F2 prescribed `zn live serve` without accounting for `cmd/zn/live_launcher.go` redirecting unembedded `zn` builds to `<mainCheckout>/.cache/bin/znlive`
+- review-001 F1 (erred zz-execute): one-off: added `c0793` to `Overrides:` in `d0426.md` during merge conflict cleanup even though `c0793` already landed on `origin/main` and `CheckAcceptanceAdaptations` requires unchanged `Overrides:` alongside an adapted `acceptance/` file
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: delegated `kzone_guard` via `ZN_TOP="$root"` without checking that `runKzone` resolves solely from `cwd` (`f0480` isolation) and checked `-x` without `-f`
+- review-001 F3 (erred zz-execute, upstream z-design): one-off: passed per-request `/api/state` context directly into shared 5 s `kzoneCache` without isolating daemon context or skipping cache commits on canceled context
+- review-001 F4 (erred zz-execute, upstream z-design): one-off: omitted null/undefined normalization for `k.count` (`json:"count,omitempty"`) when `Available: true` and `Count: 0` in `live.js` and `board.html`
+- review-001 F5 (erred zz-execute): one-off: ran `zn finish d0426` on restored clean commit `888c0607b0` to hit proof-cache before appending the permanent `## Verification log` entry in `d0426.md`

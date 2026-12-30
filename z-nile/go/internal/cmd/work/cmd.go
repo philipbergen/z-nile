@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
+	"znile/internal/kzone"
 	"znile/internal/modelstep"
 	"znile/internal/projects"
 	"znile/internal/store"
@@ -553,6 +554,11 @@ func (c *command) next(released int) error {
 	if d.CLIGap {
 		for _, gap := range d.Gaps {
 			c.print(guardutil.FormatGapPrompt(gap))
+		}
+	}
+	if d.Owed != nil {
+		if ks := kzone.Read(c.ctx, c.env.Environ, c.env.RepoRoot); ks.Available {
+			fmt.Fprintln(c.env.Stderr, kzone.FormatLine(ks))
 		}
 	}
 	return nil

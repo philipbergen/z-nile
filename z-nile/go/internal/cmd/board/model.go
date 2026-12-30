@@ -5,6 +5,7 @@ package board
 import (
 	"znile/internal/budget"
 	"znile/internal/cmd/query"
+	"znile/internal/kzone"
 )
 
 // Groups are the ids of a view by what can be done with them.
@@ -201,4 +202,5 @@ type Model struct {
 	Problems    []string                           `json:"problems"` // what the board could not read or settle
 	NoPass      string                             `json:"noPass,omitempty"`
 	Published   bool                               `json:"published,omitempty"`
+	Kzone       *kzone.Status                      `json:"kzone,omitempty"`
 }
