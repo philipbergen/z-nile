@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="5413dd2771325f360d23a88151f84efa1b062df0af02d4e67070d09995c89172">
+<title>d0855: Design round reopen epoch</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 680px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0855</span>
+      <span class="pill ok">defect · normal</span>
+      <span class="pill teal">reworks c0161</span>
+      <span class="pill">contract 1b0780ec0111</span>
+    </div>
+    <h1>d0855: Design round reopen epoch</h1>
+    <p class="lead">Unblock risky tickets reopened by scope decisions (<code>f0438</code>, <code>f0564</code>, <code>f0565</code>, <code>f0567</code>, plus <code>c0251</code> and <code>c0253</code>) by computing one canonical, pinned reopen epoch from <code>origin/main</code> history and sharing it between <code>zn dispatch</code> and <code>zn rounds</code> — keeping legacy reviews intact and <code>c0161</code> strict.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">When a ticket with three earlier design reviews is reopened back to draft, the reviewer should get a fresh three-round budget starting at round 4 — pinned to the reopen commit so the budget still stops at round 6. Today, <code>dispatch/step.go</code> only resets the counter when <code>rework.md</code> exists (and accidentally lets it slide forever on later commits), while <code>zn rounds</code> never resets it at all. One shared helper <code>query.DesignMinRound</code> fixes both by reading the newest reopen commit (either a <code>rework.md</code> <code>design</code> entry or a <code>design: ready</code> → <code>draft</code> transition) and counting only the reviews that already existed at that commit.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Reopened risky tickets start at round 4 of 6 (treated as round 1 of the new epoch), cap cleanly at round 6, and satisfy <code>c0161</code> with a hash-quoted approval without deleting or modifying legacy reviews.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>c0161</code>'s <code>Design record:</code> gate, global <code>[rounds]</code> limits in <code>.models.toml</code>, un-reopened tickets (still capped at round 3), and all other backlog ticket files remain untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare stacked">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">deadlock on scope reopen + sliding rework cap</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" viewBox="0 0 880 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Before: scope-decision reopen hits round 3/3 deadlock and rework cap slides">
+          <defs>
+            <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#854d0e"/>
+            </marker>
+          </defs>
+          <rect x="20" y="25" width="175" height="62" rx="8" fill="#f2efe8" stroke="#c9bfa7"/>
+          <text x="107" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">Reviews 001..003</text>
+          <text x="107" y="70" text-anchor="middle" font-size="11" fill="#655c51">no Design record: hash</text>
+
+          <line x1="195" y1="56" x2="235" y2="56" stroke="#854d0e" stroke-width="2" marker-end="url(#arr-b)"/>
+
+          <rect x="235" y="25" width="185" height="62" rx="8" fill="#fff3d6" stroke="#d4a550"/>
+          <text x="327" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#854d0e">Scope Reopen</text>
+          <text x="327" y="70" text-anchor="middle" font-size="11" fill="#655c51">ready → draft, no rework.md</text>
+
+          <line x1="420" y1="56" x2="460" y2="56" stroke="#854d0e" stroke-width="2" marker-end="url(#arr-b)"/>
+
+          <rect x="460" y="25" width="190" height="62" rx="8" fill="#fff3d6" stroke="#d4a550"/>
+          <text x="555" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#854d0e">roundStep: minRound=1</text>
+          <text x="555" y="70" text-anchor="middle" font-size="11" fill="#655c51">zn rounds: always minRound=1</text>
+
+          <line x1="650" y1="56" x2="690" y2="56" stroke="#854d0e" stroke-width="2" marker-end="url(#arr-b)"/>
+
+          <rect x="690" y="25" width="170" height="62" rx="8" fill="#fff6dc" stroke="#854d0e" stroke-width="2"/>
+          <text x="775" y="51" text-anchor="middle" font-size="13" font-weight="700" fill="#854d0e">DEADLOCK</text>
+          <text x="775" y="70" text-anchor="middle" font-size="11" fill="#854d0e">3/3 cap vs c0161 gate</text>
+
+          <rect x="235" y="112" width="625" height="50" rx="8" fill="#f2efe8" stroke="#c9bfa7" stroke-dasharray="5 4"/>
+          <text x="547" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">With rework.md (d0813): counted reviews on sliding origin/main tip</text>
+          <text x="547" y="152" text-anchor="middle" font-size="11" fill="#655c51">Each committed draft round (4, 5, 6...) bumped minRound again — never capped at 3 rounds per epoch</text>
+        </svg>
+      </div>
+      <p class="caption">Scope-decision reopens never reset <code>minRound</code>, and <code>rework.md</code> reopens counted against the moving tip of <code>origin/main</code> instead of the reopen commit.</p>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">single pinned reopen epoch shared by dispatch and rounds</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" viewBox="0 0 880 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="After: single query.DesignMinRound pins epoch at newest reopen commit">
+          <defs>
+            <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b6e63"/>
+            </marker>
+          </defs>
+          <rect x="20" y="25" width="185" height="62" rx="8" fill="#f2efe8" stroke="#c9bfa7"/>
+          <text x="112" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">Reopen Commit</text>
+          <text x="112" y="70" text-anchor="middle" font-size="11" fill="#655c51">max(rework W#, ready→draft)</text>
+
+          <line x1="205" y1="56" x2="245" y2="56" stroke="#0b6e63" stroke-width="2" marker-end="url(#arr-a)"/>
+
+          <rect x="245" y="25" width="205" height="62" rx="8" fill="#d9f5ef" stroke="#0b6e63"/>
+          <text x="347" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#0b6e63">query.DesignMinRound</text>
+          <text x="347" y="70" text-anchor="middle" font-size="11" fill="#0b6e63">reviews at reopenSHA = [1,2,3]</text>
+
+          <line x1="450" y1="56" x2="490" y2="56" stroke="#0b6e63" stroke-width="2" marker-end="url(#arr-a)"/>
+
+          <rect x="490" y="25" width="175" height="62" rx="8" fill="#dcfce7" stroke="#146c34"/>
+          <text x="577" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#146c34">Epoch: 4..6</text>
+          <text x="577" y="70" text-anchor="middle" font-size="11" fill="#146c34">round 4 = epoch round 1</text>
+
+          <line x1="665" y1="56" x2="705" y2="56" stroke="#0b6e63" stroke-width="2" marker-end="url(#arr-a)"/>
+
+          <rect x="705" y="25" width="155" height="62" rx="8" fill="#dcfce7" stroke="#146c34" stroke-width="2"/>
+          <text x="782" y="51" text-anchor="middle" font-size="13" font-weight="700" fill="#146c34">c0161 Passes</text>
+          <text x="782" y="70" text-anchor="middle" font-size="11" fill="#146c34">Design record: &lt;hash&gt;</text>
+
+          <rect x="20" y="112" width="410" height="50" rx="8" fill="#f2efe8" stroke="#c9bfa7"/>
+          <text x="225" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Un-reopened tickets stay at minRound = 1</text>
+          <text x="225" y="152" text-anchor="middle" font-size="11" fill="#655c51">No reopen commit or rework W# → still stops at round 3/3</text>
+
+          <rect x="450" y="112" width="410" height="50" rx="8" fill="#f2efe8" stroke="#c9bfa7"/>
+          <text x="655" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Second reopen after round 6</text>
+          <text x="655" y="152" text-anchor="middle" font-size="11" fill="#655c51">New ready→draft commit pins next epoch at round 7 of 9</text>
+        </svg>
+      </div>
+      <p class="caption">Both <code>zn dispatch zz-review --mode design</code> and <code>zn rounds --kind design</code> call <code>query.DesignMinRound</code>, so caps, round numbers, and prompts stay consistent.</p>
+    </section>
+  </div>
+
+  <section id="choices">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs recorded in decisions.md</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Derive reopen epoch from origin/main history (chosen)</h3>
+        <div class="tag-row">Pros</div>
+        <ul class="pros">
+          <li>Unblocks <code>f0438</code>, <code>f0564</code>, <code>f0565</code>, <code>f0567</code>, <code>c0251</code>, and <code>c0253</code> without editing those tickets.</li>
+          <li>Fixes <code>d0813</code>'s sliding-cap defect by counting reviews at the reopen commit itself.</li>
+          <li>Keeps <code>c0161</code> strict and leaves un-reopened tickets capped at 3.</li>
+        </ul>
+        <div class="tag-row">Cons</div>
+        <ul class="cons">
+          <li>Runs a bounded first-parent git log scan only for non-ready issues that already have prior reviews on <code>origin/main</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Stop on unchallenged idea prerequisite (resolved)</h3>
+        <div class="tag-row">Pros</div>
+        <ul class="pros">
+          <li>Preserved the <code>IdeaDesignRefusal</code> gate instead of bypassing or fabricating <code>idea-review-001.md</code>.</li>
+          <li>Owner published Option 1 (<code>9b4fc906a0</code>: <code>idea-review-001.md</code> approve, <code>idea: challenged</code>) so the staged design proceeded cleanly to <code>prepared</code>.</li>
+        </ul>
+        <div class="tag-row">Cons</div>
+        <ul class="cons">
+          <li>Needs the owner to run <code>zn idea d0855</code> on <code>origin/main</code> before retrying <code>z-design</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="changes">
+    <div class="sec-head">
+      <h2>What changes where</h2>
+      <span class="sec-note">7 modules · 140 est. changed lines</span>
+    </div>
+    <div class="mod-groups">
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Pure rules (trackerfmt)</span><span class="cnt">3 files</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/trackerfmt/rework.go</code><span class="desc">Add <code>MaxDesignN</code> beside <code>MaxIdeaN</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/trackerfmt/rounds.go</code><span class="desc">Add <code>DocDesignCommit</code> and <code>ReadyToDraftCommit</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/trackerfmt/rounds_test.go</code><span class="desc">Parallel unit tests covering reopen transitions and edge cases.</span></li>
+        </ul>
+      </div>
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Shared edge helper &amp; dispatch</span><span class="cnt">4 files</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/cmd/query/rounds.go</code><span class="desc">Add <code>DesignMinRound</code>, wire into <code>RunRounds</code>, and format <code>step.Number</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/query/rounds_test.go</code><span class="desc">Unit tests for fast paths, fail-closed errors, and output wording.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code><span class="desc">Replace <code>d0813</code> block in <code>roundStep</code> with <code>query.DesignMinRound</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/dispatch/reopen_test.go</code><span class="desc">Verify epoch round 1 prompt omits stale <code>LaterRule</code> and round 2 says relative round 2.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0855 · z-nile · offline self-contained explainer · contract 5413dd2771325f360d23a88151f84efa1b062df0af02d4e67070d09995c89172</footer>
+</div>
+</body>
+</html>
