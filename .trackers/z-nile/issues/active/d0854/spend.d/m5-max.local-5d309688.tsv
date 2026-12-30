@@ -11,3 +11,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-30 20:34	R0594: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2026-12-30 20:35	R0594: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
 2026-12-30 20:40	R0594: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 20:42	affected	0	0	test			7.798	13.779		7.798	tokens,ai
+2026-12-30 20:42	affected	0	0	test			5.965	11.463		5.965	tokens,ai
+2026-12-30 20:43	affected	0	0	test			5.603	11.347		5.603	tokens,ai
+2026-12-30 20:43	R0594: handoff (zn done --stage blocked on znlive daemon restart)	0	0	deliver							tokens,wall,cpu,ai
