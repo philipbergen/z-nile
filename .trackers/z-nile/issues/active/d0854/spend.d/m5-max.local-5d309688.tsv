@@ -1,0 +1,8 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 18:45	affected	0	0	test			784.345	39.607		784.345	tokens,ai
+2026-12-30 18:46	d0854: skip missing dispatch items, empty backlog rafts, and inline RULED bullets	64	6	build							tokens,wall,cpu,ai
+2026-12-30 18:57	static	0	0	test			659.589	13.108		659.589	tokens,ai
+2026-12-30 20:17	static	0	0	test			402.614	15.073		402.614	tokens,ai
+2026-12-30 20:20	static	0	0	test			125.605	10.859		125.605	tokens,ai
+2026-12-30 20:20	1 spec	0	0	test			5.425	4.101		5.425	tokens,ai
+2026-12-30 20:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
