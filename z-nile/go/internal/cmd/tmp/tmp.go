@@ -147,7 +147,8 @@ func Run(ctx context.Context, args []string, opt Options) int {
 			fmt.Fprintf(stderr, "tmp: invalid kind %q\n", kind)
 			return 1
 		}
-		place, err := tmp.Place(flagDir, tmpdir, znTop, opt.Cwd)
+		jailed := envGet(opt.Env, "PICKMAN_TEST_JAIL") != ""
+		place, err := tmp.PlaceJailed(flagDir, tmpdir, znTop, opt.Cwd, jailed)
 		if err != nil {
 			fmt.Fprintf(stderr, "tmp: %v\n", err)
 			return 1
@@ -214,7 +215,11 @@ func Run(ctx context.Context, args []string, opt Options) int {
 				}
 			}
 		}
-		if err := tmp.RemoveTree(tree); err != nil {
+		allowed := ""
+		if envGet(opt.Env, "PICKMAN_TEST_JAIL") != "" {
+			allowed = tmpdir
+		}
+		if err := tmp.RemoveTreeIn(tree, allowed); err != nil {
 			fmt.Fprintf(stderr, "tmp: %v\n", err)
 			return 1
 		}
