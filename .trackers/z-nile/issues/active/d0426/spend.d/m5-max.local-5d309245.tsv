@@ -62,3 +62,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-30 20:55	static	0	0	test			129.634	1401.130		129.634	tokens,ai
 2026-12-30 20:55	1 spec	0	0	test			3.808	3.518		3.808	tokens,ai
 2026-12-30 20:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=1291447 in=1151858 out=139589	0	0	build	1291447	gemini-helium-high					wall,cpu,ai
+2026-12-30 20:57	1 run	0	0	other			10.107	6.855			tokens,ai
