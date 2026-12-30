@@ -246,6 +246,19 @@ func randomSuffix(n int) (string, error) {
 	return b.String(), nil
 }
 
+// PlaceJailed behaves like Place, except when running inside a jailed spec run (jailed == true) where
+// tests/run placed TMPDIR outside .cache/.tmp (for example under ZN_SCRATCH_DIR or testpool's /private/tmp/zp-*)
+// and denied writes to .cache/.tmp: in that case, an existing absolute TMPDIR is used directly (d0859).
+func PlaceJailed(dir, tmpdir, znTop, cwd string, jailed bool) (string, error) {
+	if dir == "" && jailed && tmpdir != "" {
+		clean := filepath.Clean(tmpdir)
+		if hasTmpAncestor(clean) == "" && filepath.IsAbs(clean) {
+			return physicalDir(clean)
+		}
+	}
+	return Place(dir, tmpdir, znTop, cwd)
+}
+
 // New creates a fresh exclusive directory <root>/<kind>.<random>, optionally writing .pickman-owner.
 func New(dir, kind, ownerPID string, probes Probes) (string, error) {
 	if !IsValidKind(kind) {
@@ -423,7 +436,9 @@ func Remove(root, name string) error {
 }
 
 // RemoveTree removes one tree made by New (direct child of a .cache/.tmp, not a symlink).
-func RemoveTree(tree string) error {
+// RemoveTreeIn removes a direct plain child of a .cache/.tmp folder, or (when allowedParent is non-empty,
+// for a jailed spec run's TMPDIR) a direct plain child of allowedParent (d0859).
+func RemoveTreeIn(tree, allowedParent string) error {
 	if tree == "" {
 		return errors.New("empty tree path")
 	}
@@ -441,11 +456,20 @@ func RemoveTree(tree string) error {
 		return err
 	}
 	physTree := filepath.Join(physParent, name)
-	tmpRoot, plainName, ok := SplitDirectChild(physTree)
-	if !ok {
-		return fmt.Errorf("%s is not a direct child of a .cache/.tmp folder", tree)
+	if tmpRoot, plainName, ok := SplitDirectChild(physTree); ok {
+		return Remove(tmpRoot, plainName)
 	}
-	return Remove(tmpRoot, plainName)
+	if allowedParent != "" && filepath.IsAbs(allowedParent) {
+		if physAllowed, aerr := physicalDir(allowedParent); aerr == nil && physParent == physAllowed && IsPlainName(name) {
+			return Remove(physParent, name)
+		}
+	}
+	return fmt.Errorf("%s is not a direct child of a .cache/.tmp folder", tree)
+}
+
+// RemoveTree removes one direct child of a .cache/.tmp folder.
+func RemoveTree(tree string) error {
+	return RemoveTreeIn(tree, "")
 }
 
 func newestMtime(path string, cutoff time.Time) time.Time {

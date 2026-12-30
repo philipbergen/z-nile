@@ -338,3 +338,51 @@ func TestTmpShSymlinkGuards(t *testing.T) {
 		t.Fatalf("(c) fell back to cwd checkout instead of refusing")
 	}
 }
+
+func TestPlaceJailedAndRemoveTreeIn(t *testing.T) {
+	t.Parallel()
+	cwd := t.TempDir()
+	jailedTmp := t.TempDir()
+	physJailed, err := filepath.EvalSymlinks(jailedTmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Inside a jail with TMPDIR outside .cache/.tmp, PlaceJailed uses TMPDIR directly.
+	got, err := PlaceJailed("", jailedTmp, cwd, cwd, true)
+	if err != nil {
+		t.Fatalf("PlaceJailed(jailed=true): %v", err)
+	}
+	if got != physJailed {
+		t.Fatalf("PlaceJailed(jailed=true) = %q, want %q", got, physJailed)
+	}
+
+	// Outside a jail, PlaceJailed still falls back to <cwd>/.cache/.tmp.
+	gotUnjailed, err := PlaceJailed("", jailedTmp, cwd, cwd, false)
+	if err != nil {
+		t.Fatalf("PlaceJailed(jailed=false): %v", err)
+	}
+	physCwdCache, _ := filepath.EvalSymlinks(filepath.Join(cwd, ".cache", ".tmp"))
+	if gotUnjailed != physCwdCache {
+		t.Fatalf("PlaceJailed(jailed=false) = %q, want %q", gotUnjailed, physCwdCache)
+	}
+
+	// RemoveTreeIn removes a direct plain child of allowedParent, and refuses outside allowedParent or without it.
+	tree, err := New(physJailed, "deploy-beta", "", Probes{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveTreeIn(tree, ""); err == nil {
+		t.Fatal("RemoveTreeIn without allowedParent removed non-.cache/.tmp tree")
+	}
+	other := t.TempDir()
+	if err := RemoveTreeIn(tree, other); err == nil {
+		t.Fatal("RemoveTreeIn with unrelated allowedParent removed tree")
+	}
+	if err := RemoveTreeIn(tree, jailedTmp); err != nil {
+		t.Fatalf("RemoveTreeIn with matching allowedParent failed: %v", err)
+	}
+	if _, err := os.Stat(tree); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("tree still exists after RemoveTreeIn: %v", err)
+	}
+}
