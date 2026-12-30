@@ -552,7 +552,7 @@ test("AC6: docked Approval Outbox groups live waiting items into Blocking vs Opp
     ["plan.outbox-staged", "f0562"],
     ["plan.outbox-passkey", "f0567"],
   ]) {
-    if (slotId === "plan.outbox-approve" || slotId === "plan.outbox-staged") {
+    if (slotId === "plan.outbox-approve" || slotId === "plan.outbox-staged" || slotId === "plan.outbox-rulings") {
       const slot = outbox.querySelector('[data-slot="' + slotId + '"]');
       const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
       const isMock = m && m.getAttribute("data-owner") === owner;
@@ -668,7 +668,7 @@ test("AC8: slide-in Item Sidepane renders live markdown summary sections, handle
   ]) {
     const slot = sp.querySelector('[data-slot="' + slotId + '"]');
     const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
-    if (slotId === "plan.sidepane-talk" || slotId === "plan.sidepane-explainer" || slotId === "plan.sidepane-run") {
+    if (slotId === "plan.sidepane-talk" || slotId === "plan.sidepane-explainer" || slotId === "plan.sidepane-run" || slotId === "plan.sidepane-openers" || slotId === "plan.sidepane-triage") {
       const isMock = m && m.getAttribute("data-owner") === owner;
       const isLive = !m && slot && slot.innerHTML.trim().length > 0 && !slot.querySelector("[data-not-live]");
       assert.ok(isMock || isLive, slotId + " is slotted in Sidepane (mock owned by " + owner + " or non-empty live content with no mock marker)");
@@ -752,7 +752,11 @@ test("AC9: slide-in On-Screen Stats Pane (f0446) recomputes synchronously on sel
       modalHtml.includes('data-owner-act="idea-submit"'),
     "+ Idea modal is marked Mock · f0563 or renders live idea form"
   );
-  assert.ok(h.elOf("#modal").innerHTML.includes('data-mock-of="idea.attach"') && h.elOf("#modal").innerHTML.includes('data-owner="f0438"'), "+ Idea modal includes attachment block Mock · f0438");
+  const attachSlot = h.elOf('#modal [data-slot="idea.attach"]');
+  const attachMock = attachSlot && attachSlot.querySelector('[data-mock-of="idea.attach"]');
+  const isAttachMock = (attachMock && attachMock.getAttribute("data-owner") === "f0438") || (modalHtml.includes('data-mock-of="idea.attach"') && modalHtml.includes('data-owner="f0438"'));
+  const isAttachLive = !attachMock && attachSlot && attachSlot.innerHTML.trim().length > 0 && !attachSlot.querySelector("[data-not-live]");
+  assert.ok(isAttachMock || isAttachLive, "+ Idea modal includes attachment block Mock · f0438 or non-empty live content");
 });
 
 test("AC10: Setup drawer enforces owner-token security, Coverage drawer lists every surface with zero owner: null, direct drawer routes mount Grand Plan underneath, and tab title + desktop notifications work", async () => {

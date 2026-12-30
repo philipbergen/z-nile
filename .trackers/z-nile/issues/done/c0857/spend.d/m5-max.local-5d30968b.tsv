@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 18:28	1 spec	0	0	test			37.538	7.540		37.538	tokens,ai
+2026-12-30 18:28	c0857: add failing narrowed-godview-mock-pins spec	88	0	build							tokens,wall,cpu,ai
+2026-12-30 18:29	1 spec	0	0	test			61.640	6.710		61.640	tokens,ai
+2026-12-30 18:32	c0857: narrow godview mock pins and update f0630 digest	7	4	build							tokens,wall,cpu,ai
+2026-12-30 18:32	1 spec	0	0	test			8.089	5.335		8.089	tokens,ai
+2026-12-30 18:35	static	0	0	test			148.006	56.969		148.006	tokens,ai
+2026-12-30 18:35	c0857: format narrowed-godview-mock-pins spec	56	52	build							tokens,wall,cpu,ai
+2026-12-30 18:36	1 spec	0	0	test			21.002	6.409		21.002	tokens,ai
+2026-12-30 18:38	static	0	0	test			132.756	18.246		132.756	tokens,ai
+2026-12-30 19:30	static	0	0	test			20.483	15.454		20.483	tokens,ai
+2026-12-30 19:34	static	0	0	test			116.216	18.434		116.216	tokens,ai
+2026-12-30 19:36	static	0	0	test			109.085	16.768		109.085	tokens,ai
+2026-12-30 19:56	static	0	0	test			9.480	14.647		9.480	tokens,ai
+2026-12-30 19:56	static	0	0	test			5.220	11.733		5.220	tokens,ai
+2026-12-30 19:58	static	0	0	test			11.048	11.501		11.048	tokens,ai
+2026-12-30 19:58	1 spec	0	0	test			4.291	3.217		4.291	tokens,ai
+2026-12-30 19:58	1 spec	0	0	test			4.139	3.458		4.139	tokens,ai
+2026-12-30 19:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 20:03	1 spec	0	0	test			21.856	6.779		21.856	tokens,ai
+2026-12-30 20:03	2 runs	0	0	other			13.936	1.175			tokens,ai
+2026-12-30 20:04	R0597: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-30 20:09	affected	0	0	test			20.376	27.751		20.376	tokens,ai
+2026-12-30 20:10	R0597: bind c0857	92	0	deliver	1243560	gemini-helium-high					wall,cpu,ai

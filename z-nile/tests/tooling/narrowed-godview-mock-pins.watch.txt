@@ -1,0 +1,2 @@
+z-nile/tests/acceptance/f0563/godview-ideas.test.mjs
+z-nile/tests/acceptance/f0630/godview.test.mjs
