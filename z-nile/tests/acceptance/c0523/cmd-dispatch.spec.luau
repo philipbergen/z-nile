@@ -36,9 +36,10 @@ func childStarts(t *testing.T, f *fake) func() int {
 }
 
 func TestC0523DispatchAcceptance(t *testing.T) {
+	// c0835 override: keep only commands remaining refused after f0427 widens allowedInAHost
 	allCmds := []string{
-		"worktree", "worktree-prune", "focus", "check", "promote-check",
-		"ready", "stop", "start", "commit", "finish", "restack", "salvage", "done",
+		"worktree-prune", "focus", "check", "promote-check",
+		"start", "finish", "restack", "salvage", "done",
 	}
 
 	t.Run("R1_GuardRepoRoot_non_readonly_refused_readonly_exempt", func(t *testing.T) {

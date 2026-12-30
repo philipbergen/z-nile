@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 03:41	3 specs	0	0	test			44.578	3.337		44.578	tokens,ai
+2026-12-30 03:42	3 specs	0	0	test			44.251	2.648		44.251	tokens,ai
+2026-12-30 03:42	affected	0	0	test			9.228	38.820		9.228	tokens,ai
+2026-12-30 03:42	c0835: narrow host allowlist overrides	6	10	build							tokens,wall,cpu,ai
+2026-12-30 03:43	3 specs	0	0	test			40.985	2.466		40.985	tokens,ai
+2026-12-30 03:43	static	0	0	test			3.580	9.723		3.580	tokens,ai
+2026-12-30 03:43	1 spec	0	0	test			3.134	2.445		3.134	tokens,ai
+2026-12-30 03:44	3 specs	0	0	test			40.387	2.444		40.387	tokens,ai
+2026-12-30 03:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

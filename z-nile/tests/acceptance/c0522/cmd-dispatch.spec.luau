@@ -99,15 +99,10 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 		f.d.hasAssets = func() bool { return true } // c0524: a standalone zn, the embedded payload's successor
 		starts := childStarts(t, f)
 
+		// c0835 override: keep only commands remaining refused after f0427 widens allowedInAHost
 		for _, args := range [][]string{
-			{"new", "raft", "chore", "x", "c0001"},
-			{"status", "f0001", "prepared"},
 			{"close", "f0001", "--reason", "x"},
-			{"fold", "R0001", "f0001"},
-			{"unfold", "R0001", "f0001"},
-			{"recombine", "R0001", "R0002"},
 			{"release", "R0001"},
-			{"guess", "f0001", "--step", "design", "--open", "a", "--chose", "b", "--why", "c"},
 			{"rework", "f0001", "--stage", "design", "--note", "x"},
 		} {
 			f.out.Reset()
