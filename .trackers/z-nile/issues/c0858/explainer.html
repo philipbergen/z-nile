@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="e6147019e6dfd6e608ada5686b05b696f5467d786eafbfe951aa05608490563e">
+<title>c0858 — Board approve syscall storm</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page { grid-template-areas: "hero hero" "idea idea" "before before" "after after" "choices choices" "changes changes" "foot foot"; }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0858</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">velocity</span>
+      <span class="pill">contract e6147019e6df</span>
+    </div>
+    <h1>c0858: Board approve syscall storm</h1>
+    <p class="lead">Eliminate repeated git metadata parsing, statebus tree walks, quadratic tracker scans, and allocation storms in <code>zn sync --board-only</code>, <code>zn approve --dry-run</code>, and <code>zn work queue</code> so every command runs in under 10s and under 250 MB RSS with unchanged output.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Profiling on the 12,773-file <code>.trackers/</code> corpus showed that the 91s+ board refresh and 43s+ approve dry-run storms come from five compounding loops: (1) <code>gitx.Reader</code> re-opens and regex-parses <code>.git/config</code>, <code>.git/packed-refs</code>, and pack indexes on every single object read; (2) <code>board.provItems</code> walks the entire <code>refs/zn/state/spend</code> tree once per issue (614x); (3) <code>store.Tracker.All</code>/<code>Members</code> and <code>approve</code> re-scan and re-read all 614 issues per raft; (4) <code>query.PathOverlaps</code> allocates over 1 GB of temporary strings; and (5) <code>work/workread.go</code> skips precomputed <code>CheckSingleReady</code> options. Caching those strictly in-process with fail-closed file stamps eliminates the storm with zero behavior or format changes.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p><code>dryrun-c0858</code> prototype dropped from 11.3s / 2,368 MB alloc to 2.05s / 133 MB alloc; board refresh and work queue lose 1+ GB of allocation churn and 614 redundant spend walks.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No CLI, schema, UI, or concurrent-sync locking changes. <code>approve --wait</code> polling and macOS kernel zone issues remain separate tickets.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">per-object &amp; per-issue storms</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="18" width="132" height="44" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="82" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">gitx.Reader.Walk</text>
+          <text x="82" y="53" text-anchor="middle" font-size="10" fill="var(--text-2)">per subtree / blob</text>
+          <line x1="148" y1="40" x2="184" y2="40" stroke="var(--warn-fg)" stroke-width="2"/>
+          <polygon points="182,35 192,40 182,45" fill="var(--warn-fg)"/>
+          <rect x="196" y="14" width="248" height="52" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="320" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">Re-read config + packed-refs + glob idx</text>
+          <text x="320" y="52" text-anchor="middle" font-size="10" fill="var(--text-2)">33-83% CPU syscalls, 31% regex, 2.3 GB alloc</text>
+
+          <rect x="16" y="80" width="132" height="44" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="82" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">board + approve</text>
+          <text x="82" y="115" text-anchor="middle" font-size="10" fill="var(--text-2)">614 issues, 40+ rafts</text>
+          <line x1="148" y1="102" x2="184" y2="102" stroke="var(--warn-fg)" stroke-width="2"/>
+          <polygon points="182,97 192,102 182,107" fill="var(--warn-fg)"/>
+          <rect x="196" y="76" width="248" height="52" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="320" y="97" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">614x spend tree + 80x Members() scans</text>
+          <text x="320" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">79% buildhtml CPU, 2.7 GB ReadFront alloc</text>
+
+          <rect x="16" y="140" width="428" height="38" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="230" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">PathOverlaps (1.05 GB alloc) + uncached CheckSingleReady (31% queue CPU)</text>
+        </svg>
+      </div>
+      <p class="caption">Every read re-discovered git metadata, walked the spend ref, or re-scanned `.trackers/`, turning single commands into 43s–91s+ syscall storms.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">19 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>gitx &amp; store</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/gitx/reader.go</code><span class="desc">Cache stat-stamped <code>nativeRepo</code> on <code>Reader</code>; close cached files on invalidation and <code>Close()</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/native.go</code><span class="desc">Cache <code>alternates</code>, <code>noReplaceRefs</code>, <code>packIdxs</code>, and <code>packFiles</code> by <code>fileStamp</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/reader_test.go</code><span class="desc">Test <code>nativeRepo</code> cache reuse and invalidation on file changes.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/native_test.go</code><span class="desc">Test <code>alternates</code>, <code>refs/replace</code>, and pack index caching/invalidation.</span></li>
+            <li><code class="path">z-nile/go/internal/store/tracker.go</code><span class="desc">Add single-pass <code>Snapshot</code>, context helpers, and single-pass <code>All</code>/<code>Members</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/store/tracker_test.go</code><span class="desc">Test single-pass snapshot parity, duplicate detection, and <code>WithSnapshot</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>board, approve, query &amp; work</span><span class="cnt">13</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/query/workstreams.go</code><span class="desc">Zero-allocation <code>PathOverlaps</code> prefix check.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/workstreams_test.go</code><span class="desc">Assert 0 allocs and sibling-prefix correctness for <code>PathOverlaps</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/added_order.go</code><span class="desc">Uses snapshot-backed <code>tracker.Members</code> with zero extra scans.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board.go</code><span class="desc">Pass <code>store.Snapshot</code> via <code>ctx</code> from <code>BuildHTML</code> to <code>refreshFacts</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/read.go</code><span class="desc">Reuse <code>item.rawDoc</code> in <code>scan()</code> and <code>committedSpend</code>+<code>r.busSpend</code> in <code>provItems()</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/collect.go</code><span class="desc">Build and return the immutable <code>store.Snapshot</code> from <code>r.read()</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board_test.go</code><span class="desc">Verify <code>provItems</code> reuses <code>r.busSpend</code> with identical output.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/walk.go</code><span class="desc">Attach/reuse <code>store.Snapshot</code> in <code>RefreshAll</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/gather.go</code><span class="desc">Use snapshot-backed tracker across <code>universe</code>, <code>loadUnit</code>, and <code>tributaryLines</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/place.go</code><span class="desc">Memoize <code>collapsedRaftMode</code> per unit on <code>approve.reader</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/dryrun.go</code><span class="desc">Reuse single <code>reader</code> across dry-run checks.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve_test.go</code><span class="desc">Verify context snapshot reuse and mode memoization.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/workread.go</code><span class="desc">Pass precomputed <code>EffectiveStatus</code> and <code>GroupedByKnown</code> to <code>CheckSingleReady</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">single-pass, stamp-cached</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="18" width="146" height="44" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="89" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">Cached nativeRepo</text>
+          <text x="89" y="53" text-anchor="middle" font-size="10" fill="var(--text-2)">stamp-checked per read</text>
+          <line x1="162" y1="40" x2="194" y2="40" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="192,35 202,40 192,45" fill="var(--ok-fg)"/>
+          <rect x="206" y="14" width="238" height="52" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="325" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">1x config / packed-refs / packIdx</text>
+          <text x="325" y="52" text-anchor="middle" font-size="10" fill="var(--text-2)">dryrun: 2.05s / 133 MB alloc (5.5x faster)</text>
+
+          <rect x="16" y="80" width="146" height="44" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="89" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">1x store.Snapshot</text>
+          <text x="89" y="115" text-anchor="middle" font-size="10" fill="var(--text-2)">shared via ctx</text>
+          <line x1="162" y1="102" x2="194" y2="102" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="192,97 202,102 192,107" fill="var(--ok-fg)"/>
+          <rect x="206" y="76" width="238" height="52" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="325" y="97" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">1x spend bus + memoized modes</text>
+          <text x="325" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">zero duplicate .trackers/ or spend walks</text>
+
+          <rect x="16" y="140" width="428" height="38" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="230" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">Zero-alloc PathOverlaps + precomputed CheckSingleReady (no per-issue raft scan)</text>
+        </svg>
+      </div>
+      <p class="caption">Every metadata file, spend tree, and tracker folder is read once per command and invalidated immediately when any git file stamp changes.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Fix gitx caching alongside tracker deduplication</h3>
+        <div class="tag-row">Decision D2</div>
+        <ul class="pros">
+          <li>Attacks the profiled &gt;85% root cause instead of only duplicate directory scans.</li>
+          <li>Reuses existing <code>fileStamp</code>/<code>stampOf</code> helpers with zero new on-disk caches.</li>
+        </ul>
+        <ul class="cons">
+          <li>Wider touch list across <code>gitx</code>, <code>store</code>, <code>board</code>, <code>approve</code>, <code>query</code>, and <code>work</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Share <code>store.Snapshot</code> via <code>context.Context</code></h3>
+        <div class="tag-row">Decision D3</div>
+        <ul class="pros">
+          <li>Keeps the existing <code>board.Deps.RefreshApprovals</code> callback signature unchanged.</li>
+          <li>Falls back cleanly to a single local snapshot when called without context.</li>
+        </ul>
+        <ul class="cons">
+          <li>Implicit context coupling requires clear doc comments and a direct unit test.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Fix <code>PathOverlaps</code> &amp; <code>workread.go</code> in the same chore</h3>
+        <div class="tag-row">Decision D4</div>
+        <ul class="pros">
+          <li>Eliminates 1.05 GB of allocations and 31% CPU inside <code>board.RefreshMainCheckout</code>'s queue phase in ~12 lines.</li>
+          <li>Matches <code>work/hot.go</code>'s existing <code>SingleReadyOpts</code> usage.</li>
+        </ul>
+        <ul class="cons">
+          <li>Slightly expands package touch count into <code>query</code> and <code>work</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0858 · zn-contract e6147019e6df · self-contained explainer · run zn explain c0858</footer>
+
+</div>
+</body>
+</html>
