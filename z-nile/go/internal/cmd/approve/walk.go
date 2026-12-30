@@ -630,7 +630,7 @@ func (c *command) printQueue(run, root string, g *gathered) {
 		c.say("  %s", line)
 	}
 	if len(g.digest.Covered) > 0 {
-		c.say("  digest (%d low-risk tickets; 1 ruling: ./zn approve --ruling %s digest approve):", len(g.digest.Covered), run)
+		c.say("  digest (%d low-risk tickets; 1 ruling: zn approve --ruling %s digest approve):", len(g.digest.Covered), run)
 		for _, d := range g.digest.Covered {
 			c.say("    - %s %s [rule=%s]", d.ID, d.Title, d.RuleID)
 		}

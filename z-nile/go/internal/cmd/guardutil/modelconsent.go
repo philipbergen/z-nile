@@ -196,6 +196,6 @@ func SubstitutionNote(spec Spec) string {
 
 // FormatGapPrompt formats the interactive prompt describing a missing tier, its eligible stand-in, and the consent command.
 func FormatGapPrompt(gap ConsentGap) string {
-	return fmt.Sprintf("  %s (%s) is missing on %s; eligible one-step-down stand-in: %s (%s). To consent, run: ./zn model --consent %s",
+	return fmt.Sprintf("  %s (%s) is missing on %s; eligible one-step-down stand-in: %s (%s). To consent, run: zn model --consent %s",
 		gap.Needed, gap.Kind, gap.CLI, gap.StandInAlias, strings.Join(gap.StandInIDs, ", "), gap.CLI)
 }

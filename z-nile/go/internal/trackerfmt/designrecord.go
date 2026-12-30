@@ -248,7 +248,7 @@ func validateLatestRound(name, text, record string) string {
 		return fmt.Sprintf(`%s has no "Verdict: approve" or "Verdict: changes" line (zz-review's format)`, name)
 	}
 	if quoted == "" {
-		return fmt.Sprintf(`%s quotes no "Design record: <hash>" line: the reviewer ends the round with the output of ./zn design-record <id>`, name)
+		return fmt.Sprintf(`%s quotes no "Design record: <hash>" line: the reviewer ends the round with the output of zn design-record <id>`, name)
 	}
 	if quoted != record {
 		return fmt.Sprintf(`%s quotes Design record %s, but the design is now %s: it changed after this round, or the round quoted another checkout's design; run a design round for this issue in the worktree holding the edit and land it with it (for a rafted member: unfold it with the edit and round, land, then fold it again: z-raft 2)`, name, quoted, record)

@@ -16,7 +16,7 @@ import (
 // Context is what the hook knows about the call besides its text.
 type Context struct {
 	Monitor, Background bool     // the call runs under the Monitor tool, or in the background
-	ZN                  string   // the zn the reason names; default ./zn
+	ZN                  string   // the zn the reason names; default zn
 	Checkout, Cwd       string   // the checkout whose hook this is and the folder the call starts in; empty when unknown
 	Homes               []string // the registered projects' homes
 	Dispatched          bool     // true when running under ZN_DISPATCH or ZN_DISPATCH_DIR

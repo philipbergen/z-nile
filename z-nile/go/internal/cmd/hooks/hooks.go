@@ -12,7 +12,7 @@ import (
 	"znile/internal/fsx"
 )
 
-const usageText = "usage: ./zn hooks [--check]\n"
+const usageText = "usage: zn hooks [--check]\n"
 
 // Options supplies caller context for Run.
 type Options struct {
@@ -46,7 +46,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 			check = true
 		default:
 			if strings.HasPrefix(arg, "-") {
-				fmt.Fprintf(stderr, "usage: ./zn hooks [--check] (unknown option %s)\n", arg)
+				fmt.Fprintf(stderr, "usage: zn hooks [--check] (unknown option %s)\n", arg)
 			} else {
 				fmt.Fprint(stderr, usageText)
 			}

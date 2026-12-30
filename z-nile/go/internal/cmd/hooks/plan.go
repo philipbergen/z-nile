@@ -81,29 +81,29 @@ func Plan(state State) Result {
 
 	switch state.Kind {
 	case "link":
-		problems = append(problems, fmt.Sprintf("hooks: %s is a symbolic link; ./zn hooks replaces only its own regular file: remove the link, then run ./zn hooks", state.Dest))
+		problems = append(problems, fmt.Sprintf("hooks: %s is a symbolic link; zn hooks replaces only its own regular file: remove the link, then run zn hooks", state.Dest))
 		refuse = true
 	case "other":
-		problems = append(problems, fmt.Sprintf("hooks: %s is not a regular file; ./zn hooks replaces only its own regular file: move it aside, then run ./zn hooks", state.Dest))
+		problems = append(problems, fmt.Sprintf("hooks: %s is not a regular file; zn hooks replaces only its own regular file: move it aside, then run zn hooks", state.Dest))
 		refuse = true
 	case "absent":
-		problems = append(problems, fmt.Sprintf("hooks: %s is missing; run ./zn hooks", state.Dest))
+		problems = append(problems, fmt.Sprintf("hooks: %s is missing; run zn hooks", state.Dest))
 	case "file":
 		if state.Installed == "" || !IsOurs(state.Installed) {
-			problems = append(problems, fmt.Sprintf("hooks: %s is a hook ./zn hooks does not recognise (no %q line); it never overwrites one: move it aside, then run ./zn hooks", state.Dest, Marker))
+			problems = append(problems, fmt.Sprintf("hooks: %s is a hook zn hooks does not recognise (no %q line); it never overwrites one: move it aside, then run zn hooks", state.Dest, Marker))
 			refuse = true
 		} else if state.Installed != state.Source {
 			if state.Reviewed && state.Executable {
 				older = true
-				problems = append(problems, fmt.Sprintf("hooks: %s is an older reviewed copy of %s; run ./zn hooks to update", state.Dest, label))
+				problems = append(problems, fmt.Sprintf("hooks: %s is an older reviewed copy of %s; run zn hooks to update", state.Dest, label))
 			} else {
-				problems = append(problems, fmt.Sprintf("hooks: %s differs from %s; run ./zn hooks", state.Dest, label))
+				problems = append(problems, fmt.Sprintf("hooks: %s differs from %s; run zn hooks", state.Dest, label))
 			}
 		} else if !state.Executable {
-			problems = append(problems, fmt.Sprintf("hooks: %s is not executable, so git skips it; run ./zn hooks", state.Dest))
+			problems = append(problems, fmt.Sprintf("hooks: %s is not executable, so git skips it; run zn hooks", state.Dest))
 		}
 	default:
-		problems = append(problems, fmt.Sprintf("hooks: %s is not a regular file; ./zn hooks replaces only its own regular file: move it aside, then run ./zn hooks", state.Dest))
+		problems = append(problems, fmt.Sprintf("hooks: %s is not a regular file; zn hooks replaces only its own regular file: move it aside, then run zn hooks", state.Dest))
 		refuse = true
 	}
 

@@ -1,8 +1,7 @@
+--!strict
 -- Acceptance spec for c0830: non-install Go CLI user-facing messages emit bare `zn`.
-local describe = require("@tests/lib/runner").describe
-local it = require("@tests/lib/runner").it
-local expect = require("@tests/lib/runner").expect
 local fs = require("@lune/fs")
+local t = require("@tests/lib/t")
 
 local targets = {
 	"go/internal/stageproof/status.go",
@@ -36,7 +35,7 @@ local function nonCommentLines(text: string): { string }
 	return out
 end
 
-describe("c0830 bare zn on PATH messages", function()
+return t.spec("c0830 bare zn on PATH messages", function(it)
 	it("non-install Go CLI user-facing messages emit bare zn", function()
 		local hits = {}
 		for _, rel in targets do
@@ -47,6 +46,6 @@ describe("c0830 bare zn on PATH messages", function()
 				end
 			end
 		end
-		expect(#hits).toBe(0)
+		t.expect(#hits).toBe(0)
 	end)
 end)

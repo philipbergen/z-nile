@@ -18,7 +18,7 @@ import (
 )
 
 // Usage is the command-line usage banner for tributary-describe.
-const Usage = "usage: ./zn tributary-describe [--project <name>] [--tributary <name>] [--refresh] [--force] [--quiet] [--cli <name>] [--json]"
+const Usage = "usage: zn tributary-describe [--project <name>] [--tributary <name>] [--refresh] [--force] [--quiet] [--cli <name>] [--json]"
 
 // Options lets tests replace the model runner; nil uses modelstep.Drive.
 type Options struct {

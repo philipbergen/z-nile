@@ -197,12 +197,12 @@ func TestRunOriginWithoutMainFetchedFails(t *testing.T) {
 func TestRunHelpAndBadArgs(t *testing.T) {
 	t.Parallel()
 	var out, errBuf bytes.Buffer
-	if rc := hooks.Run(context.Background(), []string{"--help"}, hooks.Options{Stdout: &out, Stderr: &errBuf}); rc != 0 || !strings.Contains(out.String(), "usage: ./zn hooks [--check]") {
+	if rc := hooks.Run(context.Background(), []string{"--help"}, hooks.Options{Stdout: &out, Stderr: &errBuf}); rc != 0 || !strings.Contains(out.String(), "usage: zn hooks [--check]") {
 		t.Fatalf("--help got rc=%d out=%q err=%q", rc, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if rc := hooks.Run(context.Background(), []string{"extra"}, hooks.Options{Stdout: &out, Stderr: &errBuf}); rc != 1 || !strings.Contains(errBuf.String(), "usage: ./zn hooks [--check]") {
+	if rc := hooks.Run(context.Background(), []string{"extra"}, hooks.Options{Stdout: &out, Stderr: &errBuf}); rc != 1 || !strings.Contains(errBuf.String(), "usage: zn hooks [--check]") {
 		t.Fatalf("extra arg got rc=%d out=%q err=%q", rc, out.String(), errBuf.String())
 	}
 }

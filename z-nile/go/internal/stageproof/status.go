@@ -17,7 +17,7 @@ func EvaluateStatus(raw string, hasFile bool, raftID, curTree, mainSHA string, r
 		return StagedStatus{
 			State: "unstaged",
 			Ready: false,
-			Why:   "not staged yet; run ./zn done " + raftID + " --stage",
+			Why:   "not staged yet; run zn done " + raftID + " --stage",
 		}
 	}
 	proof, err := Parse(raw)
@@ -56,6 +56,6 @@ func EvaluateStatus(raw string, hasFile bool, raftID, curTree, mainSHA string, r
 		return st
 	}
 	st.Ready = true
-	st.Why = "merge rehearsal passed; final approval auto-lands via ./zn done"
+	st.Why = "merge rehearsal passed; final approval auto-lands via zn done"
 	return st
 }

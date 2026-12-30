@@ -765,7 +765,7 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 						_ = os.Remove(sf)
 					}
 				}
-				return stateutil.CLIFailf("restack stopped at %s: %s; nothing was changed for this layer. Rewrite or drop that commit by hand (git rebase --onto %s %s %s), push it with --force-with-lease, and run ./zn restack %s again.", layer.Name, diff, onto, upstream, layer.Name, raft.ID)
+				return stateutil.CLIFailf("restack stopped at %s: %s; nothing was changed for this layer. Rewrite or drop that commit by hand (git rebase --onto %s %s %s), push it with --force-with-lease, and run zn restack %s again.", layer.Name, diff, onto, upstream, layer.Name, raft.ID)
 			}
 			rebuilt, err := r.git("rev-parse", "HEAD")
 			if err != nil {

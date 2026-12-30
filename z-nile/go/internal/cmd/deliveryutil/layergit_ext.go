@@ -444,7 +444,7 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 		return iss, nextPos, guardutil.Branch(raft.ID, nextPos, iss.ID), st, "main", nil
 	}
 	if waitingID != "" {
-		return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s waits for the user: ./zn approve %s, or ./zn reject %s", raft.ID, waitingID, waitingID)
+		return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s waits for the user: zn approve %s, or zn reject %s", raft.ID, waitingID, waitingID)
 	}
 	return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is already active", raft.ID)
 }

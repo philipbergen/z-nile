@@ -663,9 +663,9 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 	if layer == nil {
 		if found, waiting := r.Waiting[issue]; waiting {
 			if found != "" {
-				return of(r, "wait", fmt.Sprintf("%s waits for approval (%s): ./zn approve %s, or ./zn reject %s", issue, found, issue, issue), issue, nil), true
+				return of(r, "wait", fmt.Sprintf("%s waits for approval (%s): zn approve %s, or zn reject %s", issue, found, issue, issue), issue, nil), true
 			}
-			return of(r, "wait", fmt.Sprintf("%s waits for approval: ./zn approve %s, or ./zn reject %s", issue, issue, issue), issue, nil), true
+			return of(r, "wait", fmt.Sprintf("%s waits for approval: zn approve %s, or zn reject %s", issue, issue, issue), issue, nil), true
 		}
 		if unapproved {
 			return preCode(), true
@@ -703,7 +703,7 @@ func forBuiltRaft(r RaftFact) Decision {
 		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
 	}
 	if len(r.GuessUnapproved) > 0 {
-		return of(r, "wait", fmt.Sprintf("%[1]s waits for approval before final review: %[2]s; walk them with ./zn approve %[1]s.", r.ID, strings.Join(r.GuessUnapproved, ", ")), "", nil)
+		return of(r, "wait", fmt.Sprintf("%[1]s waits for approval before final review: %[2]s; walk them with zn approve %[1]s.", r.ID, strings.Join(r.GuessUnapproved, ", ")), "", nil)
 	}
 	brief := dispatch.FinalBrief(r.ID) + lapsed(r) + dispatch.ClosingBrief(r.ClosesDiffs)
 	review, refute := roundFile("final-review", r.FinalRound), roundFile("final-refute", r.FinalRound)

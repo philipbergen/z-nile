@@ -216,8 +216,8 @@ type Split struct {
 	Mean   float64
 }
 
-const lessonsUsage = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
-	"       ./zn lessons --tags | --check | --graduate | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
+const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
+	"       zn lessons --tags | --check | --graduate | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)

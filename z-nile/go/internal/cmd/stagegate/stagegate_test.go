@@ -185,7 +185,7 @@ func TestGateRaftOrderValidation(t *testing.T) {
 			name:      "non_member",
 			order:     "c0010, then c0020. Before c0099.",
 			deps20:    "c0010",
-			wantParts: []string{"R0010's Order & dependencies:", "c0099 is in R0010's Order and is not a member", "## Cross-raft waits", "./zn stack <R-id>"},
+			wantParts: []string{"R0010's Order & dependencies:", "c0099 is in R0010's Order and is not a member", "## Cross-raft waits", "zn stack <R-id>"},
 		},
 		{
 			name:      "repeated_layer_branch",
