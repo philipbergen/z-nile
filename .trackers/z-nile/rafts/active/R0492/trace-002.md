@@ -42,6 +42,7 @@ Commit: 12be4c255f24e9d6f986a1682844b2136309c4e5
 | z-nile/app/live.js | d0426:AC5, d0426:P4, d0426:S4 |
 | z-nile/go/cmd/zn/commands.go | d0426:AC2, d0426:S4 |
 | z-nile/go/cmd/zn/commands_test.go | d0426:AC2, d0426:AC7 |
+| z-nile/go/cmd/zn/conflicts_test.go | d0426:AC2, d0426:AC7 |
 | z-nile/go/cmd/zn/front.go | d0426:AC2 |
 | z-nile/go/cmd/zn/main.go | d0426:AC2, d0426:S4 |
 | z-nile/go/internal/cmd/board/collect.go | d0426:AC5, d0426:S4 |
