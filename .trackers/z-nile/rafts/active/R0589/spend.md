@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0848 | defect |  | 1532 | 95 | 0.0 | 25154392 |
 
-**Total:** +1532 / -95 lines, 0.0 agent-minutes, 25154392 tokens over 30 records
-<!-- totals: added=1532 removed=95 minutes=0.0 records=30 tokens=25154392 -->
+**Total:** +1532 / -95 lines, 0.0 agent-minutes, 25154392 tokens over 31 records
+<!-- totals: added=1532 removed=95 minutes=0.0 records=31 tokens=25154392 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
