@@ -296,16 +296,22 @@ func DaemonEnv(env []string) []string {
 // repository around cwd, falling back to the main checkout around dir's parent when cwd is outside any checkout (e.g., "/"
 // in an autostarted daemon). Everything else is a named state directory (a test's). Client and daemon decide the same way.
 func IsDefaultDir(dir, cwd string) bool {
+	a, err1 := RealPath(dir)
+	if err1 != nil {
+		return false
+	}
 	root := os.Getenv("ZN_LIVE_ROOT")
 	if root == "" {
 		var err error
 		if root, err = MainCheckout(cwd); err != nil {
-			if root, err = MainCheckout(filepath.Dir(dir)); err != nil {
-				return false
+			parent := filepath.Dir(a)
+			if root, err = MainCheckout(parent); err != nil {
+				if root, err = MainCheckout(filepath.Dir(parent)); err != nil {
+					return false
+				}
 			}
 		}
 	}
-	a, err1 := RealPath(dir)
 	b, err2 := RealPath(filepath.Join(root, ".cache", "live"))
-	return err1 == nil && err2 == nil && a == b
+	return err2 == nil && a == b
 }

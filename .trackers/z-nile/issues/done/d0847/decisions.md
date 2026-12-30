@@ -15,3 +15,11 @@
 - Pros: Avoids waking or creating state for invalid --page calls and gives actionable recovery instructions for stale daemons without canonicalRepo.
 - Cons: Duplicates the canonical-page comparison rule on client and daemon (daemon stays authoritative).
 - Ref: none
+
+## D3 | implementation | 2026-12-30 | Keep cache-paths allowlist untouched and validate explicit --page before cold-path early exit
+- Trigger: choice
+- Choice: Omit redundant filepath.Base .cache literal check in where.IsDefaultDir and validate explicit --page before EvalSymlinks(dir)/!mayStart in livecmd.client
+- Alternatives: Edit cachepaths.luau allowlist to add a second .cache literal line; keep checkOwnerCanonicalPage only inside populateAppRequest
+- Pros: Zero edits to repository guards while preserving exact a == b check; refuses non-canonical --page with exit 2 even when .cache/live does not exist yet and ZN_LIVE_NO_START=1
+- Cons: Differs slightly in line shape from the design pseudocode (documented in Verification log)
+- Ref: none

@@ -170,7 +170,10 @@ func (a *appd) handleApp(r live.Request) (string, string, error) {
 	}
 	canonical := a.isCanonicalPage(page)
 	if r.Owner && !canonical {
-		return "", "", &web.ErrPage{Why: "owner mode requires the canonical checkout app page, not a worktree or custom --page"}
+		if a.canonRepo() == "" {
+			return "", "", &web.ErrPage{Why: "owner mode requires a daemon attached to the canonical repository root (no canonical repo attached; run zn live shutdown to restart)"}
+		}
+		return "", "", &web.ErrPage{Why: ownerCanonicalPageRefusal}
 	}
 	addr, err := a.ensureLocked(r.Port, page, pages, canonical)
 	if err != nil {
