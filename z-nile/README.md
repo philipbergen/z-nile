@@ -243,7 +243,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
 ## Skills
 | skill | step | what it does |
 |---|---|---|
-| `z-idea` | 1 | captures a feature, defect or chore as a backlog issue, in a `capture-<slug>` worktree, merged with `./zn publish` |
+| `z-idea` | 1 | after the user confirms a restatement of the request, captures a feature, defect or chore as a backlog issue, in a `capture-<slug>` worktree, merged with `./zn publish` |
 | `z-pdi` | pre-idea | records a hunch as a read-only investigation under `<root>/pdis/PNNNN/`, verifies write isolation, and promotes to `z-idea` or closes outside the backlog |
 | `z-design` | 2 | designs one issue to `design: ready` and `prepared`: Design, `size:`, `check.sh`, acceptance specs, experiments, the adversarial design review. It makes no raft |
 | `z-raft` | 3 | groups prepared issues into rafts only from the members a person names (by default `./zn ready <issue>` readies each ticket alone), writes each raft's Theme, Order and interfaces, and runs a short coherence review for a raft of several issues |
@@ -322,7 +322,7 @@ A ticket or raft that left the flow without landing is closed (`./zn close`, `ra
 
 ## The flow
 Dominant type per raft: feature (`f`), defect (`d`) or chore (`c`); supporting chore layers may join feature or defect rafts, while chore rafts reject features/defects and feature and defect rafts never mix. Concept-coupled backlog issues pack together under the concept-boundary rule (one cohesive concept stays one ticket regardless of line count). Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.
-1. **z-idea**, in `capture-<slug>`: the issue merges to `main` with `design: draft` and status `new`. No PR.
+1. **z-idea**: the user confirms a restatement of the request first (plan mode in Claude Code); then, in `capture-<slug>`, the issue merges to `main` with `design: draft` and status `new`. No PR.
 2. **z-design**, in `prep-<slug>`: `status <id> preparing` claims one issue; its design, checks and specs are written and reviewed; then `design: ready`, status `prepared`, and its design PR merges. It has no raft yet.
 3. **z-raft**, in `raft-<slug>` (the bundle stage, optional — only when a person names several prepared issues to bundle together): each raft is claimed (its status only) and its members' `raft:` lines are written; the raft's own design and, for several issues, a coherence review; then the rafting PR merges.
 4. **z-ready**, from the main checkout: the raft and its issues move to `active/`, and the prompt is written (ignored by git). A prepared issue in no raft is readied alone: `./zn ready <id>` makes its single raft in the claim commit.
