@@ -396,6 +396,19 @@ func MaxIdeaN(entries []ReworkEntry) (int, bool) {
 	return best, found
 }
 
+// MaxDesignN returns the highest W number among design-stage rework entries.
+func MaxDesignN(entries []ReworkEntry) (int, bool) {
+	best := 0
+	found := false
+	for _, e := range entries {
+		if e.Stage == "design" && (!found || e.N > best) {
+			best = e.N
+			found = true
+		}
+	}
+	return best, found
+}
+
 // NextISO steps a YYYY-MM-DDTHH:MM:SSZ UTC timestamp forward by one second.
 func NextISO(iso string) string {
 	y, mo, d, h, mi, sec, ok := ParseReworkISO(iso)

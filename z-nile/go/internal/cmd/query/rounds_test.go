@@ -1,11 +1,13 @@
 package query_test
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"znile/internal/cmd/query"
+	"znile/internal/store"
 )
 
 func TestOpenlistAndRoundsStateMachine(t *testing.T) {
@@ -237,4 +239,87 @@ func TestTaggedRefuteLines(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestDesignMinRoundAndFormatRoundLine(t *testing.T) {
+	t.Parallel()
+
+	// FormatRoundLine prints step.Number when latest == nil.
+	line1 := query.FormatRoundLine("f0010", "design", query.RoundStep{Kind: "file", Number: 1, Max: 3}, nil)
+	if line1 != "f0010 design: no review yet; run design review round 1 of at most 3" {
+		t.Fatalf("round 1 = %q", line1)
+	}
+	line4 := query.FormatRoundLine("f0010", "design", query.RoundStep{Kind: "file", Number: 4, Max: 6}, nil)
+	if line4 != "f0010 design: no review yet; run design review round 4 of at most 6" {
+		t.Fatalf("round 4 = %q", line4)
+	}
+
+	// Fast paths for DesignMinRound.
+	if got := query.DesignMinRound(context.Background(), t.TempDir(), nil, "origin/main", nil); got != 1 {
+		t.Fatalf("nil item = %d, want 1", got)
+	}
+	if got := query.DesignMinRound(context.Background(), t.TempDir(), nil, "origin/main", &store.Item{Kind: store.KindRaft}); got != 1 {
+		t.Fatalf("raft item = %d, want 1", got)
+	}
+	if got := query.DesignMinRound(context.Background(), t.TempDir(), nil, "", &store.Item{Kind: store.KindIssue}); got != 1 {
+		t.Fatalf("empty mainRef = %d, want 1", got)
+	}
+
+	// Fail closed on malformed rework.md and currently-ready fast path.
+	base := t.TempDir()
+	physBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare := filepath.Join(physBase, "origin.git")
+	repo := filepath.Join(physBase, "main")
+	runGitQ(t, physBase, "init", "-q", "-b", "main", repo)
+	writeFileQ(t, filepath.Join(repo, "z-nile", "projects.toml"),
+		"retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFileQ(t, filepath.Join(repo, ".models.toml"),
+		"[rounds]\ndesign = { easy = 1, normal = 2, risky = 3 }\n")
+
+	// f0010: malformed rework.md, no ready->draft transition -> fail closed at 1.
+	f10Dir := filepath.Join(repo, ".trackers", "z-nile", "issues", "f0010")
+	writeFileQ(t, filepath.Join(f10Dir, "f0010.md"), "---\nid: f0010\ntype: feature\ntitle: Bad\nslug: bad\nrisk: risky\ndesign: draft\n---\n")
+	writeFileQ(t, filepath.Join(f10Dir, "design-review-001.md"), "Verdict: revise\n")
+	writeFileQ(t, filepath.Join(f10Dir, "rework.md"), "not valid rework markdown\n")
+
+	// f0020: currently design: ready after a prior ready->draft -> fast path returns 1.
+	f20Dir := filepath.Join(repo, ".trackers", "z-nile", "issues", "f0020")
+	writeFileQ(t, filepath.Join(f20Dir, "f0020.md"), "---\nid: f0020\ntype: feature\ntitle: Ready\nslug: ready\nrisk: risky\ndesign: ready\n---\n")
+	writeFileQ(t, filepath.Join(f20Dir, "design-review-001.md"), "Verdict: approve\n")
+	runGitQ(t, repo, "add", "-A")
+	runGitQ(t, repo, "commit", "-qm", "seed")
+
+	writeFileQ(t, filepath.Join(f20Dir, "f0020.md"), "---\nid: f0020\ntype: feature\ntitle: Ready\nslug: ready\nrisk: risky\ndesign: draft\n---\n")
+	runGitQ(t, repo, "add", "-A")
+	runGitQ(t, repo, "commit", "-qm", "f20 reopen")
+
+	writeFileQ(t, filepath.Join(f20Dir, "f0020.md"), "---\nid: f0020\ntype: feature\ntitle: Ready\nslug: ready\nrisk: risky\ndesign: ready\n---\n")
+	runGitQ(t, repo, "add", "-A")
+	runGitQ(t, repo, "commit", "-qm", "f20 ready again")
+
+	runGitQ(t, physBase, "clone", "--bare", "-q", repo, bare)
+	runGitQ(t, repo, "remote", "add", "origin", bare)
+	runGitQ(t, repo, "fetch", "-q", "origin", "main")
+
+	tracker, err := store.OpenTracker(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f10, err := tracker.Get("f0010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := query.DesignMinRound(context.Background(), repo, nil, "origin/main", f10); got != 1 {
+		t.Fatalf("malformed rework.md DesignMinRound = %d, want 1", got)
+	}
+	f20, err := tracker.Get("f0020")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := query.DesignMinRound(context.Background(), repo, nil, "origin/main", f20); got != 1 {
+		t.Fatalf("currently ready DesignMinRound = %d, want 1", got)
+	}
 }

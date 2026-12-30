@@ -546,17 +546,7 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 		minRound = completion.NextRound(onMain, nil)
 	} else if kind == "design" && r.item != nil {
 		mainRef := guardutil.MainRef(r.ctx, r.cwd, r.env.Environ)
-		if entries, _, rerr := stateutil.ReadOriginRework(r.ctx, r.cwd, r.env.Environ, r.id, mainRef); rerr == nil && len(entries) > 0 {
-			originDoc, _, _ := stateutil.TryGit(r.ctx, r.env, "show", mainRef+":"+r.item.Doc)
-			originReady := cli.LenientFront(originDoc)["design"] == "ready"
-			for _, e := range entries {
-				if e.Stage == "design" && !originReady {
-					onMain := guardutil.Rounds(r.ctx, r.cwd, r.env.Environ, mainRef, r.item.Dir, "design-review-")
-					minRound = completion.NextRound(onMain, nil)
-					break
-				}
-			}
-		}
+		minRound = query.DesignMinRound(r.ctx, r.cwd, r.env.Environ, mainRef, r.item)
 	}
 	r.minRound = minRound
 	step, _, err := query.StepForSince(r.itemRoot(), tracker, r.item, kind, minRound, func(itemDir string) (query.RoundLimits, error) {

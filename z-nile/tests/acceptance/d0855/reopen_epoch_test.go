@@ -169,13 +169,13 @@ func fixtureEnv(home string, extra ...string) []string {
 		"ZN_PUBLISH_BROKER": true, "ZN_PUBLISH_TOKEN": true, "ZN_AGENT_GH_TOKEN": true,
 		"ZN_ACTOR": true, "ZN_CLI": true, "ZN_HEADLESS": true, "ZN_WORKER_PID": true,
 		"ZN_PROFILE": true, "ZN_WORK_PROFILE": true,
-		"CLAUDECODE": true, "AI_AGENT": true, "ANTIGRAVITY_AGENT": true,
+		"CLAUDECODE": true, "AI_AGENT": true, "ANTIGRAVITY_AGENT": true, "ANTIGRAVITY_CONVERSATION_ID": true,
 		"GIT_DIR": true, "GIT_WORK_TREE": true, "GIT_INDEX_FILE": true,
 	}
 	env := make([]string, 0, len(os.Environ())+len(extra)+10)
 	for _, kv := range os.Environ() {
 		k, v, ok := strings.Cut(kv, "=")
-		if !ok || drop[k] {
+		if !ok || drop[k] || strings.HasPrefix(k, "ANTIGRAVITY_") {
 			continue
 		}
 		if k == "PATH" {
@@ -239,13 +239,18 @@ func newFixture(t *testing.T) *fixture {
 	f.write(filepath.Join(f.repo, "z-nile", "settings.toml"),
 		"[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\nmutants = \"suspended\"\nlessons_harvest = \"suspended\"\npre_code_approval = \"off\"\n", 0o644)
 	f.write(filepath.Join(f.repo, "z-nile", "lib", "ac.sh"), "#!/usr/bin/env bash\ncheck() { :; }\nfinish() { exit 0; }\n", 0o755)
+	if fenceBytes, err := os.ReadFile(filepath.Join(repoRoot(t), "z-nile", "lib", "fence.sh")); err != nil {
+		t.Fatalf("read fence.sh: %v", err)
+	} else {
+		f.write(filepath.Join(f.repo, "z-nile", "lib", "fence.sh"), string(fenceBytes), 0o644)
+	}
 	f.write(filepath.Join(f.repo, ".models.toml"), modelsTOML, 0o644)
 	// Fake claude CLI under repo/.cache/bin/claude (required by dispatch preflight).
 	f.write(filepath.Join(f.repo, ".cache", "bin", "claude"),
 		"#!/bin/sh\n"+
 			"echo \"called\" >> \""+f.calls+"\"\n"+
 			"printf '%s\\n' \"$@\" >> \""+f.calls+".args\"\n"+
-			"cat \""+f.record+"\" > \"${ZN_STATE_DIR:-/tmp}/review.md\" 2>/dev/null || true\n"+
+			"cat \""+f.record+"\" > \"${ZN_DISPATCH_DIR:-/tmp}/review.md\" 2>/dev/null || true\n"+
 			"echo '{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"done\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}'\n",
 		0o755)
 	f.git(f.base, "init", "-q", "-b", "main", f.repo)
@@ -309,7 +314,8 @@ func (f *fixture) git(dir string, args ...string) string {
 }
 
 func (f *fixture) runZn(dir string, args ...string) (string, string, int) {
-	return f.runCmd(dir, f.zn, []string{"ZN_AGENT_TOKEN_FILE=" + f.token}, args...)
+	path := filepath.Join(dir, ".cache", "bin") + string(os.PathListSeparator) + cleanPath(os.Getenv("PATH"))
+	return f.runCmd(dir, f.zn, []string{"PATH=" + path, "ZN_AGENT_TOKEN_FILE=" + f.token}, args...)
 }
 
 func (f *fixture) pushMain(msg string) {
@@ -603,6 +609,7 @@ func TestD0855AC4_ReworkEpochPinnedAndC0161Strict(t *testing.T) {
 		t.Fatalf("status %s preparing failed (%d): %s\n%s", id, code, out, errOut)
 	}
 	f.write(filepath.Join(f.wtIssueDir(id), id+".md"), issueDoc(id, "ready", "preparing-alpha-beta-gamma"), 0o644)
+	f.write(filepath.Join(f.wtIssueDir(id), "design-review-006.md"), legacyReview(6, "approve"), 0o644)
 	if out, errOut, code := f.runZn(f.wt, "status", id, "prepared"); code == 0 || !strings.Contains(out+errOut, "Design record:") {
 		t.Fatalf("expected c0161 to refuse prepared %s without Design record, got (%d, %q, %q)", id, code, out, errOut)
 	}

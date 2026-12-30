@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="5413dd2771325f360d23a88151f84efa1b062df0af02d4e67070d09995c89172">
+<meta name="zn-contract" content="768797dee69510a42ab456a3e6c53d2ef83fd5c03a36ff188e2424a948eeb28b">
 <title>d0855: Design round reopen epoch</title>
 <style>
   :root {
@@ -352,8 +352,35 @@
       </div>
       <p class="caption">Scope-decision reopens never reset <code>minRound</code>, and <code>rework.md</code> reopens counted against the moving tip of <code>origin/main</code> instead of the reopen commit.</p>
     </section>
+  </div>
 
-    <section id="after" class="card">
+  <section id="changes">
+    <div class="sec-head">
+      <h2>What changes where</h2>
+      <span class="sec-note">7 modules · 140 est. changed lines</span>
+    </div>
+    <div class="mod-groups">
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Pure rules (trackerfmt)</span><span class="cnt">3 files</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/trackerfmt/rework.go</code><span class="desc">Add <code>MaxDesignN</code> beside <code>MaxIdeaN</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/trackerfmt/rounds.go</code><span class="desc">Add <code>DocDesignCommit</code> and <code>ReadyToDraftCommit</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/trackerfmt/rounds_test.go</code><span class="desc">Parallel unit tests covering reopen transitions and edge cases.</span></li>
+        </ul>
+      </div>
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Shared edge helper &amp; dispatch</span><span class="cnt">4 files</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/cmd/query/rounds.go</code><span class="desc">Add <code>DesignMinRound</code>, wire into <code>RunRounds</code>, and format <code>step.Number</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/query/rounds_test.go</code><span class="desc">Unit tests for fast paths, fail-closed errors, and output wording.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code><span class="desc">Replace <code>d0813</code> block in <code>roundStep</code> with <code>query.DesignMinRound</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/dispatch/reopen_test.go</code><span class="desc">Verify epoch round 1 prompt omits stale <code>LaterRule</code> and round 2 says relative round 2.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="after" class="card">
       <div class="sec-head">
         <h2>After</h2>
         <span class="sec-note">single pinned reopen epoch shared by dispatch and rounds</span>
@@ -398,7 +425,6 @@
       </div>
       <p class="caption">Both <code>zn dispatch zz-review --mode design</code> and <code>zn rounds --kind design</code> call <code>query.DesignMinRound</code>, so caps, round numbers, and prompts stay consistent.</p>
     </section>
-  </div>
 
   <section id="choices">
     <div class="sec-head">
@@ -431,36 +457,22 @@
           <li>Needs the owner to run <code>zn idea d0855</code> on <code>origin/main</code> before retrying <code>z-design</code>.</li>
         </ul>
       </div>
-    </div>
-  </section>
-
-  <section id="changes">
-    <div class="sec-head">
-      <h2>What changes where</h2>
-      <span class="sec-note">7 modules · 140 est. changed lines</span>
-    </div>
-    <div class="mod-groups">
-      <div class="mod-group">
-        <div class="mod-group-head"><span>Pure rules (trackerfmt)</span><span class="cnt">3 files</span></div>
-        <ul class="mod-list">
-          <li><code class="path">z-nile/go/internal/trackerfmt/rework.go</code><span class="desc">Add <code>MaxDesignN</code> beside <code>MaxIdeaN</code>.</span></li>
-          <li><code class="path">z-nile/go/internal/trackerfmt/rounds.go</code><span class="desc">Add <code>DocDesignCommit</code> and <code>ReadyToDraftCommit</code>.</span></li>
-          <li><code class="path">z-nile/go/internal/trackerfmt/rounds_test.go</code><span class="desc">Parallel unit tests covering reopen transitions and edge cases.</span></li>
+      <div class="choice">
+        <h3>Minimal acceptance fixture adaptations (G1, G2)</h3>
+        <div class="tag-row">Pros</div>
+        <ul class="pros">
+          <li>Prepending <code>dir/.cache/bin</code> to <code>PATH</code>, copying <code>z-nile/lib/fence.sh</code>, stripping <code>ANTIGRAVITY_*</code>, and writing fake <code>review.md</code> to <code>ZN_DISPATCH_DIR</code> let AC1 and AC4 run end-to-end against real <code>zn</code>.</li>
+          <li>Setting <code>design-review-006.md</code> to <code>Verdict: approve</code> without <code>Design record:</code> in AC4 tests the exact <code>c0161</code> refusal line without touching <code>designrecord.go</code>.</li>
         </ul>
-      </div>
-      <div class="mod-group">
-        <div class="mod-group-head"><span>Shared edge helper &amp; dispatch</span><span class="cnt">4 files</span></div>
-        <ul class="mod-list">
-          <li><code class="path">z-nile/go/internal/cmd/query/rounds.go</code><span class="desc">Add <code>DesignMinRound</code>, wire into <code>RunRounds</code>, and format <code>step.Number</code>.</span></li>
-          <li><code class="path">z-nile/go/internal/cmd/query/rounds_test.go</code><span class="desc">Unit tests for fast paths, fail-closed errors, and output wording.</span></li>
-          <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code><span class="desc">Replace <code>d0813</code> block in <code>roundStep</code> with <code>query.DesignMinRound</code>.</span></li>
-          <li><code class="path">z-nile/go/internal/cmd/dispatch/reopen_test.go</code><span class="desc">Verify epoch round 1 prompt omits stale <code>LaterRule</code> and round 2 says relative round 2.</span></li>
+        <div class="tag-row">Cons</div>
+        <ul class="cons">
+          <li>Modifies <code>acceptance/reopen_epoch_test.go</code> as recorded guesses <code>G1</code>/<code>G2</code> (no assertion invariant or <code>Overrides:</code> changed); requires <code>Acceptance audit:</code> in final review.</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <footer class="foot">d0855 · z-nile · offline self-contained explainer · contract 5413dd2771325f360d23a88151f84efa1b062df0af02d4e67070d09995c89172</footer>
+  <footer class="foot">d0855 · z-nile · offline self-contained explainer · contract 768797dee69510a42ab456a3e6c53d2ef83fd5c03a36ff188e2424a948eeb28b</footer>
 </div>
 </body>
 </html>

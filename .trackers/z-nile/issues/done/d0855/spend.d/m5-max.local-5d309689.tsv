@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 18:57	affected	0	0	test			666.143	48.395		666.143	tokens,ai
+2026-12-30 18:45	2 runs	0	0	other			51.058	0.271			tokens,ai
+2026-12-30 18:59	d0855: canonical design round reopen epoch	413	13	build							tokens,wall,cpu,ai
+2026-12-30 19:08	static	0	0	test			501.739	17.558		501.739	tokens,ai
+2026-12-30 19:16	static	0	0	test			414.475	16.416		414.475	tokens,ai
+2026-12-30 19:17	1 spec	0	0	test			5.958	4.327		5.958	tokens,ai
+2026-12-30 19:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 19:18	R0595: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 19:19	d0855: update explainer contract hash and section order	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 19:26	R0595: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 23:53	R0595: bind d0855	413	13	deliver	1803336	gemini-helium-high					wall,cpu,ai

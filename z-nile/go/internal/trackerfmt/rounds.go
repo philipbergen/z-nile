@@ -613,6 +613,26 @@ func VerdictOf(review string) string {
 	return ""
 }
 
+// DocDesignCommit pairs a commit SHA with the design: frontmatter value of an issue document at that commit.
+type DocDesignCommit struct {
+	SHA    string
+	Design string
+}
+
+// ReadyToDraftCommit returns the newest commit SHA in newest-to-oldest history where design: transitioned
+// from "ready" to "draft", or "" when no such transition exists or history[0].Design is "ready".
+func ReadyToDraftCommit(history []DocDesignCommit) string {
+	if len(history) < 2 || history[0].Design == "ready" {
+		return ""
+	}
+	for i := 0; i+1 < len(history); i++ {
+		if history[i].Design == "draft" && history[i+1].Design == "ready" {
+			return history[i].SHA
+		}
+	}
+	return ""
+}
+
 // VerdictPasses reports whether a review's Verdict word accepts the artifact.
 func VerdictPasses(verdict string) bool { return verdict == verdictPassWord }
 
