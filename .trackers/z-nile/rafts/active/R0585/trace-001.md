@@ -1,15 +1,15 @@
 # Trace: R0585
 
-Commit: 692f079feaf577ab8bcd4c6c2ec31f427c838841
+Commit: a2dbda298b2f8d8493762ca8dbc8279a16e7fdf1
 
 ## Claims
 
 | claim | design | test | code |
 |---|---|---|---|
-| c0830:P1: Use bare zn instead of ./zn in CLI-printed commands when zn is on PATH | .trackers/z-nile/issues/active/c0830/c0830.md:41 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/work/work.go:666 |
-| c0830:AC1: `acceptance/cli_bare_zn.spec.luau` | .trackers/z-nile/issues/active/c0830/c0830.md:57 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
-| c0830:AC2: none | .trackers/z-nile/issues/active/c0830/c0830.md:60 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
-| c0830:AC3: none | .trackers/z-nile/issues/active/c0830/c0830.md:63 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
+| c0830:P1: Use bare zn instead of ./zn in CLI-printed commands when zn is on PATH | .trackers/z-nile/issues/active/c0830/c0830.md:41 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/work/work.go:666 |
+| c0830:AC1: `acceptance/cli_bare_zn.spec.luau` | .trackers/z-nile/issues/active/c0830/c0830.md:57 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
+| c0830:AC2: none | .trackers/z-nile/issues/active/c0830/c0830.md:60 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
+| c0830:AC3: none | .trackers/z-nile/issues/active/c0830/c0830.md:63 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 (non-install Go CLI user-facing messages emit bare zn) | z-nile/go/internal/cmd/done/done.go:215 |
 
 ## Source files
 
