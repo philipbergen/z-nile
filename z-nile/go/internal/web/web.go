@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"znile/internal/kzone"
 	"znile/internal/live"
 )
 
@@ -85,6 +86,7 @@ type Handler struct {
 	Talk           TalkRunner    // optional backend answering POST /api/talk (f0432)
 	TalkLimit      *TalkLimiter  // optional sliding-window limiter for POST /api/talk
 	BoardPath      string        // local board HTML path (<canonicalRepo>/.cache/board.html) for GET /board
+	KzoneFunc      func(context.Context) *kzone.Status
 
 	IdleTimeout  time.Duration // an idle keep-alive connection closes after it; 0 means 60 s
 	MaxConns     int           // open connections; 0 means 64
@@ -306,12 +308,13 @@ type eventView struct {
 
 // stateView is the whole of /api/state.
 type stateView struct {
-	Seq         int64        `json:"seq"`
-	Now         float64      `json:"now"`
-	Paused      bool         `json:"paused,omitempty"`
-	PausedUnits []string     `json:"paused_units,omitempty"`
-	Workers     []workerView `json:"workers"`
-	Claims      []claimView  `json:"claims"`
+	Seq         int64         `json:"seq"`
+	Now         float64       `json:"now"`
+	Paused      bool          `json:"paused,omitempty"`
+	PausedUnits []string      `json:"paused_units,omitempty"`
+	Workers     []workerView  `json:"workers"`
+	Claims      []claimView   `json:"claims"`
+	Kzone       *kzone.Status `json:"kzone,omitempty"`
 }
 
 func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
@@ -379,6 +382,9 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 			}
 			v.Workers = append(v.Workers, wv)
 		}
+	}
+	if h.KzoneFunc != nil {
+		v.Kzone = h.KzoneFunc(r.Context())
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)

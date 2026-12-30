@@ -5078,6 +5078,35 @@
       v.scrollTop = sc;
     }
     g.renderWorkers = function () { if (LIVE.on) renderLiveWorkers(); else origRenderWorkers(); updateBadge(); };
+    function fmtKzoneNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+    function updateKzone() {
+      if (!LIVE.on) return;
+      const top = doc.getElementById("top");
+      if (!top) return;
+      const k = LIVE.state && LIVE.state.kzone;
+      let el = doc.getElementById("kzone-badge");
+      if (!k || !k.available) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = doc.createElement("span");
+        el.id = "kzone-badge";
+        const anchor = top.querySelector(".live");
+        if (anchor && anchor.parentNode === top) top.insertBefore(el, anchor);
+        else top.appendChild(el);
+      }
+      const count = k.count == null ? 0 : k.count;
+      const stName = k.state === "refuse" ? "refuse" : (k.state === "warn" ? "warn" : "ok");
+      const suffix = stName === "refuse" ? " · reboot now" : (stName === "warn" ? " · reboot due" : "");
+      const cls = "kzone-badge " + stName;
+      const html = '<span class="kzone-dot" aria-hidden="true"></span>' +
+        esc("data.kalloc.1024 " + fmtKzoneNum(count) + " / " + fmtKzoneNum(k.warn) + " / " + fmtKzoneNum(k.refuse) + suffix);
+      const title = "data.kalloc.1024: " + esc(count) + " in use (warn " + esc(k.warn) + ", refuse " + esc(k.refuse) + ")";
+      if (el.className !== cls) el.className = cls;
+      if (el.innerHTML !== html) el.innerHTML = html;
+      if (el.getAttribute("title") !== title) el.setAttribute("title", title);
+    }
     if (typeof g.renderTop === "function") {
       const origRenderTop = g.renderTop;
       g.renderTop = function () {
@@ -5085,6 +5114,7 @@
         if (LIVE.on && isPlanPage() && (st.view === "plan" || st.view === "setup" || st.view === "coverage")) {
           paintPlanTop(planModel());
         }
+        updateKzone();
       };
     }
     /* a slot of a live view holds a part: its live renderer when it has one, else the page's mock of it (marked), else nothing */
@@ -8455,7 +8485,7 @@
         const s = viewSurface();
         if (s && s.refresh) s.refresh(); else background();
         for (const id of allParts(onScreen())) if (LIVE.on && SURF[id] && SURF[id].refresh) SURF[id].refresh();
-        updateLive(); updateBadge();
+        updateLive(); updateBadge(); updateKzone();
         if (LIVE.again) { LIVE.again = false; refresh(); }
       });
     }

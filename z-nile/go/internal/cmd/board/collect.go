@@ -850,6 +850,7 @@ func collectWithSnapshot(ctx context.Context, env guardutil.Env) (*Model, []live
 		Ranges:      chartRanges,
 		Range:       defaultRange,
 		NoPass:      c.facts.noPass,
+		Kzone:       c.facts.kzone,
 	}
 	for n, raft := range r.rafts {
 		c.raftAt[raft.id] = n

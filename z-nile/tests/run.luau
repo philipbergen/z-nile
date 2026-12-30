@@ -489,6 +489,16 @@ if process.env.ZN_MEASURED ~= "1" then
 		)
 		process.exit(2)
 	end
+	local guard = process.exec(zn :: string, { "kzone", "--guard" }, { cwd = ROOT, env = { ZN_TOP = ROOT } })
+	if guard.stdout ~= "" then
+		stdio.write(guard.stdout)
+	end
+	if guard.stderr ~= "" then
+		stdio.ewrite(guard.stderr)
+	end
+	if guard.code ~= 0 then
+		process.exit(guard.code)
+	end
 	local args: { string } = {}
 	for _, a in
 		{

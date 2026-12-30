@@ -1,0 +1,69 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:54	4 specs	0	0	test			32.021	6.275		32.021	tokens,ai
+2026-12-26 00:55	1 spec	0	0	test			5.394	4.174		5.394	tokens,ai
+2026-12-26 00:55	13 runs	0	0	other			340.718	27.346			tokens,ai
+2026-12-26 00:56	d0426: implement kernel zone guard, CLI, stops, boards, leak check, skill docs, and handoff	1070	12	build							tokens,wall,cpu,ai
+2026-12-27 00:17	static	0	0	test			341.255	51.382		341.255	tokens,ai
+2026-12-27 00:57	static	0	0	test			5.086	13.145		5.086	tokens,ai
+2026-12-27 01:00	static	0	0	test			106.979	14.412		106.979	tokens,ai
+2026-12-27 00:56	1 run	0	0	other			0.012	0.010			tokens,ai
+2026-12-27 02:17	static	0	0	test			365.907	32.610		365.907	tokens,ai
+2026-12-27 02:18	1 spec	0	0	test			48.284	6.206		48.284	tokens,ai
+2026-12-27 02:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 02:31	4 specs	0	0	test			33.712	5.185		33.712	tokens,ai
+2026-12-27 02:34	review-001	0	0	code-review	464581	gemini-4-neon-high	558.605	44.854	558.605		
+2026-12-27 02:32	5 runs	0	0	other			162.688	25.418			tokens,ai
+2026-12-27 02:34	d0426: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 02:36	8 runs	0	0	other			7.748	1.556			tokens,ai
+2026-12-27 02:37	d0426: address review-001 F1-F5	194	11	code-review							tokens,wall,cpu,ai
+2026-12-27 02:38	R0492: handoff after review-001 F1-F5 fixes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 02:46	1 run	0	0	other			0.010	0.008			tokens,ai
+2026-12-27 02:46	d0426: watch z-nile/lib/kzone.sh for kzone_test.go	3	0	code-review							tokens,wall,cpu,ai
+2026-12-27 02:59	static	0	0	test			349.041	23.425		349.041	tokens,ai
+2026-12-27 02:59	1 spec	0	0	test			4.538	3.273		4.538	tokens,ai
+2026-12-27 02:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 03:01	d0426: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 03:02	R0492: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 03:10	1 spec	0	0	test			5.744	4.250		5.744	tokens,ai
+2026-12-27 03:10	7 runs	0	0	other			16.788	15.883			tokens,ai
+2026-12-27 03:15	R0492: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 03:16	R0492: harvest final-review-001 and handoff	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 04:04	2 runs	0	0	other			7.123	0.386			tokens,ai
+2026-12-27 04:05	R0492: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 04:09	2 runs	0	0	other			115.808	22.681			tokens,ai
+2026-12-27 04:10	R0492: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 04:11	R0492: handoff (blocked on done.go:349)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 05:04	affected	0	0	test			148.543	24.664		148.543	tokens,ai
+2026-12-27 05:08	affected	0	0	test			141.271	32.463		141.271	tokens,ai
+2026-12-27 06:53	4 runs	0	0	other			8053.161	1411.835			tokens,ai
+2026-12-27 06:55	R0492: handoff (blocked on conflict merge 22d3a5a0e2 and sandbox-exec)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 20:22	affected	0	0	test			108.825	167.155		108.825	tokens,ai
+2026-12-27 21:00	affected	0	0	test			2138.722	1588.154		2138.722	tokens,ai
+2026-12-28 05:35	affected	0	0	test			1075.427	1485.655		1075.427	tokens,ai
+2026-12-28 06:03	affected	0	0	test			165.173	1210.945		165.173	tokens,ai
+2026-12-28 06:21	6 runs	0	0	other			120.618	3.237			tokens,ai
+2026-12-28 06:59	static	0	0	test			1421.071	52.654		1421.071	tokens,ai
+2026-12-28 07:00	1 spec	0	0	test			8.704	5.744		8.704	tokens,ai
+2026-12-28 07:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 19:35	static	0	0	test			368.618	19.060		368.618	tokens,ai
+2026-12-30 18:05	static	0	0	test			177.255	20.607		177.255	tokens,ai
+2026-12-30 18:12	static	0	0	test			401.268	1194.695		401.268	tokens,ai
+2026-12-30 18:13	1 spec	0	0	test			5.592	5.078		5.592	tokens,ai
+2026-12-30 18:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=868154 in=773477 out=94677	0	0	build	868154	gemini-helium-high					wall,cpu,ai
+2026-12-30 18:18	4 specs	0	0	test			62.851	8.487		62.851	tokens,ai
+2026-12-30 18:30	review-002	0	0	code-review	249564	gemini-4-neon-high	912.531	51.255	912.531		
+2026-12-30 18:29	15 runs	0	0	other			909.357	24.124			tokens,ai
+2026-12-30 18:31	d0426: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-30 18:48	4 specs	0	0	test			86.667	8.541		86.667	tokens,ai
+2026-12-30 18:50	review-003	0	0	code-review	269571	gemini-4-neon-high	1017.827	114.521	1017.827		
+2026-12-30 18:49	6 runs	0	0	other			183.740	23.858			tokens,ai
+2026-12-30 18:56	d0426: review-003	1	1	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-30 19:13	static	0	0	test			823.202	1545.427		823.202	tokens,ai
+2026-12-30 20:55	static	0	0	test			129.634	1401.130		129.634	tokens,ai
+2026-12-30 20:55	1 spec	0	0	test			3.808	3.518		3.808	tokens,ai
+2026-12-30 20:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=1291447 in=1151858 out=139589	0	0	build	1291447	gemini-helium-high					wall,cpu,ai
+2026-12-30 20:57	1 run	0	0	other			10.107	6.855			tokens,ai
+2026-12-30 21:00	review-004	0	0	code-review	120612	gemini-4-neon-high	157.033	249.265	157.033		
+2026-12-30 21:00	5 runs	0	0	other			209.679	502.718			tokens,ai
+2026-12-30 21:00	d0426: review-004	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-30 21:04	R0492: bind d0426	1261	17	deliver	1459913	gemini-helium-high					wall,cpu,ai

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"znile/internal/host"
+	"znile/internal/kzone"
 	"znile/internal/live"
 	"znile/internal/setup"
 	"znile/internal/web"
@@ -38,6 +39,72 @@ type appd struct {
 	engine *engineRunner
 	addr   string
 	wg     sync.WaitGroup
+	kzone  *kzoneCache
+}
+
+type kzoneCache struct {
+	mu      sync.Mutex
+	ttl     time.Duration
+	now     func() time.Time
+	read    func(context.Context) kzone.Status
+	fetched bool
+	at      time.Time
+	status  kzone.Status
+}
+
+func newKzoneCache(ttl time.Duration, now func() time.Time, read func(context.Context) kzone.Status) *kzoneCache {
+	if now == nil {
+		now = time.Now
+	}
+	return &kzoneCache{ttl: ttl, now: now, read: read}
+}
+
+func (c *kzoneCache) get(ctx context.Context) *kzone.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := c.now()
+	if !c.fetched || t.Sub(c.at) >= c.ttl {
+		if ctx.Err() != nil {
+			if !c.fetched || !c.status.Available {
+				return nil
+			}
+			cp := c.status
+			return &cp
+		}
+		st := c.read(ctx)
+		if ctx.Err() != nil {
+			if !c.fetched || !c.status.Available {
+				return nil
+			}
+			cp := c.status
+			return &cp
+		}
+		c.status = st
+		c.at = t
+		c.fetched = true
+	}
+	if !c.status.Available {
+		return nil
+	}
+	cp := c.status
+	return &cp
+}
+
+func (a *appd) kzoneStatus(ctx context.Context) *kzone.Status {
+	a.mu.Lock()
+	if a.kzone == nil {
+		repo := a.canonRepo()
+		a.kzone = newKzoneCache(5*time.Second, time.Now, func(rctx context.Context) kzone.Status {
+			return kzone.Read(rctx, os.Environ(), repo)
+		})
+	}
+	c := a.kzone
+	a.mu.Unlock()
+	rctx := a.ctx
+	if rctx == nil {
+		rctx = ctx
+	}
+	return c.get(rctx)
 }
 
 type daemonSetupBackend struct {
@@ -268,6 +335,7 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 		Setup:          daemonSetupBackend{root: sroot, liveDir: a.dir},
 		Actions:        a.engine,
 		Talk:           a.engine,
+		KzoneFunc:      a.kzoneStatus,
 	}
 	if repo := a.canonRepo(); repo != "" {
 		h.BoardPath = filepath.Join(repo, ".cache", "board.html")

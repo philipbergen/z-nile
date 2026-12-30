@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/watchcmd"
 	"znile/internal/gitx"
+	"znile/internal/kzone"
 	"znile/internal/questions"
 	"znile/internal/store"
 )
@@ -33,6 +34,7 @@ type checkoutFacts struct {
 	dispatch  map[string]*Dispatch
 	live      *Live
 	noPass    string
+	kzone     *kzone.Status
 }
 
 // gitText returns the output of a git read in dir, "" when git cannot say: a fact that cannot be read stays empty.
@@ -79,6 +81,9 @@ func readFacts(ctx context.Context, env guardutil.Env) checkoutFacts {
 		dispatch:  ReadDispatch(dir),
 		live:      Slim(stateutil.LiveSnapshot(ctx, env)),
 		noPass:    watchcmd.ReadNoPassLine(ctx, dir, env.Environ),
+	}
+	if ks := kzone.Read(ctx, env.Environ, dir); ks.Available {
+		facts.kzone = &ks
 	}
 	if at, err := strconv.ParseFloat(strings.TrimSpace(gitText(ctx, dir, env.Environ, "log", "-1", "--format=%ct", "HEAD")), 64); err == nil {
 		facts.asOf = &at

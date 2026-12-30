@@ -23,6 +23,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	cmdhook "znile/internal/cmd/hook"
 	cmdhooks "znile/internal/cmd/hooks"
+	cmdkzone "znile/internal/cmd/kzone"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	"znile/internal/cmd/replacefile"
@@ -93,6 +94,7 @@ const usage = `usage: zn <command> ...
   replace-file [--] <dest> [<src>]              replace <dest> atomically with <src> or standard input (a link is
                                                 replaced, never followed; a folder is refused)
   tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp
+  kzone [--guard | --json]                        print or guard the macOS data.kalloc.1024 kernel zone count
   gocache prune [--dir <path>] [--min-bytes <n>] [--dry-run] [--json]
                                                 safely remove Go testlog (# test log) data entries from GOCACHE
   wrap -- git|gh <args...>                      the dispatch wrappers' rules (z-nile/bin/git, z-nile/bin/gh): run the
@@ -441,6 +443,12 @@ func run(args []string, d deps) int {
 			return 2
 		}
 		return runHook(args[1:], d)
+	case "kzone":
+		if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), "kzone"); err != nil {
+			fmt.Fprintln(d.stderr, err.Error())
+			return 2
+		}
+		return runKzone(args[1:], d)
 	case "live", "app":
 		return runLive(args, d)
 	case "release":
@@ -779,6 +787,22 @@ func runWrap(args []string, d deps) int {
 		Stderr:     d.stderr,
 		StdinIsTTY: d.stdinIsTTY,
 	}, args)
+}
+
+// runKzone is `zn kzone`: reads origin/main:z-nile/settings.toml only when the caller stands in a z-nile checkout.
+func runKzone(args []string, d deps) int {
+	root := ""
+	if cwd := callerCwd(d); cwd != "" {
+		if top, _, ok := d.repoTop(cwd, d.env); ok && guardutil.IsDir(filepath.Join(top, "z-nile")) {
+			root = top
+		}
+	}
+	return cmdkzone.Run(d.context(), args, cmdkzone.Options{
+		Environ:  d.env,
+		RepoRoot: root,
+		Stdout:   d.stdout,
+		Stderr:   d.stderr,
+	})
 }
 
 // runHook is `zn hook <pre-bash|post-edit|post-steps|session-end>` (also routing pre-edit, keeping hookUsage pinned for c0611):

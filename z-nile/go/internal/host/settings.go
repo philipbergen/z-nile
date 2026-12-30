@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"znile/internal/gitx"
@@ -36,6 +37,9 @@ type SettingsFile struct {
 	Mutants         string
 	LessonsHarvest  string
 	PreCodeApproval string
+	// d0426: optional [kzone] positive integer thresholds for data.kalloc.1024.
+	KzoneWarn   int64
+	KzoneRefuse int64
 }
 
 // Gate switch active values (c0581, c0609).
@@ -70,7 +74,7 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, fmt.Errorf("settings.toml line %d: unexpected trailing text after header", lineNo)
 			}
 			name := strings.TrimSpace(line[1:end])
-			if name != "tracker" && name != "test" && name != "gate" {
+			if name != "tracker" && name != "test" && name != "gate" && name != "kzone" {
 				return SettingsFile{}, fmt.Errorf("settings.toml line %d: unknown section [%s]", lineNo, name)
 			}
 			if seenSections[name] {
@@ -142,12 +146,27 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, fmt.Errorf("settings.toml line %d: %s must be %q, not %q", lineNo, fullKey, want, s)
 			}
 			*dst = s
+		case "kzone.warn":
+			n, err := parseTOMLPosInt(val, lineNo)
+			if err != nil {
+				return SettingsFile{}, err
+			}
+			out.KzoneWarn = n
+		case "kzone.refuse":
+			n, err := parseTOMLPosInt(val, lineNo)
+			if err != nil {
+				return SettingsFile{}, err
+			}
+			out.KzoneRefuse = n
 		default:
 			return SettingsFile{}, fmt.Errorf("settings.toml line %d: unknown key %q in [%s]", lineNo, key, section)
 		}
 	}
 	if !seenMode {
 		return SettingsFile{}, errors.New("settings.toml: missing [tracker] mode")
+	}
+	if out.KzoneWarn > 0 && out.KzoneRefuse > 0 && out.KzoneWarn > out.KzoneRefuse {
+		return SettingsFile{}, fmt.Errorf("settings.toml: kzone.warn (%d) must not exceed kzone.refuse (%d)", out.KzoneWarn, out.KzoneRefuse)
 	}
 	return out, nil
 }
@@ -197,6 +216,19 @@ func FormatSettings(s SettingsFile) string {
 		b.WriteString(" = ")
 		b.WriteString(formatTOMLString(gf.val))
 		b.WriteByte('\n')
+	}
+	if s.KzoneWarn > 0 || s.KzoneRefuse > 0 {
+		b.WriteString("\n[kzone]\n")
+		if s.KzoneWarn > 0 {
+			b.WriteString("warn = ")
+			b.WriteString(strconv.FormatInt(s.KzoneWarn, 10))
+			b.WriteByte('\n')
+		}
+		if s.KzoneRefuse > 0 {
+			b.WriteString("refuse = ")
+			b.WriteString(strconv.FormatInt(s.KzoneRefuse, 10))
+			b.WriteByte('\n')
+		}
 	}
 	return b.String()
 }
@@ -305,6 +337,25 @@ func parseTOMLBool(val string, lineNo int) (bool, error) {
 	default:
 		return false, fmt.Errorf("settings.toml line %d: expected boolean true or false", lineNo)
 	}
+}
+
+func parseTOMLPosInt(val string, lineNo int) (int64, error) {
+	if i := strings.IndexByte(val, '#'); i >= 0 {
+		val = strings.TrimSpace(val[:i])
+	}
+	if val == "" {
+		return 0, fmt.Errorf("settings.toml line %d: expected positive integer", lineNo)
+	}
+	for i := 0; i < len(val); i++ {
+		if val[i] < '0' || val[i] > '9' {
+			return 0, fmt.Errorf("settings.toml line %d: expected positive integer, got %q", lineNo, val)
+		}
+	}
+	n, err := strconv.ParseInt(val, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("settings.toml line %d: expected positive integer, got %q", lineNo, val)
+	}
+	return n, nil
 }
 
 func parseTOMLString(val string, lineNo int) (string, error) {

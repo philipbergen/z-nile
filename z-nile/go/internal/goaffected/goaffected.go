@@ -60,6 +60,7 @@ func WatchedScripts() []WatchedScript {
 		{"z-nile/lib/git-hooks", []string{"internal/znguards/repoguards"}},
 		{"z-nile/lib/gobuild.sh", []string{"cmd/znlive"}},
 		{"z-nile/lib/goenv.sh", []string{"cmd/znlive"}},
+		{"z-nile/lib/kzone.sh", []string{"internal/kzone"}},
 		{"z-nile/lib/znbuild.sh", []string{"internal/release"}},
 		{"z-nile/lib", []string{"cmd/zn", "internal/porttest", "internal/proofcache", "internal/znguards/repoguards"}},
 		{"z-nile/bin/git", []string{"internal/gitx", "internal/cmd/wrap"}},

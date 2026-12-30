@@ -17,6 +17,8 @@ You have no shared context with the author. Judge only what's in front of you:
 ## Who reviews
 A review runs on the model `zn model <activity> --for <id>` prints: design-review for design, raft-review for a raft, final-review for the final review (a raft's level picks it: its highest `risk:`). `zn dispatch zz-review <id> --mode design|raft|final` (final on the finished stack) starts it from the author's worktree on that model, and an interactive session starts its reviewer subagent with that line. A reviewer on another model than the one that wrote the text is preferred; its own model is allowed, and the record says when it was (`same-model=yes` on `zn model <activity> --for <id>`, and the review's spend row note). A reviewer is still a clean context: a separate session with no view of the writer's reasoning, which is unchanged and strict.
 
+> **Temporary kernel-zone guidance (`data.kalloc.1024`, d0426):** Reviewers run targeted spec files, not the gate; keep to **one gate at a time** on the machine (never start a gate concurrently with another session or subagent). This guidance is removed once the leak-fix follow-up passes the leak check.
+
 ## Idea challenge
 One short pass, before any design. `zn idea` runs it. Judge only the Problem, the Solution and the Non-goals: is the problem real and stated as an outcome someone could check, is the solution the smallest that solves it, what is out of scope, what would make it wrong. Reply in this shape and nothing else:
 

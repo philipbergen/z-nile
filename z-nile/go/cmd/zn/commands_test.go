@@ -14,7 +14,7 @@ import (
 var decoyCalls string
 
 // utilities are the commands run answers before the front door, in the caller's folder.
-var utilities = []string{"app", "gocache", "hook", "init", "install", "live", "replace-file", "run", "tmp", "upgrade", "version", "wrap"}
+var utilities = []string{"app", "gocache", "hook", "init", "install", "kzone", "live", "replace-file", "run", "tmp", "upgrade", "version", "wrap"}
 
 // dispatches says run has a Go runner for the command.
 func dispatches(name string) bool {
@@ -26,8 +26,8 @@ func dispatches(name string) bool {
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
 	t.Parallel()
-	if len(nativeGoCommands) != 108 { // c0372: publish, // f0446: stats, f0432: talk, c0394: reject, f0818: backtest, c0189: hooks, f0706: outcome, f0744: decision, d0760: gocache, f0597: plan, f0730: questions, f0339: explain, f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, f0729: rebalance-tributaries, f0750: tributary-describe, c0161: design-record
-		t.Errorf("nativeGoCommands has %d commands, want 108", len(nativeGoCommands))
+	if len(nativeGoCommands) != 109 { // d0426: kzone, c0372: publish, f0446: stats, f0432: talk, c0394: reject, f0818: backtest, c0189: hooks, f0706: outcome, f0744: decision, d0760: gocache, f0597: plan, f0730: questions, f0339: explain, f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, f0729: rebalance-tributaries, f0750: tributary-describe, c0161: design-record
+		t.Errorf("nativeGoCommands has %d commands, want 109", len(nativeGoCommands))
 	}
 	for i, name := range nativeGoCommands {
 		if name == "" {

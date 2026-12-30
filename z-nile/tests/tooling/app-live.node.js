@@ -410,6 +410,44 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   check("f0482 F3: all-answered questions hide question-open button in Outbox",
     !hDoneQ.elOf('[data-slot="plan.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
 
+  // d0426: #kzone-badge appears on http: when available, uses thousands commas, survives renderTop(), and is absent on file: or unavailable.
+  const hKzFile = H.loadPage({ dir, protocol: "file:", live: true });
+  check("d0426: file:// mounts no #kzone-badge", hKzFile.all("#kzone-badge").length === 0);
+  const fKz = sampleFacts();
+  fKz["/api/state"].kzone = { zone: "data.kalloc.1024", available: true, count: 5200000, warn: 5000000, refuse: 10000000, state: "warn" };
+  const hKz = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: fKz }));
+  await hKz.flush();
+  const kzEl = hKz.elOf("#kzone-badge");
+  check("d0426: http: mounts #kzone-badge with formatted warn counts",
+    kzEl.className.includes("warn") &&
+    kzEl.textContent.includes("5,200,000") &&
+    kzEl.textContent.includes("5,000,000") &&
+    kzEl.textContent.includes("10,000,000") &&
+    kzEl.textContent.includes("reboot due"),
+    kzEl.textContent);
+  hKz.run("renderTop()");
+  const kzAfter = hKz.elOf("#kzone-badge");
+  check("d0426: #kzone-badge survives renderTop()",
+    kzAfter.textContent.includes("5,200,000"),
+    kzAfter.textContent);
+  const fKzOff = sampleFacts();
+  delete fKzOff["/api/state"].kzone;
+  const hKzOff = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: fKzOff }));
+  await hKzOff.flush();
+  check("d0426: http: omits #kzone-badge when kzone unavailable", hKzOff.all("#kzone-badge").length === 0);
+
+  // d0426 F4: omitted count (JSON omitempty when Count == 0) renders 0, not undefined.
+  const fKzZero = sampleFacts();
+  fKzZero["/api/state"].kzone = { zone: "data.kalloc.1024", available: true, warn: 5000000, refuse: 10000000, state: "ok" };
+  const hKzZero = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: fKzZero }));
+  await hKzZero.flush();
+  const kzZeroEl = hKzZero.elOf("#kzone-badge");
+  check("d0426: omitted count renders 0 rather than undefined",
+    kzZeroEl.textContent.includes("0 / 5,000,000 / 10,000,000") &&
+    !kzZeroEl.textContent.includes("undefined") &&
+    !(kzZeroEl.getAttribute("title") || "").includes("undefined"),
+    kzZeroEl.textContent + " | " + kzZeroEl.getAttribute("title"));
+
   // 14. f0758: Grand Plan right-sidebar drill-down (buildTribDetail, reverseUnblocks, Back scroll restore).
   const fGp = sampleFacts();
   fGp["/api/item/R0020"] = {
