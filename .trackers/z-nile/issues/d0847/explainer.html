@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="aaaab22571c3331642398ca4e4e6b8adb8adfa1ea3bf2a8094253c50d4cbaa00">
+<title>d0847: App owner uses cwd</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0847</span>
+      <span class="pill ok">defect</span>
+      <span class="pill teal">normal · 140 est. lines</span>
+      <span class="pill">contract aaaab22571c3</span>
+    </div>
+    <h1>d0847: App owner uses cwd</h1>
+    <p class="lead">Fix default state-directory detection when the test fence sentinel <code>.cache/.git</code> exists so both <code>zn app --owner</code> and <code>./zn app --owner</code> work from the main checkout, while keeping <code>MainCheckout</code> strictly refusing sentinels and reporting a clear error if a running daemon has no canonical repo attached.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">When the live daemon starts automatically from <code>/</code> with <code>ZN_LIVE_ROOT</code> stripped, it checks whether its state folder (<code>&lt;repo&gt;/.cache/live</code>) is the repository's default directory by walking up from <code>&lt;repo&gt;/.cache</code>. Whenever a test run leaves the fence sentinel file <code>&lt;repo&gt;/.cache/.git</code> (<code>gitdir: /nonexistent/pickman-fence</code>), that lookup stops at the sentinel and fails, so the daemon treats itself as an unattached test daemon with no canonical repository root. This fix teaches <code>where.IsDefaultDir</code> to step one level higher only for <code>&lt;root&gt;/.cache/live</code> when <code>&lt;root&gt;/.cache</code> fails, validates explicit <code>--page</code> flags against the caller CWD's canonical checkout before starting a daemon, and tells the owner to run <code>zn live shutdown</code> if a stale daemon has no canonical repo attached.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Both standalone <code>zn app --owner</code> and checkout <code>./zn app --owner</code> succeed from the main checkout with exit 0 and return an owner token URL even when <code>.cache/.git</code> exists.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>where.MainCheckout</code> and <code>z-nile/lib/fence.sh</code> stay completely unchanged so every test fence sentinel isolation guarantee remains intact.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">fails under .cache/.git sentinel</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="30" width="132" height="58" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="82" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">znlive serve</text>
+          <text x="82" y="72" text-anchor="middle" font-size="10" fill="var(--text-2)">cwd=/, no ZN_LIVE_ROOT</text>
+          <line x1="148" y1="59" x2="176" y2="59" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="174,54 184,59 174,64" fill="var(--accent)"/>
+          <rect x="184" y="30" width="132" height="58" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="250" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warn-fg)">IsDefaultDir</text>
+          <text x="250" y="72" text-anchor="middle" font-size="10" fill="var(--warn-fg)">hits .cache/.git sentinel</text>
+          <line x1="316" y1="59" x2="344" y2="59" stroke="var(--warn-fg)" stroke-width="2"/>
+          <polygon points="342,54 352,59 342,64" fill="var(--warn-fg)"/>
+          <rect x="352" y="30" width="92" height="58" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="398" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">named=true</text>
+          <text x="398" y="72" text-anchor="middle" font-size="9.5" fill="var(--warn-fg)">no repo root</text>
+          <rect x="64" y="116" width="332" height="52" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="230" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warn-fg)">zn app --owner refused (exit 2)</text>
+          <text x="230" y="156" text-anchor="middle" font-size="10" fill="var(--text-2)">blames worktree / custom --page</text>
+        </svg>
+      </div>
+      <p class="caption">Walking up from <code>&lt;repo&gt;/.cache</code> stops at <code>.cache/.git</code>, leaving the autostarted daemon with an empty <code>canonicalRepo</code> and producing a misleading refusal.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">5 touched files in z-nile/go</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Production code</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/where/where.go</code>
+              <span class="desc"><code>IsDefaultDir</code> resolves symlinks on <code>dir</code> and falls back to <code>MainCheckout(filepath.Dir(parent))</code> only when <code>MainCheckout(parent)</code> fails and the path ends in <code>/.cache/live</code>. <code>MainCheckout</code> stays unchanged.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/client.go</code>
+              <span class="desc">Adds <code>checkOwnerCanonicalPage</code> so <code>zn app --owner</code> validates explicit <code>--page</code> against the caller CWD's canonical checkout and returns exit 2 before creating state or waking a daemon.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/appd.go</code>
+              <span class="desc"><code>handleApp</code> returns an explicit missing-<code>canonicalRepo</code> error naming <code>zn live shutdown</code> instead of blaming a worktree or custom <code>--page</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Unit tests</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/where/where_test.go</code>
+              <span class="desc">Extends coverage for <code>.cache/.git</code> sentinel, symlink, linked worktree, custom dir, fenced root, outer-repo subdir, and real nested-repo cases.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/owner_test.go</code>
+              <span class="desc">Adds tests for <code>checkOwnerCanonicalPage</code> (canonical, worktree, custom, embedded host-repo fallback) and empty-<code>canonicalRepo</code> refusal in <code>appd.handleApp</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">resolves canonical repo &amp; fails clearly</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="30" width="132" height="58" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="82" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">znlive serve</text>
+          <text x="82" y="72" text-anchor="middle" font-size="10" fill="var(--text-2)">cwd=/, no ZN_LIVE_ROOT</text>
+          <line x1="148" y1="59" x2="176" y2="59" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="174,54 184,59 174,64" fill="var(--ok-fg)"/>
+          <rect x="184" y="30" width="132" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="250" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">IsDefaultDir</text>
+          <text x="250" y="72" text-anchor="middle" font-size="10" fill="var(--ok-fg)">probes grandparent &lt;repo&gt;</text>
+          <line x1="316" y1="59" x2="344" y2="59" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="342,54 352,59 342,64" fill="var(--ok-fg)"/>
+          <rect x="352" y="30" width="92" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="398" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">named=false</text>
+          <text x="398" y="72" text-anchor="middle" font-size="9.5" fill="var(--teal-fg)">root=&lt;repo&gt;</text>
+          <rect x="64" y="116" width="332" height="52" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="230" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">zn app --owner succeeds (exit 0)</text>
+          <text x="230" y="156" text-anchor="middle" font-size="10" fill="var(--text-2)">mints #t=&lt;64-hex&gt;; stale empty-repo daemon says zn live shutdown</text>
+        </svg>
+      </div>
+      <p class="caption">For <code>&lt;root&gt;/.cache/live</code>, <code>IsDefaultDir</code> probes <code>&lt;root&gt;</code> when <code>&lt;root&gt;/.cache</code> fails, keeping <code>MainCheckout</code> strict while restoring canonical root attachment.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Fix <code>where.IsDefaultDir</code> vs forwarding <code>ZN_LIVE_ROOT</code></h3>
+        <div class="tag-row">Decision · D1</div>
+        <ul class="pros">
+          <li>Preserves <code>where.MainCheckout</code> and fence sentinel isolation tests untouched.</li>
+          <li>Keeps autostarted daemons decoupled from caller environment variables.</li>
+          <li>Fixes every caller of <code>where.IsDefaultDir</code> (client, serve, query, liveemitter) in one place.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one extra <code>os.Lstat</code> when both cwd and parent fail and the path ends in <code>/.cache/live</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Client CWD check &amp; clear empty-<code>canonicalRepo</code> refusal</h3>
+        <div class="tag-row">Decision · D2</div>
+        <ul class="pros">
+          <li>Refuses non-canonical explicit <code>--page</code> with exit 2 before creating state or waking a daemon.</li>
+          <li>Gives the exact recovery command (<code>zn live shutdown</code>) when hitting a stale daemon without a canonical repo root.</li>
+        </ul>
+        <ul class="cons">
+          <li>Checks canonical page match on both client and daemon (daemon stays authoritative).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0847 · zn-contract aaaab22571c3 · self-contained explainer · run zn explain d0847</footer>
+
+</div>
+</body>
+</html>
