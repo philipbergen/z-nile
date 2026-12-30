@@ -294,9 +294,11 @@ func TestNativeAnswersAsGitDoes(t *testing.T) {
 	// git's build reads its own config files (Apple's git its share/git-core/gitconfig) unless GIT_CONFIG_NOSYSTEM is
 	// set, even when GIT_CONFIG_SYSTEM names another file or none
 	nowhere := t.TempDir() // in no repository, when the temporary folder is in none
-	shapes = append(shapes, shape{"nowhere", nowhere, env})
+	// Set a ceiling at nowhere's parent so git stops on the same filesystem even when TMPDIR is on a separate volume (e.g. /Volumes/zn-scratch).
+	nowhereEnv := append(append([]string{}, env...), "GIT_CEILING_DIRECTORIES="+filepath.Dir(nowhere))
+	shapes = append(shapes, shape{"nowhere", nowhere, nowhereEnv})
 	probe := exec.Command(real, "rev-parse", "--git-dir")
-	probe.Dir, probe.Env = nowhere, env
+	probe.Dir, probe.Env = nowhere, nowhereEnv
 	inNone := probe.Run() != nil
 	var bare []string
 	for _, kv := range env {

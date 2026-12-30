@@ -538,8 +538,8 @@ func TestF0836AC2_DryRunReportsBlockersReadOnly(t *testing.T) {
 	f0836Write(t, filepath.Join(stageItemDir, "c0025.md"), f0836IssueDoc("c0025", "staged-item", "", "ready", "", "Staged."))
 	f0836Write(t, filepath.Join(stageItemDir, "check.sh"), f0836CheckSh)
 	f0836Write(t, filepath.Join(stageDir, ".zn-stage.json"), fmt.Sprintf(`{"version":1,"kind":"prep","id":"c0025","base_sha":"%s","root":"%s","item_dir":"%s/issues/c0025","stage_ref":"refs/zn/stage/c0025","created_at":"2026-12-27T00:00:00Z"}`, f0836Git(t, f.main, "rev-parse", "origin/main"), f0836RootRel, f0836RootRel))
-	if r := f0836Run(f.main, f.env, "", f.zn, "approve", "--dry-run", "c0025"); r.code == 0 || !strings.Contains(r.stderr, "zn land --prep c0025") {
-		t.Fatalf("staged-only dry-run = (%d, %q, %q), want non-zero naming zn land --prep c0025", r.code, r.stdout, r.stderr)
+	if r := f0836Run(f.main, f.env, "", f.zn, "approve", "--dry-run", "c0025"); r.code == 0 || !strings.Contains(r.stderr, "zn publish --prep c0025") {
+		t.Fatalf("staged-only dry-run = (%d, %q, %q), want non-zero naming zn publish --prep c0025", r.code, r.stdout, r.stderr)
 	}
 
 	// Missing check.sh.

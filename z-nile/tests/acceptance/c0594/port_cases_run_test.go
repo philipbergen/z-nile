@@ -378,7 +378,11 @@ mkdir -p ` + portItems + `c0010/acceptance; echo '--!strict' > ` + portItems + `
 git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin HEAD HEAD:refs/pull/7/head
 `
 	worker := func(f *fx, mode string) {
-		f.seed(map[string]string{portItems + "c0010/idea-review-001.md": "# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n"})
+		doc := strings.Replace(portDoc("c0010", "First chore", "first-chore", "new-amber-walrus-copper", "draft", "tributary: stream"), "\n## Design\n", "\n## Steelman\nSimpler: none simpler.\n\n## Design\n", 1)
+		f.seed(map[string]string{
+			portItems + "c0010/c0010.md":           doc,
+			portItems + "c0010/idea-review-001.md": "# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n",
+		})
 		f.write(f.fake+"/branch", "prep-first-chore\n")
 		f.write(f.fake+"/mode", mode)
 		f.write(f.fake+"/script.sh", designScript)
@@ -547,8 +551,9 @@ touch "$FAKE_DIR/nested"
 			f.write(wt+"/z-nile/lib/x.sh", "# changed\n")
 			f.git(wt, "commit", "-qam", "c0013: Ready chore")
 			f.write(f.fake+"/mode", "script")
-			f.write(f.fake+"/script.sh", "cp \"$FAKE_DIR/review.md\" \"$ZN_DISPATCH_DIR/review.md\"\n")
+			f.write(f.fake+"/script.sh", "cp \"$FAKE_DIR/review.md\" \"$ZN_DISPATCH_DIR/review.md\"\ncp \"$FAKE_DIR/trace.md\" \"$ZN_DISPATCH_DIR/trace.md\"\n")
 			f.write(f.fake+"/review.md", portReview)
+			f.write(f.fake+"/trace.md", "# Trace\n")
 			f.zn(within(in, "dispatch", "zz-review", "R0013", "--mode", "raft", "--cli", "claude"))
 			f.zn(within(in, "dispatch", "zz-review", "R0013", "--mode", "final", "--cli", "claude"))
 			f.showGit(in, "status", "--short")
