@@ -1,15 +1,15 @@
 # Trace: R0585
 
-Commit: 692f079feaf577ab8bcd4c6c2ec31f427c838841
+Commit: a2dbda298b2f8d8493762ca8dbc8279a16e7fdf1
 
 ## Claims
 
 | claim | design | test | code |
 |---|---|---|---|
-| c0830:P1: Use bare zn instead of ./zn in CLI-printed commands when zn is on PATH | .trackers/z-nile/issues/active/c0830/c0830.md:27 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
-| c0830:AC1: `acceptance/cli_bare_zn.spec.luau` | .trackers/z-nile/issues/active/c0830/c0830.md:58 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
-| c0830:AC2: none | .trackers/z-nile/issues/active/c0830/c0830.md:61 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
-| c0830:AC3: none | .trackers/z-nile/issues/active/c0830/c0830.md:64 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:38 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
+| c0830:P1: Use bare zn instead of ./zn in CLI-printed commands when zn is on PATH | .trackers/z-nile/issues/active/c0830/c0830.md:27 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
+| c0830:AC1: `acceptance/cli_bare_zn.spec.luau` | .trackers/z-nile/issues/active/c0830/c0830.md:58 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
+| c0830:AC2: none | .trackers/z-nile/issues/active/c0830/c0830.md:61 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
+| c0830:AC3: none | .trackers/z-nile/issues/active/c0830/c0830.md:64 | .trackers/z-nile/issues/active/c0830/acceptance/cli_bare_zn.spec.luau:39 | z-nile/go/internal/boundcmd/boundcmd.go:19 |
 
 ## Source files
 
