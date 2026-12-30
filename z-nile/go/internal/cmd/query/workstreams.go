@@ -16,9 +16,13 @@ import (
 	"znile/internal/trackerfmt"
 )
 
+func hasPathPrefix(s, p string) bool {
+	return len(s) > len(p) && s[len(p)] == '/' && strings.HasPrefix(s, p)
+}
+
 // PathOverlaps reports whether paths a and b are equal or one is a whole-component parent directory of the other.
 func PathOverlaps(a, b string) bool {
-	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+	return a == b || hasPathPrefix(a, b) || hasPathPrefix(b, a)
 }
 
 // TouchedModules extracts backticked bullet paths from an issue's "### Touched modules" section, or nil when absent/empty.

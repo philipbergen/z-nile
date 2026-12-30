@@ -19,6 +19,7 @@ import (
 	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/store"
 )
 
 const (
@@ -35,27 +36,32 @@ type Deps struct {
 }
 
 // BuildHTML builds the page of the checkout mainRoot and the model it was made from; dropped lists the documents the model leaves out.
-func BuildHTML(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) (page string, m *Model, dropped []livefacts.Dropped, err error) {
+func BuildHTML(ctx context.Context, env guardutil.Env, mainRoot string, deps Deps) (page string, m *Model, dropped []livefacts.Dropped, err error) {
+	page, m, dropped, _, err = buildHTMLWithSnapshot(ctx, env, mainRoot, deps)
+	return page, m, dropped, err
+}
+
+func buildHTMLWithSnapshot(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) (page string, m *Model, dropped []livefacts.Dropped, snap *store.Snapshot, err error) {
 	ctx, cancel := context.WithTimeout(ctx, gitLimit)
 	defer cancel()
 	marked, err := os.ReadFile(filepath.Join(mainRoot, filepath.FromSlash(MarkedPath)))
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	if err := CheckMarked(string(marked)); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	template, err := readTemplate(mainRoot)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	env.RepoRoot = mainRoot
-	m, dropped, err = collect(ctx, env)
+	m, dropped, snap, err = collectWithSnapshot(ctx, env)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	page, err = Render(m, template, string(marked))
-	return page, m, dropped, err
+	return page, m, dropped, snap, err
 }
 
 // BuildPublishedHTML builds the published board page with model.published set to true and local live daemon data omitted.
@@ -157,14 +163,14 @@ func refreshFacts(ctx context.Context, env guardutil.Env, mainRoot string, m *Mo
 func RefreshMainCheckout(ctx context.Context, env guardutil.Env, mainRoot string, deps Deps) error {
 	env = env.Normalized()
 	env.RepoRoot = mainRoot
-	page, m, dropped, err := BuildHTML(ctx, env, mainRoot, deps)
+	page, m, dropped, snap, err := buildHTMLWithSnapshot(ctx, env, mainRoot, deps)
 	if err != nil {
 		return err
 	}
 	if err := WriteMainBoardHTML(mainRoot, page); err != nil {
 		return err
 	}
-	refreshFacts(ctx, env, mainRoot, m, dropped, deps)
+	refreshFacts(store.WithSnapshot(ctx, snap), env, mainRoot, m, dropped, deps)
 	return nil
 }
 
@@ -272,7 +278,11 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) error
 	if published {
 		page, m, dropped, err = BuildPublishedHTML(ctx, env, env.RepoRoot, deps)
 	} else {
-		page, m, dropped, err = BuildHTML(ctx, env, env.RepoRoot, deps)
+		var snap *store.Snapshot
+		page, m, dropped, snap, err = buildHTMLWithSnapshot(ctx, env, env.RepoRoot, deps)
+		if err == nil {
+			ctx = store.WithSnapshot(ctx, snap)
+		}
 	}
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 
 	"znile/internal/cmd/board"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/dispatch"
 	"znile/internal/optstack"
 	"znile/internal/projects"
@@ -1054,13 +1055,20 @@ func (p picker) clusterOrReady(tier int) (Decision, bool) {
 	for _, i := range p.issues {
 		ids = append(ids, i.ID)
 	}
+	var groups []query.CoupledGroup
+	var groupsBuilt bool
 	for _, id := range Order(ids, p.in) {
 		i := issueOf(p.issues, id)
 		if i == nil {
 			continue
 		}
 		if i.Raft == "" && !i.Added && i.BudgetWhy == "" && i.Status == "prepared" && i.DesignReady && i.ReworkOpen == nil {
-			if d, handled, _ := evalClusterCandidate(*i, p.in.Issues, p.in.Rafts, tier, p.in, nil); handled {
+			if !groupsBuilt {
+				groupsBuilt = true
+				allCI, allCR := clusterInputs(p.in.Issues, p.in.Rafts)
+				groups = query.PartitionCoupledGroups(allCI, allCR)
+			}
+			if d, handled, _ := evalClusterCandidateWithGroups(*i, p.in.Issues, p.in.Rafts, tier, p.in, groups); handled {
 				if d.Action != "" {
 					return p.with(d)
 				}

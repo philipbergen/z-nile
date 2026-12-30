@@ -1,6 +1,7 @@
 package gitx_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -311,6 +312,95 @@ func TestPoolReader(t *testing.T) {
 	gittest.Run(t, dir, env, "init", "-q", "-b", "main")
 	if gitx.PoolReader(gitx.ReaderOptions{Dir: dir, Env: env}) == a {
 		t.Error("a folder made again under the same name kept the old Reader")
+	}
+}
+
+// TestNativeRepoCachedAndInvalidated verifies Reader caches *nativeRepo across reads and invalidates on config/HEAD changes.
+func TestNativeRepoCachedAndInvalidated(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: env, Files: true})
+	defer r.Close()
+	if _, ok, err := r.Resolve("HEAD"); !ok || err != nil {
+		t.Fatalf("first Resolve: %v, %v", ok, err)
+	}
+	if _, ok, err := r.Read("HEAD"); !ok || err != nil {
+		t.Fatalf("second Read: %v, %v", ok, err)
+	}
+	if r.Starts() != 0 {
+		t.Fatalf("expected 0 git starts with Files: true, got %d", r.Starts())
+	}
+	// Mutating .git/config must invalidate the cached nativeRepo cleanly.
+	cfgPath := filepath.Join(dir, ".git", "config")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, append(raw, []byte("\n# touch\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := r.Resolve("HEAD"); !ok || err != nil {
+		t.Fatalf("Resolve after config change: %v, %v", ok, err)
+	}
+	// Setting core.worktree makes nativeRepo decline so Reader falls back to git cat-file.
+	if err := os.WriteFile(cfgPath, append(raw, []byte("\n[core]\n\tworktree = .\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := r.Read("HEAD"); !ok || err != nil {
+		t.Fatalf("Read after core.worktree: %v, %v", ok, err)
+	}
+	if r.Starts() == 0 {
+		t.Fatal("expected fallback to git after core.worktree invalidated nativeRepo")
+	}
+}
+
+// TestReaderIdleReleasesNativeRepo verifies a native-only Reader releases its cached nativeRepo after Idle.
+func TestReaderIdleReleasesNativeRepo(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	gittest.Run(t, dir, env, "repack", "-a", "-d", "-q")
+	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: env, Files: true, Idle: 50 * time.Millisecond})
+	defer r.Close()
+	if _, ok, err := r.Read("HEAD^{tree}"); !ok || err != nil {
+		t.Fatalf("first Read: %v, %v", ok, err)
+	}
+	if !gitx.HasNativeRepo(r) {
+		t.Fatal("expected Reader to cache nativeRepo after native Read")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for gitx.HasNativeRepo(r) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if gitx.HasNativeRepo(r) {
+		t.Fatal("expected Reader idle timer to release nativeRepo")
+	}
+	// Subsequent Read re-opens cleanly with 0 git starts.
+	if _, ok, err := r.Read("HEAD^{tree}"); !ok || err != nil {
+		t.Fatalf("Read after idle release: %v, %v", ok, err)
+	}
+	if r.Starts() != 0 {
+		t.Fatalf("expected 0 git starts after native re-open, got %d", r.Starts())
+	}
+}
+
+// TestReaderTreeCacheMutationIsolated verifies mutating Object.Data from a tree read does not corrupt cached bytes.
+func TestReaderTreeCacheMutationIsolated(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: env, Files: true})
+	defer r.Close()
+	obj1, ok, err := r.Read("HEAD^{tree}")
+	if !ok || err != nil || len(obj1.Data) == 0 {
+		t.Fatalf("first tree Read: ok=%v err=%v len=%d", ok, err, len(obj1.Data))
+	}
+	want := bytes.Clone(obj1.Data)
+	obj1.Data[0] ^= 0xff
+	obj2, ok, err := r.Read("HEAD^{tree}")
+	if !ok || err != nil {
+		t.Fatalf("second tree Read: ok=%v err=%v", ok, err)
+	}
+	if !bytes.Equal(obj2.Data, want) {
+		t.Fatalf("cached tree bytes corrupted by caller mutation")
 	}
 }
 

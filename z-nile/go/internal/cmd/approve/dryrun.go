@@ -327,7 +327,7 @@ func (c *command) dryRun(ids []string) (int, error) {
 			continue
 		}
 		if cand.hereTop {
-			plan, perr := c.dryRunWorktreeRecord(cand.id, top, top, remote, reachable)
+			plan, perr := c.dryRunWorktreeRecord(cand.id, r, top, top, remote, reachable)
 			if perr != nil {
 				failed = true
 				c.warn("approve: %s", perr)
@@ -411,9 +411,9 @@ func (c *command) dryRun(ids []string) (int, error) {
 		case "worktree":
 			there := &command{ctx: c.ctx, env: c.within(cand.choice.Path, "ZN_APPROVE_IN", cand.choice.Path), opts: c.opts}
 			if cand.choice.Record {
-				plan, perr = there.dryRunWorktreeRecord(cand.id, cand.choice.Path, cand.choice.Name, remote, reachable)
+				plan, perr = there.dryRunWorktreeRecord(cand.id, r, cand.choice.Path, cand.choice.Name, remote, reachable)
 			} else {
-				plan, perr = there.dryRunWorktreePublish(cand.id, cand.choice.Path, cand.choice.Name, remote, reachable)
+				plan, perr = there.dryRunWorktreePublish(cand.id, r, cand.choice.Path, cand.choice.Name, remote, reachable)
 			}
 		default:
 			perr = stateutil.CLIFailf("%s: unknown approval destination %q", cand.id, cand.choice.Kind)
@@ -836,7 +836,7 @@ func (c *command) dryRunOriginLayer(id string, r *reader, layerName string, remo
 	}, nil
 }
 
-func (c *command) dryRunWorktreeRecord(id, top, placeName string, remote map[string]string, reachable bool) (dryRunPlan, error) {
+func (c *command) dryRunWorktreeRecord(id string, r *reader, top, placeName string, remote map[string]string, reachable bool) (dryRunPlan, error) {
 	if err := cli.RefuseInMainCheckout(c.ctx, c.env.RepoRoot, c.env.Environ, "approve", "", ""); err != nil {
 		return dryRunPlan{}, stateutil.CLIFail(err.Error())
 	}
@@ -948,7 +948,10 @@ func (c *command) dryRunWorktreeRecord(id, top, placeName string, remote map[str
 	detail := approvedDetail(newest.Hash)
 	var summary []string
 	if w.item.State == store.StateActive {
-		if r, rerr := newReader(w.ctx, w.env); rerr == nil {
+		if r == nil {
+			r, _ = newReader(w.ctx, w.env)
+		}
+		if r != nil {
 			built := r.isBuiltLayerRef(raft, w.id)
 			if built {
 				detail = approvedDetailFor(newest.Hash, true)
@@ -1003,7 +1006,7 @@ func (c *command) dryRunWorktreeRecord(id, top, placeName string, remote map[str
 	return dryRunPlan{id: id, action: "approve", place: placeName, hash: hash, notes: notes, summary: summary}, nil
 }
 
-func (c *command) dryRunWorktreePublish(id, top, placeName string, remote map[string]string, reachable bool) (dryRunPlan, error) {
+func (c *command) dryRunWorktreePublish(id string, r *reader, top, placeName string, remote map[string]string, reachable bool) (dryRunPlan, error) {
 	if err := cli.RefuseInMainCheckout(c.ctx, c.env.RepoRoot, c.env.Environ, "approve", "", ""); err != nil {
 		return dryRunPlan{}, stateutil.CLIFail(err.Error())
 	}
@@ -1066,9 +1069,12 @@ func (c *command) dryRunWorktreePublish(id, top, placeName string, remote map[st
 		return dryRunPlan{}, stateutil.CLIFailf("%s: %s does not parse: %s", w.id, w.path, err)
 	}
 	newest := rows[len(rows)-1]
-	r, err := newReader(w.ctx, w.env)
-	if err != nil {
-		return dryRunPlan{}, err
+	if r == nil {
+		var rerr error
+		r, rerr = newReader(w.ctx, w.env)
+		if rerr != nil {
+			return dryRunPlan{}, rerr
+		}
 	}
 	doc, ok, err := r.text(originMain, w.item.Doc)
 	if err != nil {

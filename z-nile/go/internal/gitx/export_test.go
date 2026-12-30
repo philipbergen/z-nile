@@ -31,6 +31,13 @@ func NativeMktree(dir string, env []string, entries [][3]string) (string, bool) 
 // IdleOf is how long r's batch process lives without a request.
 func IdleOf(r *Reader) time.Duration { return r.opts.Idle }
 
+// HasNativeRepo reports whether r currently holds a cached nativeRepo handle.
+func HasNativeRepo(r *Reader) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.nativeRepo != nil
+}
+
 // NativeRefLookup opens dir's repository once, as a native write does, and returns a lookup of full ref names in it
 // (each answer the ref's object name and whether it is found) and its listing of every ref.
 func NativeRefLookup(dir string, env []string) (lookup func(name string) (string, bool, bool), list func() (map[string]string, bool), ok bool) {

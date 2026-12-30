@@ -263,6 +263,9 @@ type reader struct {
 	preCodeOff         bool
 	originLayersLoaded bool
 	originLayers       map[string]guardutil.Layer
+	modes              map[string]string
+	snap               *store.Snapshot
+	tracker            *store.Tracker
 }
 
 func gitLines(out string) []string {
@@ -270,7 +273,15 @@ func gitLines(out string) []string {
 }
 
 func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
-	r := &reader{ctx: ctx, env: env, revs: make(map[string]*revTree), blobs: make(map[string]string), same: make(map[[3]string]bool)}
+	r := &reader{
+		ctx:   ctx,
+		env:   env,
+		revs:  make(map[string]*revTree),
+		blobs: make(map[string]string),
+		same:  make(map[[3]string]bool),
+		modes: make(map[string]string),
+		snap:  store.SnapshotFrom(ctx),
+	}
 	preOff, warn := deliveryutil.PreCodeApprovalOff(ctx, env.RepoRoot, env.Environ)
 	if warn != "" && env.Stderr != nil {
 		fmt.Fprintln(env.Stderr, warn)
@@ -696,6 +707,27 @@ func (r *reader) isBuiltLayerRef(raftID, issueID string) bool {
 // folding in origin/main floor and final-review Approval: raises. Active rafts read member docs and
 // final-review-*.md from .worktree/<raftID> when present, else origin/<topLayer>, falling back to r.env.RepoRoot.
 func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID string, fallbackDoc string) string {
+	cacheKey := raftID
+	if cacheKey == "" {
+		cacheKey = "\x00" + issueID
+	}
+	r.mu.Lock()
+	if cached, ok := r.modes[cacheKey]; ok {
+		r.mu.Unlock()
+		return cached
+	}
+	r.mu.Unlock()
+	mode := r.computeCollapsedRaftMode(tracker, raftID, issueID, fallbackDoc)
+	r.mu.Lock()
+	r.modes[cacheKey] = mode
+	r.mu.Unlock()
+	return mode
+}
+
+func (r *reader) computeCollapsedRaftMode(tracker *store.Tracker, raftID, issueID string, fallbackDoc string) string {
+	if tracker != nil && r.snap != nil {
+		tracker = tracker.WithSnapshot(r.snap)
+	}
 	memberIDs := []string{}
 	memberDocs := map[string]string{}
 	originDocs := map[string]string{}
@@ -723,6 +755,13 @@ func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID strin
 					} else if topName != "" {
 						if txt, okT, _ := r.text(topRef, m.Doc); okT {
 							memberDocs[m.ID] = txt
+						}
+					}
+					if _, ok := memberDocs[m.ID]; !ok {
+						if r.snap != nil {
+							if raw, okS := r.snap.Docs[m.Doc]; okS {
+								memberDocs[m.ID] = raw
+							}
 						}
 					}
 					if _, ok := memberDocs[m.ID]; !ok {
@@ -859,6 +898,34 @@ func (r *reader) needsOriginFetch() bool {
 		}
 	}
 	return false
+}
+
+func (r *reader) openTracker() (*store.Tracker, error) {
+	r.mu.Lock()
+	tr := r.tracker
+	snap := r.snap
+	r.mu.Unlock()
+	if tr != nil {
+		if snap != nil {
+			return tr.WithSnapshot(snap), nil
+		}
+		return tr, nil
+	}
+	opened, err := store.OpenTracker(r.env.RepoRoot)
+	if err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	if r.tracker == nil {
+		r.tracker = opened
+	}
+	tr = r.tracker
+	snap = r.snap
+	r.mu.Unlock()
+	if snap != nil {
+		return tr.WithSnapshot(snap), nil
+	}
+	return tr, nil
 }
 
 // loadOriginLayers loads refs/remotes/origin layer refs once so parallel workers can read them without redundant for-each-ref calls.
@@ -1070,7 +1137,7 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 			}
 		}
 	}
-	if tracker, terr := store.OpenTracker(r.env.RepoRoot); terr == nil {
+	if tracker, terr := r.openTracker(); terr == nil {
 		markPostCode := func(c *Copy) {
 			if c == nil || !c.Active || !c.HasHash || c.Raft == "" {
 				return

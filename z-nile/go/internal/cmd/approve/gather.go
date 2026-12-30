@@ -260,6 +260,20 @@ func readFront(dir, doc string) (map[string]string, error) {
 	return cli.LenientFront(string(raw)), nil
 }
 
+func readFrontCached(dir string, tracker *store.Tracker, id, doc string) (map[string]string, error) {
+	if tracker != nil && id != "" {
+		if fm, ok := tracker.FrontMap(id); ok {
+			return fm, nil
+		}
+	}
+	if tracker != nil {
+		if fm, err := tracker.ReadFront(doc); err == nil {
+			return fm.Fields, nil
+		}
+	}
+	return readFront(dir, doc)
+}
+
 // universe is every open ticket of the checkout at dir.
 func universe(dir string, tracker *store.Tracker) ([]ticket, error) {
 	items, err := tracker.All(store.KindIssue)
@@ -269,7 +283,7 @@ func universe(dir string, tracker *store.Tracker) ([]ticket, error) {
 	var list []ticket
 	unitOf := make(map[string]string)
 	for _, item := range items {
-		front, err := readFront(dir, item.Doc)
+		front, err := readFrontCached(dir, tracker, item.ID, item.Doc)
 		if err != nil {
 			return nil, err
 		}
@@ -495,6 +509,10 @@ func newGatherer(ctx context.Context, env guardutil.Env, spend SpendTotalsReader
 	if err != nil {
 		return nil, err
 	}
+	if r.snap != nil {
+		tracker = tracker.WithSnapshot(r.snap)
+	}
+	r.tracker = tracker
 	if spend == nil {
 		busSpend, _ := spendutil.ReadAllBusSpend(ctx, env.RepoRoot, env.Environ, true)
 		spend = func(itemDir string) (tokens int, minutes float64, ok bool) {
@@ -801,6 +819,13 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 }
 
 func (g *gatherer) gatherScoped(scope, scopeKind, root string) (*gathered, error) {
+	if g.snap == nil {
+		if snap, serr := g.tracker.Snapshot(); serr == nil {
+			g.snap = snap
+			g.tracker = g.tracker.WithSnapshot(snap)
+			g.reader.snap = snap
+		}
+	}
 	list, err := universe(g.env.RepoRoot, g.tracker)
 	if err != nil {
 		return nil, err
@@ -874,8 +899,14 @@ func (g *gatherer) gatherScoped(scope, scopeKind, root string) (*gathered, error
 			continue
 		}
 		if t.unit == t.item.ID {
-			docRaw, _ := os.ReadFile(filepath.Join(g.env.RepoRoot, filepath.FromSlash(t.item.Doc)))
-			unitModes[t.unit] = g.collapsedRaftMode(g.tracker, "", t.item.ID, string(docRaw))
+			var docText string
+			if g.snap != nil {
+				docText = g.snap.Docs[t.item.Doc]
+			} else {
+				docRaw, _ := os.ReadFile(filepath.Join(g.env.RepoRoot, filepath.FromSlash(t.item.Doc)))
+				docText = string(docRaw)
+			}
+			unitModes[t.unit] = g.collapsedRaftMode(g.tracker, "", t.item.ID, docText)
 		} else {
 			unitModes[t.unit] = g.collapsedRaftMode(g.tracker, t.unit, t.item.ID, "")
 		}
@@ -1004,7 +1035,7 @@ func (g *gatherer) tributaryLines(t ticket) ([]string, error) {
 		if m == nil {
 			continue
 		}
-		front, err := readFront(g.env.RepoRoot, m.Doc)
+		front, err := readFrontCached(g.env.RepoRoot, g.tracker, m.ID, m.Doc)
 		if err != nil {
 			return nil, err
 		}
