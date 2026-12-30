@@ -2,7 +2,7 @@
   "version": 1,
   "host": "m5-max.local",
   "seq": 12158,
-  "updated_at": 1798666044.055,
+  "updated_at": 1798666382.151,
   "workers": [
     {
       "id": "agy-57663@M5-Max.local",
@@ -11,7 +11,7 @@
       "mode": "session",
       "state": "idle",
       "started": 1798666044.029,
-      "heard": 1798666044.037,
+      "heard": 1798666378.937,
       "can": [
         "design/easy",
         "design/normal",
