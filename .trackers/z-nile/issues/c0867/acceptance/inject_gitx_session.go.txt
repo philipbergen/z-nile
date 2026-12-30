@@ -1,0 +1,252 @@
+package gitx_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"znile/internal/gittest"
+	"znile/internal/gitx"
+)
+
+func c0867SymlinkedRepo(t *testing.T) (real1, real2, linkRepo string, env []string, swapTo func(string)) {
+	t.Helper()
+	base := t.TempDir()
+	env = gittest.Env(t)
+	deep1 := filepath.Join(base, "a1", "b1", "c1", "d1", "e1", "target1")
+	deep2 := filepath.Join(base, "a2", "b2", "c2", "d2", "e2", "target2")
+	for _, d := range []string{deep1, deep2} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gittest.Run(t, d, env, "init", "-q", "-b", "main")
+		if err := os.WriteFile(filepath.Join(d, "f.txt"), []byte(filepath.Base(d)+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gittest.Run(t, d, env, "add", "f.txt")
+		gittest.Run(t, d, env, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+		gittest.Run(t, d, env, "repack", "-a", "-d", "-q")
+	}
+	linkParent := filepath.Join(base, "s1", "s2", "s3", "s4", "s5")
+	if err := os.MkdirAll(linkParent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(linkParent, "link")
+	if err := os.Symlink(deep1, link); err != nil {
+		t.Fatal(err)
+	}
+	swap := func(target string) {
+		t.Helper()
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var err error
+	real1, err = filepath.EvalSymlinks(deep1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	real2, err = filepath.EvalSymlinks(deep2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real1, real2, link, env, swap
+}
+
+// serial: uses testing.AllocsPerRun, which measures process-wide allocations.
+func TestC0867InjectAC1_SessionCachesCanonicalDirAndOpenNative(t *testing.T) {
+	real1, real2, linkRepo, env, swap := c0867SymlinkedRepo(t)
+	args := []string{"rev-parse", "--show-toplevel"}
+	wantTop := strings.TrimSpace(gittest.Run(t, real1, env, args...))
+	wantTree := gittest.Run(t, real1, env, "ls-tree", "-r", "--name-only", "HEAD")
+
+	out, errOut, code, err, ok := gitx.Native(linkRepo, env, args)
+	if !ok || err != nil || code != 0 || errOut != "" || strings.TrimSpace(out) != wantTop {
+		t.Fatalf("uncached Native = (%q, %q, %d, %v, %v), want %q", out, errOut, code, err, ok, wantTop)
+	}
+	uncachedAllocs := testing.AllocsPerRun(30, func() {
+		o, _, c, e, okRun := gitx.Native(linkRepo, env, args)
+		if !okRun || e != nil || c != 0 || strings.TrimSpace(o) != wantTop {
+			t.Fatalf("uncached Native failed: %q %d %v %v", o, c, e, okRun)
+		}
+	})
+
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+	// Warm the session cache once.
+	out, errOut, code, err, ok = gitx.NativeWithContext(ctx, linkRepo, env, args)
+	if !ok || err != nil || code != 0 || errOut != "" || strings.TrimSpace(out) != wantTop {
+		t.Fatalf("warm NativeWithContext = (%q, %q, %d, %v, %v), want %q", out, errOut, code, err, ok, wantTop)
+	}
+	sessionAllocs := testing.AllocsPerRun(30, func() {
+		o, _, c, e, okRun := gitx.NativeWithContext(ctx, linkRepo, env, args)
+		if !okRun || e != nil || c != 0 || strings.TrimSpace(o) != wantTop {
+			t.Fatalf("session NativeWithContext failed: %q %d %v %v", o, c, e, okRun)
+		}
+	})
+	t.Logf("allocs/run: uncached=%.1f session=%.1f", uncachedAllocs, sessionAllocs)
+	if sessionAllocs*3 > uncachedAllocs {
+		t.Fatalf("session cache did not cut allocations by >=3x: session=%.1f uncached=%.1f", sessionAllocs, uncachedAllocs)
+	}
+
+	treeOut, treeErrOut, treeCode, treeErr, treeOK := gitx.NativeWithContext(ctx, linkRepo, env, []string{"ls-tree", "-r", "--name-only", "HEAD"})
+	if !treeOK || treeErr != nil || treeCode != 0 || treeErrOut != "" || strings.TrimSpace(treeOut) != wantTree {
+		t.Fatalf("session ls-tree = (%q, %q, %d, %v, %v), want %q", treeOut, treeErrOut, treeCode, treeErr, treeOK, wantTree)
+	}
+
+	// Concurrent callers inside one session must agree on output.
+	var wg sync.WaitGroup
+	errCh := make(chan string, 16)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 10; j++ {
+				o, _, c, e, okRun := gitx.NativeWithContext(ctx, linkRepo, env, args)
+				if !okRun || e != nil || c != 0 || strings.TrimSpace(o) != wantTop {
+					errCh <- "concurrent NativeWithContext mismatch"
+					return
+				}
+				if r := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: linkRepo, Env: env}); r == nil {
+					errCh <- "concurrent SessionReader returned nil"
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for msg := range errCh {
+		t.Fatal(msg)
+	}
+
+	// No-session Native must remain uncached (safe for znlive / daemon processes).
+	swap(real2)
+	out2, _, code2, err2, ok2 := gitx.Native(linkRepo, env, args)
+	if !ok2 || err2 != nil || code2 != 0 || strings.TrimSpace(out2) != real2 {
+		t.Fatalf("no-session Native after symlink swap = (%q, %d, %v, %v), want %q", out2, code2, err2, ok2, real2)
+	}
+}
+
+func TestC0867InjectAC2_SessionInvalidatesOnMutationAndClose(t *testing.T) {
+	real1, real2, linkRepo, env, swap := c0867SymlinkedRepo(t)
+	args := []string{"rev-parse", "--show-toplevel"}
+
+	// Fail-closed allowlist checks.
+	for _, ro := range [][]string{
+		{"rev-parse", "--show-toplevel"},
+		{"cat-file", "-e", "HEAD"},
+		{"ls-tree", "-r", "HEAD"},
+		{"config", "--get", "user.name"},
+		{"worktree", "list", "--porcelain"},
+		{"branch", "--show-current"},
+		{"show-ref", "--verify", "refs/heads/main"},
+		{"-c", "core.quotepath=false", "rev-parse", "HEAD"},
+	} {
+		if !gitx.IsReadOnlyGitArgs(ro) {
+			t.Errorf("IsReadOnlyGitArgs(%v) = false, want true", ro)
+		}
+	}
+	for _, rw := range [][]string{
+		{"fetch", "-q", "origin"},
+		{"push", "origin", "main"},
+		{"config", "core.worktree", "."},
+		{"update-ref", "refs/heads/main", strings.Repeat("a", 40)},
+		{"worktree", "add", "/tmp/x"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"branch", "new-branch"},
+		{"remote", "add", "foo", "bar"},
+		{"unknown-subcmd"},
+		{},
+	} {
+		if gitx.IsReadOnlyGitArgs(rw) {
+			t.Errorf("IsReadOnlyGitArgs(%v) = true, want false", rw)
+		}
+	}
+
+	ctx, end := gitx.StartSession(context.Background())
+	// Warm session cache on repo1.
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, linkRepo, env, args); !ok || e != nil || code != 0 || strings.TrimSpace(out) != real1 {
+		t.Fatalf("warm NativeWithContext = (%q, %d, %v, %v), want %q", out, code, e, ok, real1)
+	}
+	if _, _, _, ok := gitx.FetchAnswerWithContext(ctx, linkRepo, env, []string{"fetch", "-q", "origin"}); ok {
+		t.Fatalf("FetchAnswerWithContext unexpectedly answered missing origin")
+	}
+	_, _, _, _ = gitx.RecallWithContext(ctx, linkRepo, env, args, func() (string, string, int, error) {
+		return real1 + "\n", "", 0, nil
+	})
+
+	// Explicit InvalidateSession after symlink swap must observe real2.
+	swap(real2)
+	gitx.InvalidateSession(ctx)
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, linkRepo, env, args); !ok || e != nil || code != 0 || strings.TrimSpace(out) != real2 {
+		t.Fatalf("NativeWithContext after InvalidateSession = (%q, %d, %v, %v), want %q", out, code, e, ok, real2)
+	}
+
+	// Mutating RunEnv (config core.worktree .) must invalidate the session so NativeWithContext declines.
+	if _, stderr, e := gitx.RunEnv(ctx, real2, env, nil, "config", "core.worktree", "."); e != nil {
+		t.Fatalf("RunEnv config core.worktree failed: %v %s", e, stderr)
+	}
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, real2, env, args); ok {
+		t.Fatal("NativeWithContext returned ok=true after RunEnv set core.worktree=.")
+	}
+
+	// NativeWriteWithContext updates a ref and invalidates session state cleanly.
+	headOID := strings.TrimSpace(gittest.Run(t, real1, env, "rev-parse", "HEAD"))
+	if _, _, code, e, ok := gitx.NativeWriteWithContext(ctx, real1, env, []string{"update-ref", "refs/zn/c0867-test", headOID}); !ok || e != nil || code != 0 {
+		t.Fatalf("NativeWriteWithContext update-ref failed: code=%d err=%v ok=%v", code, e, ok)
+	}
+	if got, _, code, e, ok := gitx.NativeWithContext(ctx, real1, env, []string{"rev-parse", "--verify", "refs/zn/c0867-test"}); !ok || e != nil || code != 0 || strings.TrimSpace(got) != headOID {
+		t.Fatalf("NativeWithContext refs/zn/c0867-test = (%q, %d, %v, %v), want %q", got, code, e, ok, headOID)
+	}
+
+	// c0858 Rule R1 preservation: Reader detects direct .git/config edit and invalidates session too.
+	r := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: real1, Env: env})
+	if r == nil {
+		t.Fatal("SessionReader returned nil")
+	}
+	if _, ok, e := r.Resolve("HEAD"); !ok || e != nil {
+		t.Fatalf("Reader Resolve HEAD: %v, %v", ok, e)
+	}
+	if out, _, _, _, ok := gitx.NativeWithContext(ctx, real1, env, args); !ok || strings.TrimSpace(out) != real1 {
+		t.Fatalf("warm NativeWithContext on real1 failed: %q %v", out, ok)
+	}
+	cfgPath := filepath.Join(real1, ".git", "config")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, append(raw, []byte("\n[core]\n\tworktree = .\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, e := r.Read("HEAD"); !ok || e != nil {
+		t.Fatalf("Reader Read HEAD after core.worktree: %v, %v", ok, e)
+	}
+	if r.Starts() == 0 {
+		t.Fatal("expected Reader fallback to git after core.worktree edit")
+	}
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, real1, env, args); ok {
+		t.Fatal("expected Reader stamp mismatch to invalidate session nativeRepo cache")
+	}
+	// Restore real1's config so the post-end() symlink-swap check verifies NativeWithContext resolves real1.
+	if err := os.WriteFile(cfgPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// end() is idempotent, clears session Readers, and stops session caching.
+	end()
+	end()
+	if gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: real1, Env: env}) != nil {
+		t.Fatal("SessionReader returned non-nil after session end")
+	}
+	swap(real1)
+	if out, _, code, e, ok := gitx.NativeWithContext(ctx, linkRepo, env, args); !ok || e != nil || code != 0 || strings.TrimSpace(out) != real1 {
+		t.Fatalf("NativeWithContext after end() = (%q, %d, %v, %v), want %q", out, code, e, ok, real1)
+	}
+}

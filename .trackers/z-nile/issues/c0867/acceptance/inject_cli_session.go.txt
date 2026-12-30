@@ -1,0 +1,104 @@
+package cli_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/gittest"
+	"znile/internal/gitx"
+)
+
+// serial: uses testing.AllocsPerRun, which measures process-wide allocations.
+func TestC0867InjectAC3_CLIGitRunSessionAndInvalidation(t *testing.T) {
+	base := t.TempDir()
+	env := gittest.Env(t)
+	realRepo := filepath.Join(base, "r1", "r2", "r3", "r4", "repo")
+	if err := os.MkdirAll(realRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, realRepo, env, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(realRepo, "a.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, realRepo, env, "add", "a.txt")
+	gittest.Run(t, realRepo, env, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+	wantTop := strings.TrimSpace(gittest.Run(t, realRepo, env, "rev-parse", "--show-toplevel"))
+
+	linkParent := filepath.Join(base, "l1", "l2", "l3", "l4")
+	if err := os.MkdirAll(linkParent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkRepo := filepath.Join(linkParent, "link")
+	if err := os.Symlink(realRepo, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+
+	args := []string{"rev-parse", "--show-toplevel"}
+	uncachedAllocs := testing.AllocsPerRun(25, func() {
+		out, _, code, err := cli.GitRun(context.Background(), linkRepo, env, args...)
+		if err != nil || code != 0 || strings.TrimSpace(out) != wantTop {
+			t.Fatalf("uncached GitRun failed: %q %d %v", out, code, err)
+		}
+	})
+
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+	if out, _, code, err := cli.GitRun(ctx, linkRepo, env, args...); err != nil || code != 0 || strings.TrimSpace(out) != wantTop {
+		t.Fatalf("warm session GitRun failed: %q %d %v", out, code, err)
+	}
+	sessionAllocs := testing.AllocsPerRun(25, func() {
+		out, _, code, err := cli.GitRun(ctx, linkRepo, env, args...)
+		if err != nil || code != 0 || strings.TrimSpace(out) != wantTop {
+			t.Fatalf("session GitRun failed: %q %d %v", out, code, err)
+		}
+	})
+	t.Logf("cli.GitRun allocs/run: uncached=%.1f session=%.1f", uncachedAllocs, sessionAllocs)
+	if sessionAllocs*3 > uncachedAllocs {
+		t.Fatalf("cli.GitRun session cache did not cut allocations by >=3x: session=%.1f uncached=%.1f", sessionAllocs, uncachedAllocs)
+	}
+
+	// Verify cli.GitRun calls a stand-in git once (no double Native pass before Recall) on a non-native command.
+	logFile := filepath.Join(base, "git-calls.log")
+	stubDir := filepath.Join(base, "stub")
+	if err := os.MkdirAll(stubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	realGit, err := gitx.LookGitInEnv(realRepo, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stubScript := "#!/bin/sh\necho \"$*\" >> \"" + logFile + "\"\nexec \"" + realGit + "\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(stubDir, "git"), []byte(stubScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubEnv := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			stubEnv = append(stubEnv, "PATH="+stubDir+string(filepath.ListSeparator)+strings.TrimPrefix(kv, "PATH="))
+			continue
+		}
+		stubEnv = append(stubEnv, kv)
+	}
+	if _, _, code, err := cli.GitRun(ctx, linkRepo, stubEnv, "rev-parse", "--show-toplevel"); err != nil || code != 0 {
+		t.Fatalf("stubbed GitRun failed: %d %v", code, err)
+	}
+	callsRaw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(callsRaw)), "\n"); len(lines) != 1 {
+		t.Fatalf("expected 1 git call for stubbed GitRun, got %d: %q", len(lines), string(callsRaw))
+	}
+
+	// A mutating command through cli.GitRun invalidates the session cache.
+	if _, stderr, code, err := cli.GitRun(ctx, linkRepo, env, "config", "core.worktree", "."); err != nil || code != 0 {
+		t.Fatalf("cli.GitRun config core.worktree failed: %d %v %s", code, err, stderr)
+	}
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, linkRepo, env, args); ok {
+		t.Fatal("expected cli.GitRun mutating command to invalidate session nativeRepo cache")
+	}
+}

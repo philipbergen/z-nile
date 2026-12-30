@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="4e41d84fe9e5fe64c91875fdc3f917f90c9e8ea40f358bc47bdf73010527e6f2">
+<title>c0867: Gitx session canonicaldir cache</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0867</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">velocity</span>
+      <span class="pill">contract 4e41d84fe9e5</span>
+    </div>
+    <h1>c0867: Gitx session canonicaldir cache</h1>
+    <p class="lead">Cache <code>canonicalDir</code> and <code>openNative</code> inside <code>gitx.StartSession</code> so repeated git reads within one CLI command skip redundant symlink walks, repository discovery, and config parses—while staying uncached for daemons and invalidating cleanly on mutations.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">28.5 MB / 66.6 MB profiled</span>
+    </div>
+    <p style="margin:0">In <code>c0866</code> AC2 profiling (<code>TestProfAC2</code>), nearly 43% of total allocations came from <code>os.lstatNolog</code> (11.5 MB), <code>os.statNolog</code> (10.5 MB), and <code>walkSymlinks</code> (6.5 MB) triggered on every <code>canonicalDir</code> and <code>openNative</code> call in <code>internal/gitx</code>. This chore caches both on the existing per-command <code>*session</code> context created by <code>gitx.StartSession</code>, keeps all no-session paths uncached for <code>znlive</code> and standalone tests, and eliminates a duplicate <code>gitx.Native</code> call inside <code>cli.GitRun</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Repeat <code>canonicalDir</code> hits perform zero syscalls; repeat <code>NativeWithContext</code> and <code>cli.GitRun</code> calls cut allocations by &ge;3&times; (baseline: 277 and 349 allocs/run on a 5-level symlinked repo) with identical git output.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No global process cache, no cross-CLI persistence, no <code>spendutil.HistoryRead</code> streaming (<code>c0868</code>), and no changes to existing exported <code>internal/gitx</code> signatures.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">every call re-walks</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="34" width="132" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="84" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">cli.GitRun / RunEnv</text>
+          <text x="84" y="79" text-anchor="middle" font-size="10.5" fill="var(--text-2)">calls Native + Ask</text>
+          <line x1="150" y1="65" x2="188" y2="65" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="186,59 198,65 186,71" fill="var(--accent)"/>
+          <rect x="200" y="22" width="242" height="86" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="321" y="47" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">No session cache</text>
+          <text x="321" y="66" text-anchor="middle" font-size="10.5" fill="var(--text-2)">EvalSymlinks + walkSymlinks</text>
+          <text x="321" y="83" text-anchor="middle" font-size="10.5" fill="var(--text-2)">openNative + parseConfig + packIdx</text>
+          <rect x="18" y="124" width="424" height="46" rx="8" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.2"/>
+          <text x="230" y="145" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Baseline: 277 allocs/run (Native) · 349 allocs/run (cli.GitRun)</text>
+          <text x="230" y="161" text-anchor="middle" font-size="10.5" fill="var(--text-2)">28.5 MB of 66.6 MB TotalAlloc in c0866 TestProfAC2</text>
+        </svg>
+      </div>
+      <p class="caption">Every read re-runs symlink resolution, repository discovery, config parsing, and pack index opening; <code>cli.GitRun</code> also invokes <code>Native</code> twice via <code>gitx.Ask</code> on fallthrough.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">15 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>gitx session cache</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/gitx/session.go</code><span class="desc">Add per-session <code>dirs</code>, LRU-capped <code>repos</code> (64), <code>InvalidateSession</code>, <code>IsReadOnlyGitArgs</code>; wire <code>SessionReader</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/native.go</code><span class="desc">Add <code>NativeWithContext</code> and <code>FetchAnswerWithContext</code> reusing session repo and canonical dir.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/nativewrite.go</code><span class="desc">Add <code>NativeWriteWithContext</code> calling <code>InvalidateSession</code> on successful write.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/memo.go</code><span class="desc">Add <code>RecallWithContext</code> using <code>sessionCanonicalDir</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/reader.go</code><span class="desc">Clone immutable repo metadata into <code>Reader.nativeRepoLocked</code>; propagate stamp-mismatch invalidation; wire <code>ReadAnswer</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/plumbing.go</code><span class="desc">Wire <code>RunEnv</code> to <code>*WithContext</code> helpers and invalidate when <code>!IsReadOnlyGitArgs</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>cli &amp; tests</span><span class="cnt">9</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/cli/env.go</code><span class="desc">Wire <code>cli.GitRun</code> to <code>*WithContext</code>, replace <code>gitx.Ask</code> with <code>RecallWithContext</code>, invalidate on mutating commands.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/session_test.go</code><span class="desc">Unit tests for relative-path <code>os.Chdir</code>, failure non-caching, LRU cap 64 eviction, and concurrent invalidation.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/native_test.go</code><span class="desc">Unit tests for <code>NativeWithContext</code>, <code>FetchAnswerWithContext</code>, and <code>IsReadOnlyGitArgs</code> edge cases.</span></li>
+            <li><code class="path">z-nile/go/internal/gitx/reader_test.go</code><span class="desc">Unit test verifying <code>Reader</code> stamp mismatch invalidates the session cache.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/cli/cli_test.go</code><span class="desc">Unit test for <code>cli.GitRun</code> single-pass <code>RecallWithContext</code> and mutation invalidation.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0867/acceptance/c0867_test.go</code><span class="desc">Black-box Go acceptance runner for AC1&ndash;AC3.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0867/acceptance/inject_gitx_session.go.txt</code><span class="desc">Injected AC1 &amp; AC2 contract tests for <code>internal/gitx</code>.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0867/acceptance/inject_cli_session.go.txt</code><span class="desc">Injected AC3 contract test for <code>internal/cmd/cli</code>.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/c0867/check.sh</code><span class="desc">Executable checks for AC1&ndash;AC4 (including <code>f0643</code> AC1/AC5).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">per-session reuse</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="24" width="136" height="72" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="86" y="51" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">*session cache</text>
+          <text x="86" y="69" text-anchor="middle" font-size="10.5" fill="var(--text-2)">dirs + LRU repos (64)</text>
+          <text x="86" y="84" text-anchor="middle" font-size="10" fill="var(--text-2)">entry.mu · closed on end()</text>
+          <line x1="154" y1="60" x2="190" y2="60" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="188,54 200,60 188,66" fill="var(--ok-fg)"/>
+          <rect x="202" y="24" width="240" height="72" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="322" y="51" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Fail-closed boundaries</text>
+          <text x="322" y="69" text-anchor="middle" font-size="10.5" fill="var(--text-2)">no session (znlive) stays uncached</text>
+          <text x="322" y="84" text-anchor="middle" font-size="10" fill="var(--text-2)">!IsReadOnlyGitArgs clears session</text>
+          <rect x="18" y="120" width="424" height="50" rx="8" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.2"/>
+          <text x="230" y="142" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">Repeat hit: 0 syscalls (abs dir) · single-pass RecallWithContext</text>
+          <text x="230" y="159" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Reader clones metadata &amp; keeps c0858 stamp checks + idle release</text>
+        </svg>
+      </div>
+      <p class="caption">One <code>StartSession</code> serves repeat calls from its own bounded cache; mutations and <code>end()</code> clear and close pack handles, while no-session callers stay uncached.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">4 design decisions</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>1. Session scope vs. global map</h3>
+        <div class="tag-row">Decision · D1</div>
+        <ul class="pros">
+          <li>Zero stale paths across requests in <code>znlive</code> daemons.</li>
+          <li>Zero stat polling on repeat hits inside a CLI invocation.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires passing <code>ctx</code> via <code>*WithContext</code> helpers.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>2. Mutex-guarded sessionRepo (LRU 64)</h3>
+        <div class="tag-row">Decision · D2</div>
+        <ul class="pros">
+          <li>Reuses <code>packedRefs</code>, <code>replace</code>, and open pack files safely.</li>
+          <li><code>Reader</code> clones metadata to preserve <code>c0858</code> idle release.</li>
+        </ul>
+        <ul class="cons">
+          <li>More lifecycle code than an immutable metadata-only map.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>3. Fail-closed read-only allowlist</h3>
+        <div class="tag-row">Decision · D3</div>
+        <ul class="pros">
+          <li>Unknown or write git commands always clear the session cache.</li>
+          <li>Matches <code>zz-arch</code> rule 7.</li>
+        </ul>
+        <ul class="cons">
+          <li>Unlisted read-only subcommands cause one extra refill.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>4. Drop double Native via Ask</h3>
+        <div class="tag-row">Decision · D4</div>
+        <ul class="pros">
+          <li>Eliminates redundant second <code>Native</code> call in <code>cli.GitRun</code>.</li>
+          <li>Identical behavior and error handling.</li>
+        </ul>
+        <ul class="cons">
+          <li>No trade-off; pure removal of duplicate work.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0867 · zn-contract 4e41d84fe9e5 · self-contained explainer · run zn explain c0867</footer>
+
+</div>
+</body>
+</html>
