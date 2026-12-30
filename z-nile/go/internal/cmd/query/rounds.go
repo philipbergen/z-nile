@@ -11,6 +11,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/completion"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
@@ -126,7 +127,7 @@ func FormatRoundLine(id, kind string, step RoundStep, latest *RoundInfo) string 
 	}
 	if step.Kind == "file" {
 		if latest == nil {
-			return fmt.Sprintf("%s %s: no review yet; run %s review round 1%s", id, kind, kind, ofMax)
+			return fmt.Sprintf("%s %s: no review yet; run %s review round %d%s", id, kind, kind, step.Number, ofMax)
 		}
 		return fmt.Sprintf("%s %s: round %d answered; run %s review round %d%s", id, kind, latest.Number, kind, step.Number, ofMax)
 	}
@@ -216,6 +217,63 @@ func ItemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string
 // AnswerChecksFor builds AnswerChecks for item from disk/origin/main.
 func AnswerChecksFor(dir string, tracker *store.Tracker, item *store.Item) AnswerChecks {
 	return guardutil.AnswerChecksFor(context.Background(), dir, nil, tracker, *item)
+}
+
+// DesignMinRound returns the first design-review round number of item's current reopen epoch on mainRef.
+// It returns 1 when item has no design reviews on mainRef, is design: ready on mainRef, or has no reopen event.
+func DesignMinRound(ctx context.Context, dir string, env []string, mainRef string, item *store.Item) int {
+	if item == nil || item.Kind != store.KindIssue || mainRef == "" {
+		return 1
+	}
+	if len(guardutil.Rounds(ctx, dir, env, mainRef, item.Dir, "design-review-")) == 0 {
+		return 1
+	}
+	originDoc, _, code, err := cli.GitRun(ctx, dir, env, "show", mainRef+":"+item.Doc)
+	if err != nil || code != 0 || cli.LenientFront(originDoc)["design"] == "ready" {
+		return 1
+	}
+
+	minRound := 1
+	reworkRel := item.Dir + "/" + trackerfmt.ReworkFile
+	if rwText, _, rcode, rerr := cli.GitRun(ctx, dir, env, "show", mainRef+":"+reworkRel); rerr == nil && rcode == 0 {
+		if entries, perr := trackerfmt.ParseRework(rwText); perr == nil {
+			if maxN, ok := trackerfmt.MaxDesignN(entries); ok {
+				marker := "## W" + strconv.Itoa(maxN) + " (design,"
+				if shaOut, _, scode, serr := cli.GitRun(ctx, dir, env, "log", "-n", "1", "--format=%H", "-S", marker, mainRef, "--", reworkRel); serr == nil && scode == 0 {
+					if rwSHA := strings.TrimSpace(shaOut); rwSHA != "" {
+						atRework := guardutil.Rounds(ctx, dir, env, rwSHA, item.Dir, "design-review-")
+						minRound = max(minRound, completion.NextRound(atRework, nil))
+					}
+				}
+			}
+		}
+	}
+
+	if logOut, _, lcode, lerr := cli.GitRun(ctx, dir, env, "log", "--first-parent", "--format=%H", mainRef, "--", item.Doc); lerr == nil && lcode == 0 {
+		var history []trackerfmt.DocDesignCommit
+		for _, line := range strings.Split(strings.TrimSpace(logOut), "\n") {
+			sha := strings.TrimSpace(line)
+			if sha == "" {
+				continue
+			}
+			docText, _, dcode, derr := cli.GitRun(ctx, dir, env, "show", sha+":"+item.Doc)
+			if derr != nil || dcode != 0 {
+				break
+			}
+			history = append(history, trackerfmt.DocDesignCommit{
+				SHA:    sha,
+				Design: cli.LenientFront(docText)["design"],
+			})
+			if n := len(history); n >= 2 && history[n-2].Design == "draft" && history[n-1].Design == "ready" {
+				break
+			}
+		}
+		if reopenSHA := trackerfmt.ReadyToDraftCommit(history); reopenSHA != "" {
+			atReopen := guardutil.Rounds(ctx, dir, env, reopenSHA, item.Dir, "design-review-")
+			minRound = max(minRound, completion.NextRound(atReopen, nil))
+		}
+	}
+	return minRound
 }
 
 // StepFor returns the step that item's reviews of a kind stand at, and the latest round, with the item's files read under dir. limitsOf gives
@@ -317,7 +375,11 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 	} else {
 		prof = p
 	}
-	step, latest, err := StepFor(opts.Dir, tracker, item, kind, func(itemDir string) (RoundLimits, error) {
+	minRound := 1
+	if kind == "design" && item.Kind == store.KindIssue {
+		minRound = DesignMinRound(ctx, opts.Dir, opts.Env, "origin/main", item)
+	}
+	step, latest, err := StepForSince(opts.Dir, tracker, item, kind, minRound, func(itemDir string) (RoundLimits, error) {
 		limits, lerr := WalkModelsRoundsAt(itemDir, func(rel string) (string, bool) {
 			out, _, code, rerr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+rel)
 			return out, rerr == nil && code == 0

@@ -15,3 +15,19 @@
 - Pros: Preserves the idea-challenge gate, keeps origin/main clean, and leaves the verified design and acceptance tests ready in the stage
 - Cons: Requires one quick human zn idea d0855 + retry step before d0855 can be marked preparing/prepared
 - Ref: none
+
+## D3 | implementation | 2026-12-30 | Minimal fixture adaptations in acceptance/reopen_epoch_test.go
+- Trigger: guess
+- Choice: Adapt fixture env (PATH, fence.sh, ANTIGRAVITY_*, ZN_DISPATCH_DIR) and use Verdict: approve on round 6 without Design record: for AC4 c0161 check
+- Alternatives: Leave acceptance test failing on host env and masked Verdict: changes|Skip AC1 and AC4
+- Pros: All 4 ACs run end-to-end against real zn binary and assert exact design invariants
+- Cons: Requires Acceptance audit: line in final review
+- Ref: G1
+
+## D4 | implementation | 2026-12-30 | Complete acceptance fixture env isolation
+- Trigger: guess
+- Choice: Strip ANTIGRAVITY_* in fixtureEnv, write fake review.md to ZN_DISPATCH_DIR, and check Design record: refusal on Verdict: approve round 6
+- Alternatives: Hardcode agy in fixture .models.toml|Assert Verdict: changes instead of Design record:
+- Pros: Preserves original acceptance invariants without altering designrecord.go or .models.toml
+- Cons: Tracked as second build guess for final reviewer audit
+- Ref: G2
