@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-29 06:58	static	0	0	test			4.211	28.615		4.211	tokens,ai
+2026-12-29 06:58	c0846: replace residual non-done land wording with publish/merge	13	13	build							tokens,wall,cpu,ai
+2026-12-29 07:03	static	0	0	test			174.102	9.867		174.102	tokens,ai
+2026-12-29 07:03	1 spec	0	0	test			24.312	6.294		24.312	tokens,ai
+2026-12-29 07:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-29 07:05	affected	0	0	test			101.994	17.175		101.994	tokens,ai
+2026-12-29 07:10	affected	0	0	test			107.576	17.958		107.576	tokens,ai
+2026-12-29 07:10	R0590: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-29 07:12	affected	0	0	test			2.636	4.045		2.636	tokens,ai
+2026-12-30 03:12	10 runs	0	0	other			63579.667	8219.099			tokens,ai
+2026-12-30 03:12	R0590: bind c0846	13	13	deliver	44826011	gemini-helium-high					wall,cpu,ai

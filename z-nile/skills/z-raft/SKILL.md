@@ -63,7 +63,7 @@ Guess mode is z-work's (z-work skill, Guess mode): a `rafting` pick, not under `
 - A ticket that depends on another joins the same concept-coupled raft when both are open in the backlog (unless `solo: true` or incompatible `feature`/`defect`); use `zn ready <id> --on <R-id>` only when its dependency is already in a finished active raft.
 
 ## Progress display
-Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: plan, claim and group, design each raft, coherence review, land, report.
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: plan, claim and group, design each raft, coherence review, merge, report.
 
 ## Headless (under `zn dispatch`)
 Read the `## Headless (under `zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step.

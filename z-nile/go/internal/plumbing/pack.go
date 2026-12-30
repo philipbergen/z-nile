@@ -40,7 +40,7 @@ func ReadStageFiles(stageDir string, meta StageMeta) (map[string]FileEntry, erro
 			return err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%s: a link is never a stage's to land", rel)
+			return fmt.Errorf("%s: a link is never a stage's to publish", rel)
 		}
 		if d.IsDir() {
 			if strings.EqualFold(d.Name(), ".git") {

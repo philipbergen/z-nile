@@ -244,7 +244,7 @@ func EnsureStage(ctx context.Context, mainRoot string, env []string, kind Kind, 
 		return OpenStage(ctx, mainRoot, env, kind, id)
 	}
 	if meta.Kind != kind && !(meta.Kind == KindCapture && kind == KindPrep) {
-		return StageMeta{}, "", fmt.Errorf("%s has a %s stage open, not a %s one: land it, or zn stage drop %s", id, meta.Kind, kind, id)
+		return StageMeta{}, "", fmt.Errorf("%s has a %s stage open, not a %s one: publish it, or zn stage drop %s", id, meta.Kind, kind, id)
 	}
 	if meta.Kind != kind {
 		// a capture's stage goes on as the design's: the same folder, now landed as a prep
