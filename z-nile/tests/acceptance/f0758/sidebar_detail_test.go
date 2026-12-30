@@ -133,7 +133,7 @@ const facts = {
   assert.match(styleText, /\.gp-raft-card\b[^{]*\{[^}]*min-width\s*:\s*0/, ".gp-raft-card sets min-width:0");
   assert.match(styleText, /\.gp-ticket-row\b[^{]*\{[^}]*flex\s*:\s*none/, ".gp-ticket-row uses flex:none to prevent vertical clipping");
 
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   // Clicking the explicit sibling Details button opens engine tributary drill-down.
@@ -284,7 +284,7 @@ function nestedInteractive(html) {
 }
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   h.click('[data-gp-open-trib="engine"]');
@@ -303,7 +303,7 @@ function nestedInteractive(html) {
   assert.ok(rText.includes("2026-12-20"), "raft detail renders created metadata");
   assert.ok(rText.includes("12,345") || rText.includes("12345"), "raft detail renders cost/tokens metadata");
   assert.deepEqual(sp.querySelectorAll("[data-gv-sp-tab]").map(e => e.getAttribute("data-gv-sp-tab")), ["summary", "design", "tests", "reviews", "diff"], "preserves 5 sidepane tabs");
-  assert.ok(sp.querySelector('[data-slot="god.sidepane-tabs"]'), "preserves god.sidepane-tabs slot");
+  assert.ok(sp.querySelector('[data-slot="plan.sidepane-tabs"]'), "preserves plan.sidepane-tabs slot");
   assert.deepEqual(nestedInteractive(sp.innerHTML), [], "zero nested interactive elements in raft detail");
 
   // All 14 reverse unblocks are rendered without truncation.
@@ -390,7 +390,7 @@ const facts = {
 };
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   h.click('[data-gp-open-trib="engine"]');
@@ -602,7 +602,7 @@ const PURPLE_NAME = /\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|p
     "/api/approvals": { state: "ok", facts: { version: 2, at: NOW_MS / 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
   };
   for (const proto of ["file:", "http:"]) {
-    const h = H.loadPage({ dir, protocol: proto, hash: "#/god", live: proto === "http:", now: NOW_MS, facts });
+    const h = H.loadPage({ dir, protocol: proto, hash: "#/plan", live: proto === "http:", now: NOW_MS, facts });
     await h.flush();
     assert.equal(h.doc.documentElement.getAttribute("data-theme"), "light", proto + " starts light");
     h.click('[data-act="theme"]');

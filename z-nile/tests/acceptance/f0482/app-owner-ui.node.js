@@ -1,10 +1,10 @@
 "use strict";
-// f0482 AC4: God View Control Center owner UI checks.
+// f0482 AC4: Grand Plan Control Center owner UI checks.
 // Verifies:
-//   - <script data-mock="god.outbox-approve"> deleted from z-nile/app/index.html
-//   - god.outbox-approve registered live at install in LiveApp.result.surfaces
-//   - [data-slot="god.outbox-approve"] stays mounted and non-empty in read-only and owner modes
-//   - synchronous #t= / #/god#t= / #/god&t= stripping into closure-private memory
+//   - <script data-mock="plan.outbox-approve"> deleted from z-nile/app/index.html
+//   - plan.outbox-approve registered live at install in LiveApp.result.surfaces
+//   - [data-slot="plan.outbox-approve"] stays mounted and non-empty in read-only and owner modes
+//   - synchronous #t= / #/plan#t= / #/plan&t= stripping into closure-private memory
 //   - zero localStorage / sessionStorage / cookie identifiers in live.js
 //   - LiveApp.OWNER_RULES & OWNER_CSS WCAG 2.1 AA contrast & zero purple across all CSS syntaxes
 //   - 1-click Approve (POST /api/approve), Rework + clickable G<n> (POST /api/rework),
@@ -79,12 +79,12 @@ let themeTokens = null;
   check("index.html preserves <title>z-nile app</title>", page.includes("<title>z-nile app</title>"));
   check("index.html preserves single-line esc", /const esc = (s => String\(s == null[^\n]*);\n/.test(page));
   check(
-    'index.html deleted <script data-mock="god.outbox-approve">',
-    !/<script\b[^>]*\bdata-mock\s*=\s*["']god\.outbox-approve["']/i.test(page)
+    'index.html deleted <script data-mock="plan.outbox-approve">',
+    !/<script\b[^>]*\bdata-mock\s*=\s*["']plan\.outbox-approve["']/i.test(page)
   );
   check(
-    "index.html keeps god.outbox-approve in SURFACES registry",
-    /id\s*:\s*["']god\.outbox-approve["']/.test(page)
+    "index.html keeps plan.outbox-approve in SURFACES registry",
+    /id\s*:\s*["']plan\.outbox-approve["']/.test(page)
   );
   check(
     "live.js never names localStorage, sessionStorage, or cookie",
@@ -282,8 +282,8 @@ function nestedInteractive(html) {
 }
 
 (async () => {
-  /* ---- 3. Token hygiene across #t=, #/god#t=, and #/god&t= */
-  for (const rawHash of ["#t=" + SECRET, "#/god#t=" + SECRET, "#/god&t=" + SECRET]) {
+  /* ---- 3. Token hygiene across #t=, #/plan#t=, and #/plan&t= */
+  for (const rawHash of ["#t=" + SECRET, "#/plan#t=" + SECRET, "#/plan&t=" + SECRET]) {
     const m = mountGod(rawHash);
     await m.h.flush();
     check("token stripped from location.hash for " + rawHash.slice(0, 10), !m.h.box.location.hash.includes(SECRET) && m.replaced.length > 0);
@@ -291,11 +291,11 @@ function nestedInteractive(html) {
     check("token never sent on GETs for " + rawHash.slice(0, 10), !m.h.registry.fetches.some(f => (!f.init.method || f.init.method === "GET") && f.init.headers && f.init.headers["X-Zn-Token"] && f.url !== "/api/setup"));
   }
 
-  /* ---- 4. god.outbox-approve registered live & OWNER_RULES WCAG 2.1 AA contrast */
-  const ro = mountGod("#/god");
+  /* ---- 4. plan.outbox-approve registered live & OWNER_RULES WCAG 2.1 AA contrast */
+  const ro = mountGod("#/plan");
   await ro.h.flush();
   const registered = ro.h.json("Array.from(LiveApp.result.surfaces)");
-  check("god.outbox-approve registered live at install", registered.includes("god.outbox-approve"), JSON.stringify(registered));
+  check("plan.outbox-approve registered live at install", registered.includes("plan.outbox-approve"), JSON.stringify(registered));
   const ownerMeta = ro.h.json("({ hasRules: Array.isArray(LiveApp.OWNER_RULES), rules: LiveApp.OWNER_RULES || [], hasCss: typeof LiveApp.OWNER_CSS === 'string' && LiveApp.OWNER_CSS.length > 0 })");
   check("LiveApp.OWNER_RULES and OWNER_CSS exported", ownerMeta.hasRules && ownerMeta.rules.length > 0 && ownerMeta.hasCss);
   if (themeTokens && ownerMeta.hasRules) {
@@ -315,10 +315,10 @@ function nestedInteractive(html) {
     }
   }
 
-  /* ---- 5. Read-only God View: non-empty slot, zero [data-owner-act], names ./zn app --owner */
-  const roSlot = find(ro.h, '[data-slot="god.outbox-approve"]');
-  check("read-only: god.outbox-approve slot exists and is non-empty", !!roSlot && roSlot.innerHTML.trim().length > 0);
-  check("read-only: no mock mark inside god.outbox-approve", !!roSlot && !roSlot.querySelector('[data-mock-of="god.outbox-approve"]'));
+  /* ---- 5. Read-only Grand Plan: non-empty slot, zero [data-owner-act], names ./zn app --owner */
+  const roSlot = find(ro.h, '[data-slot="plan.outbox-approve"]');
+  check("read-only: plan.outbox-approve slot exists and is non-empty", !!roSlot && roSlot.innerHTML.trim().length > 0);
+  check("read-only: no mock mark inside plan.outbox-approve", !!roSlot && !roSlot.querySelector('[data-mock-of="plan.outbox-approve"]'));
   check("read-only: zero [data-owner-act] buttons anywhere", ro.h.all("[data-owner-act]").length === 0);
   check("read-only: names ./zn app --owner", (find(ro.h, ".gv-outbox")?.innerHTML || "").includes("zn app --owner"));
   check("read-only: pressing a/r/q/i sends zero POSTs", (() => {
@@ -326,12 +326,12 @@ function nestedInteractive(html) {
     return ro.posts.length === 0;
   })());
 
-  /* ---- 6. Owner God View: approve, rework, guess rejection, questions, idea, 409, 401, keys, XSS */
-  const ow = mountGod("#/god#t=" + SECRET);
+  /* ---- 6. Owner Grand Plan: approve, rework, guess rejection, questions, idea, 409, 401, keys, XSS */
+  const ow = mountGod("#/plan#t=" + SECRET);
   await ow.h.flush();
-  const slot = find(ow.h, '[data-slot="god.outbox-approve"]');
-  check("owner: god.outbox-approve slot renders action buttons", !!slot && ow.h.all("[data-owner-act]").length >= 1);
-  check("owner: no mock mark inside god.outbox-approve", !!slot && !slot.querySelector('[data-mock-of="god.outbox-approve"]'));
+  const slot = find(ow.h, '[data-slot="plan.outbox-approve"]');
+  check("owner: plan.outbox-approve slot renders action buttons", !!slot && ow.h.all("[data-owner-act]").length >= 1);
+  check("owner: no mock mark inside plan.outbox-approve", !!slot && !slot.querySelector('[data-mock-of="plan.outbox-approve"]'));
   check("owner: zero nested interactive elements", nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "").length === 0, JSON.stringify(nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "")));
   check("owner: hostile XSS escaped in Outbox", !(find(ow.h, ".gv-outbox")?.innerHTML || "").includes("<img src=x"));
   check("owner: [data-gv-act='open-idea'] opens f0563 mock or live idea surface", (() => {

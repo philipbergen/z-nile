@@ -135,7 +135,7 @@ function buildFixture() {
 }
 
 async function mount(facts = buildFixture()) {
-  const p = H.loadPage({ dir: APP_DIR, protocol: "http:", hash: "#/god", live: true, facts });
+  const p = H.loadPage({ dir: APP_DIR, protocol: "http:", hash: "#/plan", live: true, facts });
   p.box.Date = class extends Date {
     constructor(...a) { super(...(a.length ? a : [NOW_MS])); }
     static now() { return NOW_MS; }
@@ -160,11 +160,11 @@ function nestedInteractive(html) {
   return bad;
 }
 
-test("AC1: R.god.TIERS and R.god.classifyTier enforce exact five-tier precedence past > blocked > blocking > current > future and return null for terminal states", async () => {
+test("AC1: R.plan.TIERS and R.plan.classifyTier enforce exact five-tier precedence past > blocked > blocking > current > future and return null for terminal states", async () => {
   const h = await mount();
   const res = h.json(`(() => {
     const R = LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => ${NOW_MS} });
-    const g = R.god;
+    const g = R.plan;
     if (!g || !Array.isArray(g.TIERS) || typeof g.classifyTier !== "function") {
       return { missing: true, hasTiers: !!(g && Array.isArray(g.TIERS)), hasClassify: !!(g && typeof g.classifyTier === "function") };
     }
@@ -208,8 +208,8 @@ test("AC1: R.god.TIERS and R.god.classifyTier enforce exact five-tier precedence
       withdrawnNull: ct(withdrawn),
     };
   })()`);
-  assert.ok(!res.missing, "R.god.TIERS and R.god.classifyTier must be exported: " + JSON.stringify(res));
-  assert.deepEqual(res.tiers, EXPECTED_TIERS, "R.god.TIERS must list the five tiers in exact order");
+  assert.ok(!res.missing, "R.plan.TIERS and R.plan.classifyTier must be exported: " + JSON.stringify(res));
+  assert.deepEqual(res.tiers, EXPECTED_TIERS, "R.plan.TIERS must list the five tiers in exact order");
   assert.equal(res.pastWinsOverAll, "past", "done unit is past even with unmet dep");
   assert.equal(res.blockedWaitingBeatsBlockingAndActive, "blocked", "active waiting blocking unit is blocked");
   assert.equal(res.blockedWaitingBeatsBlockingBacklog, "blocked", "backlog waiting blocking unit is blocked");

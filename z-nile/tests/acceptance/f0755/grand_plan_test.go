@@ -111,7 +111,7 @@ const facts = {
 };
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   const hasReadyBand = Boolean(h.doc.querySelector('[data-gp-section="ready"]'));
@@ -128,9 +128,9 @@ const facts = {
   const idxDone = html.indexOf('data-gp-section="done"');
 
   if (!hasReadyBand) {
-    const placementsRaw = vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return r.god && r.god.PLACEMENTS ? JSON.stringify(Array.from(r.god.PLACEMENTS)) : null; })()", h.box);
+    const placementsRaw = vm.runInContext("(() => { const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " }); return r.plan && r.plan.PLACEMENTS ? JSON.stringify(Array.from(r.plan.PLACEMENTS)) : null; })()", h.box);
     const placements = placementsRaw ? JSON.parse(placementsRaw) : null;
-    assert.deepEqual(placements, ["blocked", "blocking", "running", "recent"], "R.god.PLACEMENTS defines exact precedence");
+    assert.deepEqual(placements, ["blocked", "blocking", "running", "recent"], "R.plan.PLACEMENTS defines exact precedence");
 
     assert.deepEqual(sectionTribs("blocked"), ["blocked-both", "recent-target"], "blocked section holds only blocked tributaries");
     assert.deepEqual(sectionTribs("blocking"), ["blocking-only"], "blocking section holds only blocking-not-blocked tributaries");
@@ -252,7 +252,7 @@ const facts = {
   assert.match(styleText, /@media[^{]*max-width[^}]*\.gp-grid[^{]*\{[^}]*grid-template-columns\s*:\s*minmax\(0,\s*1fr\)/, ".gp-grid defines 1-column narrow breakpoint");
   assert.match(styleText, /overflow-x\s*:\s*hidden/, "Grand Plan canvas forbids horizontal scrolling");
 
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   const canvas = h.elOf("[data-layout-mode]");
@@ -349,7 +349,7 @@ const PURPLE_NAME = /\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|p
     "/api/approvals": { state: "ok", facts: { version: 2, at: NOW_MS / 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
   };
   for (const proto of ["file:", "http:"]) {
-    const h = H.loadPage({ dir, protocol: proto, hash: "#/god", live: proto === "http:", now: NOW_MS, facts });
+    const h = H.loadPage({ dir, protocol: proto, hash: "#/plan", live: proto === "http:", now: NOW_MS, facts });
     await h.flush();
     assert.equal(h.doc.documentElement.getAttribute("data-theme"), "light", proto + " starts light");
     h.click('[data-act="theme"]');
@@ -408,27 +408,27 @@ const facts = {
 (async () => {
   const { page, live } = H.readApp(dir);
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(live), "live.js stores no token in browser storage");
-  assert.ok(!/<script\b[^>]*\bdata-mock\s*=\s*["']god\.outbox-approve["']/i.test(page), "god.outbox-approve mock block stays removed");
+  assert.ok(!/<script\b[^>]*\bdata-mock\s*=\s*["']plan\.outbox-approve["']/i.test(page), "plan.outbox-approve mock block stays removed");
 
   const allowedGets = new Set(["/api/state", "/api/units", "/api/themes", "/api/approvals", "/api/events"]);
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
   for (const f of h.registry.fetches) {
     assert.ok(allowedGets.has(f.url), "initial load must only fetch existing endpoints, got " + f.url);
   }
-  const godSlots = [
-    "god.run-controls", "god.bundling", "god.outbox-approve", "god.outbox-rulings",
-    "god.outbox-staged", "god.outbox-passkey", "god.sidepane-tabs", "god.sidepane-openers",
-    "god.sidepane-explainer", "god.sidepane-triage", "god.sidepane-run", "god.sidepane-talk", "god.stats",
+  const planSlots = [
+    "plan.run-controls", "plan.bundling", "plan.outbox-approve", "plan.outbox-rulings",
+    "plan.outbox-staged", "plan.outbox-passkey", "plan.sidepane-tabs", "plan.sidepane-openers",
+    "plan.sidepane-explainer", "plan.sidepane-triage", "plan.sidepane-run", "plan.sidepane-talk", "plan.stats",
   ];
-  for (const slot of godSlots) {
+  for (const slot of planSlots) {
     assert.ok(h.elOf('[data-slot="' + slot + '"]'), "slot remains mounted: " + slot);
   }
   assert.equal(h.all("[data-owner-act]").length, 0, "read-only mode renders zero owner action buttons");
   const surfaces = h.json("Array.from(LiveApp.result.surfaces)");
-  assert.ok(surfaces.includes("god.outbox-approve"), "god.outbox-approve registered live");
+  assert.ok(surfaces.includes("plan.outbox-approve"), "plan.outbox-approve registered live");
 
-  const ow = H.loadPage({ dir, protocol: "http:", hash: "#/god#t=" + SECRET, live: true, now: NOW_MS, facts });
+  const ow = H.loadPage({ dir, protocol: "http:", hash: "#/plan#t=" + SECRET, live: true, now: NOW_MS, facts });
   await ow.flush();
   assert.ok(!ow.box.location.hash.includes(SECRET), "owner token stripped from location.hash");
   assert.ok(ow.all('[data-owner-act="approve"]').length >= 1, "owner mode renders 1-click approve button");

@@ -27,4 +27,4 @@ purpose = "Absorb the Dangerously Good AI guide, in Go only: skill evals, steelm
 
 [[tributary]]
 name = "ui"
-purpose = "God-view control center: one graphical river DAG across all tributaries and projects with live run controls, approval outbox, markdown/mock item sidepane, and on-screen scoped stats"
+purpose = "Grand Plan control center: one graphical river DAG across all tributaries and projects with live run controls, approval outbox, markdown/mock item sidepane, and on-screen scoped stats"

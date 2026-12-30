@@ -428,7 +428,7 @@ func TestAC3_DigestsAndNoProdChanges(t *testing.T) {
 	if gm[1] != wantG {
 		t.Fatalf("done/f0630/check.sh G=%s, want %s", gm[1], wantG)
 	}
-	const wantC = "C=9c8233ee11ce52546f336e1dc6fb0ba25a84fd5b3e5720d264b83bb8a6442150"
+	const wantC = "C=d6e3364a728289f58762e86b9e95400d9c25757f2b3e80b37b8e8b5cd2206a0d"
 	if !strings.Contains(f0630Check, wantC) {
 		t.Fatalf("done/f0630/check.sh C= digest must remain unchanged (%s)", wantC)
 	}

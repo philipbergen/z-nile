@@ -148,7 +148,7 @@ function stripSingleFunction(src, fnName) {
     assert.ok(!inside.includes(ban), "updateActionsOverlay() must not use " + ban);
   }
 
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   const drawer = h.elOf('[data-region="actions-drawer"]');
@@ -280,7 +280,7 @@ const facts = {
   }
 
   // Read-only mode: zero [data-owner-act] buttons inside actions drawer
-  const ro = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const ro = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await ro.flush();
   assert.equal(ro.all('[data-region="actions-drawer"] [data-owner-act]').length, 0, "read-only drawer renders zero owner action buttons");
 
@@ -289,7 +289,7 @@ const facts = {
   const tok = "deadbeef0123456789abcdef01234567";
   const replaced = [];
   const posts = [];
-  const ow = H.loadPage({ dir, protocol: "http:", hash: "#/god#t=" + tok, live: false, now: NOW_MS, facts });
+  const ow = H.loadPage({ dir, protocol: "http:", hash: "#/plan#t=" + tok, live: false, now: NOW_MS, facts });
   const origReplace = ow.box.history.replaceState;
   ow.box.history.replaceState = function (s, t, url) {
     replaced.push(String(url));
@@ -400,7 +400,7 @@ function stubRects(h) {
 }
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
   const drawer = h.all('[data-region="actions-drawer"]')[0];
   assert.ok(drawer, "actions drawer [data-region=\"actions-drawer\"] mounts");
@@ -522,7 +522,7 @@ function nestedInteractive(html) {
     "/api/themes": { state: "ok", facts: { version: 1, at: NOW_S, live: true, approvalsScope: "", commit: "abc", dropped: 0, themes: [] } },
     "/api/approvals": { state: "ok", facts: { version: 2, at: NOW_S, run: "", scope: "", questions: [], projects: [], themes: [] } },
   };
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: emptyFacts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: emptyFacts });
   await h.flush();
   assert.equal(h.registry.errors.length, 0, "http: loads without errors");
   const gvRules = vm.runInContext("LiveApp.GV_RULES", h.box);
@@ -544,7 +544,7 @@ function nestedInteractive(html) {
   }
 
   // Clean file:// load
-  const f = H.loadPage({ dir, protocol: "file:", hash: "#/god", now: NOW_MS });
+  const f = H.loadPage({ dir, protocol: "file:", hash: "#/plan", now: NOW_MS });
   await f.flush();
   assert.equal(f.registry.errors.length, 0, "file:// loads without errors");
 })();

@@ -1,10 +1,10 @@
-// f0562 AC3: God View Control Center explainer and staged auto-land UI suite.
+// f0562 AC3: Grand Plan Control Center explainer and staged auto-land UI suite.
 // Verifies:
-//   - <script data-mock="god.outbox-staged"> and <script data-mock="god.sidepane-explainer"> deleted from z-nile/app/index.html
-//   - god.outbox-staged and god.sidepane-explainer registered live at install in LiveApp.result.surfaces
+//   - <script data-mock="plan.outbox-staged"> and <script data-mock="plan.sidepane-explainer"> deleted from z-nile/app/index.html
+//   - plan.outbox-staged and plan.sidepane-explainer registered live at install in LiveApp.result.surfaces
 //   - LiveApp.sanitizeSvg allowlist and hostile-SVG fail-closed checks
-//   - inline explainer sections inside [data-slot="god.sidepane-explainer"] (idea, before/after SVG, changes, choices, invalid, absent)
-//   - inline staged.md banner inside [data-slot="god.outbox-staged"] (staged/stale/unstaged/invalid + "Approve & land")
+//   - inline explainer sections inside [data-slot="plan.sidepane-explainer"] (idea, before/after SVG, changes, choices, invalid, absent)
+//   - inline staged.md banner inside [data-slot="plan.outbox-staged"] (staged/stale/unstaged/invalid + "Approve & land")
 //   - POST /api/approve landed:true vs landed:false feedback and facts refresh
 //   - XSS escaping, OWNER_RULES/OWNER_CSS WCAG 2.1 AA contrast & zero purple, zero storage/cookie identifiers
 //   - existing UI regression suites (app-live, app-md, app-links, app-surfaces, f0483/setup-ui, f0482/app-owner-ui)
@@ -193,9 +193,9 @@ async function openGod(opts = {}) {
   return h;
 }
 
-test("God View deletes both mock blocks, registers both live slots, sanitizes SVGs, renders explainer and staged controls, handles landed POST feedback, meets WCAG AA, and keeps UI regressions green", async () => {
+test("Grand Plan deletes both mock blocks, registers both live slots, sanitizes SVGs, renders explainer and staged controls, handles landed POST feedback, meets WCAG AA, and keeps UI regressions green", async () => {
   // 1. Mock-block deletion in z-nile/app/index.html & live registration in live.js
-  for (const id of ["god.outbox-staged", "god.sidepane-explainer"]) {
+  for (const id of ["plan.outbox-staged", "plan.sidepane-explainer"]) {
     assert.ok(!new RegExp(`<script\\s+data-mock=["']${id.replace(".", "\\.")}["']`).test(page), `index.html must delete <script data-mock="${id}">`);
   }
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never name storage or cookie");
@@ -203,7 +203,7 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
   // 2. LiveApp.sanitizeSvg allowlist & hostile SVGs
   const probe = await openGod();
   const liveIds = probe.json("Array.from(LiveApp.result.surfaces)");
-  for (const id of ["god.outbox-staged", "god.sidepane-explainer"]) {
+  for (const id of ["plan.outbox-staged", "plan.sidepane-explainer"]) {
     assert.ok(liveIds.includes(id), `${id} must be registered live at install: ${JSON.stringify(liveIds)}`);
   }
   assert.equal(probe.run("typeof LiveApp.sanitizeSvg"), "function", "LiveApp.sanitizeSvg must be exported");
@@ -228,7 +228,7 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
     assert.equal(probe.run(`LiveApp.sanitizeSvg(${JSON.stringify(bad)})`), "", `hostile SVG must fail closed: ${bad}`);
   }
 
-  // 3. Valid explainer + staged ready final ticket inside God View slots
+  // 3. Valid explainer + staged ready final ticket inside Grand Plan slots
   {
     const h = await openGod({
       ticket: {
@@ -255,10 +255,10 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
       },
       postApprove: () => ({ status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: true, raft: "R0020" } }),
     });
-    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
-    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
-    assert.ok(!expSlot.includes('data-mock-of="god.sidepane-explainer"'), "sidepane-explainer slot must have no mock mark");
-    assert.ok(!stSlot.includes('data-mock-of="god.outbox-staged"'), "outbox-staged slot must have no mock mark");
+    const expSlot = h.elOf('[data-slot="plan.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="plan.outbox-staged"]').innerHTML;
+    assert.ok(!expSlot.includes('data-mock-of="plan.sidepane-explainer"'), "sidepane-explainer slot must have no mock mark");
+    assert.ok(!stSlot.includes('data-mock-of="plan.outbox-staged"'), "outbox-staged slot must have no mock mark");
     assert.ok(expSlot.includes('data-explainer-state="valid"'), "valid explainer section missing");
     assert.ok(expSlot.includes('data-explainer-part="idea"') && expSlot.includes("Plain words with " + escText(HOSTILE)));
     assert.ok(expSlot.includes('data-explainer-part="before"') && expSlot.includes("before"));
@@ -272,7 +272,7 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
     assert.equal(interactiveNesting(stSlot).length, 0, "no nested interactive elements in staged slot");
 
     const beforeGets = h.registry.fetches.filter((f) => !f.init.method || f.init.method === "GET").length;
-    h.click('[data-slot="god.outbox-staged"] [data-owner-act="approve"]');
+    h.click('[data-slot="plan.outbox-staged"] [data-owner-act="approve"]');
     await h.flush();
     const bodyHtml = h.elOf("#pg-body").innerHTML;
     assert.ok(bodyHtml.includes("landed R0020"), `expected landed R0020 message, got:\n${bodyHtml.slice(0, 800)}`);
@@ -285,8 +285,8 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
       ticket: { explainer: { valid: false, problems: ["missing <svg> " + HOSTILE] } },
       raft: { staged: { state: "stale", ready: false, why: "origin/main moved since staging " + HOSTILE } },
     });
-    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
-    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
+    const expSlot = h.elOf('[data-slot="plan.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="plan.outbox-staged"]').innerHTML;
     assert.ok(expSlot.includes('data-explainer-state="invalid"') && expSlot.includes("./zn explain c0022"));
     assert.ok(stSlot.includes('data-staged-state="stale"') && stSlot.includes("origin/main moved since staging"));
     assert.ok(!expSlot.includes("<script>") && !stSlot.includes("<img src=x"));
@@ -298,8 +298,8 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
       raft: { staged: { state: "unstaged", ready: false, why: "not staged yet" } },
       postApprove: () => ({ status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: false, raft: "R0020" } }),
     });
-    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
-    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
+    const expSlot = h.elOf('[data-slot="plan.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="plan.outbox-staged"]').innerHTML;
     assert.ok(!expSlot.includes('data-explainer-state="valid"') && !expSlot.includes('data-explainer-state="invalid"'));
     assert.ok(stSlot.includes('data-staged-state="unstaged"') && stSlot.includes("Not staged"));
     assert.ok(!stSlot.includes("Approve &amp; land"), "unstaged raft must not offer Approve & land");

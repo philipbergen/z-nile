@@ -178,11 +178,11 @@ func TestAC1_StatsHygieneAndUnitSuites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read app/index.html: %v", err)
 	}
-	if strings.Contains(string(indexHTML), `data-mock="god.stats"`) {
-		t.Errorf("app/index.html must delete <script data-mock=\"god.stats\"> once god.stats is live")
+	if strings.Contains(string(indexHTML), `data-mock="plan.stats"`) {
+		t.Errorf("app/index.html must delete <script data-mock=\"plan.stats\"> once plan.stats is live")
 	}
-	if !strings.Contains(string(indexHTML), `id: "god.stats"`) {
-		t.Errorf("app/index.html must keep god.stats in SURFACES registry")
+	if !strings.Contains(string(indexHTML), `id: "plan.stats"`) {
+		t.Errorf("app/index.html must keep plan.stats in SURFACES registry")
 	}
 
 	// 4. Unit suites pass across all touched Go packages.

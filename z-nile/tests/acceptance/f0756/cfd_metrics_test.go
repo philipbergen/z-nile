@@ -112,12 +112,12 @@ const facts = {
 };
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   const probe = "(() => {" +
     "const r = LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => '', WSTATE: {}, fmtDur: () => '', ptTime: () => '', pl: () => '', now: () => " + NOW_MS + " });" +
-    "const g = r.god;" +
+    "const g = r.plan;" +
     "if (!g || !g.CFD_LAYERS || typeof g.buildCfdSeries !== 'function' || typeof g.estimatePhaseHours !== 'function') {" +
     "  return JSON.stringify({ missing: true });" +
     "}" +
@@ -136,7 +136,7 @@ const facts = {
     "})()";
   const outRaw = vm.runInContext(probe, h.box);
   const out = JSON.parse(outRaw);
-  assert.equal(out.missing, false, "R.god exports CFD_LAYERS, buildCfdSeries, and estimatePhaseHours");
+  assert.equal(out.missing, false, "R.plan exports CFD_LAYERS, buildCfdSeries, and estimatePhaseHours");
   assert.deepEqual(out.layers.map(x => [x.key, x.label, x.token]), [
     ["done", "Done", "--cfd-done"],
     ["running", "Run", "--cfd-run"],
@@ -235,7 +235,7 @@ const facts = {
 };
 
 (async () => {
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
 
   const card = h.elOf('[data-col-trib="ui"]');
@@ -404,7 +404,7 @@ const facts = {
     assert.ok(!live.includes(ban), "live.js must not call DOM measurement API " + ban);
   }
   const allowedGets = new Set(["/api/state", "/api/units", "/api/themes", "/api/approvals", "/api/events"]);
-  const h = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts });
+  const h = H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts });
   await h.flush();
   for (const f of h.registry.fetches) {
     assert.ok(allowedGets.has(f.url), "unexpected HTTP endpoint fetched: " + f.url);

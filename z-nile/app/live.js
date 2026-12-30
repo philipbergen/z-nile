@@ -1545,7 +1545,7 @@
         "</section>";
     }
 
-    /* ------------------------------------------------------------------ f0630 God View pure engine */
+    /* ------------------------------------------------------------------ f0630 Grand Plan pure engine */
     const GV_PRESETS = Object.freeze(["week", "month", "quarter", "half", "year", "6mo", "12mo", "ytd", "2year", "3year"]);
     const GV_STATES = Object.freeze(["done", "active", "blocked", "future"]);
     const GV_STATE_LABEL = Object.freeze({ done: "Done", active: "Running", blocked: "Blocked", future: "Future" });
@@ -3455,10 +3455,10 @@
               '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-in" data-k="gv-z-in" aria-label="Zoom in">+</button>' +
               '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-fit" data-k="gv-z-fit" aria-label="Fit graph to width">Fit</button>' +
             "</div>" +
-            '<button type="button" class="gv-ctl-btn" data-gv-act="refresh-god" data-k="gv-refresh" aria-label="Refresh data">Refresh</button>' +
-            '<div data-slot="god.run-controls"></div>' +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="refresh-plan" data-k="gv-refresh" aria-label="Refresh data">Refresh</button>' +
+            '<div data-slot="plan.run-controls"></div>' +
           "</div>" +
-          '<div data-slot="god.bundling"></div>' +
+          '<div data-slot="plan.bundling"></div>' +
         "</div>" +
         tribStrip +
         '<div class="gv-river" data-region="river" data-river-mode="' + layoutMode + '">' + colsHtml + "</div>";
@@ -3509,7 +3509,7 @@
           '<button type="button" class="gv-ctl-btn" data-gv-act="outbox-approvals" data-k="gv-ob-ap" aria-pressed="' + (tab === "approvals" ? "true" : "false") + '">Approvals (' + apCount + ")</button>" +
         "</div>" +
         absNote +
-        '<div data-slot="god.outbox-staged"></div>' +
+        '<div data-slot="plan.outbox-staged"></div>' +
         '<section class="gv-outbox-q" data-outbox-group="questions"' + (showQ ? "" : " hidden") + "><h3>Questions &amp; Open Rulings <span>(" + qs.length + ")</span></h3>" +
           (qs.length ? qs.map(it => renderOutboxRow(it, model.selectedId, opts)).join("") : '<p class="muted">No open questions waiting.</p>') +
         "</section>" +
@@ -3519,9 +3519,9 @@
         '<section class="gv-outbox-opp" data-outbox-group="opportunistic"' + (showAp ? "" : " hidden") + "><h3>Opportunistic <span>(" + oppRows.length + ")</span></h3>" +
           (oppRows.length ? oppRows.map(it => renderOutboxRow(it, model.selectedId, opts)).join("") : '<p class="muted">No opportunistic items waiting.</p>') +
         "</section>" +
-        '<div data-slot="god.outbox-approve"></div>' +
-        '<div data-slot="god.outbox-rulings"></div>' +
-        '<div data-slot="god.outbox-passkey"></div>' +
+        '<div data-slot="plan.outbox-approve"></div>' +
+        '<div data-slot="plan.outbox-rulings"></div>' +
+        '<div data-slot="plan.outbox-passkey"></div>' +
       "</aside>";
     }
 
@@ -3723,12 +3723,12 @@
       const selTrib = S(opts.selectedTrib);
       const originTrib = S(opts.originTrib);
       const slotsHtml = '<div class="gv-sp-slots">' +
-        '<div data-slot="god.sidepane-tabs"></div>' +
-        '<div data-slot="god.sidepane-openers"></div>' +
-        '<div data-slot="god.sidepane-explainer"></div>' +
-        '<div data-slot="god.sidepane-triage"></div>' +
-        '<div data-slot="god.sidepane-run"></div>' +
-        '<div data-slot="god.sidepane-talk"></div>' +
+        '<div data-slot="plan.sidepane-tabs"></div>' +
+        '<div data-slot="plan.sidepane-openers"></div>' +
+        '<div data-slot="plan.sidepane-explainer"></div>' +
+        '<div data-slot="plan.sidepane-triage"></div>' +
+        '<div data-slot="plan.sidepane-run"></div>' +
+        '<div data-slot="plan.sidepane-talk"></div>' +
       "</div>";
       if (spView === "walkthrough") {
         const id = S(model.selectedId);
@@ -4291,7 +4291,7 @@
         '<aside class="gv-stats-pane" data-open="' + (opts.statsOpen ? "true" : "false") + '" aria-label="On-Screen Stats Pane">' +
           '<header class="gv-pane-h"><h2>On-Screen Stats</h2><button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats-close">Close</button></header>' +
           '<div data-region="stats-talk">' + (opts.statsTalkHtml || talkBar("stat:opened/all/month", talkOptsFor("stat:opened/all/month", opts, false))) + "</div>" +
-          '<div data-slot="god.stats"></div>' +
+          '<div data-slot="plan.stats"></div>' +
         "</aside>" +
         '<aside class="gv-drawer" data-drawer="setup" data-open="' + (opts.setupOpen ? "true" : "false") + '" aria-label="Setup">' +
           '<header class="gv-pane-h"><h2>Setup</h2><button type="button" class="btn ghost sm" data-gv-act="close-setup" data-k="gv-su-close">Close</button></header>' +
@@ -4304,7 +4304,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildActions, corner45Path, renderActionsDrawer, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const plan = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildActions, corner45Path, renderActionsDrawer, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -4329,7 +4329,7 @@
       const none = rows.filter(r => !r.owner);
       return '<h2 id="cov-none">No ticket yet</h2>' + (none.length ? '<ul class="cov-none" aria-labelledby="cov-none">' + none.map(r => '<li data-no-ticket="' + esc(r.id) + '">' + esc(r.title) + " " + mono(r.id) + ": " + esc(r.where) + "</li>").join("") + "</ul>" : "<p>Every surface has a ticket.</p>");
     }
-    /* f0446: pure God View slide-in Stats Explorer (zero web storage, zero raft measure/slice). */
+    /* f0446: pure Grand Plan slide-in Stats Explorer (zero web storage, zero raft measure/slice). */
     const ST_MEASURES = [
       "list_usd", "tokens_in", "tokens_out", "tokens_cached", "tokens_total",
       "ai_seconds", "wall_seconds", "gate_seconds",
@@ -4648,7 +4648,7 @@
     }
     const stats = { MEASURES: ST_MEASURES, DIVIDE_BY: ST_DIVIDE, SLICES: ST_SLICES, TIME_BUCKETS: ST_BUCKETS, RANGES: ST_RANGES, query: stQuery, chartSvg: stChartSvg, view: stView };
 
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, god, talk, stats };
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, plan, talk, stats };
   }
 
   /* f0588: the colour pairs of the Approvals list, as data: the css is made from them and a test checks each pair in both themes
@@ -4685,7 +4685,7 @@
     ".ap-t{margin:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.ap-facts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(6.5rem,auto));gap:2px 14px;font-size:13.5px}" +
     "@media(max-width:1100px){.ap-rm{grid-template-columns:minmax(0,1fr)}.ap-facts{display:flex;flex-wrap:wrap;gap:2px 16px}}";
 
-  /* f0630: the colour pairs of the God View, as data: GV_CSS is generated from them with zero literal colours, zero purple names, and zero opacity/filter dimming. */
+  /* f0630: the colour pairs of the Grand Plan, as data: GV_CSS is generated from them with zero literal colours, zero purple names, and zero opacity/filter dimming. */
   const GV_RULES = [
     { sel: ".gv-node", color: "--text", bg: "--surface", min: 4.5, css: "border:1px solid var(--line-ui);border-radius:10px", mark: "border and text" },
     { sel: ".gv-tl-prominent", color: "--text", bg: "--tint", min: 4.5, css: "border:2px solid var(--accent)", mark: "thick accent border" },
@@ -4982,7 +4982,7 @@
       if (!m) return false;
       ownerToken = m[1];
       const stripped = h.replace(/[#&]t=[0-9a-fA-F]+/, "");
-      const defaultHash = (typeof SURFACES !== "undefined" && Array.isArray(SURFACES) && SURFACES.some(r => r && r.id === "god")) ? "#/god" : "#/setup";
+      const defaultHash = (typeof SURFACES !== "undefined" && Array.isArray(SURFACES) && SURFACES.some(r => r && r.id === "plan")) ? "#/plan" : "#/setup";
       const nextHash = stripped && stripped !== "#" ? stripped : defaultHash;
       if (g.history && typeof g.history.replaceState === "function") {
         const base = String(g.location.href || g.location.pathname || "").split("#")[0];
@@ -5082,8 +5082,8 @@
       const origRenderTop = g.renderTop;
       g.renderTop = function () {
         origRenderTop();
-        if (LIVE.on && isGodPage() && (st.view === "god" || st.view === "setup" || st.view === "coverage")) {
-          paintGodTop(godModel());
+        if (LIVE.on && isPlanPage() && (st.view === "plan" || st.view === "setup" || st.view === "coverage")) {
+          paintPlanTop(planModel());
         }
       };
     }
@@ -5199,7 +5199,7 @@
         confirm_xhigh: false,
       };
     }
-    const isGodPage = () => REG().some(r => r.id === "god");
+    const isPlanPage = () => REG().some(r => r.id === "plan");
     const GV = {
       projects: [],
       tributaries: [],
@@ -5250,12 +5250,12 @@
       GV.sidepaneOpen = true;
     }
     function openWalkthrough(id) {
-      const m = godModel();
+      const m = planModel();
       let tid = String(id || "");
       if (!tid) {
         if (GV.selectedId) tid = GV.selectedId;
         else {
-          const q = R.god.walkthroughQueue(m);
+          const q = R.plan.walkthroughQueue(m);
           if (q.length) tid = q[0];
         }
       }
@@ -5268,7 +5268,7 @@
       GV.walkReturn = false;
       GV.sidepaneOpen = true;
       if (tid) ensureItemDetail(tid);
-      paintGod(true);
+      paintPlan(true);
       const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (spEl) spEl.scrollTop = 0;
     }
@@ -5283,7 +5283,7 @@
       GV.walkReturn = false;
       GV.walkStep = 0;
       GV.sidepaneOpen = true;
-      paintGod(true);
+      paintPlan(true);
       const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (spEl) spEl.scrollTop = 0;
     }
@@ -5300,7 +5300,7 @@
       GV.walkReturn = false;
       GV.walkStep = 0;
       GV.sidepaneOpen = true;
-      paintGod(true);
+      paintPlan(true);
       const afterEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (afterEl) afterEl.scrollTop = 0;
     }
@@ -5313,7 +5313,7 @@
       GV.originTrib = "";
       GV.walkReturn = false;
       GV.walkStep = 0;
-      paintGod(true);
+      paintPlan(true);
       const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (spEl) spEl.scrollTop = savedScroll;
       GV.originScroll = 0;
@@ -5333,9 +5333,9 @@
     function paintSidepaneOnly() {
       const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (!spEl) return;
-      const model = godModel();
+      const model = planModel();
       const tmp = doc.createElement("div");
-      tmp.innerHTML = R.god.renderSidepane(model, {
+      tmp.innerHTML = R.plan.renderSidepane(model, {
         open: GV.sidepaneOpen,
         sidepaneExpanded: GV.sidepaneExpanded,
         sidepaneView: GV.sidepaneView,
@@ -5363,7 +5363,7 @@
       if (oldH && newH) oldH.innerHTML = newH.innerHTML;
       const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
       if (oldB && newB) oldB.innerHTML = newB.innerHTML;
-      paintGodSidepaneOwner();
+      paintPlanSidepaneOwner();
     }
     function markItemsStale() {
       for (const rec of ITEM_CACHE.values()) {
@@ -5406,18 +5406,18 @@
     }
     function clearDrawerRoute() {
       const r = st.route || {};
-      if (st.view !== "god" || r.kind) {
+      if (st.view !== "plan" || r.kind) {
         if (g.history && typeof g.history.replaceState === "function") {
-          try { g.history.replaceState(null, "", "#/god"); } catch (e) {}
+          try { g.history.replaceState(null, "", "#/plan"); } catch (e) {}
         }
-        st.route = { view: "god", kind: null, id: null, x: null };
-        st.view = "god";
-        GV.appliedRouteKey = "#/god";
+        st.route = { view: "plan", kind: null, id: null, x: null };
+        st.view = "plan";
+        GV.appliedRouteKey = "#/plan";
       }
     }
-    function godModel() {
+    function planModel() {
       const hasElk = typeof g.ELK === "function";
-      return R.god.buildModel({
+      return R.plan.buildModel({
         unitsResp: UN.resp,
         themesResp: TH.resp,
         approvalsResp: AP.resp,
@@ -5963,15 +5963,15 @@
     function syncStatsSlot(model) {
       ST.lastModel = model;
       scheduleElkRoute(model);
-      const el = typeof g.document.querySelector === "function" ? g.document.querySelector('[data-slot="god.stats"]') : null;
+      const el = typeof g.document.querySelector === "function" ? g.document.querySelector('[data-slot="plan.stats"]') : null;
       if (el) {
         el.innerHTML = renderStatsSlot(model);
       }
     }
-    function paintGodTop(model) {
+    function paintPlanTop(model) {
       const top = $("#top");
       if (!top) return;
-      const html = R.god.renderTopFilters(model, { filtersOpen: GV.filtersOpen });
+      const html = R.plan.renderTopFilters(model, { filtersOpen: GV.filtersOpen });
       const existing = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
       if (existing) {
         if (existing.outerHTML !== html) withFocus(() => { existing.outerHTML = html; });
@@ -5980,7 +5980,7 @@
       const sp = typeof top.querySelector === "function" ? top.querySelector(".top-sp") : null;
       if (sp) withFocus(() => { sp.outerHTML = html; });
     }
-    function paintGodDrawers() {
+    function paintPlanDrawers() {
       const qs = s => (typeof doc.querySelector === "function" ? doc.querySelector(s) : null);
       const suEl = qs('.gv-drawer[data-drawer="setup"]');
       if (suEl) {
@@ -6036,7 +6036,7 @@
             kind: card.getAttribute("data-kind") || "",
             trib,
             hi: !!hoverId && aid === hoverId,
-            d: R.god.corner45Path(sx, sy, tx, ty),
+            d: R.plan.corner45Path(sx, sy, tx, ty),
           });
         }
         return out;
@@ -6067,22 +6067,22 @@
         '<path class="gp-ov-line" data-kind="' + esc(s.kind) + '" data-trib="' + esc(s.trib) + '" data-act-id="' + esc(s.id) + '" data-hi="' + (s.hi ? "true" : "false") + '" d="' + esc(s.d) + '"></path>'
       ).join("");
     }
-    function paintGod(keepSlots) {
+    function paintPlan(keepSlots) {
       if (!LIVE.on) return;
-      ensurePage("god-live");
-      const model = godModel();
+      ensurePage("plan-live");
+      const model = planModel();
       const apFacts = apFactsNow();
-      const actions = R.god.buildActions(model, apFacts);
+      const actions = R.plan.buildActions(model, apFacts);
       const mockApi = typeof MOCK !== "undefined" ? MOCK : g.MOCK;
       if (mockApi && typeof mockApi.set === "function") mockApi.set({ scope: model.statsScope });
-      paintGodTop(model);
+      paintPlanTop(model);
       const bodyEl = $("#pg-body");
       const qs = s => (typeof doc.querySelector === "function" ? doc.querySelector(s) : null);
       const existingShell = bodyEl && typeof bodyEl.querySelector === "function" ? bodyEl.querySelector(".gv-shell") : null;
       if (keepSlots && existingShell) {
         existingShell.setAttribute("data-actions-open", GV.actionsOpen ? "true" : "false");
         const oldActDrawer = existingShell.querySelector('[data-region="actions-drawer"]');
-        const freshActHtml = R.god.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: !!ownerToken, hoverAction: GV.hoverAction });
+        const freshActHtml = R.plan.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: !!ownerToken, hoverAction: GV.hoverAction });
         if (oldActDrawer) {
           oldActDrawer.outerHTML = freshActHtml;
         }
@@ -6094,7 +6094,7 @@
           if (model.unitsStatus !== "ok") banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
           if (model.themesState !== "ok") banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
           const riverEl = mainEl.querySelector(".gv-river");
-          const freshRiverHtml = R.god.renderRiver(model, {
+          const freshRiverHtml = R.plan.renderRiver(model, {
             layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines, actions, actionsOpen: GV.actionsOpen, linesMode: GV.linesMode,
             ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
           });
@@ -6176,7 +6176,7 @@
         }
         if (outEl) {
           const tmp = doc.createElement("div");
-          tmp.innerHTML = R.god.renderOutbox(model, {
+          tmp.innerHTML = R.plan.renderOutbox(model, {
             outboxTab: GV.outboxTab,
             ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
           });
@@ -6205,7 +6205,7 @@
         if (spEl) {
           if (GV.sidepaneOpen && GV.sidepaneView !== "trib" && GV.selectedId) ensureItemDetail(GV.selectedId);
           const tmp = doc.createElement("div");
-          tmp.innerHTML = R.god.renderSidepane(model, {
+          tmp.innerHTML = R.plan.renderSidepane(model, {
             open: GV.sidepaneOpen,
             sidepaneExpanded: GV.sidepaneExpanded,
             sidepaneView: GV.sidepaneView,
@@ -6232,19 +6232,19 @@
           }
         }
         syncStatsSlot(model);
-        paintGodDrawers();
+        paintPlanDrawers();
         paintOwnerSlot();
-        paintGodSidepaneOwner();
+        paintPlanSidepaneOwner();
         updateActionsOverlay();
         paintRunControlsSlot();
         paintSidepaneRunSlot();
-        paintGodTalkSlots();
+        paintPlanTalkSlots();
         return;
       }
       withFocus(() => {
         $("#pg-h").innerHTML = "";
         if (GV.sidepaneOpen && GV.sidepaneView !== "trib" && GV.selectedId) ensureItemDetail(GV.selectedId);
-        const shellHtml = R.god.renderShell(model, {
+        const shellHtml = R.plan.renderShell(model, {
           layout: GV.layout,
           zoom: GV.zoom,
           crossLines: GV.crossLines,
@@ -6282,15 +6282,16 @@
         $("#pg-body").innerHTML = fill(shellHtml, st.route);
       });
       syncStatsSlot(model);
-      if (qs(".gv-sidepane")) paintGodDrawers();
+      if (qs(".gv-sidepane")) paintPlanDrawers();
       paintOwnerSlot();
-      paintGodSidepaneOwner();
+      paintPlanSidepaneOwner();
       updateActionsOverlay();
       paintRunControlsSlot();
       paintSidepaneRunSlot();
     }
-    function applyGodRoute() {
-      const key = String(g.location.hash || "") || "#/god";
+    function applyPlanRoute() {
+      if (typeof normalizeCanonicalHash === "function" && st.route && st.route.canonical) normalizeCanonicalHash(st.route);
+      const key = String(g.location.hash || "") || "#/plan";
       if (key === GV.appliedRouteKey) return;
       GV.appliedRouteKey = key;
       const r = st.route || {};
@@ -6308,9 +6309,9 @@
     }
     function paintSetup() {
       if (!LIVE.on) return;
-      if (isGodPage()) {
+      if (isPlanPage()) {
         GV.setupOpen = true;
-        paintGod(true);
+        paintPlan(true);
         return;
       }
       if (st.view !== "setup") return;
@@ -6474,7 +6475,7 @@
       refreshApprovalsFacts();
     }
     const background = () => { refreshThemes(); refreshApprovalsFacts(); }; // the title count and banners (f0481) need these on every view
-    function refreshGodAll() {
+    function refreshPlanAll() {
       if (!TH.resp && !TH.err) refreshThemes();
       refreshUnits();
       if (!AP.resp && !AP.err) refreshApprovalsFacts();
@@ -6482,15 +6483,15 @@
       if (GV.sidepaneOpen && GV.selectedId) refreshTrailFacts(GV.selectedId);
     }
     function paintCoverage() {
-      if (isGodPage()) {
+      if (isPlanPage()) {
         GV.coverageOpen = true;
-        paintGod(true);
+        paintPlan(true);
         return;
       }
       ensurePage("coverage-live");
       withFocus(() => { $("#pg-h").innerHTML = '<div class="pg-t"><h1>Coverage</h1></div>'; $("#pg-body").innerHTML = R.coverage({ surfaces: REG().length ? REG() : Object.keys(SURF).map(id => ({ id, title: id, where: "", route: null, owner: null })), live: Object.keys(SURF), units: UN, approvals: AP.resp }); });
     }
-    /* f0482: live owner controls inside God View Outbox & Item Sidepane. */
+    /* f0482: live owner controls inside Grand Plan Outbox & Item Sidepane. */
     const OWN = {
       busy: false,
       msg: "",
@@ -6744,21 +6745,21 @@
       "</div>";
     }
     function paintOwnerSlot() {
-      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.outbox-approve"]') : [];
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.outbox-approve"]') : [];
       const html = renderOwnerOutboxSlot();
       for (const el of els) el.innerHTML = html;
-      const stEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.outbox-staged"]') : [];
+      const stEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.outbox-staged"]') : [];
       const stHtml = renderStagedOutboxSlot();
       for (const el of stEls) el.innerHTML = stHtml;
-      const exEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.sidepane-explainer"]') : [];
+      const exEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.sidepane-explainer"]') : [];
       const exHtml = renderSidepaneExplainerSlot();
       for (const el of exEls) el.innerHTML = exHtml;
     }
-    function paintGodSidepaneOwner() {
+    function paintPlanSidepaneOwner() {
       const el = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="owner-sidepane"]') : null;
       if (el) el.innerHTML = renderOwnerSidepaneSection();
     }
-    function renderGodTalkSlot() {
+    function renderPlanTalkSlot() {
       const addr = (GV.selectedId && R.talk.validAddr(GV.selectedId)) ? GV.selectedId : "stat:opened/all/month";
       return R.talk.bar(addr, {
         ownerMode: !!ownerToken,
@@ -6768,9 +6769,9 @@
         statusErr: !!OWN.talkErr,
       });
     }
-    function paintGodTalkSlots() {
-      const slot = typeof doc.querySelector === "function" ? doc.querySelector('[data-slot="god.sidepane-talk"]') : null;
-      if (slot) slot.innerHTML = renderGodTalkSlot();
+    function paintPlanTalkSlots() {
+      const slot = typeof doc.querySelector === "function" ? doc.querySelector('[data-slot="plan.sidepane-talk"]') : null;
+      if (slot) slot.innerHTML = renderPlanTalkSlot();
       const stTalk = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="stats-talk"]') : null;
       if (stTalk) stTalk.innerHTML = R.talk.bar("stat:opened/all/month", { ownerMode: !!ownerToken, open: !!ownerToken && OWN.talkAddr === "stat:opened/all/month", note: OWN.talkNote || "", statusMsg: OWN.talkAddr === "stat:opened/all/month" ? (OWN.talkErr || OWN.talkMsg || "") : "", statusErr: !!OWN.talkErr });
       if (typeof doc.querySelectorAll === "function") {
@@ -6809,15 +6810,15 @@
         modal.innerHTML = "";
       }
       paintOwnerSlot();
-      paintGodSidepaneOwner();
+      paintPlanSidepaneOwner();
       const actDrawer = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="actions-drawer"]') : null;
       if (actDrawer) {
-        const actions = R.god.buildActions(godModel(), apFactsNow());
-        actDrawer.outerHTML = R.god.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: false, hoverAction: GV.hoverAction });
+        const actions = R.plan.buildActions(planModel(), apFactsNow());
+        actDrawer.outerHTML = R.plan.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: false, hoverAction: GV.hoverAction });
       }
       paintRunControlsSlot();
       paintSidepaneRunSlot();
-      paintGodTalkSlots();
+      paintPlanTalkSlots();
     }
     function postOwnerJSON(url, payload, onOK) {
       if (!ownerToken) {
@@ -6851,7 +6852,7 @@
           OWN.talkErr = msg;
           OWN.talkMsg = "";
           paintOwnerStatus(msg, true);
-          paintGodTalkSlots();
+          paintPlanTalkSlots();
           return;
         }
         if (!res.ok) {
@@ -6859,14 +6860,14 @@
           OWN.talkErr = msg;
           OWN.talkMsg = "";
           paintOwnerStatus(msg, true);
-          paintGodTalkSlots();
+          paintPlanTalkSlots();
           return;
         }
         const okMsg = onOK ? (onOK(res.data) || "Saved") : "Saved";
         if (url === "/api/talk") {
           OWN.talkErr = "";
           OWN.talkMsg = okMsg;
-          paintGodTalkSlots();
+          paintPlanTalkSlots();
         }
         paintOwnerStatus(okMsg, false);
         refreshThemes();
@@ -6884,8 +6885,8 @@
       const modal = doc.getElementById("modal");
       if (!modal) return;
       let projs = factProjects();
-      if (!projs.length && typeof godModel === "function") {
-        const gm = godModel();
+      if (!projs.length && typeof planModel === "function") {
+        const gm = planModel();
         if (gm && Array.isArray(gm.projects)) projs = gm.projects.filter(Boolean);
       }
       const projOpts = ['<option value="">(default)</option>'].concat(projs.map(p => '<option value="' + esc(p) + '"' + (OWN.ideaProject === p ? " selected" : "") + ">" + esc(p) + "</option>")).join("");
@@ -7054,10 +7055,10 @@
       if (guessId) OWN.reworkGuess = guessId;
       OWN.err = "";
       OWN.msg = "";
-      paintGod(true);
+      paintPlan(true);
     }
 
-    /* f0566: live God View Running controls (god.run-controls) and Item Sidepane run controls + trail.log tail (god.sidepane-run). */
+    /* f0566: live Grand Plan Running controls (plan.run-controls) and Item Sidepane run controls + trail.log tail (plan.sidepane-run). */
     const QF = { resp: null, etag: "", err: null, busy: false, open: false };
     const TR = { id: "", resp: null, etag: "", err: null, busy: false, timer: null };
     function stopTrailPoll() {
@@ -7078,7 +7079,7 @@
         QF.resp = res.d;
         QF.etag = res.tag;
         QF.err = null;
-        if (isGodPage()) paintGod(true);
+        if (isPlanPage()) paintPlan(true);
         else {
           paintRunControlsSlot();
           paintSidepaneRunSlot();
@@ -7269,12 +7270,12 @@
       return '<div class="gv-sp-run">' + claimHtml + controls + ownerStatusHtml() + trailHtml + "</div>";
     }
     function paintRunControlsSlot() {
-      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.run-controls"]') : [];
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.run-controls"]') : [];
       const html = renderRunControlsSlot();
       for (const el of els) el.innerHTML = html;
     }
     function paintSidepaneRunSlot() {
-      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.sidepane-run"]') : [];
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.sidepane-run"]') : [];
       const html = renderSidepaneRunSlot();
       for (const el of els) el.innerHTML = html;
     }
@@ -7282,43 +7283,43 @@
     liveSurface("idea", {
       part: () => (ownerToken ? '<button type="button" class="btn sm" data-owner-act="idea-open">+ Idea (i)</button>' : ""),
     });
-    liveSurface("god.outbox-approve", {
+    liveSurface("plan.outbox-approve", {
       part: () => renderOwnerOutboxSlot(),
     });
-    liveSurface("god.outbox-staged", {
+    liveSurface("plan.outbox-staged", {
       part: () => renderStagedOutboxSlot(),
     });
-    liveSurface("god.sidepane-explainer", {
+    liveSurface("plan.sidepane-explainer", {
       part: () => renderSidepaneExplainerSlot(),
     });
-    liveSurface("god.run-controls", {
+    liveSurface("plan.run-controls", {
       part: () => renderRunControlsSlot(),
     });
-    liveSurface("god.sidepane-run", {
+    liveSurface("plan.sidepane-run", {
       part: () => renderSidepaneRunSlot(),
     });
-    liveSurface("god.sidepane-talk", {
-      part: () => renderGodTalkSlot(),
+    liveSurface("plan.sidepane-talk", {
+      part: () => renderPlanTalkSlot(),
     });
-    liveSurface("god.stats", {
-      part: () => renderStatsSlot(ST.lastModel || godModel()),
+    liveSurface("plan.stats", {
+      part: () => renderStatsSlot(ST.lastModel || planModel()),
     });
-    liveSurface("god", {
-      paint() { applyGodRoute(); paintGod(true); },
-      fetch: refreshGodAll,
+    liveSurface("plan", {
+      paint() { applyPlanRoute(); paintPlan(true); },
+      fetch: refreshPlanAll,
       refresh() { refreshThemes(); refreshUnits(); refreshApprovalsFacts(); refreshQueueFacts(); if (GV.sidepaneOpen && GV.selectedId) refreshTrailFacts(GV.selectedId); },
       err: () => LIVE.err || UN.err || AP.err || TH.err || QF.err,
       stream: true,
     });
     liveSurface("setup", {
       paint: paintSetup,
-      fetch() { if (isGodPage()) refreshGodAll(); if (ownerToken && !SU.data && !SU.err) refreshSetup(); },
-      refresh() { if (isGodPage()) refreshGodAll(); },
+      fetch() { if (isPlanPage()) refreshPlanAll(); if (ownerToken && !SU.data && !SU.err) refreshSetup(); },
+      refresh() { if (isPlanPage()) refreshPlanAll(); },
       err: () => SU.err,
     });
     liveSurface("coverage", {
       paint: paintCoverage,
-      fetch() { if (isGodPage()) refreshGodAll(); else { refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); } },
+      fetch() { if (isPlanPage()) refreshPlanAll(); else { refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); } },
       refresh() { refreshUnits(); background(); },
       err: () => UN.err || AP.err,
     });
@@ -7332,12 +7333,12 @@
       g.parseRoute = function () {
         const parts = String((g.location.hash || "").replace(/^#\/?/, "")).split("/").filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
         const first = parts[0] || "";
-        if (first === "" || first === "god") return { view: "god", kind: null, id: null };
-        if (first === "stats") return { view: "god", kind: "stats", id: null };
+        if (first === "" || first === "plan") return { view: "plan", kind: null, id: null };
+        if (first === "stats") return { view: "plan", kind: "stats", id: null };
         if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null };
         if (first === "coverage") return { view: "coverage", kind: null, id: null };
         if (first === "ticket" || first === "raft" || first === "approvals" || first === "project" || first === "tributary") {
-          return { view: "god", kind: first, id: parts[1] || null };
+          return { view: "plan", kind: first, id: parts[1] || null };
         }
         return origParse();
       };
@@ -7371,7 +7372,7 @@
         }
         return;
       }
-      if (isGodPage()) {
+      if (isPlanPage()) {
         const fltBtn = e.target.closest("[data-gv-filter]");
         if (fltBtn) {
           const kind = fltBtn.getAttribute("data-gv-filter");
@@ -7384,13 +7385,13 @@
           else if (kind === "assignee") toggleInList(GV.assignees, val);
           else if (kind === "poc") toggleInList(GV.pocs, val);
           else if (kind === "worked-by") toggleInList(GV.workedBy, val);
-          paintGod(true);
+          paintPlan(true);
           return;
         }
         const preBtn = e.target.closest("[data-gv-preset]");
         if (preBtn) {
           GV.timeline = { preset: preBtn.getAttribute("data-gv-preset") || "month", from: "", to: "" };
-          paintGod(true);
+          paintPlan(true);
           return;
         }
         const actBtn = e.target.closest("[data-gv-act]") || e.target.closest('[data-gv-act="toggle-stats"]');
@@ -7403,7 +7404,7 @@
           }
           if (act === "toggle-filters") {
             GV.filtersOpen = !GV.filtersOpen;
-            paintGodTop(godModel());
+            paintPlanTop(planModel());
             return;
           }
           if (act === "done-related") {
@@ -7411,7 +7412,7 @@
             GV.doneScope = "related";
             GV.doneScopeExplicit = true;
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "done-all") {
@@ -7419,7 +7420,7 @@
             GV.doneScope = "all";
             GV.doneScopeExplicit = true;
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "done-hide") {
@@ -7427,12 +7428,12 @@
             if (!GV.states.length) GV.states = ["active", "blocked", "future"];
             GV.doneScopeExplicit = true;
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "outbox-all" || act === "outbox-questions" || act === "outbox-approvals") {
             GV.outboxTab = act.replace("outbox-", "");
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "reset-filters") {
@@ -7443,59 +7444,59 @@
             GV.doneScopeExplicit = false;
             GV.timeline = { preset: "month", from: "", to: "" };
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "clear-search") {
             GV.query = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "layout-grand-plan") {
-            if (GV.layout !== "grand-plan") { GV.layout = "grand-plan"; _elkLastKey = ""; paintGod(true); }
+            if (GV.layout !== "grand-plan") { GV.layout = "grand-plan"; _elkLastKey = ""; paintPlan(true); }
             return;
           }
           if (act === "layout-columns") {
-            if (GV.layout !== "columns") { GV.layout = "columns"; _elkLastKey = ""; paintGod(true); }
+            if (GV.layout !== "columns") { GV.layout = "columns"; _elkLastKey = ""; paintPlan(true); }
             return;
           }
           if (act === "layout-elk") {
-            if (GV.layout !== "elk") { GV.layout = "elk"; _elkLastKey = ""; paintGod(true); }
+            if (GV.layout !== "elk") { GV.layout = "elk"; _elkLastKey = ""; paintPlan(true); }
             return;
           }
           if (act === "cross-toggle") {
             GV.crossLines = GV.crossLines === "all" ? "focus" : "all";
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "zoom-in") {
             GV.zoom = Math.min(1.6, Math.round((GV.zoom + 0.15) * 100) / 100);
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "zoom-out") {
             GV.zoom = Math.max(0.35, Math.round((GV.zoom - 0.15) * 100) / 100);
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "zoom-reset") {
             GV.zoom = 1;
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "zoom-fit") {
             const river = typeof doc.querySelector === "function" ? doc.querySelector(".gv-river") : null;
-            const m = godModel();
+            const m = planModel();
             if (river && river.clientWidth > 40 && m.svgW > 0) {
               GV.zoom = Math.max(0.35, Math.min(1.2, Math.round(((river.clientWidth - 32) / m.svgW) * 100) / 100));
             } else {
               GV.zoom = 1;
             }
-            paintGod(true);
+            paintPlan(true);
             return;
           }
-          if (act === "refresh-god") {
+          if (act === "refresh-plan") {
             UN.etag = null;
             markItemsStale();
             if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
@@ -7509,7 +7510,7 @@
           if (act === "close-sidepane") {
             resetSidepane();
             clearDrawerRoute();
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "toggle-sidepane-width") {
@@ -7520,9 +7521,9 @@
           if (act === "toggle-stats") {
             GV.statsOpen = !GV.statsOpen;
             if (!GV.statsOpen) clearDrawerRoute();
-            paintGodDrawers();
+            paintPlanDrawers();
             if (GV.statsOpen) {
-              syncStatsSlot(ST.lastModel || godModel());
+              syncStatsSlot(ST.lastModel || planModel());
               refreshStats();
             }
             return;
@@ -7531,45 +7532,45 @@
             clearDrawerRoute();
             GV.setupOpen = !GV.setupOpen; GV.coverageOpen = false;
             if (GV.setupOpen && ownerToken && !SU.data && !SU.err) refreshSetup();
-            paintGodDrawers();
+            paintPlanDrawers();
             return;
           }
-          if (act === "close-setup") { GV.setupOpen = false; clearDrawerRoute(); paintGodDrawers(); return; }
+          if (act === "close-setup") { GV.setupOpen = false; clearDrawerRoute(); paintPlanDrawers(); return; }
           if (act === "open-coverage") {
             clearDrawerRoute();
             GV.coverageOpen = !GV.coverageOpen; GV.setupOpen = false;
-            paintGodDrawers();
+            paintPlanDrawers();
             return;
           }
           if (act === "toggle-actions") {
             GV.actionsOpen = !GV.actionsOpen;
             if (!GV.actionsOpen) GV.hoverAction = null;
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "close-actions") {
             GV.actionsOpen = false;
             GV.hoverAction = null;
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "act-filter") {
             const k = actBtn.getAttribute("data-act-filter") || "all";
             GV.actionFilter = k === "approval" || k === "question" || k === "landing" ? k : "all";
             GV.hoverAction = null;
-            paintGod(true);
+            paintPlan(true);
             return;
           }
           if (act === "gp-lines-toggle") {
             GV.linesMode = GV.linesMode === "bus" ? "hover" : "bus";
-            paintGod(true);
+            paintPlan(true);
             return;
           }
-          if (act === "close-coverage") { GV.coverageOpen = false; clearDrawerRoute(); paintGodDrawers(); return; }
+          if (act === "close-coverage") { GV.coverageOpen = false; clearDrawerRoute(); paintPlanDrawers(); return; }
           if (act === "focus-running") {
             const onlyActive = GV.states.length === 1 && GV.states[0] === "active";
             GV.states = onlyActive ? ["done", "active", "blocked", "future"] : ["active"];
-            paintGod(true);
+            paintPlan(true);
             return;
           }
         }
@@ -7588,7 +7589,7 @@
           if (tr) {
             GV.tributaries = GV.tributaries.length === 1 && GV.tributaries[0] === tr ? [] : [tr];
             _elkLastKey = "";
-            paintGod(true);
+            paintPlan(true);
           }
           return;
         }
@@ -7616,7 +7617,7 @@
           }
           return;
         }
-        const mockTabBtn = e.target.closest('[data-slot="god.sidepane-tabs"] [data-tab]');
+        const mockTabBtn = e.target.closest('[data-slot="plan.sidepane-tabs"] [data-tab]');
         if (mockTabBtn) {
           const tab = mockTabBtn.getAttribute("data-tab") || "summary";
           GV.sidepaneTab = tab;
@@ -7643,7 +7644,7 @@
           else if (kind === "poc") GV.pocs = GV.pocs.filter(x => x !== val);
           else if (kind === "worked-by") GV.workedBy = GV.workedBy.filter(x => x !== val);
           _elkLastKey = "";
-          paintGod(true);
+          paintPlan(true);
           return;
         }
         const gpOpenWalkTool = e.target.closest('[data-gp-act="open-walkthrough"]');
@@ -7655,7 +7656,7 @@
         if (gpWalkBack) {
           GV.sidepaneView = "walkthrough";
           GV.walkReturn = false;
-          paintGod(true);
+          paintPlan(true);
           return;
         }
         const gpOpenWalk = e.target.closest("[data-gp-open-walk]");
@@ -7674,14 +7675,14 @@
           }
           if (wact === "next") {
             const rec = GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null;
-            const wt = rec && rec.data ? R.god.buildWalkthroughSteps(rec.data) : { steps: [] };
+            const wt = rec && rec.data ? R.plan.buildWalkthroughSteps(rec.data) : { steps: [] };
             const maxIdx = Math.max(0, wt.steps.length - 1);
             GV.walkStep = Math.min(maxIdx, GV.walkStep + 1);
             paintSidepaneOnly();
             return;
           }
           if (wact === "prev-item" || wact === "next-item") {
-            const q = R.god.walkthroughQueue(godModel());
+            const q = R.plan.walkthroughQueue(planModel());
             const idx = q.indexOf(GV.selectedId);
             if (idx >= 0) {
               const nxt = wact === "prev-item" ? Math.max(0, idx - 1) : Math.min(q.length - 1, idx + 1);
@@ -7728,7 +7729,7 @@
               openDetailFromSidebar(jid);
               return;
             }
-            const gm = godModel();
+            const gm = planModel();
             const targetUnit = gm && gm.indexById ? gm.indexById.get(jid) : null;
             const targetState = targetUnit && gm.stateOf ? (gm.stateOf.get(jid) || targetUnit.state || "") : "";
             const jtrib = (targetUnit && targetUnit.tributary) || jumpEl.getAttribute("data-gv-jump-trib") || "";
@@ -7757,7 +7758,7 @@
             if (changed) _elkLastKey = "";
             openItemDetail(jid);
             _pendingScrollId = jid;
-            paintGod(true);
+            paintPlan(true);
             if (GV.layout !== "elk") g.setTimeout(() => scrollToNode(jid), 60);
           }
           return;
@@ -7770,15 +7771,15 @@
             let id = m[2];
             try { id = decodeURIComponent(m[2]); } catch (err) {}
             if (typeof e.preventDefault === "function") e.preventDefault();
-            if (m[1] === "project") { toggleInList(GV.projects, id); _elkLastKey = ""; paintGod(true); return; }
-            if (m[1] === "tributary") { toggleInList(GV.tributaries, id); _elkLastKey = ""; paintGod(true); return; }
+            if (m[1] === "project") { toggleInList(GV.projects, id); _elkLastKey = ""; paintPlan(true); return; }
+            if (m[1] === "tributary") { toggleInList(GV.tributaries, id); _elkLastKey = ""; paintPlan(true); return; }
             const inSidebar = typeof e.target.closest === "function" && !!e.target.closest(".gv-sidepane");
             if (inSidebar && GV.sidepaneOpen && (GV.sidepaneView === "trib" || GV.originTrib)) {
               openDetailFromSidebar(id);
               return;
             }
             openItemDetail(id);
-            paintGod(true);
+            paintPlan(true);
             g.setTimeout(() => scrollToNode(id), 60);
             return;
           }
@@ -7788,7 +7789,7 @@
           const nid = nodeEl.getAttribute("data-node-id") || "";
           if (nid) {
             openItemDetail(nid);
-            paintGod(true);
+            paintPlan(true);
             return;
           }
         }
@@ -7816,7 +7817,7 @@
             const choice = qCard.getAttribute("data-q-choice") || "";
             if (!OWN.qDrafts[q.sha256]) OWN.qDrafts[q.sha256] = {};
             OWN.qDrafts[q.sha256][key] = choice;
-            paintGodSidepaneOwner();
+            paintPlanSidepaneOwner();
       paintRunControlsSlot();
       paintSidepaneRunSlot();
           }
@@ -7860,7 +7861,7 @@
           }
           if (act === "rework-cancel") {
             OWN.reworkOpen = false;
-            paintGodSidepaneOwner();
+            paintPlanSidepaneOwner();
       paintRunControlsSlot();
       paintSidepaneRunSlot();
             return;
@@ -7888,7 +7889,7 @@
           if (act === "question-open") {
             const qid = owBtn.getAttribute("data-owner-id") || "";
             const q = allFactQuestions().find(x => x.id === qid && !x.answered) || activeQuestion();
-            if (q) { openItemDetail(q.id); paintGod(true); }
+            if (q) { openItemDetail(q.id); paintPlan(true); }
             return;
           }
           if (act === "answer-submit") {
@@ -7935,7 +7936,7 @@
             OWN.talkAddr = addr;
             OWN.talkErr = "";
             OWN.talkMsg = "";
-            paintGodTalkSlots();
+            paintPlanTalkSlots();
             return;
           }
           if (act === "talk-cancel") {
@@ -7943,7 +7944,7 @@
             OWN.talkNote = "";
             OWN.talkErr = "";
             OWN.talkMsg = "";
-            paintGodTalkSlots();
+            paintPlanTalkSlots();
             return;
           }
           if (act === "talk-launch") {
@@ -7953,7 +7954,7 @@
             OWN.talkNote = note;
             if (note.length > 300) {
               OWN.talkErr = "Note must be at most 300 characters.";
-              paintGodTalkSlots();
+              paintPlanTalkSlots();
               return;
             }
             const payload = { address: addr };
@@ -8011,14 +8012,14 @@
             };
             OWN.err = "";
             OWN.msg = "";
-            paintGodSidepaneOwner();
+            paintPlanSidepaneOwner();
             return;
           }
           if (act === "idea-edit-cancel") {
             OWN.ideaEditOpen = false;
             OWN.ideaEditTarget = "";
             OWN.ideaEditDraft = null;
-            paintGodSidepaneOwner();
+            paintPlanSidepaneOwner();
             return;
           }
           if (act === "idea-edit-submit") {
@@ -8071,7 +8072,7 @@
               OWN.ideaEditOpen = false;
               OWN.ideaEditTarget = "";
               OWN.ideaEditDraft = null;
-              paintGod(true);
+              paintPlan(true);
               return "Updated " + it.id;
             });
             return;
@@ -8083,7 +8084,7 @@
               if (data && data.hash) it.doc_hash = data.hash;
               it.idea = "queued";
               it.idea_stage = "queued";
-              paintGod(true);
+              paintPlan(true);
               return "Queued " + it.id + " for re-challenge";
             });
             return;
@@ -8094,7 +8095,7 @@
           const oid = outRow.getAttribute("data-outbox-id") || "";
           if (oid) {
             openItemDetail(oid);
-            paintGod(true);
+            paintPlan(true);
             g.setTimeout(() => scrollToNode(oid), 60);
             return;
           }
@@ -8177,21 +8178,21 @@
       }
     }
     doc.addEventListener("mouseover", e => {
-      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      if (!LIVE.on || !isPlanPage() || !e.target || !e.target.closest) return;
       const nodeEl = e.target.closest(".gv-node[data-node-id]");
       applyHoverChain(nodeEl ? (nodeEl.getAttribute("data-node-id") || "") : "");
     });
     doc.addEventListener("input", e => {
-      if (isGodPage() && e.target && e.target.id === "gv-search") {
+      if (isPlanPage() && e.target && e.target.id === "gv-search") {
         GV.query = e.target.value || "";
-        paintGod(true);
+        paintPlan(true);
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-rework-reason")) {
+      if (isPlanPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-rework-reason")) {
         OWN.reworkDraft = e.target.value || "";
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-text")) {
+      if (isPlanPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-text")) {
         const q = selectedQuestion() || activeQuestion();
         const k = e.target.getAttribute("data-q-text") || "";
         if (q && k) {
@@ -8200,20 +8201,20 @@
         }
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-free")) {
+      if (isPlanPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-free")) {
         const q = selectedQuestion() || activeQuestion();
         if (q) OWN.qFree[q.sha256] = e.target.value || "";
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-desc")) {
+      if (isPlanPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-desc")) {
         OWN.ideaDesc = e.target.value || "";
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-title")) {
+      if (isPlanPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-title")) {
         OWN.ideaTitle = e.target.value || "";
         return;
       }
-      if (isGodPage() && e.target && e.target.hasAttribute) {
+      if (isPlanPage() && e.target && e.target.hasAttribute) {
         const editMap = [
           ["data-owner-idea-edit-title", "title"],
           ["data-owner-idea-edit-tributary", "tributary"],
@@ -8242,11 +8243,11 @@
           }
         }
       }
-      if (isGodPage() && e.target && (e.target.id === "gv-tl-from" || e.target.id === "gv-tl-to")) {
+      if (isPlanPage() && e.target && (e.target.id === "gv-tl-from" || e.target.id === "gv-tl-to")) {
         const fEl = doc.getElementById("gv-tl-from");
         const tEl = doc.getElementById("gv-tl-to");
         GV.timeline = { preset: "custom", from: fEl ? fEl.value : "", to: tEl ? tEl.value : "" };
-        paintGod(true);
+        paintPlan(true);
         return;
       }
       if ((st.view === "setup" || GV.setupOpen) && SU.draft && e.target) {
@@ -8291,7 +8292,7 @@
       msgs[x.ticket.id] = e.target.value; AP.msg = e.target.value; sbBox(x);
     });
     doc.addEventListener("change", e => {
-      if (isGodPage() && e.target && e.target.hasAttribute) {
+      if (isPlanPage() && e.target && e.target.hasAttribute) {
         if (e.target.hasAttribute("data-owner-idea-project")) {
           OWN.ideaProject = e.target.value || "";
           const modal = doc.getElementById("modal");
@@ -8357,16 +8358,16 @@
         }
         return;
       }
-      if (isGodPage() && e.key === "Escape") {
+      if (isPlanPage() && e.key === "Escape") {
         const menuEl = typeof doc.querySelector === "function" ? doc.querySelector(".ctl-menu") : null;
         if (menuEl) return;
-        if (GV.setupOpen) { GV.setupOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
-        if (GV.coverageOpen) { GV.coverageOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
-        if (GV.statsOpen) { GV.statsOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
-        if (GV.sidepaneOpen) { resetSidepane(); clearDrawerRoute(); paintGod(true); e.preventDefault(); return; }
+        if (GV.setupOpen) { GV.setupOpen = false; clearDrawerRoute(); paintPlanDrawers(); e.preventDefault(); return; }
+        if (GV.coverageOpen) { GV.coverageOpen = false; clearDrawerRoute(); paintPlanDrawers(); e.preventDefault(); return; }
+        if (GV.statsOpen) { GV.statsOpen = false; clearDrawerRoute(); paintPlanDrawers(); e.preventDefault(); return; }
+        if (GV.sidepaneOpen) { resetSidepane(); clearDrawerRoute(); paintPlan(true); e.preventDefault(); return; }
         return;
       }
-      if (isGodPage() && ownerToken && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (isPlanPage() && ownerToken && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const tg = e.target;
         const tag = tg && tg.tagName ? String(tg.tagName).toUpperCase() : "";
         const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable);
@@ -8379,7 +8380,7 @@
             if (tk) { e.preventDefault(); openOwnerRework(tk, ""); return; }
           } else if (e.key === "q") {
             const q = activeQuestion();
-            if (q) { e.preventDefault(); openItemDetail(q.id); paintGod(true); return; }
+            if (q) { e.preventDefault(); openItemDetail(q.id); paintPlan(true); return; }
           } else if (e.key === "i") {
             e.preventDefault();
             openOwnerIdeaModal();
@@ -8394,7 +8395,7 @@
     /* the reader's place: the scroll position of the route on show is remembered as it moves, and given back when Back returns to the
        route (the page's own router resets it to the top, and its listener ran first). Kept in page memory only. */
     doc.addEventListener("mouseenter", e => {
-      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      if (!LIVE.on || !isPlanPage() || !e.target || !e.target.closest) return;
       const card = e.target.closest('[data-region="actions-drawer"] .gp-act-card[data-act-id]');
       if (!card) return;
       const aid = card.getAttribute("data-act-id") || "";
@@ -8410,7 +8411,7 @@
       }
     }, true);
     doc.addEventListener("mouseleave", e => {
-      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      if (!LIVE.on || !isPlanPage() || !e.target || !e.target.closest) return;
       const card = e.target.closest('[data-region="actions-drawer"] .gp-act-card[data-act-id]');
       if (!card || e.target !== card) return;
       const aid = card.getAttribute("data-act-id") || "";
@@ -8422,14 +8423,14 @@
     }, true);
     doc.addEventListener("scroll", e => {
       if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; }
-      if (LIVE.on && isGodPage() && e && e.target && e.target.classList && (e.target.classList.contains("gv-river") || e.target.classList.contains("gp-actions-drawer"))) updateActionsOverlay();
+      if (LIVE.on && isPlanPage() && e && e.target && e.target.classList && (e.target.classList.contains("gv-river") || e.target.classList.contains("gp-actions-drawer"))) updateActionsOverlay();
     }, true);
     if (typeof g.addEventListener === "function") {
-      g.addEventListener("resize", () => { if (LIVE.on && isGodPage()) updateActionsOverlay(); });
+      g.addEventListener("resize", () => { if (LIVE.on && isPlanPage()) updateActionsOverlay(); });
     }
     g.addEventListener("hashchange", () => {
       if (captureTokenFromHash() && st.view !== "setup") applyRoute();
-      if (isGodPage()) { applyGodRoute(); paintGod(true); }
+      if (isPlanPage()) { applyPlanRoute(); paintPlan(true); }
       const v = $("#view"), key = hashKey();
       if (LIVE.on && v && Object.prototype.hasOwnProperty.call(scrolls, key)) v.scrollTop = scrolls[key];
     });
@@ -8478,7 +8479,7 @@
       });
       doc.addEventListener("click", e => {
         if (!e || !e.target || typeof e.target.closest !== "function") return;
-        if (!isGodPage() && e.target.closest('[data-gv-act="toggle-stats"]')) {
+        if (!isPlanPage() && e.target.closest('[data-gv-act="toggle-stats"]')) {
           GV.statsOpen = !GV.statsOpen;
           if (GV.statsOpen) refreshStats();
           return;

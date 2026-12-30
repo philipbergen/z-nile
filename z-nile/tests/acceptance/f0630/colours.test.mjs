@@ -1,5 +1,5 @@
 // f0630 AC11: zero purple, WCAG 4.5:1 text and 3:1 UI/edge/mark contrast in both light and dark themes,
-// no color literals / opacity / filter dimming in God View CSS or mock blocks, and clean rendering in light and dark themes.
+// no color literals / opacity / filter dimming in Grand Plan CSS or mock blocks, and clean rendering in light and dark themes.
 // Run: ZN_APP_DIR=<z-nile/app> node --test colours.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -39,7 +39,7 @@ const rulesOf = css => Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).map(m =
 const COLOUR_LIT = /(?:^|[^&\w/])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/;
 const PURPLE_NAME = /\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i;
 
-test("AC11: God View tokens and CSS keep zero purple, WCAG 4.5:1 text and 3:1 UI/edge contrast in both themes, no literal colors or opacity dimming, and clean light/dark renders", async () => {
+test("AC11: Grand Plan tokens and CSS keep zero purple, WCAG 4.5:1 text and 3:1 UI/edge contrast in both themes, no literal colors or opacity dimming, and clean light/dark renders", async () => {
   const { page } = readApp();
   const T = tokensOf(page);
   const SURFACES_BG = ["--bg", "--surface", "--surface-2", "--tint"];
@@ -82,7 +82,7 @@ test("AC11: God View tokens and CSS keep zero purple, WCAG 4.5:1 text and 3:1 UI
   }
 
   // Check LiveApp.GV_RULES and LiveApp.GV_CSS
-  const p = loadPage({ protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: daemon() });
+  const p = loadPage({ protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: daemon() });
   await p.flush();
   const gvRules = vm.runInContext("LiveApp.GV_RULES", p.box);
   const gvCss = String(vm.runInContext("LiveApp.GV_CSS", p.box) || "");
@@ -102,7 +102,7 @@ test("AC11: God View tokens and CSS keep zero purple, WCAG 4.5:1 text and 3:1 UI
     }
   }
 
-  // Check God View CSS rules in index.html (.gv-*) and all data-mock blocks have zero literal colors, purple names, or opacity dimming
+  // Check Grand Plan CSS rules in index.html (.gv-*) and all data-mock blocks have zero literal colors, purple names, or opacity dimming
   const styleText = page.slice(page.indexOf("<style"), page.indexOf("</style>"));
   const gvPageRules = rulesOf(styleText).filter(([s]) => s.some(x => /\.gv-/.test(x)));
   assert.ok(gvPageRules.length >= 15, "index.html defines at least 15 .gv- CSS rules");
@@ -119,7 +119,7 @@ test("AC11: God View tokens and CSS keep zero purple, WCAG 4.5:1 text and 3:1 UI
 
   // Render cleanly in light and dark themes from file:// and http:
   for (const proto of ["file:", "http:"]) {
-    const q = loadPage({ protocol: proto, hash: "#/god", live: true, now: NOW_MS, facts: daemon() });
+    const q = loadPage({ protocol: proto, hash: "#/plan", live: true, now: NOW_MS, facts: daemon() });
     await q.flush();
     assert.equal(q.doc.documentElement.getAttribute("data-theme"), "light", proto + " defaults to light theme");
     assert.equal(q.registry.errors.length, 0, proto + " light theme has zero errors");

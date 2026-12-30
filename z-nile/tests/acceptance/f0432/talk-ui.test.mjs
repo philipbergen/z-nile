@@ -175,12 +175,12 @@ function buildGodFacts() {
   };
 }
 
-test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Outbox/Stats/River Talk triggers, owner-only launch, 429/401, XSS, zero web storage", async () => {
+test("Grand Plan (index.html + live.js): plan.sidepane-talk live, mock removed, Outbox/Stats/River Talk triggers, owner-only launch, 429/401, XSS, zero web storage", async () => {
   const page = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
   const code = fs.readFileSync(path.join(appDir, "live.js"), "utf8");
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never use localStorage, sessionStorage, or cookie");
-  assert.ok(!/<script\b[^>]*\bdata-mock\s*=\s*["']god\.sidepane-talk["']/i.test(page), 'index.html must delete <script data-mock="god.sidepane-talk">');
-  assert.ok(/id\s*:\s*["']god\.sidepane-talk["']/.test(page), "index.html must keep god.sidepane-talk in SURFACES registry");
+  assert.ok(!/<script\b[^>]*\bdata-mock\s*=\s*["']plan\.sidepane-talk["']/i.test(page), 'index.html must delete <script data-mock="plan.sidepane-talk">');
+  assert.ok(/id\s*:\s*["']plan\.sidepane-talk["']/.test(page), "index.html must keep plan.sidepane-talk in SURFACES registry");
 
   const { createRequire } = await import("node:module");
   const req = createRequire(import.meta.url);
@@ -234,11 +234,11 @@ test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Out
     return { h, posts, replaced };
   }
 
-  // 1. Read-only God View: god.sidepane-talk registered live, non-empty, zero mock mark, zero data-owner-act
-  const ro = mountGod("#/god");
+  // 1. Read-only Grand Plan: plan.sidepane-talk registered live, non-empty, zero mock mark, zero data-owner-act
+  const ro = mountGod("#/plan");
   await ro.h.flush();
   const registered = ro.h.json("Array.from(LiveApp.result.surfaces)");
-  assert.ok(registered.includes("god.sidepane-talk"), "god.sidepane-talk must be registered live at install");
+  assert.ok(registered.includes("plan.sidepane-talk"), "plan.sidepane-talk must be registered live at install");
 
   const R = ro.h.run("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW_MS + " })");
   assert.ok(R.talk && typeof R.talk.bar === "function", "LiveApp.make must export R.talk.bar");
@@ -252,15 +252,15 @@ test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Out
     ro.h.click(roLink);
     await ro.h.flush();
   }
-  const roTalkSlot = ro.h.all('[data-slot="god.sidepane-talk"]')[0];
-  assert.ok(roTalkSlot && roTalkSlot.innerHTML.trim().length > 0, "read-only god.sidepane-talk slot must be non-empty");
-  assert.ok(!roTalkSlot.querySelector('[data-mock-of="god.sidepane-talk"]'), "read-only god.sidepane-talk must contain no mock mark");
-  assert.equal(ro.h.all("[data-owner-act]").length, 0, "read-only God View must render zero [data-owner-act] buttons");
-  assert.deepEqual(nestedInteractive(H, ro.h.elOf("#pg-body").innerHTML), [], "read-only God View must have zero nested interactive elements");
+  const roTalkSlot = ro.h.all('[data-slot="plan.sidepane-talk"]')[0];
+  assert.ok(roTalkSlot && roTalkSlot.innerHTML.trim().length > 0, "read-only plan.sidepane-talk slot must be non-empty");
+  assert.ok(!roTalkSlot.querySelector('[data-mock-of="plan.sidepane-talk"]'), "read-only plan.sidepane-talk must contain no mock mark");
+  assert.equal(ro.h.all("[data-owner-act]").length, 0, "read-only Grand Plan must render zero [data-owner-act] buttons");
+  assert.deepEqual(nestedInteractive(H, ro.h.elOf("#pg-body").innerHTML), [], "read-only Grand Plan must have zero nested interactive elements");
 
-  // 2. Owner God View: strips #t=, renders Talk/Copy/launch in Sidepane, Outbox, River, and Stats Pane
+  // 2. Owner Grand Plan: strips #t=, renders Talk/Copy/launch in Sidepane, Outbox, River, and Stats Pane
   let postIdx = 0;
-  const ow = mountGod("#/god#t=" + SECRET, {
+  const ow = mountGod("#/plan#t=" + SECRET, {
     "/api/talk": () => {
       postIdx++;
       if (postIdx === 1) return { status: 200, body: { ok: true, address: "f0010", command: "zn talk f0010" } };
@@ -274,14 +274,14 @@ test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Out
 
   // Open ticket f0010 sidepane
   const f10Link = ow.h.all('.gv-outbox [data-outbox-id="f0010"] a[data-gv-link], .gv-river [data-node-id="f0010"] a[data-gv-link]')[0];
-  assert.ok(f10Link, "God View must render a link to f0010");
+  assert.ok(f10Link, "Grand Plan must render a link to f0010");
   ow.h.click(f10Link);
   await ow.h.flush();
 
-  const owTalkSlot = ow.h.all('[data-slot="god.sidepane-talk"]')[0];
-  assert.ok(owTalkSlot && owTalkSlot.innerHTML.includes("zn talk f0010"), "owner god.sidepane-talk slot must show zn talk f0010");
-  assert.ok(owTalkSlot.innerHTML.includes('data-copy="zn talk f0010"'), "owner god.sidepane-talk slot must include Copy");
-  assert.ok(owTalkSlot.innerHTML.includes('data-owner-act="talk-open"'), "owner god.sidepane-talk slot must include Talk launch button");
+  const owTalkSlot = ow.h.all('[data-slot="plan.sidepane-talk"]')[0];
+  assert.ok(owTalkSlot && owTalkSlot.innerHTML.includes("zn talk f0010"), "owner plan.sidepane-talk slot must show zn talk f0010");
+  assert.ok(owTalkSlot.innerHTML.includes('data-copy="zn talk f0010"'), "owner plan.sidepane-talk slot must include Copy");
+  assert.ok(owTalkSlot.innerHTML.includes('data-owner-act="talk-open"'), "owner plan.sidepane-talk slot must include Talk launch button");
   assert.ok(!owTalkSlot.innerHTML.includes("<img src=x"), "hostile ticket prose must stay escaped");
 
   const outboxHtml = ow.h.elOf(".gv-outbox").innerHTML;
@@ -296,11 +296,11 @@ test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Out
   }
   const statsPane = ow.h.all(".gv-stats-pane")[0];
   assert.ok(statsPane && statsPane.innerHTML.includes("zn talk stat:"), "Slide-In Stats Pane must expose zn talk stat: trigger");
-  assert.deepEqual(nestedInteractive(H, ow.h.elOf("#pg-body").innerHTML), [], "owner God View must have zero nested interactive elements");
+  assert.deepEqual(nestedInteractive(H, ow.h.elOf("#pg-body").innerHTML), [], "owner Grand Plan must have zero nested interactive elements");
 
   // Click talk-open -> type note -> click talk-launch -> POST /api/talk with X-Zn-Token + address + note
   const talkOpen = owTalkSlot.querySelector('[data-owner-act="talk-open"]');
-  assert.ok(talkOpen, "talk-open button must exist in god.sidepane-talk");
+  assert.ok(talkOpen, "talk-open button must exist in plan.sidepane-talk");
   ow.h.click(talkOpen);
   await ow.h.flush();
   const noteInput = ow.h.all("[data-talk-note]")[0];

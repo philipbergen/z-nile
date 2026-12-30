@@ -1,6 +1,6 @@
 --!strict
--- c0631 AC2: All 14 narrowed promoted specs pass on a synthetic single-screen God View Control Center
--- app under .cache/c0631-godview (5 surfaces, zero owner: null, no #rail, no 12 NAV buttons, no
+-- c0631 AC2: All 14 narrowed promoted specs pass on a synthetic single-screen Grand Plan Control Center
+-- app under .cache/c0631-plan (5 surfaces, zero owner: null, no #rail, no 12 NAV buttons, no
 -- #/ideas, #/designs, #/raftlist, #/themes, or #/approvals routes), while negative mutants breaking
 -- kept invariants (purple token, faint contrast, missing mock block, localStorage, Setup XSS,
 -- unstripped #t= token) fail red.
@@ -12,7 +12,7 @@ local process = require("@lune/process")
 local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
 
-local CACHE_DIR = ".cache/c0631-godview"
+local CACHE_DIR = ".cache/c0631-plan"
 local ACC = "tests/" .. "acceptance"
 
 local function extractBlock(src: string, pattern: string, label: string): string
@@ -52,10 +52,10 @@ local function buildSyntheticApp(realPage: string): (string, string)
 		'const KIT = Object.freeze({ label: $w => "ok" });',
 		"const world = () => ({ label: KIT.label() });",
 		"const SURFACES = [",
-		'  { id: "godview", title: "God View", where: "main canvas", route: "#/godview", owner: "f0630" },',
-		'  { id: "godview.outbox", title: "Outbox", where: "docked right", route: "#/godview", owner: "f0482" },',
-		'  { id: "godview.stats", title: "Stats Pane", where: "slide-in", route: "#/godview", owner: "f0446" },',
-		'  { id: "godview.sidepane", title: "Item Sidepane", where: "slide-in", route: "#/godview", owner: "f0565" },',
+		'  { id: "plan", title: "Grand Plan", where: "main canvas", route: "#/plan", owner: "f0630" },',
+		'  { id: "plan.outbox", title: "Outbox", where: "docked right", route: "#/plan", owner: "f0482" },',
+		'  { id: "plan.stats", title: "Stats Pane", where: "slide-in", route: "#/plan", owner: "f0446" },',
+		'  { id: "plan.sidepane", title: "Item Sidepane", where: "slide-in", route: "#/plan", owner: "f0565" },',
 		'  { id: "setup", title: "Setup", where: "drawer", route: "#/setup", owner: "f0483" },',
 		"];",
 		"Object.freeze(SURFACES); SURFACES.forEach(Object.freeze);",
@@ -79,18 +79,18 @@ local function buildSyntheticApp(realPage: string): (string, string)
 		"  };",
 		"})();",
 		"</script>",
-		'<script data-mock="godview.outbox">MOCK.block("godview.outbox", () => { return { render: () => "<p>Outbox mock</p>" }; });</script>',
-		'<script data-mock="godview.stats">MOCK.block("godview.stats", () => { return { render: () => "<p>Stats mock</p>" }; });</script>',
-		'<script data-mock="godview.sidepane">MOCK.block("godview.sidepane", () => { return { render: () => "<p>Sidepane mock</p>" }; });</script>',
+		'<script data-mock="plan.outbox">MOCK.block("plan.outbox", () => { return { render: () => "<p>Outbox mock</p>" }; });</script>',
+		'<script data-mock="plan.stats">MOCK.block("plan.stats", () => { return { render: () => "<p>Stats mock</p>" }; });</script>',
+		'<script data-mock="plan.sidepane">MOCK.block("plan.sidepane", () => { return { render: () => "<p>Sidepane mock</p>" }; });</script>',
 		'<script id="shell">',
-		'var st = { view: "godview", route: { view: "godview", kind: null, id: null } };',
+		'var st = { view: "plan", route: { view: "plan", kind: null, id: null } };',
 		"var $ = s => document.querySelector(s);",
 		"var $$ = s => Array.from(document.querySelectorAll(s));",
 		"function parseRoute() {",
-		'  const h = String(location.hash || "").replace(/^#\\/?/, "").split("/")[0] || "godview";',
-		'  return { view: h === "setup" ? "setup" : "godview", kind: null, id: null };',
+		'  const h = String(location.hash || "").replace(/^#\\/?/, "").split("/")[0] || "plan";',
+		'  return { view: h === "setup" ? "setup" : "plan", kind: null, id: null };',
 		"}",
-		'function surfaceOf(r) { return r && r.view ? r.view : "godview"; }',
+		'function surfaceOf(r) { return r && r.view ? r.view : "plan"; }',
 		'function ensurePage(kind) { document.getElementById("view").dataset.page = kind; }',
 		"function renderView() {",
 		"  const r = parseRoute(); st.route = r; st.view = r.view;",
@@ -220,11 +220,11 @@ local function buildSyntheticApp(realPage: string): (string, string)
 		'    const idx = g.NAV.findIndex(x => x[0] === "settings");',
 		'    if (idx >= 0) g.NAV[idx] = ["setup", "gear", "Setup"];',
 		"  }",
-		'  register("godview", { paint() { g.ensurePage("godview"); g.$("#pg-body").innerHTML = "<div>God View Live</div>"; }, fetch() {}, err: () => null });',
+		'  register("plan", { paint() { g.ensurePage("plan"); g.$("#pg-body").innerHTML = "<div>Grand Plan Live</div>"; }, fetch() {}, err: () => null });',
 		'  register("setup", { paint() { g.ensurePage("setup"); if (ownerToken && typeof g.fetch === "function") g.fetch("/api/setup", { headers: { "X-Zn-Token": ownerToken } }); g.$("#pg-body").innerHTML = R.setup.view({ hasToken: !!ownerToken, data: null }); }, fetch() {}, err: () => null });',
 		"  g.renderView = function () {",
-		'    const r = typeof g.parseRoute === "function" ? g.parseRoute() : { view: g.st && g.st.view || "godview" };',
-		'    const v = (g.st && g.st.view === "setup") ? "setup" : (r.view || "godview");',
+		'    const r = typeof g.parseRoute === "function" ? g.parseRoute() : { view: g.st && g.st.view || "plan" };',
+		'    const v = (g.st && g.st.view === "setup") ? "setup" : (r.view || "plan");',
 		"    if (g.st) { g.st.route = r; g.st.view = v; }",
 		"    const s = SURF[v];",
 		"    if (s && s.paint) s.paint();",
@@ -251,155 +251,162 @@ local function runNode(args: { string }, extraEnv: { [string]: string }?): (bool
 	return r.ok, `{r.stdout}{r.stderr}`
 end
 
-return t.spec("c0631 narrowed specs accept a single-screen God View and kill invariant mutants", function(it)
-	it(
-		"all 14 narrowed promoted specs pass on a synthetic single-screen God View app and fail red on kept-invariant mutants",
-		function()
-			if not nodecheck.ok() then
-				t.assert(true, "node unavailable")
-				return
-			end
-			local home = fixture.physical(".") :: string
-			local base = `{home}/{CACHE_DIR}`
-			if fs.isDir(base) then
-				fs.removeDir(base)
-			end
-
-			local ok, err = pcall(function()
-				local fakeHome = `{base}/z-nile`
-				local fakeApp = `{fakeHome}/app`
-				local fakeSkills = `{fakeHome}/skills/zz-arch`
-				fs.writeDir(fakeApp)
-				fs.writeDir(fakeSkills)
-
-				local realPage = fs.readFile(`{home}/app/index.html`)
-				local html, liveJs = buildSyntheticApp(realPage)
-				fs.writeFile(`{fakeApp}/index.html`, html)
-				fs.writeFile(`{fakeApp}/live.js`, liveJs)
-				fs.writeFile(`{fakeSkills}/SKILL.md`, fs.readFile(`{home}/skills/zz-arch/SKILL.md`))
-
-				-- 1. f0481 live-page-notify harness extracted from the promoted spec
-				local f0481Src = fs.readFile(`{home}/{ACC}/{renamed.id("f0481")}/live-page-notify.spec.luau`)
-				local f0481Node = string.match(f0481Src, "local NODE_TEST = %[=%[\n(.-)\n%]%]")
-					or string.match(f0481Src, "local NODE_TEST = %[=%[\n(.-)\n%]=%]")
-				t.assert(
-					f0481Node ~= nil,
-					"could not extract NODE_TEST from f0481/live-page-notify.spec.luau"
-				)
-				local f0481Script = `{base}/f0481-check.js`
-				fs.writeFile(f0481Script, f0481Node :: string)
-				local ok481, out481 = runNode({ f0481Script, fakeApp })
-				t.assert(ok481, `f0481/live-page-notify failed on synthetic God View:\n{out481}`)
-
-				-- 2. f0483 setup-ui.node.js
-				local ok483, out483 =
-					runNode({ `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js`, fakeApp })
-				t.assert(ok483, `f0483/setup-ui.node.js failed on synthetic God View:\n{out483}`)
-
-				-- 3-6. f0578, f0579, f0580, f0588 node --test specs
-				local appEnv = { ZN_APP_DIR = fakeApp }
-				local specs: { { id: string, file: string, pattern: string? } } = {
-					{ id = "f0578", file = "surfaces.test.mjs" },
-					{ id = "f0578", file = "live-table.test.mjs" },
-					{ id = "f0578", file = "gate-checks.test.mjs", pattern = "^AC(9|12):" },
-					{ id = "f0579", file = "views.test.mjs" },
-					{ id = "f0579", file = "flow.test.mjs" },
-					{ id = "f0579", file = "colours.test.mjs", pattern = "^AC(13|14):" },
-					{ id = "f0580", file = "surfaces.test.mjs" },
-					{ id = "f0580", file = "approvals.test.mjs" },
-					{ id = "f0580", file = "views.test.mjs" },
-					{ id = "f0580", file = "colours.test.mjs", pattern = "^AC(13|14):" },
-					{ id = "f0588", file = "list.test.mjs" },
-				}
-				for _, sp in specs do
-					local args: { string } = { "--test" }
-					if sp.pattern then
-						table.insert(args, "--test-name-pattern")
-						table.insert(args, sp.pattern)
-					end
-					table.insert(args, `{home}/{ACC}/{renamed.id(sp.id)}/{sp.file}`)
-					local okSp, outSp = runNode(args, appEnv)
-					t.assert(okSp, `{sp.id}/{sp.file} failed on synthetic God View:\n{outSp}`)
+return t.spec(
+	"c0631 narrowed specs accept a single-screen Grand Plan and kill invariant mutants",
+	function(it)
+		it(
+			"all 14 narrowed promoted specs pass on a synthetic single-screen Grand Plan app and fail red on kept-invariant mutants",
+			function()
+				if not nodecheck.ok() then
+					t.assert(true, "node unavailable")
+					return
+				end
+				local home = fixture.physical(".") :: string
+				local base = `{home}/{CACHE_DIR}`
+				if fs.isDir(base) then
+					fs.removeDir(base)
 				end
 
-				-- 7. c0596 mutants.mjs page group against synthetic God View
-				local ok596, out596 = runNode({ `{home}/{ACC}/{renamed.id("c0596")}/mutants.mjs`, "page" }, {
-					ZN_APP_DIR = fakeApp,
-					F0578_SPECS = `{home}/{ACC}/{renamed.id("f0578")}`,
-				})
-				t.assert(ok596, `c0596/mutants.mjs page failed on synthetic God View:\n{out596}`)
+				local ok, err = pcall(function()
+					local fakeHome = `{base}/z-nile`
+					local fakeApp = `{fakeHome}/app`
+					local fakeSkills = `{fakeHome}/skills/zz-arch`
+					fs.writeDir(fakeApp)
+					fs.writeDir(fakeSkills)
 
-				-- 8. Negative mutants proving kept invariants still fail red on God View
-				local function checkMutant(
-					name: string,
-					fileName: string,
-					mutate: (string) -> string,
-					args: { string },
-					useDirArg: boolean
-				)
-					local mDir = `{base}/mut-{name}`
-					fs.writeDir(mDir)
-					fs.writeFile(`{mDir}/index.html`, html)
-					fs.writeFile(`{mDir}/live.js`, liveJs)
-					local target = `{mDir}/{fileName}`
-					local before = fs.readFile(target)
-					local after = mutate(before)
-					t.assert(after ~= before, `mutant {name} did not change {fileName}`)
-					fs.writeFile(target, after)
-					local finalArgs = table.clone(args)
-					if useDirArg then
-						table.insert(finalArgs, mDir)
+					local realPage = fs.readFile(`{home}/app/index.html`)
+					local html, liveJs = buildSyntheticApp(realPage)
+					fs.writeFile(`{fakeApp}/index.html`, html)
+					fs.writeFile(`{fakeApp}/live.js`, liveJs)
+					fs.writeFile(`{fakeSkills}/SKILL.md`, fs.readFile(`{home}/skills/zz-arch/SKILL.md`))
+
+					-- 1. f0481 live-page-notify harness extracted from the promoted spec
+					local f0481Src =
+						fs.readFile(`{home}/{ACC}/{renamed.id("f0481")}/live-page-notify.spec.luau`)
+					local f0481Node = string.match(f0481Src, "local NODE_TEST = %[=%[\n(.-)\n%]%]")
+						or string.match(f0481Src, "local NODE_TEST = %[=%[\n(.-)\n%]=%]")
+					t.assert(
+						f0481Node ~= nil,
+						"could not extract NODE_TEST from f0481/live-page-notify.spec.luau"
+					)
+					local f0481Script = `{base}/f0481-check.js`
+					fs.writeFile(f0481Script, f0481Node :: string)
+					local ok481, out481 = runNode({ f0481Script, fakeApp })
+					t.assert(ok481, `f0481/live-page-notify failed on synthetic Grand Plan:\n{out481}`)
+
+					-- 2. f0483 setup-ui.node.js
+					local ok483, out483 =
+						runNode({ `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js`, fakeApp })
+					t.assert(ok483, `f0483/setup-ui.node.js failed on synthetic Grand Plan:\n{out483}`)
+
+					-- 3-6. f0578, f0579, f0580, f0588 node --test specs
+					local appEnv = { ZN_APP_DIR = fakeApp }
+					local specs: { { id: string, file: string, pattern: string? } } = {
+						{ id = "f0578", file = "surfaces.test.mjs" },
+						{ id = "f0578", file = "live-table.test.mjs" },
+						{ id = "f0578", file = "gate-checks.test.mjs", pattern = "^AC(9|12):" },
+						{ id = "f0579", file = "views.test.mjs" },
+						{ id = "f0579", file = "flow.test.mjs" },
+						{ id = "f0579", file = "colours.test.mjs", pattern = "^AC(13|14):" },
+						{ id = "f0580", file = "surfaces.test.mjs" },
+						{ id = "f0580", file = "approvals.test.mjs" },
+						{ id = "f0580", file = "views.test.mjs" },
+						{ id = "f0580", file = "colours.test.mjs", pattern = "^AC(13|14):" },
+						{ id = "f0588", file = "list.test.mjs" },
+					}
+					for _, sp in specs do
+						local args: { string } = { "--test" }
+						if sp.pattern then
+							table.insert(args, "--test-name-pattern")
+							table.insert(args, sp.pattern)
+						end
+						table.insert(args, `{home}/{ACC}/{renamed.id(sp.id)}/{sp.file}`)
+						local okSp, outSp = runNode(args, appEnv)
+						t.assert(okSp, `{sp.id}/{sp.file} failed on synthetic Grand Plan:\n{outSp}`)
 					end
-					local mOk, mOut = runNode(finalArgs, { ZN_APP_DIR = mDir })
-					t.assert(not mOk, `mutant {name} unexpectedly passed:\n{mOut}`)
+
+					-- 7. c0596 mutants.mjs page group against synthetic Grand Plan
+					local ok596, out596 = runNode(
+						{ `{home}/{ACC}/{renamed.id("c0596")}/mutants.mjs`, "page" },
+						{
+							ZN_APP_DIR = fakeApp,
+							F0578_SPECS = `{home}/{ACC}/{renamed.id("f0578")}`,
+						}
+					)
+					t.assert(ok596, `c0596/mutants.mjs page failed on synthetic Grand Plan:\n{out596}`)
+
+					-- 8. Negative mutants proving kept invariants still fail red on Grand Plan
+					local function checkMutant(
+						name: string,
+						fileName: string,
+						mutate: (string) -> string,
+						args: { string },
+						useDirArg: boolean
+					)
+						local mDir = `{base}/mut-{name}`
+						fs.writeDir(mDir)
+						fs.writeFile(`{mDir}/index.html`, html)
+						fs.writeFile(`{mDir}/live.js`, liveJs)
+						local target = `{mDir}/{fileName}`
+						local before = fs.readFile(target)
+						local after = mutate(before)
+						t.assert(after ~= before, `mutant {name} did not change {fileName}`)
+						fs.writeFile(target, after)
+						local finalArgs = table.clone(args)
+						if useDirArg then
+							table.insert(finalArgs, mDir)
+						end
+						local mOk, mOut = runNode(finalArgs, { ZN_APP_DIR = mDir })
+						t.assert(not mOk, `mutant {name} unexpectedly passed:\n{mOut}`)
+					end
+
+					checkMutant("purple-feat", "index.html", function(s)
+						return (string.gsub(s, "%-%-feat:#[0-9a-fA-F]+", "--feat:#7c3aed", 1))
+					end, {
+						"--test",
+						"--test-name-pattern",
+						"^AC13:",
+						`{home}/{ACC}/{renamed.id("f0579")}/colours.test.mjs`,
+					}, false)
+					checkMutant("purple-line-ui", "index.html", function(s)
+						return (string.gsub(s, "%-%-line%-ui:#[0-9a-fA-F]+", "--line-ui:#7c3aed", 1))
+					end, {
+						"--test",
+						"--test-name-pattern",
+						"^AC7:",
+						`{home}/{ACC}/{renamed.id("f0588")}/list.test.mjs`,
+					}, false)
+					checkMutant("faint-mock", "index.html", function(s)
+						return (string.gsub(s, "%-%-mock:#[0-9a-fA-F]+", "--mock:#b0d8e8", 1))
+					end, {
+						"--test",
+						"--test-name-pattern",
+						"^AC12:",
+						`{home}/{ACC}/{renamed.id("f0578")}/gate-checks.test.mjs`,
+					}, false)
+					checkMutant("missing-block", "index.html", function(s)
+						return (string.gsub(s, '<script data%-mock="plan%.stats">.-</script>\n?', "", 1))
+					end, {
+						"--test",
+						"--test-name-pattern",
+						"^AC2:",
+						`{home}/{ACC}/{renamed.id("f0578")}/surfaces.test.mjs`,
+					}, false)
+					checkMutant("localstorage", "live.js", function(s)
+						return s .. "\n// localStorage\n"
+					end, { `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js` }, true)
+					checkMutant("setup-xss", "live.js", function(s)
+						return (string.gsub(s, "esc%(d%.project%)", "d.project", 1))
+					end, { `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js` }, true)
+				end)
+
+				if fs.isDir(base) then
+					fs.removeDir(base)
 				end
-
-				checkMutant("purple-feat", "index.html", function(s)
-					return (string.gsub(s, "%-%-feat:#[0-9a-fA-F]+", "--feat:#7c3aed", 1))
-				end, {
-					"--test",
-					"--test-name-pattern",
-					"^AC13:",
-					`{home}/{ACC}/{renamed.id("f0579")}/colours.test.mjs`,
-				}, false)
-				checkMutant("purple-line-ui", "index.html", function(s)
-					return (string.gsub(s, "%-%-line%-ui:#[0-9a-fA-F]+", "--line-ui:#7c3aed", 1))
-				end, {
-					"--test",
-					"--test-name-pattern",
-					"^AC7:",
-					`{home}/{ACC}/{renamed.id("f0588")}/list.test.mjs`,
-				}, false)
-				checkMutant("faint-mock", "index.html", function(s)
-					return (string.gsub(s, "%-%-mock:#[0-9a-fA-F]+", "--mock:#b0d8e8", 1))
-				end, {
-					"--test",
-					"--test-name-pattern",
-					"^AC12:",
-					`{home}/{ACC}/{renamed.id("f0578")}/gate-checks.test.mjs`,
-				}, false)
-				checkMutant("missing-block", "index.html", function(s)
-					return (string.gsub(s, '<script data%-mock="godview%.stats">.-</script>\n?', "", 1))
-				end, {
-					"--test",
-					"--test-name-pattern",
-					"^AC2:",
-					`{home}/{ACC}/{renamed.id("f0578")}/surfaces.test.mjs`,
-				}, false)
-				checkMutant("localstorage", "live.js", function(s)
-					return s .. "\n// localStorage\n"
-				end, { `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js` }, true)
-				checkMutant("setup-xss", "live.js", function(s)
-					return (string.gsub(s, "esc%(d%.project%)", "d.project", 1))
-				end, { `{home}/{ACC}/{renamed.id("f0483")}/setup-ui.node.js` }, true)
-			end)
-
-			if fs.isDir(base) then
-				fs.removeDir(base)
+				if not ok then
+					error(err, 0)
+				end
 			end
-			if not ok then
-				error(err, 0)
-			end
-		end
-	)
-end)
+		)
+	end
+)

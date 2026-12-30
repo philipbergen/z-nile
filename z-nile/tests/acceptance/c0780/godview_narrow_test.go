@@ -129,11 +129,11 @@ func makeLiveSlotApp(t *testing.T, root, slotID, innerHTML string) string {
 
 	livePath := filepath.Join(dst, "live.js")
 	live := readFile(t, livePath)
-	if slotID == "god.stats" {
-		needle := `el.innerHTML = mockApi.render("god.stats", st.route);`
+	if slotID == "plan.stats" {
+		needle := `el.innerHTML = mockApi.render("plan.stats", st.route);`
 		repl := fmt.Sprintf(`el.innerHTML = (%q).replace("filtered:0", (model && model.statsScope && model.statsScope.key) || "filtered:0");`, innerHTML)
 		if !strings.Contains(live, needle) {
-			t.Fatalf("missing god.stats render needle in %s", livePath)
+			t.Fatalf("missing plan.stats render needle in %s", livePath)
 		}
 		live = strings.Replace(live, needle, repl, 1)
 	} else {
@@ -190,11 +190,11 @@ func TestAC1_LiveSlotsAndMutantRetarget(t *testing.T) {
 		ac   string
 		live string
 	}{
-		{"god.run-controls", "^AC5:", `<div data-live="god.run-controls">live run controls</div>`},
-		{"god.outbox-staged", "^AC6:", `<div data-live="god.outbox-staged">live staged</div>`},
-		{"god.sidepane-explainer", "^AC8:", `<div data-live="god.sidepane-explainer">live explainer</div>`},
-		{"god.sidepane-run", "^AC8:", `<div data-live="god.sidepane-run">live sidepane run</div>`},
-		{"god.stats", "^AC9:", `<div data-stats-scope="filtered:0">live stats</div>`},
+		{"plan.run-controls", "^AC5:", `<div data-live="plan.run-controls">live run controls</div>`},
+		{"plan.outbox-staged", "^AC6:", `<div data-live="plan.outbox-staged">live staged</div>`},
+		{"plan.sidepane-explainer", "^AC8:", `<div data-live="plan.sidepane-explainer">live explainer</div>`},
+		{"plan.sidepane-run", "^AC8:", `<div data-live="plan.sidepane-run">live sidepane run</div>`},
+		{"plan.stats", "^AC9:", `<div data-stats-scope="filtered:0">live stats</div>`},
 	}
 	for _, tc := range cases {
 		liveApp := makeLiveSlotApp(t, root, tc.slot, tc.live)
@@ -209,21 +209,21 @@ func TestAC1_LiveSlotsAndMutantRetarget(t *testing.T) {
 		}
 	}
 
-	// Retargeted AC12 m-iso mutant must pass even after god.stats mock block is removed (along with its now-unused KIT helpers).
-	noStatsApp := makeLiveSlotApp(t, root, "god.stats", `<div data-stats-scope="filtered:0">live stats</div>`)
+	// Retargeted AC12 m-iso mutant must pass even after plan.stats mock block is removed (along with its now-unused KIT helpers).
+	noStatsApp := makeLiveSlotApp(t, root, "plan.stats", `<div data-stats-scope="filtered:0">live stats</div>`)
 	nsIdxPath := filepath.Join(noStatsApp, "index.html")
 	nsIdx := readFile(t, nsIdxPath)
 	nsIdx = regexp.MustCompile(`(?m)^(?:const money =|function prng\().*\n`).ReplaceAllString(nsIdx, "")
 	writeFile(t, nsIdxPath, nsIdx)
 	code, out := runNodeTest(root, noStatsApp, godview, "^AC12:")
 	if code != 0 {
-		t.Fatalf("AC12 must pass when god.stats mock block is removed (m-iso retargeted to god.bundling):\n%s", out)
+		t.Fatalf("AC12 must pass when plan.stats mock block is removed (m-iso retargeted to plan.bundling):\n%s", out)
 	}
 
 	// Unreplaced mock slots must remain strict in godview.test.mjs.
 	gvSrc := readFile(t, godview)
-	if !strings.Contains(gvSrc, `god.bundling`) || !strings.Contains(gvSrc, `MOCK\.block\(\s*["']god\.bundling["']`) {
-		t.Fatalf("godview.test.mjs AC12 must retarget m-iso to god.bundling")
+	if !strings.Contains(gvSrc, `plan.bundling`) || !strings.Contains(gvSrc, `MOCK\.block\(\s*["']plan\.bundling["']`) {
+		t.Fatalf("godview.test.mjs AC12 must retarget m-iso to plan.bundling")
 	}
 	for _, keptOwner := range []string{"f0565", "f0564", "f0567", "f0438", "f0432"} {
 		if !strings.Contains(gvSrc, keptOwner) {
@@ -282,7 +282,7 @@ func TestAC3_C0705PinAndDigestAndBlastRadius(t *testing.T) {
 		`const n2 = h.elOf('.gv-river [data-node-id=\"f0021\"]');`,
 		`const pBadge = h.elOf("[data-parallel-count]");`,
 		`for (const label of ["Start", "Stop", "Pause", "Resume"]) {`,
-		`const bSlot = h.elOf('[data-slot=\"god.bundling\"]');`,
+		`const bSlot = h.elOf('[data-slot=\"plan.bundling\"]');`,
 	} {
 		if !strings.Contains(narrowed, kept) {
 			t.Fatalf("c0705/narrowed.spec.luau lost kept AC5 anchor: %s", kept)
@@ -305,7 +305,7 @@ func TestAC3_C0705PinAndDigestAndBlastRadius(t *testing.T) {
 	if m[1] != wantG {
 		t.Fatalf("done/f0630/check.sh G=%s, want %s", m[1], wantG)
 	}
-	const wantC = "C=9c8233ee11ce52546f336e1dc6fb0ba25a84fd5b3e5720d264b83bb8a6442150"
+	const wantC = "C=d6e3364a728289f58762e86b9e95400d9c25757f2b3e80b37b8e8b5cd2206a0d"
 	if !strings.Contains(f0630Check, wantC) {
 		t.Fatalf("done/f0630/check.sh C= digest must remain unchanged (%s)", wantC)
 	}

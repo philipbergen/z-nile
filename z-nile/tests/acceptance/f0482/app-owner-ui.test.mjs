@@ -1,4 +1,4 @@
-// f0482 AC4: God View Control Center owner UI + regression node checks (single test per c0665).
+// f0482 AC4: Grand Plan Control Center owner UI + regression node checks (single test per c0665).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -19,7 +19,7 @@ function runNodeScript(scriptPath, targetDir) {
   });
 }
 
-test("AC4: God View owner UI (god.outbox-approve live, token hygiene, WCAG AA, zero purple, 4 POST flows, 409/401, keys, XSS) and UI regressions", () => {
+test("AC4: Grand Plan owner UI (plan.outbox-approve live, token hygiene, WCAG AA, zero purple, 4 POST flows, 409/401, keys, XSS) and UI regressions", () => {
   const script = path.join(here, "app-owner-ui.node.js");
   assert.ok(fs.existsSync(script), "acceptance/app-owner-ui.node.js must exist");
   runNodeScript(script, appDir);
