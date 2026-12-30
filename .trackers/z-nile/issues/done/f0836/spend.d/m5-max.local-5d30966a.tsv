@@ -1,0 +1,34 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-29 05:40	affected	0	0	test			129.495	24.214		129.495	tokens,ai
+2026-12-29 05:40	4 runs	0	0	other			266.443	114.221			tokens,ai
+2026-12-29 05:40	f0836: implement zn approve --dry-run, guards, docs, and tests	1542	23	build							tokens,wall,cpu,ai
+2026-12-29 05:43	static	0	0	test			123.895	10.521		123.895	tokens,ai
+2026-12-29 05:44	static	0	0	test			4.472	10.408		4.472	tokens,ai
+2026-12-29 05:45	static	0	0	test			98.347	9.991		98.347	tokens,ai
+2026-12-29 05:48	affected	0	0	test			161.230	30.042		161.230	tokens,ai
+2026-12-29 05:49	1 spec	0	0	test			6.907	4.450		6.907	tokens,ai
+2026-12-29 05:45	6 runs	0	0	other			306.589	95.133			tokens,ai
+2026-12-29 05:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-29 05:53	affected	0	0	test			20.346	12.432		20.346	tokens,ai
+2026-12-29 05:59	review-001	0	0	code-review	328207	gemini-4-neon-high	500.242	48.806	500.242		
+2026-12-29 05:59	2 runs	0	0	other			708.575	115.644			tokens,ai
+2026-12-29 05:59	f0836: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-29 06:00	f0836: address review-001 F1 and F2	215	31	code-review							tokens,wall,cpu,ai
+2026-12-29 06:00	f0836: review-001 harvest and verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 06:02	affected	0	0	test			96.000	12.913		96.000	tokens,ai
+2026-12-29 06:02	affected	0	0	test			10.484	12.471		10.484	tokens,ai
+2026-12-29 06:06	affected	0	0	test			253.711	33.753		253.711	tokens,ai
+2026-12-29 06:11	static	0	0	test			120.566	11.009		120.566	tokens,ai
+2026-12-29 06:11	1 spec	0	0	test			4.421	3.302		4.421	tokens,ai
+2026-12-29 06:02	2 runs	0	0	other			109.637	26.013			tokens,ai
+2026-12-29 06:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-29 06:11	1 run	0	0	other			559.603	83.909			tokens,ai
+2026-12-29 06:11	f0836: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-29 06:22	2 runs	0	0	other			602.998	7.190			tokens,ai
+2026-12-29 06:22	R0587: finalize raft document	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:23	R0587: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:25	f0836: refresh explainer.html contract hash	0	0	deliver							tokens,wall,cpu,ai
+2026-12-29 06:41	affected	0	0	test			35.510	10.627		35.510	tokens,ai
+2026-12-29 06:33	6 runs	0	0	other			50.374	48.292			tokens,ai
+2026-12-29 06:43	R0587: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-30 03:14	R0587: bind f0836	1726	23	deliver	44836059	gemini-helium-high					wall,cpu,ai

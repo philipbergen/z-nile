@@ -62,4 +62,16 @@ func TestBareZnApproveRefusedAndWaitAllowed(t *testing.T) {
 	if code := Run(context.Background(), env, nil); code != 0 {
 		t.Fatalf("expected bare zn approve --wait allowed (exit 0), got %d stderr=%q", code, errOut.String())
 	}
+	out.Reset()
+	errOut.Reset()
+	env = guardutil.Env{Stdin: strings.NewReader(call("zn approve --dry-run c0010")), Stdout: &out, Stderr: &errOut, Environ: []string{"ZN_CHECKOUT=" + checkout}}
+	if code := Run(context.Background(), env, nil); code != 0 {
+		t.Fatalf("expected bare zn approve --dry-run allowed (exit 0), got %d stderr=%q", code, errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	env = guardutil.Env{Stdin: strings.NewReader(call("zn approve --dry-run --publish c0010")), Stdout: &out, Stderr: &errOut, Environ: []string{"ZN_CHECKOUT=" + checkout}}
+	if code := Run(context.Background(), env, nil); code != 2 {
+		t.Fatalf("expected zn approve --dry-run --publish refused (exit 2), got %d stderr=%q", code, errOut.String())
+	}
 }

@@ -27,7 +27,7 @@ import (
 const (
 	maxInlineCommitIDs = 8
 	maxBatchWorkers    = 8
-	usageBatch         = "usage: approve <issue-id>... [--check|--publish]"
+	usageBatch         = "usage: approve <issue-id>... [--check|--publish|--dry-run]"
 )
 
 // besidePair captures one issue's approval.md snapshot for ApprovedPublishProblem inside ValidateProvenance.

@@ -219,9 +219,9 @@ func f0836ExplainerHTML(hash string) string {
 <header class="hero"><h1>Fixture</h1></header>
 <section id="idea"><h2>The idea</h2><p>Plain summary.</p></section>
 <section id="before"><h2>Before</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect x="2" y="2" width="40" height="36"/><text x="22" y="22">Old</text></svg></section>
-<section id="after"><h2>After</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect x="52" y="2" width="40" height="36"/><text x="72" y="22">New</text></svg></section>
-<section id="choices"><h2>Choices</h2><p>No open choices.</p></section>
 <section id="changes"><h2>What changes where</h2><code class="path">z-nile/go/internal/cmd/approve/dryrun.go</code></section>
+<section id="after"><h2>After</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect x="52" y="2" width="40" height="36"/><text x="72" y="22">New</text></svg></section>
+<section id="choices"><h2>Choices</h2><div class="choice"><h3>Keep read-only</h3><ul class="pros"><li>No mutations.</li></ul><ul class="cons"><li>Owner runs real approve.</li></ul></div></section>
 </body>
 </html>
 `, hash)
@@ -406,6 +406,8 @@ func TestF0836AC1_DryRunPassAndZeroMutation(t *testing.T) {
 	f0836AssertNoBrowser(t, f.openLog)
 
 	// 2. Prep worktree target passes and prints exact command with zero mutation.
+	f0836SeedBacklog(t, f.main, "c0011", "wt-item", "draft", "Worktree item stub.")
+	f0836CommitPushMain(t, f.main, "stub c0011")
 	wt := filepath.Join(f.main, ".worktree", "prep-wt-item")
 	f0836Git(t, f.main, "worktree", "add", "-q", "-b", "prep-wt-item", wt, "origin/main")
 	f0836SeedBacklog(t, wt, "c0011", "wt-item", "ready", "Worktree item problem.")

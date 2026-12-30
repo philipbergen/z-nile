@@ -22,7 +22,7 @@ $ zn approve R0020 --check
 exit 1
 --- stdout
 --- stderr
-usage: approve <issue-id> [--check|--publish] (a scope takes --queue, or no option)
+usage: approve <issue-id> [--check|--publish|--dry-run] (a scope takes --queue, or no option)
 $ zn approve
 exit 1
 --- stdout
@@ -32,9 +32,9 @@ $ zn approve c0011 --check --publish
 exit 1
 --- stdout
 --- stderr
-usage: approve <issue-id> [--check|--publish]
+usage: approve <issue-id> [--check|--publish|--dry-run]
 $ zn approve c0011 --nope
 exit 1
 --- stdout
 --- stderr
-usage: approve <issue-id> [--check|--publish] (unknown option --nope)
+usage: approve <issue-id> [--check|--publish|--dry-run] (unknown option --nope)
