@@ -1,8 +1,8 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12224,
-  "updated_at": 1798673917.805,
+  "seq": 12234,
+  "updated_at": 1798674684.636,
   "workers": [
     {
       "id": "agy-44260@M5-Max.local",
@@ -41,7 +41,7 @@
       "cli": "agy",
       "model": "gemini-helium-high",
       "mode": "session",
-      "state": "working",
+      "state": "lost",
       "started": 1798666044.029,
       "heard": 1798673780.858,
       "can": [
