@@ -107,15 +107,61 @@ func TestRunMissingDispatchDirAndUnknownDispatchID(t *testing.T) {
 		t.Fatalf("missing dispatch dir: exit %d out=%q err=%q", code, out, errOut)
 	}
 
-	// Dispatch questions.md for an ID with no tracker folder should still appear when --project is omitted.
+	// Dispatch questions.md for an ID with no tracker folder is stale ("missing") by default and labeled under --all.
 	writeFixture(t, filepath.Join(root, ".cache", "dispatch", "f9999", "questions.md"), "## Q1: Orphan question?\n")
 	code, out, errOut = runCmd(root)
-	if code != 0 || !strings.Contains(out, "f9999") {
-		t.Fatalf("orphan dispatch item missing: exit %d out=%q err=%q", code, out, errOut)
+	if code != 0 || strings.Contains(out, "f9999") || !strings.Contains(out, "Open: 0") || !strings.Contains(out, "skipped stale: 1") {
+		t.Fatalf("orphan dispatch item should be skipped as stale by default: exit %d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runCmd(root, "--all")
+	if code != 0 || !strings.Contains(out, "f9999") || !strings.Contains(out, "[stale: missing]") {
+		t.Fatalf("orphan dispatch item should appear with [stale: missing] under --all: exit %d out=%q err=%q", code, out, errOut)
 	}
 	code, out, _ = runCmd(root, "--project", "alpha")
 	if code != 0 || strings.Contains(out, "f9999") || !strings.Contains(out, "Open: 0") {
 		t.Fatalf("--project alpha should exclude unknown-project dispatch item: exit %d out=%q", code, out)
+	}
+}
+
+func TestRunStaleEmptyBacklogRaft(t *testing.T) {
+	t.Parallel()
+	root := newRepo(t, []string{"alpha"})
+	writeFixture(t, filepath.Join(root, ".trackers/alpha/issues/c0010/c0010.md"),
+		"---\nid: c0010\ntype: chore\ntitle: Live\nslug: live\nstatus: preparing-a-b-c\n---\n")
+	writeFixture(t, filepath.Join(root, ".trackers/alpha/rafts/R0020/R0020.md"),
+		"---\nid: R0020\ntype: feature\ntitle: Empty\nslug: empty\nissues: []\nstatus: new-a-b-c\n---\n")
+	writeFixture(t, filepath.Join(root, ".trackers/alpha/rafts/R0021/R0021.md"),
+		"---\nid: R0021\ntype: feature\ntitle: Empty spaced\nslug: empty-spaced\nissues: [ ]\nstatus: new-a-b-c\n---\n")
+	writeFixture(t, filepath.Join(root, ".trackers/alpha/rafts/R0022/R0022.md"),
+		"---\nid: R0022\ntype: feature\ntitle: Non-empty\nslug: non-empty\nissues: [c0010]\nstatus: new-a-b-c\n---\n")
+	gitCmd(t, root, "add", "-A")
+	gitCmd(t, root, "commit", "-q", "-m", "rafts")
+
+	writeFixture(t, filepath.Join(root, ".cache/dispatch/R0020/questions.md"), "## Q1: Empty q?\n")
+	writeFixture(t, filepath.Join(root, ".cache/dispatch/R0021/questions.md"), "## Q1: Empty spaced q?\n")
+	writeFixture(t, filepath.Join(root, ".cache/dispatch/R0022/questions.md"), "## Q1: Non-empty q?\n")
+
+	code, out, errOut := runCmd(root)
+	if code != 0 {
+		t.Fatalf("default run: exit %d err=%q", code, errOut)
+	}
+	if !strings.Contains(out, "R0022") || !strings.Contains(out, "skipped stale: 2") {
+		t.Errorf("unexpected default output:\n%s", out)
+	}
+	for _, stale := range []string{"R0020", "R0021"} {
+		if strings.Contains(out, stale) {
+			t.Errorf("default output leaked empty raft %s:\n%s", stale, out)
+		}
+	}
+
+	code, allOut, errOut := runCmd(root, "--all")
+	if code != 0 {
+		t.Fatalf("--all run: exit %d err=%q", code, errOut)
+	}
+	for _, want := range []string{"R0020", "[stale: empty-raft]", "R0021", "R0022"} {
+		if !strings.Contains(allOut, want) {
+			t.Errorf("--all output missing %q:\n%s", want, allOut)
+		}
 	}
 }
 

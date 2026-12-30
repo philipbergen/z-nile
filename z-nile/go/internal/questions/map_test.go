@@ -178,6 +178,8 @@ func TestParseOpenHuman(t *testing.T) {
 		"## Open to the human",
 		"- F1: Retry count diverges from spec. Answer: keep 3. Decision: (a) keep 3 (recommended); (b) revert to 1.",
 		"- F2: Settled finding. Ruled (user, 2026-12-20): keep.",
+		"- Q1 (RULED 2026-12-28): Inline ruled finding.",
+		"- S3 (ruled 2026-11-22: accepted as built): Lowercase inline ruled finding.",
 		"- F3: Guess-mode finding.",
 		"  Guessed (agent, 2026-12-20): G1",
 		"- idea-review-001 F3: Legacy non-F ref bullet. Decision: keep or drop.",

@@ -92,7 +92,7 @@ var (
 	detailBulletRe  = regexp.MustCompile(`^[ \t]{2,}-[ \t]+(.+)$`)
 	tabDetailRe     = regexp.MustCompile(`^\t+-[ \t]+(.+)$`)
 	recommendedRe   = regexp.MustCompile(`(?i)\(recommended\)`)
-	ruledBulletRe   = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
+	ruledBulletRe   = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):|(?i)\bRULED\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b`)
 	guessedBulletRe = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
 	noneSectionRe   = regexp.MustCompile(`(?i)^none\.?$`)
 	decisionSplitRe = regexp.MustCompile(`(?i)\bDecision:[ \t]*`)

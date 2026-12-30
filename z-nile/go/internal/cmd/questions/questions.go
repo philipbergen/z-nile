@@ -178,6 +178,12 @@ func scanTrackerDocs(repoRoot string, reg projects.Registry, rootToProject map[s
 				if stale == "" && stateutil.ClosedDoc(text) {
 					stale = "closed"
 				}
+				if stale == "" && strings.Contains(relSlash, "/rafts/") {
+					issues := strings.TrimSpace(fm["issues"])
+					if issues == "" || issues == "[]" || issues == "[ ]" {
+						stale = "empty-raft"
+					}
+				}
 				proj := rootToProject[root]
 				if proj == "" {
 					proj = p.Name
@@ -249,7 +255,11 @@ func scanDispatchFiles(mainRoot string, byID map[string]itemMeta, showAll bool, 
 		if projectFilter != "" && (!hasMeta || meta.project != projectFilter) {
 			continue
 		}
-		if meta.staleReason != "" && !showAll {
+		staleReason := meta.staleReason
+		if !hasMeta {
+			staleReason = "missing"
+		}
+		if staleReason != "" && !showAll {
 			skippedStale++
 			continue
 		}
@@ -262,7 +272,7 @@ func scanDispatchFiles(mainRoot string, byID map[string]itemMeta, showAll bool, 
 			Project:     meta.project,
 			Title:       meta.title,
 			Path:        relPath,
-			StaleReason: meta.staleReason,
+			StaleReason: staleReason,
 			Text:        text,
 		})
 	}
