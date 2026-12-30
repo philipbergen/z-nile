@@ -1,0 +1,5 @@
+raft: R0596
+main: 274b39fe20692f46e7a6dd87cab87f17a6d6c41c
+tree: a8d81ac3e499b199e9d5349de2063d8a06f06558cbaa3ed902c826f160d351d9
+gate: affected
+when: 2026-12-30T19:56:28Z
