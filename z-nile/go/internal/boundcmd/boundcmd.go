@@ -298,6 +298,9 @@ func terminalForm(word string, rest []string) bool {
 	if word == "rework" {
 		return has["--owner-apply"] || (!has["--lessons"] && !has["--help"])
 	}
+	if word == "rule" {
+		return !has["--help"] && !has["-h"]
+	}
 	if word == "stack" {
 		return has["resolve"] && !has["--help"]
 	}
@@ -315,7 +318,7 @@ func formAfter(rest []string) string {
 	if len(rest) >= 2 && rest[0] == "live" && rest[1] == "app" && terminalForm("app", rest[2:]) {
 		return "app"
 	}
-	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "model" || rest[0] == "release" || rest[0] == "idea") && terminalForm(rest[0], rest[1:]) {
+	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "rule" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "model" || rest[0] == "release" || rest[0] == "idea") && terminalForm(rest[0], rest[1:]) {
 		if rest[0] == "approve" && (slices.Contains(rest[1:], "--owner-apply") || slices.Contains(rest[1:], "--owner-answer")) {
 			return "owner-approve"
 		}
@@ -424,6 +427,8 @@ func terminalSay(form string) string {
 	switch form {
 	case "rework":
 		return "`zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `zn rework <id> --lessons`."
+	case "rule":
+		return "`zn rule` records an owner ruling on `origin/main` and runs only from the person's own terminal."
 	case "owner-rework":
 		return "only the person records an approval or rework: `zn rework --owner-apply` runs only from the person's own terminal. An agent may run `zn rework <id> --lessons`."
 	case "owner-approve":

@@ -76,6 +76,7 @@ var nativeGoCommands = []string{
 	"rework",
 	"roots",
 	"rounds",
+	"rule",
 	"run",
 	"salvage",
 	"settings",

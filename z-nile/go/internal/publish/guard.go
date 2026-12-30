@@ -67,6 +67,8 @@ type GuardOptions struct {
 	ValidateDocEdit func(path, id, existing, content string) (handled bool, err error)
 	// ValidateIdeaDoc decides an owner idea edit or re-challenge on an open backlog issue document (fails closed when nil).
 	ValidateIdeaDoc func(path, id, existing, content string) (handled bool, err error)
+	// ValidateOpenRule decides a single added Ruled (user, YYYY-MM-DD): line on an open backlog issue document (fails closed when nil).
+	ValidateOpenRule func(path, id, existing, content string) (handled bool, err error)
 	// ValidatePlan validates a write to <root>/plans/<tributary>.toml (fails closed when nil).
 	ValidatePlan func(path, root, tributary, existing string, hasExisting bool, content string) error
 	// AllowDelete authorizes removing an existing item file in one publish (fails closed when nil).
@@ -957,6 +959,12 @@ func ValidateChanges(
 				if opts.ValidateIdeaDoc != nil && store.IsIssueID(pid) && !strings.Contains(c.Path, "/active/") && !strings.Contains(c.Path, "/done/") && !strings.Contains(c.Path, "/retired/") {
 					var err error
 					if handled, err = opts.ValidateIdeaDoc(c.Path, pid, existing, c.Content); err != nil {
+						return fmt.Errorf("%s: %w", c.Path, err)
+					}
+				}
+				if !handled && opts.ValidateOpenRule != nil && !isClosedDoc(existing) && store.IsIssueID(pid) && !strings.Contains(c.Path, "/active/") && !strings.Contains(c.Path, "/done/") && !strings.Contains(c.Path, "/retired/") {
+					var err error
+					if handled, err = opts.ValidateOpenRule(c.Path, pid, existing, c.Content); err != nil {
 						return fmt.Errorf("%s: %w", c.Path, err)
 					}
 				}
