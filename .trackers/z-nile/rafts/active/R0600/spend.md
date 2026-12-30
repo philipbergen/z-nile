@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0247 | chore |  | 154 | 6 | 365.2 | 1726333 |
 
-**Total:** +154 / -6 lines, 365.2 agent-minutes, 1726333 tokens over 36 records
-<!-- totals: added=154 removed=6 minutes=365.2 records=36 tokens=1726333 -->
+**Total:** +154 / -6 lines, 365.2 agent-minutes, 1726333 tokens over 40 records
+<!-- totals: added=154 removed=6 minutes=365.2 records=40 tokens=1726333 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,3 +13,4 @@
 | prep | 149 | 3 | 150.0 | 639271 |
 | design-review | 0 | 0 | 210.2 | 1087062 |
 | build | 5 | 3 | 0.0 | 0 |
+| deliver | 0 | 0 | 0.0 | 0 |
