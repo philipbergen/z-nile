@@ -1,0 +1,5 @@
+z-nile/go/internal/livecmd/appd.go
+z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/owner_test.go
+z-nile/go/internal/where/where.go
+z-nile/go/internal/where/where_test.go

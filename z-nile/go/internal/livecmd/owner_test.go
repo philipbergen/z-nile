@@ -3,6 +3,7 @@ package livecmd
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"znile/internal/live"
+	"znile/internal/web"
 	"znile/internal/wire"
 )
 
@@ -210,14 +212,13 @@ func TestAutostartArgsRepoRootFallback(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestPopulateAppRequestSetsExplicitPageAndOwnerEnv(t *testing.T) {
-	t.Parallel()
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	canonicalPage := seedAppFiles(t, repo, "canonical")
 	appRoot := t.TempDir()
 	seedAppFiles(t, appRoot, "host-embedded")
-	otherPage := filepath.Join(t.TempDir(), "other.html")
-	if err := os.WriteFile(otherPage, []byte("<p>other</p>"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("ZN_LIVE_ROOT", repo)
 	opts := Options{
 		AppRoot: appRoot,
 		Env: []string{
@@ -228,13 +229,13 @@ func TestPopulateAppRequestSetsExplicitPageAndOwnerEnv(t *testing.T) {
 			"UNRELATED=ignored",
 		},
 	}
-	o := &optsState{owner: true, page: otherPage, visited: map[string]bool{"page": true}}
+	o := &optsState{owner: true, page: canonicalPage, visited: map[string]bool{"page": true}}
 	var req live.Request
 	if err := populateAppRequest(&req, o, true, opts); err != nil {
 		t.Fatalf("populateAppRequest(named=true): %v", err)
 	}
-	if !req.ExplicitPage || req.Page != otherPage {
-		t.Fatalf("ExplicitPage=%v Page=%q, want true and %q", req.ExplicitPage, req.Page, otherPage)
+	if !req.ExplicitPage || req.Page != canonicalPage {
+		t.Fatalf("ExplicitPage=%v Page=%q, want true and %q", req.ExplicitPage, req.Page, canonicalPage)
 	}
 	if req.OwnerHome != "/owner/home" || strings.Contains(req.OwnerPath, "z-nile/bin") {
 		t.Fatalf("OwnerHome=%q OwnerPath=%q", req.OwnerHome, req.OwnerPath)
@@ -250,5 +251,89 @@ func TestPopulateAppRequestSetsExplicitPageAndOwnerEnv(t *testing.T) {
 	}
 	if len(defReq.OwnerEnv) != 0 {
 		t.Fatalf("default daemon populated OwnerEnv: %v", defReq.OwnerEnv)
+	}
+}
+
+// serial: changes the process's environment (t.Setenv)
+func TestCheckOwnerCanonicalPage(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(base, "repo")
+	if err := os.MkdirAll(filepath.Join(repo, ".git", "worktrees", "w"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repoPage := seedAppFiles(t, repo, "canonical")
+	wt := filepath.Join(repo, ".worktree", "w")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "worktrees", "w", "commondir"), []byte("../..\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+filepath.Join(repo, ".git", "worktrees", "w")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wtPage := seedAppFiles(t, wt, "worktree")
+	customPage := filepath.Join(base, "custom.html")
+	if err := os.WriteFile(customPage, []byte("<p>custom</p>\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	embeddedRoot := filepath.Join(base, "embedded")
+	embeddedPage := seedAppFiles(t, embeddedRoot, "embedded")
+	hostRepo := filepath.Join(base, "host-repo")
+	if err := os.MkdirAll(filepath.Join(hostRepo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("ZN_LIVE_ROOT", "")
+	if err := checkOwnerCanonicalPage(repoPage, true, repo, ""); err != nil {
+		t.Fatalf("canonical page rejected: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		page string
+		cwd  string
+		app  string
+	}{
+		{"worktree page", wtPage, repo, ""},
+		{"custom page", customPage, repo, ""},
+		{"missing page", filepath.Join(base, "missing.html"), repo, ""},
+		{"embedded ignored when repo has page", embeddedPage, repo, embeddedRoot},
+	} {
+		err := checkOwnerCanonicalPage(tc.page, true, tc.cwd, tc.app)
+		var pe *web.ErrPage
+		if !errors.As(err, &pe) || !strings.Contains(pe.Why, "owner mode requires the canonical checkout app page") {
+			t.Errorf("%s: got %v, want *web.ErrPage canonical refusal", tc.name, err)
+		}
+	}
+	if err := checkOwnerCanonicalPage(embeddedPage, true, hostRepo, embeddedRoot); err != nil {
+		t.Fatalf("host-repo embedded appRoot fallback rejected: %v", err)
+	}
+	if err := checkOwnerCanonicalPage(wtPage, false, repo, ""); err != nil {
+		t.Fatalf("explicit=false should skip check, got %v", err)
+	}
+}
+
+func TestHandleAppEmptyCanonicalRepoRefusal(t *testing.T) {
+	t.Parallel()
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	page := seedAppFiles(t, dir, "canonical")
+	a := &appd{
+		core:          live.New(live.Config{}),
+		dir:           dir,
+		root:          "",
+		canonicalRepo: "",
+		named:         true,
+		stderr:        io.Discard,
+	}
+	_, _, err := a.handleApp(live.Request{Op: "app", Owner: true, Page: page})
+	var pe *web.ErrPage
+	if !errors.As(err, &pe) {
+		t.Fatalf("handleApp error = %v, want *web.ErrPage", err)
+	}
+	if !strings.Contains(strings.ToLower(pe.Why), "no canonical repo") || !strings.Contains(pe.Why, "zn live shutdown") {
+		t.Fatalf("handleApp ErrPage.Why = %q, want 'no canonical repo' and 'zn live shutdown'", pe.Why)
 	}
 }

@@ -261,6 +261,105 @@ func TestIsDefaultDirFromSlash(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
+func TestIsDefaultDirCacheSentinelEdgeCases(t *testing.T) {
+	t.Setenv("ZN_LIVE_ROOT", "")
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Main repo with .cache/.git fence sentinel and .cache/live.
+	repo := filepath.Join(base, "repo")
+	if err := os.MkdirAll(filepath.Join(repo, ".git", "worktrees", "w"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	liveDir := filepath.Join(repo, ".cache", "live")
+	if err := os.MkdirAll(liveDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(repo, ".cache", ".git"), "gitdir: /nonexistent/pickman-fence\n")
+
+	// Symlink to repo/.cache/live.
+	symLive := filepath.Join(base, "sym-live")
+	if err := os.Symlink(liveDir, symLive); err != nil {
+		t.Fatal(err)
+	}
+
+	// Linked worktree with its own .cache/live and sentinel.
+	wt := filepath.Join(repo, ".worktree", "w")
+	write(t, filepath.Join(repo, ".git", "worktrees", "w", "commondir"), "../..\n")
+	write(t, filepath.Join(wt, ".git"), "gitdir: "+filepath.Join(repo, ".git", "worktrees", "w")+"\n")
+	wtLive := filepath.Join(wt, ".cache", "live")
+	if err := os.MkdirAll(wtLive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(wt, ".cache", ".git"), "gitdir: /nonexistent/pickman-fence\n")
+
+	// Non-default paths.
+	customInCache := filepath.Join(repo, ".cache", "custom-live")
+	otherLive := filepath.Join(repo, "other", "live")
+	for _, d := range []string{customInCache, otherLive} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(repo, "other", ".git"), "gitdir: /nonexistent/pickman-fence\n")
+
+	// Fenced root whose own .git is a sentinel.
+	fenced := filepath.Join(base, "fenced")
+	fencedLive := filepath.Join(fenced, ".cache", "live")
+	if err := os.MkdirAll(fencedLive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(fenced, ".git"), "gitdir: /nonexistent/pickman-fence\n")
+	write(t, filepath.Join(fenced, ".cache", ".git"), "gitdir: /nonexistent/pickman-fence\n")
+
+	// Outer repo subdirectory with its own .cache/.git sentinel.
+	subLive := filepath.Join(repo, "sub", ".cache", "live")
+	if err := os.MkdirAll(subLive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(repo, "sub", ".cache", ".git"), "gitdir: /nonexistent/pickman-fence\n")
+
+	// Real nested git repo at outer/.cache (must NOT be bypassed).
+	nestedOuter := filepath.Join(base, "nested-outer")
+	if err := os.MkdirAll(filepath.Join(nestedOuter, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nestedLive := filepath.Join(nestedOuter, ".cache", "live")
+	if err := os.MkdirAll(nestedLive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(nestedOuter, ".cache", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := where.MainCheckout(filepath.Dir(liveDir)); err != where.ErrNoRepo {
+		t.Fatalf("MainCheckout(.cache) = %v, want ErrNoRepo", err)
+	}
+
+	checks := []struct {
+		name string
+		dir  string
+		want bool
+	}{
+		{"default with sentinel", liveDir, true},
+		{"symlink to default with sentinel", symLive, true},
+		{"linked worktree .cache/live", wtLive, false},
+		{"repo/.cache/custom-live", customInCache, false},
+		{"repo/other/live with sentinel", otherLive, false},
+		{"fenced root .cache/live", fencedLive, false},
+		{"outer repo sub/.cache/live", subLive, false},
+		{"real nested repo at .cache", nestedLive, false},
+	}
+	for _, c := range checks {
+		if got := where.IsDefaultDir(c.dir, "/"); got != c.want {
+			t.Errorf("%s: IsDefaultDir(%q, \"/\") = %v, want %v", c.name, c.dir, got, c.want)
+		}
+	}
+}
+
 func TestDaemonEnv(t *testing.T) {
 	t.Parallel()
 	in := []string{

@@ -15,6 +15,7 @@ import (
 	"znile/internal/agentenv"
 	"znile/internal/live"
 	"znile/internal/testpool"
+	"znile/internal/web"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
@@ -109,6 +110,12 @@ func client(op, kind string, o *optsState, opts Options) int {
 			fmt.Fprintf(stderr, "znlive app: %s\n", msg)
 			return ExitUsage
 		}
+		if o.visited["page"] {
+			cwd, _ := os.Getwd()
+			if err := checkOwnerCanonicalPage(o.page, true, cwd, opts.AppRoot); err != nil {
+				return appRequestErr(stderr, err)
+			}
+		}
 	}
 	var timer *time.Timer
 	var callDone chan struct{}
@@ -162,8 +169,7 @@ func client(op, kind string, o *optsState, opts Options) int {
 		}
 		if op == "app" {
 			if err := populateAppRequest(&r, o, named, opts); err != nil {
-				fmt.Fprintf(stderr, "znlive app: %v\n", err)
-				return ExitUnavailable
+				return appRequestErr(stderr, err)
 			}
 		}
 		reqReady = true
@@ -186,8 +192,7 @@ func client(op, kind string, o *optsState, opts Options) int {
 			}
 			if op == "app" {
 				if err := populateAppRequest(&r, o, named, opts); err != nil {
-					fmt.Fprintf(stderr, "znlive app: %v\n", err)
-					return ExitUnavailable
+					return appRequestErr(stderr, err)
 				}
 			}
 		}
@@ -271,13 +276,62 @@ func client(op, kind string, o *optsState, opts Options) int {
 	return ExitOK
 }
 
+const ownerCanonicalPageRefusal = "owner mode requires the canonical checkout app page, not a worktree or custom --page"
+
+func appRequestErr(stderr io.Writer, err error) int {
+	var pe *web.ErrPage
+	if errors.As(err, &pe) {
+		fmt.Fprintf(stderr, "znlive app: refused the page: %s\n", pe.Why)
+		return ExitUsage
+	}
+	fmt.Fprintf(stderr, "znlive app: %v\n", err)
+	return ExitUnavailable
+}
+
+func checkOwnerCanonicalPage(page string, explicit bool, cwd, appRoot string) error {
+	if !explicit {
+		return nil
+	}
+	rp, err := filepath.EvalSymlinks(page)
+	if err != nil {
+		return &web.ErrPage{Why: ownerCanonicalPageRefusal}
+	}
+	root := os.Getenv("ZN_LIVE_ROOT")
+	if root == "" && cwd != "" {
+		root, _ = where.MainCheckout(cwd)
+	}
+	hasRepoPage := false
+	if root != "" {
+		repoPage := filepath.Join(root, "z-nile", "app", "index.html")
+		if st, err := os.Stat(repoPage); err == nil && st.Mode().IsRegular() {
+			hasRepoPage = true
+			if cr, err := filepath.EvalSymlinks(repoPage); err == nil && cr == rp {
+				return nil
+			}
+		}
+	}
+	if !hasRepoPage && appRoot != "" {
+		if ar, err := filepath.EvalSymlinks(filepath.Join(appRoot, "z-nile", "app", "index.html")); err == nil && ar == rp {
+			return nil
+		}
+	}
+	return &web.ErrPage{Why: ownerCanonicalPageRefusal}
+}
+
 func populateAppRequest(r *live.Request, o *optsState, named bool, opts Options) error {
 	page, err := appPage(o.page, opts.AppRoot)
 	if err != nil {
 		return err
 	}
+	explicit := o.visited["page"]
+	if o.owner {
+		cwd, _ := os.Getwd()
+		if err := checkOwnerCanonicalPage(page, explicit, cwd, opts.AppRoot); err != nil {
+			return err
+		}
+	}
 	r.Page = page
-	r.ExplicitPage = o.visited["page"]
+	r.ExplicitPage = explicit
 	if o.owner {
 		env := opts.envList()
 		r.OwnerHome = lookupEnvList(env, "HOME")
