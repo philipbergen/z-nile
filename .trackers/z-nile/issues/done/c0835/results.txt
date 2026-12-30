@@ -1,0 +1,7 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 9 Wave B commands natively without Lune or Perl, preserves host allowlist and native host new/status, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0523/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 13 Wave C commands natively without Lune or Perl, enforces GuardRepoRoot and ZN_SPEC_TRACE, preserves done refresh and embedded-lune PATH and host-repo refusal, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 10 Wave A3 commands natively without Lune or Perl, preserves host allowlist and native host audit, and keeps legacy Luau and commands.go clean

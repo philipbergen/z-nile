@@ -155,10 +155,10 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 		}
 	})
 
-	t.Run("Host_front_door_refuses_9_disallowed_commands", func(t *testing.T) {
+	// c0835 override: keep only commands remaining refused after f0427 widens allowedInAHost
+	t.Run("Host_front_door_refuses_8_disallowed_commands", func(t *testing.T) {
 		disallowed := [][]string{
 			{"skills", "--check"},
-			{"doctor", "--parity"},
 			{"model", "--can"},
 			{"capture", "f0001"},
 			{"stack", "R0001"},
