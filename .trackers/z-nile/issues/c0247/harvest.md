@@ -24,3 +24,5 @@
 - design-review-005 F1: z-design/most-specific-environment-first
 - design-review-005 F2: z-design/restated-rules-move-together
 - design-review-005 F3: one-off: OC1 wording
+- design-review-006 F1 (erred zz-test, upstream z-design): one-off: replaced merge-base diff in TestAC6 with stateless sequential step-0 invariant
+- design-review-006 F2 (erred zz-test, upstream z-design): one-off: removed duplicated adjacent-ticket prose anchors from c0247's promoted Go acceptance test
