@@ -4717,6 +4717,12 @@
     { sel: ".ruling-bar", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
     { sel: ".option-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
     { sel: ".option-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".option-card .opt-desc", kind: "text", fg: "var(--text-2)", bg: "var(--surface)" },
+    { sel: ".option-card .opt-desc", kind: "text", fg: "var(--text-2)", bg: "var(--tint)" },
+    { sel: ".option-card .opt-detail", kind: "text", fg: "var(--text-2)", bg: "var(--surface)" },
+    { sel: ".option-card .opt-detail", kind: "text", fg: "var(--text-2)", bg: "var(--tint)" },
+    { sel: ".option-card .opt-detail", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".option-card code", kind: "text", fg: "var(--text)", bg: "var(--surface-2)" },
     { sel: ".q-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
     { sel: ".q-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
     { sel: ".owner-btn", kind: "text", fg: "var(--on-accent)", bg: "var(--accent-strong)" },
@@ -4749,6 +4755,9 @@
     ".ruling-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
     ".option-card{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit}" +
     ".option-card[aria-pressed='true']{border:2px solid var(--accent);background:var(--tint)}" +
+    ".option-card .opt-desc,.option-card .opt-detail{font-size:12.5px;color:var(--text-2);line-height:1.4}" +
+    ".option-card .opt-detail{margin-top:2px;padding-left:8px;border-left:2px solid var(--line-ui)}" +
+    ".option-card code{font-family:var(--mono);font-size:.92em;padding:0 3px;border-radius:4px;background:var(--surface-2);color:var(--text)}" +
     ".q-card{display:grid;gap:8px;padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
     ".owner-btn{background:var(--accent-strong);color:var(--on-accent);border:1px solid var(--accent-strong);border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}" +
     ".owner-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
@@ -5024,6 +5033,7 @@
       return { missing, surfaces: [], register() {} }; // nothing is live on a page this layer could not start on
     }
     const R = make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => Date.now() });
+    const qMd = mdMake(esc);
     const navList = () => (Array.isArray(g.NAV) ? g.NAV : []);
     const label = v => { const n = navList().find(x => x[0] === v); return n ? n[2] : v; };
     const baseTitle = String(doc.title || "z-nile app");
@@ -6608,6 +6618,16 @@
         ownerStatusHtml() +
       "</div>";
     }
+    const Q_MD_SINGLE_P = /^<div class="md"><p>((?:(?!<\/p>)[\s\S])*)<\/p><\/div>$/;
+    function renderQMdBlock(text) {
+      return text ? qMd.safe(String(text)) : "";
+    }
+    function renderQMdInline(text) {
+      if (!text) return "";
+      const html = qMd.safe(String(text));
+      const m = Q_MD_SINGLE_P.exec(html);
+      return m ? m[1] : html;
+    }
     function renderOwnerQuestionForm(q) {
       const secs = Array.isArray(q.sections) ? q.sections : [];
       const draft = OWN.qDrafts[q.sha256] || {};
@@ -6620,9 +6640,12 @@
           if (opts.length > 0) {
             body = opts.map(opt => {
               const pressed = cur === opt.key;
+              const details = Array.isArray(opt.details) ? opt.details.filter(Boolean) : [];
               return '<button type="button" class="option-card" data-q-key="' + esc(sec.key) + '" data-q-choice="' + esc(opt.key) + '" aria-pressed="' + (pressed ? "true" : "false") + '">' +
-                "<strong>" + esc(opt.label || opt.key) + "</strong>" +
+                "<strong>" + renderQMdInline(opt.label || opt.key) + "</strong>" +
                 (opt.cost ? '<span class="muted">cost: ' + esc(opt.cost) + "</span>" : "") +
+                (opt.description ? '<span class="opt-desc">' + renderQMdInline(opt.description) + "</span>" : "") +
+                details.map(d => '<span class="opt-detail">' + renderQMdInline(d) + "</span>").join("") +
               "</button>";
             }).join("");
           } else {
@@ -6630,14 +6653,14 @@
           }
           return '<div class="q-card">' +
             "<h4>" + esc(sec.heading || sec.key) + "</h4>" +
-            (sec.prompt ? "<p>" + esc(sec.prompt) + "</p>" : "") +
+            (sec.prompt ? renderQMdBlock(sec.prompt) : "") +
             body +
           "</div>";
         }).join("");
       } else {
         const freeVal = OWN.qFree[q.sha256] != null ? OWN.qFree[q.sha256] : "";
         inner = '<div class="q-card">' +
-          (q.raw ? "<p>" + esc(q.raw) + "</p>" : "") +
+          (q.raw ? renderQMdBlock(q.raw) : "") +
           '<textarea data-q-free="1" rows="3" placeholder="Write your answer">' + esc(freeVal) + "</textarea>" +
         "</div>";
       }

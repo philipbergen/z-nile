@@ -12,9 +12,11 @@ import (
 
 // SectionOption is one selectable choice inside a questions.md section.
 type SectionOption struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-	Cost  string `json:"cost"`
+	Key         string   `json:"key"`
+	Label       string   `json:"label"`
+	Cost        string   `json:"cost"`
+	Description string   `json:"description,omitempty"`
+	Details     []string `json:"details,omitempty"`
 }
 
 // Section is one ## Q<n> heading (or free-text fallback) inside a questions.md file.
@@ -41,17 +43,25 @@ type AnswerInput struct {
 }
 
 var (
-	reH2Heading   = regexp.MustCompile(`^##\s+(.*?)\s*$`)
-	reQKey        = regexp.MustCompile(`^(Q\d+)`)
-	reH1Heading   = regexp.MustCompile(`^#\s+`)
-	reBoldAnswer1 = regexp.MustCompile(`^\*\*Answer:\*\*\s*(.*)$`)
-	reBoldAnswer2 = regexp.MustCompile(`^\*\*Answer\*\*:\s*(.*)$`)
-	rePlainAnswer = regexp.MustCompile(`^Answer:\s*(.*)$`)
-	reOptBoldPar  = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*\(([^)]*)\)\s*:?\s*(.*)$`)
-	reOptBold     = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*:?\s*(.*)$`)
-	reOptKeyPar   = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*\(([^)]*)\)`)
-	reOptKey      = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*:`)
-	reCostPrefix  = regexp.MustCompile(`^[Cc]ost:\s*`)
+	reH2Heading     = regexp.MustCompile(`^##\s+(.*?)\s*$`)
+	reQKey          = regexp.MustCompile(`^(Q\d+)`)
+	reH1Heading     = regexp.MustCompile(`^#\s+`)
+	reOptSubHeading = regexp.MustCompile(`(?i)^#{3,6}\s+(?:concrete\s+)?(?:alternatives|options)\b`)
+	reSubHeading    = regexp.MustCompile(`^#{3,6}\s+`)
+	reFenceLine     = regexp.MustCompile("^(?: {0,3})(`{3,}|~{3,})(.*)$")
+	reNestedBullet  = regexp.MustCompile(`^(?:\s{2,}|\t+)[-*]\s+(.+)$`)
+	reBoldAnswer1   = regexp.MustCompile(`^\*\*Answer:\*\*\s*(.*)$`)
+	reBoldAnswer2   = regexp.MustCompile(`^\*\*Answer\*\*:\s*(.*)$`)
+	rePlainAnswer   = regexp.MustCompile(`^Answer:\s*(.*)$`)
+	reOptBoldPar    = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*\(([^)]*)\)\s*:?\s*(.*)$`)
+	reOptBold       = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*:?\s*(.*)$`)
+	reOptKeyPar     = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*\(([^)]*)\)\s*:?\s*(.*)$`)
+	reOptKey        = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*:\s*(.*)$`)
+	reOptNumBoldPar = regexp.MustCompile(`^\s*\d+[.)]\s+\*\*([^*]+)\*\*\s*\(([^)]*)\)\s*:?\s*(.*)$`)
+	reOptNumBold    = regexp.MustCompile(`^\s*\d+[.)]\s+\*\*([^*]+)\*\*\s*:?\s*(.*)$`)
+	reOptNumKeyPar  = regexp.MustCompile(`^\s*\d+[.)]\s+Option\s+([A-Za-z0-9-]+)\s*\(([^)]*)\)\s*:?\s*(.*)$`)
+	reOptNumKey     = regexp.MustCompile(`^\s*\d+[.)]\s+Option\s+([A-Za-z0-9-]+)\s*:\s*(.*)$`)
+	reCostPrefix    = regexp.MustCompile(`^[Cc]ost:\s*`)
 )
 
 func normalizeNewlines(s string) string {
@@ -81,53 +91,187 @@ func answerLineStart(line string) (string, bool) {
 	return "", false
 }
 
-func parseOption(line string) (SectionOption, bool) {
+func fenceStep(line string, inFence bool, fenceChar byte, fenceLen int) (bool, byte, int) {
+	m := reFenceLine.FindStringSubmatch(line)
+	if m == nil {
+		return inFence, fenceChar, fenceLen
+	}
+	ch := m[1][0]
+	n := len(m[1])
+	rest := m[2]
+	if !inFence {
+		if ch == '`' && strings.ContainsRune(rest, '`') {
+			return false, 0, 0
+		}
+		return true, ch, n
+	}
+	if ch == fenceChar && n >= fenceLen && strings.TrimSpace(rest) == "" {
+		return false, 0, 0
+	}
+	return true, fenceChar, fenceLen
+}
+
+func parseOptionKeyPar(m []string) SectionOption {
+	paren := strings.TrimSpace(m[2])
+	desc := strings.TrimSpace(m[3])
+	if reCostPrefix.MatchString(paren) {
+		lbl := "Option " + m[1]
+		cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(paren, ""))
+		return SectionOption{Key: lbl, Label: lbl, Cost: cost, Description: desc}
+	}
+	lbl := "Option " + m[1]
+	if paren != "" {
+		lbl += " (" + paren + ")"
+	}
+	return SectionOption{Key: lbl, Label: lbl, Cost: "", Description: desc}
+}
+
+func parseOption(line string, allowNumbered bool) (SectionOption, bool) {
 	if m := reOptBoldPar.FindStringSubmatch(line); m != nil {
 		lbl := strings.TrimSpace(m[1])
 		cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(strings.TrimSpace(m[2]), ""))
 		if lbl != "" {
-			return SectionOption{Key: lbl, Label: lbl, Cost: cost}, true
+			return SectionOption{Key: lbl, Label: lbl, Cost: cost, Description: strings.TrimSpace(m[3])}, true
 		}
 	}
 	if m := reOptBold.FindStringSubmatch(line); m != nil {
 		lbl := strings.TrimSpace(m[1])
 		if lbl != "" {
-			return SectionOption{Key: lbl, Label: lbl, Cost: ""}, true
+			return SectionOption{Key: lbl, Label: lbl, Cost: "", Description: strings.TrimSpace(m[2])}, true
 		}
 	}
 	if m := reOptKeyPar.FindStringSubmatch(line); m != nil {
-		lbl := "Option " + m[1]
-		cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(strings.TrimSpace(m[2]), ""))
-		return SectionOption{Key: lbl, Label: lbl, Cost: cost}, true
+		return parseOptionKeyPar(m), true
 	}
 	if m := reOptKey.FindStringSubmatch(line); m != nil {
 		lbl := "Option " + m[1]
-		return SectionOption{Key: lbl, Label: lbl, Cost: ""}, true
+		return SectionOption{Key: lbl, Label: lbl, Cost: "", Description: strings.TrimSpace(m[2])}, true
+	}
+	if allowNumbered {
+		if m := reOptNumBoldPar.FindStringSubmatch(line); m != nil {
+			lbl := strings.TrimSpace(m[1])
+			cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(strings.TrimSpace(m[2]), ""))
+			if lbl != "" {
+				return SectionOption{Key: lbl, Label: lbl, Cost: cost, Description: strings.TrimSpace(m[3])}, true
+			}
+		}
+		if m := reOptNumBold.FindStringSubmatch(line); m != nil {
+			lbl := strings.TrimSpace(m[1])
+			if lbl != "" {
+				return SectionOption{Key: lbl, Label: lbl, Cost: "", Description: strings.TrimSpace(m[2])}, true
+			}
+		}
+		if m := reOptNumKeyPar.FindStringSubmatch(line); m != nil {
+			return parseOptionKeyPar(m), true
+		}
+		if m := reOptNumKey.FindStringSubmatch(line); m != nil {
+			lbl := "Option " + m[1]
+			return SectionOption{Key: lbl, Label: lbl, Cost: "", Description: strings.TrimSpace(m[2])}, true
+		}
 	}
 	return SectionOption{}, false
 }
 
 func parseBody(key, heading string, bodyLines []string) Section {
-	var promptLines []string
-	options := []SectionOption{}
+	bodyEnd := len(bodyLines)
 	var answerLines []string
-	inAnswer := false
-	for _, line := range bodyLines {
-		if !inAnswer {
-			if first, ok := answerLineStart(line); ok {
-				inAnswer = true
-				if first != "" {
-					answerLines = append(answerLines, first)
-				}
-			} else if opt, ok := parseOption(line); ok {
-				options = append(options, opt)
-			} else {
-				promptLines = append(promptLines, line)
+	for i, line := range bodyLines {
+		if first, ok := answerLineStart(line); ok {
+			bodyEnd = i
+			if first != "" {
+				answerLines = append(answerLines, first)
 			}
-		} else {
-			answerLines = append(answerLines, line)
+			answerLines = append(answerLines, bodyLines[i+1:]...)
+			break
 		}
 	}
+	preLines := bodyLines[:bodyEnd]
+	hasOptSection := false
+	inFence := false
+	var fenceChar byte
+	fenceLen := 0
+	for _, line := range preLines {
+		wasInFence := inFence
+		inFence, fenceChar, fenceLen = fenceStep(line, inFence, fenceChar, fenceLen)
+		if wasInFence || inFence {
+			continue
+		}
+		if reOptSubHeading.MatchString(line) {
+			hasOptSection = true
+			break
+		}
+	}
+
+	var promptLines []string
+	options := []SectionOption{}
+	inFence = false
+	fenceChar = 0
+	fenceLen = 0
+	subMode := "root"
+	optHeadingLine := ""
+	optSectionHadOpt := false
+	hasActiveOpt := false
+	flushOptHeading := func() {
+		if optHeadingLine != "" && !optSectionHadOpt {
+			promptLines = append(promptLines, optHeadingLine)
+		}
+		optHeadingLine = ""
+		optSectionHadOpt = false
+	}
+
+	for _, line := range preLines {
+		wasInFence := inFence
+		inFence, fenceChar, fenceLen = fenceStep(line, inFence, fenceChar, fenceLen)
+		if wasInFence || inFence {
+			hasActiveOpt = false
+			promptLines = append(promptLines, line)
+			continue
+		}
+		if reOptSubHeading.MatchString(line) {
+			flushOptHeading()
+			hasActiveOpt = false
+			subMode = "options"
+			optHeadingLine = line
+			continue
+		}
+		if reSubHeading.MatchString(line) {
+			flushOptHeading()
+			hasActiveOpt = false
+			subMode = "other"
+			promptLines = append(promptLines, line)
+			continue
+		}
+		if hasActiveOpt && len(options) > 0 {
+			if m := reNestedBullet.FindStringSubmatch(line); m != nil {
+				detail := strings.TrimSpace(m[1])
+				if detail != "" {
+					last := &options[len(options)-1]
+					last.Details = append(last.Details, detail)
+				}
+				continue
+			}
+		}
+		allowOpt := subMode == "options" || (!hasOptSection && subMode == "root")
+		if allowOpt {
+			if opt, ok := parseOption(line, subMode == "options"); ok {
+				options = append(options, opt)
+				hasActiveOpt = true
+				if subMode == "options" {
+					optSectionHadOpt = true
+					optHeadingLine = ""
+				}
+				continue
+			}
+		}
+		if strings.TrimSpace(line) == "" {
+			promptLines = append(promptLines, line)
+			continue
+		}
+		hasActiveOpt = false
+		promptLines = append(promptLines, line)
+	}
+	flushOptHeading()
+
 	ansText := strings.TrimSpace(strings.Join(answerLines, "\n"))
 	return Section{
 		Key:     key,
