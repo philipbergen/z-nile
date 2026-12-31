@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="50a1aff26be9edff2d9f926ea7b06c51a0acac378ed2a28eced2aa9ecc717ba4">
+<title>c0868: Stream spendutil history read</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0868</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">tributary: velocity</span>
+      <span class="pill">contract 50a1aff26be9</span>
+    </div>
+    <h1>Stream spendutil history read</h1>
+    <p class="lead">Stream <code>git log -p --unified=0</code> line-by-line inside <code>spendutil/history.go</code> so a cold <code>zn sync --board-only</code> drops from <strong>899 MiB</strong> peak RSS to <strong>~241 MiB</strong> with zero changes to cached history or board output.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">When <code>.cache/tracker-history.json</code> is missing (a cold build), <code>spendutil.HistoryRead</code> runs <code>git log -p --unified=0</code> across 12,944 tracker files, emitting <strong>154 MiB</strong> (1,228,053 lines). Today it buffers the entire diff into a <code>bytes.Buffer</code>, copies it to a <code>string</code>, and splits it into a slice of 1.23M strings just to read ~23,000 header/status lines. Streaming the pipe directly through a 64 KiB <code>bufio.Reader</code> drops peak cold allocation from hundreds of megabytes to ~401 KiB while warm <code>zn sync --board-only</code> is already <strong>7.06s (&lt;10s)</strong> after <code>c0866</code> and <code>c0867</code> landed.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Cold <code>zn sync --board-only</code> finishes in <code>&lt;20s</code> and <code>&lt;=250 MiB</code> RSS (matching warm); <code>AC1</code> proves cold <code>gcPeak &lt;= 35 MB</code> on a 61 MB diff (down from 388 MB).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>One production file (<code>history.go</code>). Cache keys (<code>v8</code>, <code>d1</code>), JSON schemas, <code>board/</code>, <code>gitx/</code>, and the three <code>cachepaths.luau</code>-guarded lines stay unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">899.2 MiB cold RSS</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="14" y="42" width="112" height="72" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="70" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">git log -p</text>
+          <text x="70" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">154 MiB / 1.23M lines</text>
+          <line x1="126" y1="78" x2="152" y2="78" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="150,72 162,78 150,84" fill="var(--accent)"/>
+          <rect x="164" y="24" width="136" height="108" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="232" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Buffered copies</text>
+          <text x="232" y="74" text-anchor="middle" font-size="10.5" fill="var(--text)">1. bytes.Buffer grow</text>
+          <text x="232" y="91" text-anchor="middle" font-size="10.5" fill="var(--text)">2. outBuf.String()</text>
+          <text x="232" y="108" text-anchor="middle" font-size="10.5" fill="var(--text)">3. strings.Split slice</text>
+          <line x1="300" y1="78" x2="326" y2="78" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="324,72 336,78 324,84" fill="var(--accent)"/>
+          <rect x="338" y="42" width="108" height="72" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="392" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">899 MiB RSS</text>
+          <text x="392" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">AC1: 388 MB peak</text>
+          <text x="230" y="162" text-anchor="middle" font-size="11" fill="var(--text-2)">98.1% of lines are diff bodies copied and regex-tested only to be dropped</text>
+        </svg>
+      </div>
+      <p class="caption"><code>cli.runGit</code> buffers the entire 154 MiB patch output before <code>ParseHistory</code> splits it into 1.23M strings.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">6 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Production code</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/spendutil/history.go</code>
+              <span class="desc">Add <code>ParseHistoryReader</code> (64 KiB <code>ReadSlice</code> + <code>ErrBufferFull</code> + prefix guards), <code>limitedWriter</code> (64 KiB stderr cap), and <code>streamHistory</code>; wire <code>HistoryRead</code> and <code>HistoryDoneDays</code> through it while keeping <code>ParseHistory</code> as a wrapper and keeping <code>cachepaths.luau</code> lines verbatim.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Tests &amp; acceptance</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/spendutil/history_firstat_test.go</code>
+              <span class="desc">Unit tests for <code>ParseHistoryReader</code> parity, &gt;70 KiB lines, missing trailing newline, reader error, <code>limitedWriter</code>, and failed <code>streamHistory</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/spendutil/historycache_test.go</code>
+              <span class="desc">Existing cache round-trip parity regression test.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/spendutil/spendutil_test.go</code>
+              <span class="desc">Existing <code>TestParseHistoryAndDoneDays</code> regression test.</span>
+            </li>
+            <li>
+              <code class="path">.trackers/z-nile/issues/c0868/acceptance/c0868_test.go</code>
+              <span class="desc">Black-box AC1 (61 MB cold streaming <code>gcPeak &lt;= 35 MB</code> + warm replay parity) and AC2 (compaction cut, &gt;70 KiB line, <code>tracker-doneday.json</code>).</span>
+            </li>
+            <li>
+              <code class="path">.trackers/z-nile/issues/c0868/check.sh</code>
+              <span class="desc">Runs AC1, AC2, and AC3 (<code>gofmt</code>, <code>go vet</code>, <code>sigguard</code>, touched Go suites).</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">~241 MiB cold RSS</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="14" y="42" width="112" height="72" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="70" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">StdoutPipe</text>
+          <text x="70" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">64 KiB ReadSlice</text>
+          <line x1="126" y1="78" x2="152" y2="78" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="150,72 162,78 150,84" fill="var(--ok-fg)"/>
+          <rect x="164" y="24" width="136" height="108" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="232" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Prefix guards</text>
+          <text x="232" y="74" text-anchor="middle" font-size="10.5" fill="var(--text)">skip 98.1% body lines</text>
+          <text x="232" y="91" text-anchor="middle" font-size="10.5" fill="var(--text)">ErrBufferFull scratch</text>
+          <text x="232" y="108" text-anchor="middle" font-size="10.5" fill="var(--text)">64 KiB stderr cap</text>
+          <line x1="300" y1="78" x2="326" y2="78" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="324,72 336,78 324,84" fill="var(--ok-fg)"/>
+          <rect x="338" y="42" width="108" height="72" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="392" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">~241 MiB RSS</text>
+          <text x="392" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">AC1: &lt;=35 MB peak</text>
+          <text x="230" y="162" text-anchor="middle" font-size="11" fill="var(--text-2)">Probe read 161.6 MB / 1.23M lines in 1.40s using 401 KiB total allocation</text>
+        </svg>
+      </div>
+      <p class="caption"><code>cmd.Wait()</code> runs only after stdout drains to EOF (or cancel + drain on read error), preventing pipe deadlocks.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">from decisions.md</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>D1: bufio.Reader.ReadSlice instead of bufio.Scanner</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>No line-length cap: real corpus max line is 62,193 bytes, near Scanner's 64 KiB default.</li>
+          <li>Zero-copy fast path skips 98.1% diff body lines (401 KiB total alloc on 161.6 MB).</li>
+        </ul>
+        <ul class="cons">
+          <li>Slightly more manual loop logic for <code>ErrBufferFull</code> and final-line-without-LF.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D2: Stream history.go only (no warm-path churn)</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Warm <code>zn sync --board-only</code> is already 7.06s (&lt;10s) and 240.8 MiB RSS after <code>c0866</code> + <code>c0867</code>.</li>
+          <li>Keeps the change minimal and isolated to one production file.</li>
+        </ul>
+        <ul class="cons">
+          <li>Warm RSS has 9.2 MiB headroom below 250 MiB, so OC1 re-measures on the real corpus.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D3: Share streamHistory across HistoryRead &amp; HistoryDoneDays</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>One parser and one bounded subprocess helper serve both full-history readers.</li>
+          <li>Eliminates the duplicate buffered <code>HistoryLogArgs</code> read in <code>history.go</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Slightly wider test scope, covered directly by AC2 via <code>zn metrics</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0868 · zn-contract 50a1aff26be9edff2d9f926ea7b06c51a0acac378ed2a28eced2aa9ecc717ba4 · self-contained explainer · run zn explain c0868</footer>
+
+</div>
+</body>
+</html>
