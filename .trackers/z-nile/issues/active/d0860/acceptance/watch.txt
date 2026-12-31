@@ -1,0 +1,4 @@
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/layer_built_test.go
+z-nile/go/internal/trackerindex/refs.go
+z-nile/go/internal/trackerindex/types.go

@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 18:32	d0860: scope layerBuilt to active rafts and cache by (prevSHA, brSHA)	410	45	build							tokens,wall,cpu,ai
+2026-12-30 18:45	static	0	0	test			690.465	52.273		690.465	tokens,ai
+2026-12-30 18:59	static	0	0	test			754.829	17.120		754.829	tokens,ai
+2026-12-30 19:11	static	0	0	test			687.310	16.488		687.310	tokens,ai
+2026-12-30 19:16	static	0	0	test			185.913	15.025		185.913	tokens,ai
+2026-12-30 19:16	1 spec	0	0	test			5.870	4.653		5.870	tokens,ai
+2026-12-30 19:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 19:18	R0593: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 19:18	R0593: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 18:27	affected	0	0	test			376.819	12.935		376.819	tokens,ai
+2026-12-31 18:30	R0593: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 18:34	d0860: address final-review-001 findings F1-F4	260	107	code-review							tokens,wall,cpu,ai
+2026-12-31 18:36	static	0	0	test			114.790	16.930		114.790	tokens,ai
+2026-12-31 18:36	1 spec	0	0	test			4.800	3.727		4.800	tokens,ai
+2026-12-31 18:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

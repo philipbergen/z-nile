@@ -563,41 +563,39 @@ func computeWorktreesSigTargeted(repoRoot string, projs []projects.Project, snap
 	return hex.EncodeToString(h.Sum(nil))[:24]
 }
 
-// ReadLayerBranchesFast maps issue IDs to their layer branch names (Rxxxx/<n>/<id>) by reading
-// loose and packed refs under refs/heads/ and refs/remotes/origin/ without spawning git.
-func ReadLayerBranchesFast(gitCommonDir string) map[string]string {
+// LayerBranchRef pairs a layer branch short name (Rxxxx/<n>/<id>) with its resolved commit OID.
+type LayerBranchRef struct {
+	Branch string
+	SHA    string
+}
+
+func parseLayerBranchRefName(refName string) (branch, raft, id string, ok bool) {
+	switch {
+	case strings.HasPrefix(refName, "refs/heads/"):
+		branch = strings.TrimPrefix(refName, "refs/heads/")
+	case strings.HasPrefix(refName, "refs/remotes/origin/"):
+		branch = strings.TrimPrefix(refName, "refs/remotes/origin/")
+	default:
+		return "", "", "", false
+	}
+	m := layerBranchRefRe.FindStringSubmatch(branch)
+	if m == nil {
+		return "", "", "", false
+	}
+	raft, _, _ = strings.Cut(branch, "/")
+	return branch, raft, m[2], true
+}
+
+func collectLayerBranchRefsFast(gitCommonDir string) (byBranch map[string]LayerBranchRef, byID map[string]LayerBranchRef, byRaftIssue map[[2]string]string) {
 	if gitCommonDir == "" {
-		return nil
+		return nil, nil, nil
 	}
-	out := make(map[string]string)
-	addRef := func(refName string) {
-		var branch string
-		switch {
-		case strings.HasPrefix(refName, "refs/heads/"):
-			branch = strings.TrimPrefix(refName, "refs/heads/")
-		case strings.HasPrefix(refName, "refs/remotes/origin/"):
-			branch = strings.TrimPrefix(refName, "refs/remotes/origin/")
-		default:
-			return
-		}
-		m := layerBranchRefRe.FindStringSubmatch(branch)
-		if m == nil {
-			return
-		}
-		// Prefer local refs/heads/ over remote refs/remotes/origin/ if both exist, else keep lexicographically deterministic.
-		id := m[2]
-		if existing, ok := out[id]; !ok || (strings.HasPrefix(refName, "refs/heads/") && existing != branch) {
-			out[id] = branch
-		}
-	}
+	byFull := make(map[string]string)
 	if packed := loadPackedRefs(gitCommonDir); packed != nil {
-		names := make([]string, 0, len(packed))
-		for name := range packed {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			addRef(name)
+		for name, sha := range packed {
+			if _, _, _, ok := parseLayerBranchRefName(name); ok {
+				byFull[name] = sha
+			}
 		}
 	}
 	for _, prefix := range []string{"refs/remotes/origin", "refs/heads"} {
@@ -610,9 +608,64 @@ func ReadLayerBranchesFast(gitCommonDir string) map[string]string {
 			if rerr != nil {
 				return nil
 			}
-			addRef(filepath.ToSlash(rel))
+			refName := filepath.ToSlash(rel)
+			if _, _, _, ok := parseLayerBranchRefName(refName); !ok {
+				return nil
+			}
+			if sha, ok := ReadRefFast(gitCommonDir, refName); ok {
+				byFull[refName] = sha
+			}
 			return nil
 		})
+	}
+	fullNames := make([]string, 0, len(byFull))
+	for name := range byFull {
+		fullNames = append(fullNames, name)
+	}
+	sort.Strings(fullNames)
+
+	// Because "refs/heads/" sorts before "refs/remotes/origin/", local refs always precede remote refs
+	// and branches within each scope are visited in ascending lexicographic order.
+	byBranch = make(map[string]LayerBranchRef, len(fullNames))
+	byID = make(map[string]LayerBranchRef, len(fullNames))
+	byRaftIssue = make(map[[2]string]string, len(fullNames))
+	for _, refName := range fullNames {
+		branch, raft, id, ok := parseLayerBranchRefName(refName)
+		if !ok {
+			continue
+		}
+		ref := LayerBranchRef{Branch: branch, SHA: byFull[refName]}
+		if _, exists := byBranch[branch]; !exists {
+			byBranch[branch] = ref
+		}
+		if _, exists := byID[id]; !exists {
+			byID[id] = ref
+		}
+		rk := [2]string{raft, id}
+		if _, exists := byRaftIssue[rk]; !exists {
+			byRaftIssue[rk] = branch
+		}
+	}
+	return byBranch, byID, byRaftIssue
+}
+
+// ReadLayerBranchRefsFast maps issue IDs to their layer branch names and resolved SHAs by reading
+// loose and packed refs under refs/heads/ and refs/remotes/origin/ without spawning git.
+func ReadLayerBranchRefsFast(gitCommonDir string) map[string]LayerBranchRef {
+	_, byID, _ := collectLayerBranchRefsFast(gitCommonDir)
+	return byID
+}
+
+// ReadLayerBranchesFast maps issue IDs to their layer branch names (Rxxxx/<n>/<id>) by reading
+// loose and packed refs under refs/heads/ and refs/remotes/origin/ without spawning git.
+func ReadLayerBranchesFast(gitCommonDir string) map[string]string {
+	refs := ReadLayerBranchRefsFast(gitCommonDir)
+	if refs == nil {
+		return nil
+	}
+	out := make(map[string]string, len(refs))
+	for id, ref := range refs {
+		out[id] = ref.Branch
 	}
 	return out
 }
