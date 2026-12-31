@@ -1,8 +1,9 @@
 --!strict
 -- Client adapter: binds the key map from View and relays intents to the server. The movement keys, the fire key
 -- and the jump (a hop, f0101) send intents; the arrow look is the camera's, handed in through Controls.keys (f0104). On a touch
--- screen it feeds every finger through Touch's fold and applies what it emits: the fire and hop buttons (f0110) send
--- the same intents as E and Space.
+-- screen it feeds every finger through Touch's fold and applies what it emits (d0149): the steer circle's turns (a
+-- pull up folds the boost's touch taps, f0143), the look circle's point (to the camera, through Controls.keys) and
+-- its tap's hop, FIRE and PICK; the knobs go to the hook HudView gives.
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService") :: any -- the type library lacks GetInsetArea
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,11 +18,13 @@ local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
 local Touch = require("@game/ReplicatedStorage/Pickman/Logic/Touch")
 local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
--- What the keys drive besides the intents: the camera's arrow look, and the way a shot would go now (nil before the
--- first snapshot).
+-- What the keys drive besides the intents: the camera's arrow look, the way a shot would go now (nil before the
+-- first snapshot), and where the touch look circle points the view (d0149: quarter turns from the heading, nil
+-- when let go).
 export type Keys = {
 	arrows: (View.Arrows) -> (),
 	aim: () -> Maze.Heading?,
+	point: ((quarters: number?) -> ())?,
 }
 
 local Controls = {}
@@ -35,10 +38,9 @@ end
 
 function Controls.start(
 	onSnap: () -> (),
-	onLook: ((dx: number, dy: number) -> ())?,
-	snapRect: (() -> Touch.Rect?)?,
 	onTouch: ((held: boolean) -> ())?,
-	buttons: (() -> Touch.Buttons?)?
+	buttons: (() -> Touch.Buttons?)?,
+	onKnobs: ((Touch.Knobs) -> ())?
 )
 	local intent =
 		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
@@ -123,13 +125,13 @@ function Controls.start(
 		table.unpack(codes)
 	)
 
-	-- the platform thumbstick would take the left half, which is the turn zone
+	-- Roblox's own thumbstick and jump button would sit where the circles are
 	GuiService.TouchControlsEnabled = false
-	local camera = workspace.CurrentCamera :: Camera
 	local fingers = Touch.empty()
 	local ids: { [InputObject]: number } = {}
 	local lastId = 0
 	local touching = false
+	local laidOut: Touch.Buttons? = nil -- the controls the held fingers were measured against
 
 	-- Held while any physical touch is down, including one the fold ignored: it still moves the locked mouse.
 	local function hold()
@@ -142,8 +144,70 @@ function Controls.start(
 		end
 	end
 
-	-- Every touch event is converted to screen pixels and measured against the full screen, read afresh each
-	-- time: the first frames can report an empty area, and a rotation changes it.
+	-- Every finger is let go: the view springs back and the knobs centre. Fingers still down stay unheard until
+	-- they lift (their ids stay, so the mouse stays held).
+	local function forget()
+		fingers = Touch.empty()
+		local k = keys
+		if k and k.point then
+			k.point(nil)
+		end
+		if onKnobs then
+			onKnobs({})
+		end
+	end
+
+	-- The controls now. When they moved (a turn, the top bar shown or hidden), a held finger's pull would be measured
+	-- from the new place, so every finger is let go first (the fold's source changed).
+	local function controlsNow(): Touch.Context
+		local placed = if buttons then buttons() else nil
+		if laidOut ~= nil and not Touch.same(placed, laidOut) then
+			forget()
+		end
+		laidOut = placed
+		return placed or {}
+	end
+
+	local function apply(effects: { Touch.Effect })
+		for _, effect in effects do
+			if effect.kind == "turn" then
+				intent:FireServer(effect.intent)
+				if effect.intent == "Forward" then
+					local pair: boolean
+					touchTaps, pair = Boost.tap(touchTaps, os.clock())
+					if pair then
+						intent:FireServer(Boost.INTENT)
+					end
+				end
+			elseif effect.kind == "point" then
+				local k = keys
+				if k and k.point then
+					k.point(effect.quarters)
+				end
+			elseif effect.kind == "fire" then
+				fire()
+			elseif effect.kind == "hop" then
+				intent:FireServer(Hop.INTENT)
+			elseif effect.kind == "pick" then
+				intent:FireServer(View.PICK_INTENT) -- the PICK button (f0126), as F and Y send it
+			end
+		end
+	end
+
+	-- Every path into the fold (a touch event, a tap timer) goes through here: the controls are read first, so a
+	-- re-layout lets every finger go before the fold sees them; then the fold, its effects, and the knobs.
+	local function step(fold: (Touch.State, Touch.Context) -> (Touch.State, { Touch.Effect }))
+		local placed = controlsNow()
+		local effects
+		fingers, effects = fold(fingers, placed)
+		apply(effects)
+		if onKnobs then
+			onKnobs(Touch.knobs(fingers, placed))
+		end
+	end
+
+	-- Every touch event is converted to screen pixels, read afresh each time: the first frames can report an empty
+	-- area, and a rotation changes it.
 	local function onInput(input: InputObject, phase: Touch.Phase)
 		if input.UserInputType ~= Enum.UserInputType.Touch then
 			return
@@ -165,44 +229,20 @@ function Controls.start(
 			input.Position.X,
 			input.Position.Y
 		)
-		local sw = Touch.screenSize(
-			GuiService:GetInsetArea(Enum.ScreenInsets.None),
-			camera.ViewportSize.X,
-			camera.ViewportSize.Y
-		)
-		local rect = if snapRect then snapRect() else nil
-		local placed = if buttons then buttons() else nil
-		local effects
-		fingers, effects = Touch.track(fingers, { id = id, phase = phase, x = sx, y = sy }, {
-			width = sw,
-			snap = rect,
-			fire = placed and placed.fire,
-			hop = placed and placed.hop,
-			pick = placed and placed.pick,
-		})
-		for _, effect in effects do
-			if effect.kind == "turn" then
-				intent:FireServer(effect.intent)
-				if effect.intent == "Forward" then
-					local pair: boolean
-					touchTaps, pair = Boost.tap(touchTaps, os.clock())
-					if pair then
-						intent:FireServer(Boost.INTENT)
-					end
-				end
-			elseif effect.kind == "look" then
-				if onLook then
-					onLook(effect.dx, effect.dy)
-				end
-			elseif effect.kind == "snap" then
-				onSnap()
-			elseif effect.kind == "fire" then
-				fire()
-			elseif effect.kind == "hop" then
-				intent:FireServer(Hop.INTENT)
-			elseif effect.kind == "pick" then
-				intent:FireServer(View.PICK_INTENT) -- the PICK button (f0126), as F and Y send it
-			end
+		local event: Touch.Event = { id = id, phase = phase, x = sx, y = sy, t = os.clock() }
+		step(function(state: Touch.State, placed: Touch.Context): (Touch.State, { Touch.Effect })
+			return Touch.track(state, event, placed)
+		end)
+		local f = fingers.fingers[id]
+		if phase == "begin" and f and f.zone == "look" then
+			-- a thumb that rests without moving sends no events: once a tap's time has passed, its own timer asks the
+			-- fold, through the same step (so a re-layout meanwhile has let it go first), by this finger's id (ids are
+			-- never reused): a finger lifted or let go meanwhile is simply not there
+			task.delay(Touch.TAP_SECONDS, function()
+				step(function(state: Touch.State, placed: Touch.Context): (Touch.State, { Touch.Effect })
+					return Touch.hold(state, id, placed)
+				end)
+			end)
 		end
 		hold()
 	end
@@ -216,9 +256,9 @@ function Controls.start(
 	UserInputService.InputEnded:Connect(function(input: InputObject, _: boolean)
 		onInput(input, "end")
 	end)
-	-- a touch held while the window loses focus may never end; drop every finger so no zone stays locked
+	-- a touch held while the window loses focus may never end; drop every finger so no control stays held
 	UserInputService.WindowFocusReleased:Connect(function()
-		fingers = Touch.empty()
+		forget()
 		ids = {}
 		hold()
 	end)

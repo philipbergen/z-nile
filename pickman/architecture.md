@@ -24,7 +24,7 @@ This file changes only through a `ticket-prep` design, never during execution un
 | Session | One maze instance: players, validated and rate-limited intents, fixed-tick stepping, versioned snapshots, the server's fixed-step clock (R0004, f0013); fire intents, shots and drops (R0035, f0100); the hop intent and the airborne player (R0035, f0101); the pick intent, a pick stood and wasted, the picked holes in each member's maze, the boons granted, and the walls, pick and boon in the frame (f0126) |
 | Hud | What the heads-up display shows and how big: score, level, lives, power share; viewport layout, including an optional safe-area inset (R0015, f0019; R0012, f0029); the shot bars after the lives (R0035, f0100); the pick's progress and the boon banner, and where they go (f0126); the boost's chevron after the shot bars (f0143) |
 | Flow | The overlay of each run phase: READY!, the dying fade, the level-clear flash, GAME OVER with the results and the way back to the portal (R0015, f0031; R0034, f0065); owns `TravelPhase`, `REVIVES`, and `revivesText` directly (f0186, c0188) |
-| Touch | Touch zones and a pure fold over begin, move and end: one finger per zone, a straight-line swipe into one existing turn intent, look deltas in pixels, a snap hit (R0012, f0027, f0028, f0029); the fire and hop buttons, placed in Roblox's jump corner from `Hud.jumpButtons` (R0051, f0110); the PICK button beside f0110's FIRE and JUMP, its zone and effect (f0126) |
+| Touch | The phone's controls as a pure fold over begin, move and end (d0149, replacing R0012's swipes, drag look and snap and f0110's JUMP): a steer circle whose pull folds through `Pad.steer` into turn intents, a look circle whose pull points the view and whose tap hops, FIRE and PICK buttons; one finger per control, nothing elsewhere; `Touch.buttons` places them in the HUD's safe rectangle; the HUD blocks and screen-pixel conversion (R0012) |
 | View | First-person presentation math, engine-free: world scale, wall geometry, heading yaw, snapshot interpolation, turn smoothing, free look, key map (R0004, f0014); pellet placement and pulse (R0015, f0030); the lowered walls and the ghost body (R0035, f0101), the ghost colours and the beam's end (f0100, f0102), the new keys, the arrow look and the shot's aim (f0104); the pick key and its wire string, the marked walls' runs, the frame's maze with its holes and the walls key (f0126); the power pellets' beacons, the raised-eye rule and the beacons' clearance (f0235); the regular pills' region glows and dimming (f0236) |
 
 Paid play is the arcade library's (`arcade/.tracker/architecture.md`, PaidPlay and Receipts, f0201), since c0202: Pickman's adapters (the game place's `Continues`, the lobby's `Paid`) wire its `Wallet` and `Receipts` in as the title `pickman`, and pickman's Logic takes what it needs as parameters (`Lobby.payLine`'s status and price words); no feature here requires it.
@@ -66,9 +66,7 @@ Session -> Maze
 Session -> Movement
 Session -> Pellets
 Session -> Picks
-Touch -> Hud
 Touch -> Pad
-Touch -> View
 View -> Maze
 View -> Movement
 View -> Pellets

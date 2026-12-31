@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-29): acceptance/adapters.spec.luau uses pre-f0568 StarterPlayerScripts/Client and @game/ReplicatedStorage/Shared/Logic paths Chose: Minimal fixture adaptation in acceptance/adapters.spec.luau using @tests/lib/moved (no invariant or Overrides change) Why: f0568 moved Pickman's client modules to ReplicatedStorage.Games.pickman and remotes under ReplicatedStorage.Pickman.Remotes after d0149 prep; c0649 established @tests/lib/moved for this exact lookup

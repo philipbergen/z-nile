@@ -2,9 +2,10 @@
 -- Client adapter: the HUD as a ScreenGui over the whole screen. Hud.model of each frame's play record gives the
 -- content, Hud.layout of the screen and its safe inset the sizes, and Touch.blocks the places: score top-left,
 -- level top-right, a disc per life bottom-left, and the power bar bottom-right, hidden when no power is
--- running. The snap control sits left of the bar (Touch.snapRect); Controls hit-tests the same rectangle. The
--- blaster's shots (f0100) are bars after the lives, placed by Hud.shotIcons. On a touch screen the fire and hop
--- buttons (f0110) sit in Roblox's jump corner (Touch.buttons); Controls hit-tests the same rectangles.
+-- running. The blaster's shots (f0100) are bars after the lives, placed by Hud.shotIcons. On a touch screen the
+-- controls (d0149) are drawn where Touch.buttons puts them, and Controls hit-tests the same shapes: the steer circle
+-- lower left, the look circle lower right, each with a knob where its finger pulls, and the FIRE and PICK discs left
+-- of the look circle.
 local GuiService = game:GetService("GuiService") :: any -- the type library lacks GetInsetArea
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -30,14 +31,16 @@ local picks: TextLabel? = nil -- the level's finished wall picks, under the scor
 local lives: Frame? = nil
 local bar: Frame? = nil
 local fill: Frame? = nil
-local snapFrame: Frame? = nil
 local shownLives = -1
-local snapAt: Touch.Rect? = nil
 type Button = { frame: Frame, caption: TextLabel }
 local fireButton: Button? = nil
-local hopButton: Button? = nil
+local steerCircle: Frame? = nil
+local lookCircle: Frame? = nil
+local steerKnob: Frame? = nil
+local lookKnob: Frame? = nil
 local pickButton: Button? = nil
 local buttonsAt: Touch.Buttons? = nil
+local knobsAt: Touch.Knobs = {} -- the knobs last drawn
 -- the screen size and inset of the last layout, so a change of any of them re-lays
 type Key = { sw: number, sh: number, inset: Hud.Inset }
 local laidFor: Key? = nil
@@ -68,6 +71,14 @@ local function place(b: Button?, r: Touch.Rect, textSize: number)
 		b.frame.Size = UDim2.fromOffset(r.w, r.h)
 		b.frame.Position = UDim2.fromOffset(r.x, r.y)
 		b.caption.TextSize = textSize
+	end
+end
+
+-- A circle's frame on its bounding square.
+local function placeCircle(f: Frame?, c: Touch.Circle)
+	if f then
+		f.Size = UDim2.fromOffset(2 * c.r, 2 * c.r)
+		f.Position = UDim2.fromOffset(c.x - c.r, c.y - c.r)
 	end
 end
 
@@ -131,20 +142,19 @@ local function lay(sw: number, sh: number, inset: Hud.Inset)
 		banner.Position = UDim2.fromOffset(boonBox.x, boonBox.y)
 		banner.Size = UDim2.fromOffset(boonBox.w, boonBox.h)
 	end
-	local rect = Touch.snapRect(l)
-	snapAt = rect
-	if snapFrame then
-		snapFrame.Size = UDim2.fromOffset(rect.w, rect.h)
-		snapFrame.Position = UDim2.fromOffset(rect.x, rect.y)
-	end
 	local placed = Touch.buttons(l)
+	local moved = not Touch.same(placed, buttonsAt)
 	buttonsAt = placed
+	placeCircle(steerCircle, placed.steer)
+	placeCircle(lookCircle, placed.look)
 	place(fireButton, placed.fire, l.textSize)
-	place(hopButton, placed.hop, l.textSize)
 	place(pickButton, placed.pick, l.textSize)
+	-- a refresh (a shot, a life) leaves the controls where they are, and a held knob where its thumb is; controls
+	-- that moved start with their knobs at the centre (Controls lets every finger go then too)
+	HudView.knobs(if moved then {} else knobsAt)
 end
 
--- A touch button (f0110): a drawn disc with a caption. Like the snap control it takes no input itself.
+-- A touch button (f0110): a drawn disc with a caption. It takes no input itself: Controls hit-tests it.
 local function button(name: string, caption: string, colour: Color3, parent: Instance): Button
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -160,21 +170,58 @@ local function button(name: string, caption: string, colour: Color3, parent: Ins
 	l.Active = false
 	l.Size = UDim2.fromScale(1, 1)
 	l.Text = caption
-	-- a full outline: the caption, not the colour alone, tells FIRE from JUMP
+	-- a full outline: the caption, not the colour alone, tells FIRE from PICK
 	l.TextStrokeColor3 = BLACK
 	l.TextStrokeTransparency = 0
 	f.Parent = parent
 	return { frame = f, caption = l }
 end
 
--- The snap control's rectangle in screen pixels, or nil before the first layout.
-function HudView.snapRect(): Touch.Rect?
-	return snapAt
+-- A drawn circle (d0149): a translucent white disc with a white outline, taking no input. `KNOB` is a knob's share
+-- of its circle's diameter.
+local KNOB = 0.4
+local function circle(name: string, transparency: number, parent: Instance): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Active = false
+	f.Visible = UserInputService.TouchEnabled
+	f.BackgroundColor3 = WHITE
+	f.BackgroundTransparency = transparency
+	f.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = f
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = WHITE
+	stroke.Transparency = 0.3
+	stroke.Thickness = 2
+	stroke.Parent = f
+	f.Parent = parent
+	return f
 end
 
--- The touch controls' rectangles in screen pixels (f0110), or nil before the first layout.
+-- The touch controls in screen pixels (d0149), or nil before the first layout.
 function HudView.buttons(): Touch.Buttons?
 	return buttonsAt
+end
+
+-- Where each circle's knob is drawn (Touch.knobs, from Controls): at the finger's pull, or back at the centre.
+function HudView.knobs(k: Touch.Knobs)
+	knobsAt = k
+	local placed = buttonsAt
+	if placed == nil then
+		return
+	end
+	local function put(knob: Frame?, c: Touch.Circle, at: Touch.Point?)
+		if knob then
+			local p = at or { x = c.x, y = c.y }
+			local side = 2 * c.r * KNOB
+			knob.Size = UDim2.fromOffset(side, side)
+			knob.Position = UDim2.fromOffset(p.x - side / 2, p.y - side / 2)
+		end
+	end
+	put(steerKnob, placed.steer, k.steer)
+	put(lookKnob, placed.look, k.look)
 end
 
 function HudView.start()
@@ -219,22 +266,12 @@ function HudView.start()
 	f.Size = UDim2.fromScale(0, 1)
 	f.Parent = b
 	fill = f
-	-- drawn only: a touch on it is the snap zone in Touch's fold, so it takes no input itself. A mouse click
-	-- on it does nothing, so a screen without touch does not show it.
-	local s = Instance.new("Frame")
-	s.Name = "Snap"
-	s.Active = false
-	s.Visible = UserInputService.TouchEnabled
-	s.BackgroundColor3 = WHITE
-	s.BackgroundTransparency = 0.6
-	s.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = s
-	s.Parent = gui
-	snapFrame = s
+	-- d0149: the two circles and their knobs, drawn only (Controls hit-tests them), on touch screens only
+	steerCircle = circle("Steer", 0.8, gui)
+	lookCircle = circle("Look", 0.8, gui)
+	steerKnob = circle("SteerKnob", 0.5, gui)
+	lookKnob = circle("LookKnob", 0.5, gui)
 	fireButton = button("Fire", "FIRE", CYAN, gui)
-	hopButton = button("Hop", "JUMP", WHITE, gui)
 	pickButton = button("Pick", "PICK", GOLD, gui) -- f0126: a wall pick, gold as the walls it picks
 	gui.Parent = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui")
 	local camera = workspace.CurrentCamera :: Camera

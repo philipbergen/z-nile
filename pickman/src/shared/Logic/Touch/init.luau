@@ -1,30 +1,48 @@
 --!strict
--- Touch: the phone's gestures as a pure fold over begin, move and end events, engine-free. A finger is
--- classified once, when it goes down: the snap control, the fire or the hop button (f0110), the turn half (left)
--- or the look half (right).
--- A turn finger is one straight-line swipe on release; a look finger is a pixel step per move.
+-- Touch: the phone's controls (d0149) as a pure fold over begin, move and end events, engine-free. Two fixed circles
+-- and two buttons, each a finger's zone from the moment it goes down:
+-- - the steer circle (lower left): a pull from its centre is a stick tilt, folded by Pad.steer, so each push left,
+--   down, up or right sends one Left, Back, Forward or Right, as A, S, W and D do;
+-- - the look circle (lower right): the pull's direction from its centre is where the view points, relative to the
+--   heading (up ahead, left a quarter turn left, down behind), and letting go points it back; a short tap hops;
+-- - the FIRE and PICK buttons, left of the look circle: each acts once, when the finger goes down.
+-- A finger that lands on no control does nothing (decided with the user, 2026-10-31).
 --
 -- Every point and rectangle here is in screen pixels (origin the top-left of the device screen).
-local Hud = require("./Hud")
-local View = require("./View")
+local Pad = require("./Pad")
 
-export type Zone = "turn" | "look" | "snap" | "fire" | "hop" | "pick"
+export type Zone = "steer" | "look" | "fire" | "pick"
 export type Rect = { x: number, y: number, w: number, h: number } -- half-open [x, x+w) x [y, y+h)
+export type Circle = { x: number, y: number, r: number } -- centre and radius; open: a point at r is outside
+export type Point = { x: number, y: number }
 export type Phase = "begin" | "move" | "end"
-export type Event = { id: number, phase: Phase, x: number, y: number }
-export type Finger = { zone: Zone, x0: number, y0: number, x: number, y: number }
+-- t: the event's time in seconds on any one clock (Controls passes os.clock()); nil counts as 0
+export type Event = { id: number, phase: Phase, x: number, y: number, t: number? }
+export type Finger = {
+	zone: Zone,
+	x0: number,
+	y0: number,
+	t0: number,
+	x: number,
+	y: number,
+	far: boolean, -- it has been TAP_SLOP or more from where it went down
+	looking: boolean, -- a look finger decided to be a pull (far, or held TAP_SECONDS): it points the view
+	steer: Pad.Steer, -- the steer circle's fold (a fresh one for every other zone)
+}
 export type State = { fingers: { [number]: Finger } }
 export type Turn = "Left" | "Right" | "Back" | "Forward"
 export type Effect =
 	{ kind: "turn", intent: Turn }
-	| { kind: "look", dx: number, dy: number }
-	| { kind: "snap" }
-	| { kind: "fire" }
+	| { kind: "point", quarters: number? } -- where the view points, quarter turns from the heading, positive left
 	| { kind: "hop" }
-	| { kind: "pick" } -- the PICK button (f0126)
-export type Context = { width: number, snap: Rect?, fire: Rect?, hop: Rect?, pick: Rect? }
--- The touch controls' rectangles, as Touch.buttons places them.
-export type Buttons = { snap: Rect, fire: Rect, hop: Rect, pick: Rect }
+	| { kind: "fire" }
+	| { kind: "pick" }
+-- The touch controls, as Touch.buttons places them.
+export type Buttons = { steer: Circle, look: Circle, fire: Rect, pick: Rect }
+-- What the fold hit-tests against: Touch.buttons' controls, any of them absent (nil: nothing there).
+export type Context = { steer: Circle?, look: Circle?, fire: Rect?, pick: Rect? }
+-- Where each circle's knob is drawn: the finger's point, held inside the circle; nil when no finger holds it.
+export type Knobs = { steer: Point?, look: Point? }
 -- Min/Max, the shape of an inset area.
 export type Area = { Min: { X: number, Y: number }, Max: { X: number, Y: number } }
 -- The HUD's sizes and its safe rectangle, as Hud.layout reports them.
@@ -41,65 +59,85 @@ export type Box = {
 }
 
 local Touch = {}
-Touch.MIN_SWIPE = 48 -- px, straight line from finger-down to finger-up
-Touch.AXIS_DEGREES = 30 -- the cone around each screen axis
 Touch.MIN_TARGET = 44 -- px, the smallest side of a touch control
+Touch.CIRCLE_SHARE = 0.3 -- a circle's diameter, of the safe rectangle's smaller side (the user, 2026-10-31)
+Touch.CIRCLE_MIN = 96 -- px
+Touch.CIRCLE_MAX = 160 -- px
+Touch.BUTTON_SHARE = 0.45 -- FIRE's and PICK's side, of a circle's diameter (at least MIN_TARGET)
+Touch.TAP_SECONDS = 0.25 -- a look finger that lifts sooner than this ...
+Touch.TAP_SLOP = 12 -- px ... having never been this far from where it went down, is a tap: a hop
+Touch.LOOK_DEAD = 0.25 -- of the look circle's radius: a pull shorter than this points nowhere (the heading)
 
 local function finite(v: number): boolean
 	return v == v and math.abs(v) ~= math.huge
+end
+
+local function round(v: number): number
+	return math.floor(v + 0.5)
 end
 
 function Touch.empty(): State
 	return { fingers = {} }
 end
 
-local function inside(r: Rect?, x: number, y: number): boolean
+local function inRect(r: Rect?, x: number, y: number): boolean
 	return r ~= nil and x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h
 end
 
-function Touch.zone(
-	width: number,
-	x: number,
-	y: number,
-	snap: Rect?,
-	fire: Rect?,
-	hop: Rect?,
-	pick: Rect?
-): Zone
-	if inside(snap, x, y) then
-		return "snap"
+local function inCircle(c: Circle?, x: number, y: number): boolean
+	if c == nil then
+		return false
 	end
-	if inside(fire, x, y) then
-		return "fire"
-	end
-	if inside(hop, x, y) then
-		return "hop"
-	end
-	if inside(pick, x, y) then
-		return "pick"
-	end
-	if finite(width) and width > 0 and x < width / 2 then
-		return "turn"
-	end
-	return "look"
+	local dx, dy = x - c.x, y - c.y
+	return dx * dx + dy * dy < c.r * c.r
 end
 
--- The intent of a straight-line swipe from finger-down to finger-up, or nil. Screen-down is Back.
-function Touch.swipe(dx: number, dy: number): Turn?
-	if not finite(dx) or not finite(dy) then
+-- The control a finger going down at (x, y) takes, or nil: FIRE, then PICK, then the steer and look circles.
+function Touch.zone(x: number, y: number, ctx: Context): Zone?
+	if not finite(x) or not finite(y) then
 		return nil
 	end
-	if math.sqrt(dx * dx + dy * dy) < Touch.MIN_SWIPE then
+	if inRect(ctx.fire, x, y) then
+		return "fire"
+	end
+	if inRect(ctx.pick, x, y) then
+		return "pick"
+	end
+	if inCircle(ctx.steer, x, y) then
+		return "steer"
+	end
+	if inCircle(ctx.look, x, y) then
+		return "look"
+	end
+	return nil
+end
+
+-- A finger at (x, y) as a stick tilt of circle c: x right, y up, its length the distance from the centre over the
+-- radius, at most 1. A bad point or circle is no tilt.
+function Touch.pull(c: Circle, x: number, y: number): (number, number)
+	if not (finite(x) and finite(y) and finite(c.x) and finite(c.y) and finite(c.r)) or c.r <= 0 then
+		return 0, 0
+	end
+	local px, py = (x - c.x) / c.r, (c.y - y) / c.r
+	local len = math.sqrt(px * px + py * py)
+	if len > 1 then
+		return px / len, py / len
+	end
+	return px, py
+end
+
+-- Where a tilt (x right, y up) points the view: quarter turns from the heading, positive left (up 0, left 1,
+-- right -1, down 2), in (-2, 2]; nil inside LOOK_DEAD.
+function Touch.quarters(x: number, y: number): number?
+	if not finite(x) or not finite(y) or math.sqrt(x * x + y * y) < Touch.LOOK_DEAD then
 		return nil
 	end
-	local angle = math.atan2(math.abs(dy), math.abs(dx)) -- 0 horizontal .. pi/2 vertical
-	local fromAxis = math.min(angle, math.pi / 2 - angle)
-	-- the epsilon absorbs the ulps of a vector built at exactly the cone's edge
-	if fromAxis > math.rad(Touch.AXIS_DEGREES) + 1e-9 then
-		return nil
-	end
-	local key = if angle <= math.pi / 4 then (if dx < 0 then "A" else "D") else (if dy > 0 then "S" else "W")
-	return View.action(key) :: Turn
+	local q = math.atan2(-x, y) / (math.pi / 2)
+	return if q <= -2 then q + 4 else q -- straight down is 2, whichever side of zero x is
+end
+
+local function distance(ax: number, ay: number, bx: number, by: number): number
+	return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
 end
 
 -- Folds one event into a fresh state and the effects it causes. The given state is never changed.
@@ -107,48 +145,145 @@ function Touch.track(state: State, event: Event, ctx: Context): (State, { Effect
 	local fingers: { [number]: Finger } = table.clone(state.fingers)
 	local effects: { Effect } = {}
 	local finger: Finger? = fingers[event.id]
+	local t = if event.t and finite(event.t) then event.t else 0
+
+	local function steerTo(f: Finger, c: Circle): Pad.Steer
+		local px, py = Touch.pull(c, event.x, event.y)
+		local s, emitted = Pad.steer(f.steer, px, py)
+		if emitted then
+			table.insert(effects, { kind = "turn", intent = emitted :: Turn })
+		end
+		return s
+	end
+	local function pointTo(c: Circle)
+		local px, py = Touch.pull(c, event.x, event.y)
+		table.insert(effects, { kind = "point", quarters = Touch.quarters(px, py) })
+	end
+
 	if event.phase == "begin" then
-		if finger == nil then
-			local zone: Zone = Touch.zone(ctx.width, event.x, event.y, ctx.snap, ctx.fire, ctx.hop, ctx.pick)
-			local taken = false
-			for _, f in fingers do
-				taken = taken or f.zone == zone
+		local zone: Zone? = if finger == nil then Touch.zone(event.x, event.y, ctx) else nil
+		local taken = false
+		for _, f in fingers do
+			taken = taken or f.zone == zone
+		end
+		if zone ~= nil and not taken then
+			local z: Zone = zone
+			local f: Finger = {
+				zone = z,
+				x0 = event.x,
+				y0 = event.y,
+				t0 = t,
+				x = event.x,
+				y = event.y,
+				far = false,
+				looking = false,
+				steer = Pad.steerStart(),
+			}
+			if zone == "fire" then
+				table.insert(effects, { kind = "fire" })
+			elseif zone == "pick" then
+				table.insert(effects, { kind = "pick" })
+			elseif zone == "steer" and ctx.steer then
+				f.steer = steerTo(f, ctx.steer)
 			end
-			if not taken then
-				fingers[event.id] = { zone = zone, x0 = event.x, y0 = event.y, x = event.x, y = event.y }
-				if zone == "snap" then
-					table.insert(effects, { kind = "snap" })
-				elseif zone == "fire" then
-					table.insert(effects, { kind = "fire" })
-				elseif zone == "hop" then
-					table.insert(effects, { kind = "hop" })
-				elseif zone == "pick" then
-					table.insert(effects, { kind = "pick" })
-				end
-			end
+			-- a look finger points nothing yet: it may be a tap (decided with the user, 2026-10-31: a tap only hops)
+			fingers[event.id] = f
 		end
 	elseif event.phase == "move" then
-		if finger then
-			local moved: Finger =
-				{ zone = finger.zone, x0 = finger.x0, y0 = finger.y0, x = event.x, y = event.y }
-			fingers[event.id] = moved
-			if finger.zone == "look" then
-				table.insert(effects, { kind = "look", dx = event.x - finger.x, dy = event.y - finger.y })
+		if finger and finite(event.x) and finite(event.y) then
+			local moved: Finger = table.clone(finger)
+			moved.x, moved.y = event.x, event.y
+			moved.far = finger.far or distance(event.x, event.y, finger.x0, finger.y0) >= Touch.TAP_SLOP
+			if finger.zone == "steer" and ctx.steer then
+				moved.steer = steerTo(finger, ctx.steer)
+			elseif finger.zone == "look" and ctx.look then
+				moved.looking = finger.looking or moved.far or t - finger.t0 >= Touch.TAP_SECONDS
+				if moved.looking then
+					pointTo(ctx.look)
+				end
 			end
+			fingers[event.id] = moved
 		end
 	elseif event.phase == "end" then
 		if finger then
 			fingers[event.id] = nil
-			if finger.zone == "turn" then
-				local intent: Turn? = Touch.swipe(event.x - finger.x0, event.y - finger.y0)
-				if intent then
-					local turn: Effect = { kind = "turn", intent = intent }
-					table.insert(effects, turn)
+			if finger.zone == "look" then
+				if finger.looking then
+					table.insert(effects, { kind = "point", quarters = nil })
+				end
+				local far = finger.far
+					or not (finite(event.x) and finite(event.y))
+					or distance(event.x, event.y, finger.x0, finger.y0) >= Touch.TAP_SLOP
+				if not finger.looking and not far and t - finger.t0 < Touch.TAP_SECONDS then
+					table.insert(effects, { kind = "hop" })
 				end
 			end
 		end
 	end
 	return { fingers = fingers }, effects
+end
+
+-- A tap's time has passed for finger `id` (Controls' timer, started when a look finger goes down: a thumb that
+-- rests without moving sends no events). If that finger is still down on the look circle and not yet looking, it is
+-- no tap: it starts pointing the view from where it rests. Anything else (lifted, let go, already looking, another
+-- control) does nothing. The timer is the witness that the time passed, so no clock is compared. The given state is
+-- never changed.
+function Touch.hold(state: State, id: number, ctx: Context): (State, { Effect })
+	local fingers: { [number]: Finger } = table.clone(state.fingers)
+	local effects: { Effect } = {}
+	local f = state.fingers[id]
+	local c = ctx.look
+	if f and c and f.zone == "look" and not f.looking then
+		local held: Finger = table.clone(f)
+		held.looking = true
+		fingers[id] = held
+		local px, py = Touch.pull(c, f.x, f.y)
+		table.insert(effects, { kind = "point", quarters = Touch.quarters(px, py) })
+	end
+	return { fingers = fingers }, effects
+end
+
+-- Whether two sets of controls are in the same places (a re-layout that moved nothing is no change), any of them
+-- possibly absent. Nil is only the same as nil.
+function Touch.same(a: Context?, b: Context?): boolean
+	if a == nil or b == nil then
+		return a == b
+	end
+	-- a missing control only matches a missing one
+	local function circle(p: Circle?, q: Circle?): boolean
+		if p == nil or q == nil then
+			return p == q
+		end
+		return p.x == q.x and p.y == q.y and p.r == q.r
+	end
+	local function rect(p: Rect?, q: Rect?): boolean
+		if p == nil or q == nil then
+			return p == q
+		end
+		return p.x == q.x and p.y == q.y and p.w == q.w and p.h == q.h
+	end
+	return circle(a.steer, b.steer)
+		and circle(a.look, b.look)
+		and rect(a.fire, b.fire)
+		and rect(a.pick, b.pick)
+end
+
+-- Where each circle's knob is drawn now.
+function Touch.knobs(state: State, ctx: Context): Knobs
+	local out: Knobs = {}
+	for _, f in state.fingers do
+		local c: Circle? = if f.zone == "steer" then ctx.steer elseif f.zone == "look" then ctx.look else nil
+		if c then
+			local px, py = Touch.pull(c, f.x, f.y)
+			local p: Point = { x = c.x + px * c.r, y = c.y - py * c.r }
+			if f.zone == "steer" then
+				out.steer = p
+			else
+				out.look = p
+			end
+		end
+	end
+	return out
 end
 
 -- An input position (measured from the core-UI area's top-left) in screen pixels. A nil area is the
@@ -180,52 +315,30 @@ function Touch.blocks(box: Box): { score: Rect, level: Rect, lives: Rect, power:
 	}
 end
 
--- The snap control: a square of at least MIN_TARGET, bottom-aligned, one margin left of the power bar. It has
--- one placement; it never climbs into the forward view.
-function Touch.snapRect(box: Box): Rect
-	local side = math.max(Touch.MIN_TARGET, box.iconSize)
-	return {
-		x = box.safeX + box.safeW - 2 * box.margin - box.barWidth - side,
-		y = box.safeY + box.safeH - box.margin - side,
-		w = side,
-		h = side,
-	}
-end
-
--- The hop button (f0110): Roblox's legacy touch jump button, in the safe rectangle (the touch GUI's frame).
-function Touch.hopRect(box: Box): Rect
-	local b = Hud.jumpButtons(box.safeX, box.safeY, box.safeW, box.safeH)[1]
-	return { x = b.x, y = b.y, w = b.w, h = b.h }
-end
-
--- The fire button (f0110): the hop button's size, one margin left of it, level with it unless that would
--- reach the snap control's band: then its bottom is one margin above the snap control's top.
-function Touch.fireRect(box: Box): Rect
-	local hop = Touch.hopRect(box)
-	local snap = Touch.snapRect(box)
-	local side = hop.w
-	return {
-		x = hop.x - box.margin - side,
-		y = math.min(hop.y, snap.y - box.margin - side),
-		w = side,
-		h = side,
-	}
-end
-
--- The pick button (f0126): the fire button's size, one margin left of it, level with it, so the row reads PICK,
--- FIRE, JUMP. It clears every HUD block, the radar and the pick bar and banner on f0110's samples.
-function Touch.pickRect(box: Box): Rect
-	local fire = Touch.fireRect(box)
-	return { x = fire.x - box.margin - fire.w, y = fire.y, w = fire.w, h = fire.h }
-end
-
--- Every touch control's rectangle.
+-- The touch controls in the safe rectangle. Each circle's diameter is CIRCLE_SHARE of the rectangle's smaller side,
+-- whole pixels, between CIRCLE_MIN and CIRCLE_MAX. The look circle's right edge is one margin in from the
+-- rectangle's, its bottom one margin above the power bar (where the corner radar's own bottom rule puts it); the
+-- steer circle's left edge is one margin in, its bottom one margin above the lives row. FIRE and PICK are squares of
+-- BUTTON_SHARE of the diameter (at least MIN_TARGET), bottom-aligned with the look circle: FIRE one margin left of
+-- it, PICK one margin left of FIRE, so the row reads PICK, FIRE, look.
 function Touch.buttons(box: Box): Buttons
+	local m = box.margin
+	local d = math.clamp(
+		round(Touch.CIRCLE_SHARE * math.max(0, math.min(box.safeW, box.safeH))),
+		Touch.CIRCLE_MIN,
+		Touch.CIRCLE_MAX
+	)
+	local r = d / 2
+	local lookRight = box.safeX + box.safeW - m
+	local lookBottom = box.safeY + box.safeH - m - box.barHeight
+	local rowBottom = box.safeY + box.safeH - 2 * m - math.max(box.iconSize, box.barHeight)
+	local side = math.max(Touch.MIN_TARGET, round(Touch.BUTTON_SHARE * d))
+	local fire: Rect = { x = lookRight - d - m - side, y = rowBottom - side, w = side, h = side }
 	return {
-		snap = Touch.snapRect(box),
-		fire = Touch.fireRect(box),
-		hop = Touch.hopRect(box),
-		pick = Touch.pickRect(box),
+		steer = { x = box.safeX + m + r, y = rowBottom - r, r = r },
+		look = { x = lookRight - r, y = lookBottom - r, r = r },
+		fire = fire,
+		pick = { x = fire.x - m - side, y = fire.y, w = side, h = side },
 	}
 end
 
