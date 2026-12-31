@@ -1,0 +1,6 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 20:31	affected	0	0	test			19.135	23.336		19.135	tokens,ai
+2026-12-31 20:33	d0863: place open non-expanded sidepane in desktop grid flow	7	0	build							tokens,wall,cpu,ai
+2026-12-31 20:36	static	0	0	test			16.387	16.573		16.387	tokens,ai
+2026-12-31 20:36	1 spec	0	0	test			17.009	6.753		17.009	tokens,ai
+2026-12-31 20:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
