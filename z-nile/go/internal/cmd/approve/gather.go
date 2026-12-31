@@ -222,19 +222,14 @@ func (r *reader) guessesAt(s *standing, dir string) ([]query.Guess, error) {
 
 // revision is the short commit of the place.
 func (r *reader) revision(s *standing) string {
-	out, ok := "", false
 	switch {
 	case s.originRef != "":
-		out, ok = r.git("rev-parse", "--short", s.originRef)
+		return r.revShort(r.env.RepoRoot, s.originRef)
 	case s.where != "":
-		out, ok = r.gitIn(s.where, "rev-parse", "--short", "HEAD")
+		return r.revShort(s.where, "HEAD")
 	default:
-		out, ok = r.git("rev-parse", "--short", originMain)
+		return r.revShort(r.env.RepoRoot, originMain)
 	}
-	if !ok {
-		return "?"
-	}
-	return strings.TrimSpace(out)
 }
 
 func titleOf(doc string) string {
@@ -549,8 +544,18 @@ func (g *gatherer) loadTemplates() error {
 
 // loadUnit reads the layers of t's raft, once. The raft's ticket order is its layer order.
 func (g *gatherer) loadUnit(t ticket) error {
+	return g.loadUnitWithReady(t, nil)
+}
+
+func (g *gatherer) loadUnitWithReady(t ticket, readyRecs map[string]guardutil.ReadyRecord) error {
 	if t.unit == t.item.ID || g.units[t.unit] != nil {
 		return nil
+	}
+	landsOf := func() bool {
+		if readyRecs != nil {
+			return readyRecs[t.unit].Lands
+		}
+		return guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands
 	}
 	raft, err := g.tracker.Find(t.unit)
 	if err != nil {
@@ -568,7 +573,7 @@ func (g *gatherer) loadUnit(t ticket) error {
 					front:  cli.LenientFront(text),
 					at:     make(map[string]int),
 					layers: guardutil.OrderedLayers(g.ctx, g.env.RepoRoot, g.env.Environ, g.tracker, t.unit, guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit)),
-					lands:  guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands,
+					lands:  landsOf(),
 				}
 				for i, l := range u.layers {
 					u.at[l.Issue] = i + 1
@@ -609,7 +614,7 @@ func (g *gatherer) loadUnit(t ticket) error {
 		u.at[m.ID] = n + 1
 	}
 	u.layers = guardutil.OrderedLayers(g.ctx, g.env.RepoRoot, g.env.Environ, g.tracker, t.unit, guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit))
-	u.lands = guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands
+	u.lands = landsOf()
 	return nil
 }
 
@@ -725,12 +730,8 @@ func (g *gatherer) addOriginActiveTickets(list []ticket, scope, root string) ([]
 		if name == "" {
 			continue
 		}
-		t := g.at(ref)
-		if t == nil {
-			continue
-		}
 		prefix := raftRoot + "/issues/active/"
-		for _, p := range t.under(raftRoot + "/issues/active") {
+		for _, p := range g.listSubtree(ref, raftRoot+"/issues/active") {
 			rel, ok := strings.CutPrefix(p, prefix)
 			if !ok {
 				continue
@@ -861,7 +862,7 @@ func (g *gatherer) gatherScoped(scope, scopeKind, root string) (*gathered, error
 			if _, seen := raftTributary[t.unit]; seen {
 				continue
 			}
-			if err := g.loadUnit(t); err != nil {
+			if err := g.loadUnitWithReady(t, readyRecs); err != nil {
 				return nil, err
 			}
 			if u := g.units[t.unit]; u != nil {
@@ -885,7 +886,7 @@ func (g *gatherer) gatherScoped(scope, scopeKind, root string) (*gathered, error
 		if !slices.Contains(roots, t.item.Root) {
 			roots = append(roots, t.item.Root)
 		}
-		if err := g.loadUnit(t); err != nil {
+		if err := g.loadUnitWithReady(t, readyRecs); err != nil {
 			return nil, err
 		}
 	}
@@ -1094,7 +1095,11 @@ func (g *gatherer) add(t ticket, s *standing) (string, error) {
 				lf := CollectLandFact(g.ctx, g.env, wtDir, t.unit, false)
 				nonReady, why = nonApprovalReadyOf(lf)
 			}
-			st := deliveryutil.ReadStagedStatus(g.ctx, g.env, wtDir, t.unit, nonReady, why)
+			stCtx := g.ctx
+			if wtDir == "" && g.snap != nil {
+				stCtx = store.WithSnapshot(g.ctx, g.snap)
+			}
+			st := deliveryutil.ReadStagedStatus(stCtx, g.env, wtDir, t.unit, nonReady, why)
 			fact.Staged = &st
 		}
 	}
@@ -1147,7 +1152,7 @@ func (g *gatherer) add(t ticket, s *standing) (string, error) {
 			dir := store.DirFor(store.KindIssue, store.StateActive, accItem.ID, accItem.Root)
 			accItem = store.Item{ID: accItem.ID, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: dir + "/" + accItem.ID + ".md", Root: accItem.Root}
 		}
-		if sum, revName, serr := query.CollectAcceptanceSummary(g.ctx, accRoot, g.env.Environ, g.tracker, accItem, "", tipRef, 0); serr == nil {
+		if sum, revName, serr := g.reader.collectAcceptanceSummary(accRoot, g.tracker, accItem, tipRef); serr == nil {
 			entry.AcceptanceAdaptations = trackerfmt.FormatAcceptanceSummary(sum, revName)
 		}
 	}

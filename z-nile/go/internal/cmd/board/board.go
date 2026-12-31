@@ -41,26 +41,34 @@ func BuildHTML(ctx context.Context, env guardutil.Env, mainRoot string, deps Dep
 	return page, m, dropped, err
 }
 
-func buildHTMLWithSnapshot(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) (page string, m *Model, dropped []livefacts.Dropped, snap *store.Snapshot, err error) {
+func buildHTMLWithSnapshot(ctx context.Context, env guardutil.Env, mainRoot string, deps Deps) (page string, m *Model, dropped []livefacts.Dropped, snap *store.Snapshot, err error) {
+	pageBytes, m, dropped, snap, err := buildHTMLBytesWithSnapshot(ctx, env, mainRoot, deps)
+	if err != nil {
+		return "", nil, nil, nil, err
+	}
+	return string(pageBytes), m, dropped, snap, nil
+}
+
+func buildHTMLBytesWithSnapshot(ctx context.Context, env guardutil.Env, mainRoot string, _ Deps) (page []byte, m *Model, dropped []livefacts.Dropped, snap *store.Snapshot, err error) {
 	ctx, cancel := context.WithTimeout(ctx, gitLimit)
 	defer cancel()
 	marked, err := os.ReadFile(filepath.Join(mainRoot, filepath.FromSlash(MarkedPath)))
 	if err != nil {
-		return "", nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	if err := CheckMarked(string(marked)); err != nil {
-		return "", nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	template, err := readTemplate(mainRoot)
 	if err != nil {
-		return "", nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	env.RepoRoot = mainRoot
 	m, dropped, snap, err = collectWithSnapshot(ctx, env)
 	if err != nil {
-		return "", nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
-	page, err = Render(m, template, string(marked))
+	page, err = RenderBytes(m, template, string(marked))
 	return page, m, dropped, snap, err
 }
 
@@ -90,9 +98,9 @@ func BuildPublishedHTML(ctx context.Context, env guardutil.Env, mainRoot string,
 	return page, m, dropped, err
 }
 
-// WriteMainBoardHTML replaces the main checkout's .cache/board.html whole. It makes .cache when it is missing and refuses one that is a
+// WriteMainBoardHTMLBytes replaces the main checkout's .cache/board.html whole. It makes .cache when it is missing and refuses one that is a
 // link or a file.
-func WriteMainBoardHTML(mainRoot, page string) error {
+func WriteMainBoardHTMLBytes(mainRoot string, page []byte) error {
 	cache := filepath.Join(mainRoot, ".cache")
 	st, err := os.Lstat(cache)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -103,7 +111,13 @@ func WriteMainBoardHTML(mainRoot, page string) error {
 	if err != nil {
 		return err
 	}
-	return fsx.ReplaceFile(filepath.Join(mainRoot, filepath.FromSlash(pagePath)), []byte(page), 0o644)
+	return fsx.ReplaceFile(filepath.Join(mainRoot, filepath.FromSlash(pagePath)), page, 0o644)
+}
+
+// WriteMainBoardHTML replaces the main checkout's .cache/board.html whole. It makes .cache when it is missing and refuses one that is a
+// link or a file.
+func WriteMainBoardHTML(mainRoot, page string) error {
+	return WriteMainBoardHTMLBytes(mainRoot, []byte(page))
 }
 
 func firstLine(err error) string {
@@ -163,13 +177,14 @@ func refreshFacts(ctx context.Context, env guardutil.Env, mainRoot string, m *Mo
 func RefreshMainCheckout(ctx context.Context, env guardutil.Env, mainRoot string, deps Deps) error {
 	env = env.Normalized()
 	env.RepoRoot = mainRoot
-	page, m, dropped, snap, err := buildHTMLWithSnapshot(ctx, env, mainRoot, deps)
+	pageBytes, m, dropped, snap, err := buildHTMLBytesWithSnapshot(ctx, env, mainRoot, deps)
 	if err != nil {
 		return err
 	}
-	if err := WriteMainBoardHTML(mainRoot, page); err != nil {
+	if err := WriteMainBoardHTMLBytes(mainRoot, pageBytes); err != nil {
 		return err
 	}
+	pageBytes = nil
 	refreshFacts(store.WithSnapshot(ctx, snap), env, mainRoot, m, dropped, deps)
 	return nil
 }

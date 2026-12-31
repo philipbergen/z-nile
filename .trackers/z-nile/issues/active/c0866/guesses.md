@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-30): acceptance/c0866_test.go summed post-GC heap floor across GC cycles (gcMB) Chose: Recalibrated AC1 (gcPeak<=22MB, wall<=500ms) and AC2 (gcPeak<=11MB, wall<=4s) in acceptance/c0866_test.go per owner ruling Q1-A in exchange/002-answer.md; left AC3 unchanged Why: Owner ruled Q1-A (2026-12-30, exchange/002-answer.md): measure real gcPeak and wall-time bounds rather than summing gctrace post-GC heap floor across cycles; follow-up chores c0867 and c0868 filed on origin/main

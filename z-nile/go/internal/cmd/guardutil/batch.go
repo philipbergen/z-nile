@@ -35,9 +35,40 @@ func BatchBlobs(ctx context.Context, dir string, env []string, specs []string) (
 		}
 		return out, nil
 	}
+	err := streamCatFileBatch(ctx, dir, env, specs, func(spec string, data []byte) {
+		out[spec] = string(data)
+	})
+	if err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+// StreamBlobs reads the blobs named by specs (`<rev>:<path>`) one object at a time, invoking fn for each blob without
+// retaining all bodies in memory. It uses gitx.ReaderFor when a session reader is active, else streams `git cat-file --batch`.
+func StreamBlobs(ctx context.Context, dir string, env []string, specs []string, fn func(spec string, data []byte)) error {
+	if len(specs) == 0 {
+		return nil
+	}
+	if r := gitx.ReaderFor(ctx, gitx.ReaderOptions{Dir: dir, Env: env}); r != nil {
+		for _, spec := range specs {
+			obj, ok, err := r.Read(spec)
+			if err != nil {
+				return err
+			}
+			if ok && obj.Type == "blob" {
+				fn(spec, obj.Data)
+			}
+		}
+		return nil
+	}
+	return streamCatFileBatch(ctx, dir, env, specs, fn)
+}
+
+func streamCatFileBatch(ctx context.Context, dir string, env []string, specs []string, fn func(spec string, data []byte)) error {
 	gitBin, err := gitx.LookGitInEnv(dir, env)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -51,15 +82,15 @@ func BatchBlobs(ctx context.Context, dir string, env []string, specs []string) (
 	}
 	stdinPipe, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
 		_ = stdinPipe.Close()
-		return nil, err
+		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
 
 	writeDone := make(chan struct{})
@@ -90,13 +121,13 @@ func BatchBlobs(ctx context.Context, dir string, env []string, specs []string) (
 		// Consume the trailing newline git cat-file --batch emits after every object body.
 		_, _ = reader.ReadByte()
 		if m[1] == "blob" {
-			out[key] = string(body)
+			fn(key, body)
 		}
 	}
 	_, _ = io.Copy(io.Discard, reader)
 	<-writeDone
 	if werr := cmd.Wait(); werr != nil {
-		return out, fmt.Errorf("git cat-file --batch failed: %w", werr)
+		return fmt.Errorf("git cat-file --batch failed: %w", werr)
 	}
-	return out, nil
+	return nil
 }

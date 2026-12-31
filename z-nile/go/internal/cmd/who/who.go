@@ -136,6 +136,38 @@ func People(ctx context.Context, dir string, env []string, head string) map[stri
 	return out
 }
 
+// FrontOfBytes extracts status and raft frontmatter from body's leading `---\n...\n---` block without copying the markdown body to string.
+func FrontOfBytes(body []byte) stateutil.Front {
+	open := []byte("---\n")
+	if !bytes.HasPrefix(body, open) {
+		return stateutil.Front{}
+	}
+	rest := body[len(open):]
+	if bytes.Equal(rest, []byte("---")) || bytes.HasPrefix(rest, open) {
+		return stateutil.Front{}
+	}
+	closeDelim := []byte("\n---")
+	search := rest
+	offset := 0
+	for {
+		idx := bytes.Index(search, closeDelim)
+		if idx < 0 {
+			return stateutil.Front{}
+		}
+		after := idx + len(closeDelim)
+		if after == len(search) || search[after] == '\n' {
+			block := string(body[:len(open)+offset+after])
+			fm := cli.LenientFront(block)
+			return stateutil.Front{
+				Status: fm["status"],
+				Raft:   fm["raft"],
+			}
+		}
+		offset += idx + 1
+		search = rest[offset:]
+	}
+}
+
 // Fronts returns status and raft frontmatter keyed `<sha>:<path>` for every non-deleted document commit in commits.
 func Fronts(ctx context.Context, dir string, env []string, commits []guardutil.Commit, blobs map[string]string) map[string]stateutil.Front {
 	specs := make([]string, 0)

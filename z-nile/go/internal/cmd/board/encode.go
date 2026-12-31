@@ -1,133 +1,239 @@
 package board
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
-func encodeString(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for i := range len(s) {
-		switch c := s[i]; {
-		case c == '"':
-			b.WriteString(`\"`)
-		case c == '\\':
-			b.WriteString(`\\`)
-		case c == '\n':
-			b.WriteString(`\n`)
-		case c == '\r':
-			b.WriteString(`\r`)
-		case c == '\t':
-			b.WriteString(`\t`)
-		case c == '<' || c < 0x20 || c == 0x7f:
-			fmt.Fprintf(&b, `\u%04x`, c)
-		default:
-			b.WriteByte(c)
-		}
-	}
-	b.WriteByte('"')
-	return b.String()
+type fieldInfo struct {
+	index     int
+	name      string
+	omitempty bool
 }
 
-// encodeObject writes the set members of an object by key; one with none is `[]`, as every empty table is.
-func encodeObject(members map[string]reflect.Value) (string, error) {
-	keys := make([]string, 0, len(members))
-	for k := range members {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	parts := []string{}
-	for _, k := range keys {
-		text, err := encodeValue(members[k])
-		if err != nil {
-			return "", err
-		}
-		if text != "" {
-			parts = append(parts, encodeString(k)+":"+text)
-		}
-	}
-	if len(parts) == 0 {
-		return "[]", nil
-	}
-	return "{" + strings.Join(parts, ",") + "}", nil
-}
+var structFieldsCache sync.Map // reflect.Type -> []fieldInfo
 
-// structMembers returns a struct's fields by their json name: `-` is left out, and `omitempty` leaves out a zero value or empty list.
-func structMembers(v reflect.Value) map[string]reflect.Value {
-	out := make(map[string]reflect.Value)
-	for i := range v.NumField() {
-		field := v.Type().Field(i)
-		name, opts, _ := strings.Cut(field.Tag.Get("json"), ",")
-		value := v.Field(i)
-		if !field.IsExported() || name == "-" {
+func cachedStructFields(t reflect.Type) []fieldInfo {
+	if cached, ok := structFieldsCache.Load(t); ok {
+		return cached.([]fieldInfo)
+	}
+	fields := make([]fieldInfo, 0, t.NumField())
+	for i := range t.NumField() {
+		field := t.Field(i)
+		if !field.IsExported() {
 			continue
 		}
-		if opts == "omitempty" && (value.IsZero() || value.Kind() == reflect.Slice && value.Len() == 0) {
+		name, opts, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "-" {
 			continue
 		}
 		if name == "" {
 			name = field.Name
 		}
-		out[name] = value
+		fields = append(fields, fieldInfo{
+			index:     i,
+			name:      name,
+			omitempty: opts == "omitempty",
+		})
 	}
-	return out
+	slices.SortFunc(fields, func(a, b fieldInfo) int {
+		return strings.Compare(a.name, b.name)
+	})
+	actual, _ := structFieldsCache.LoadOrStore(t, fields)
+	return actual.([]fieldInfo)
 }
 
-// encodeValue returns the JSON text of v, "" for an unset pointer or interface, which whoever holds it leaves out.
-func encodeValue(v reflect.Value) (string, error) {
+const hexDigits = "0123456789abcdef"
+
+func writeJSONString(buf *bytes.Buffer, s string) {
+	buf.WriteByte('"')
+	start := 0
+	for i := range len(s) {
+		c := s[i]
+		if c != '"' && c != '\\' && c != '\n' && c != '\r' && c != '\t' && c != '<' && c >= 0x20 && c != 0x7f {
+			continue
+		}
+		if i > start {
+			buf.WriteString(s[start:i])
+		}
+		switch c {
+		case '"':
+			buf.WriteString(`\"`)
+		case '\\':
+			buf.WriteString(`\\`)
+		case '\n':
+			buf.WriteString(`\n`)
+		case '\r':
+			buf.WriteString(`\r`)
+		case '\t':
+			buf.WriteString(`\t`)
+		default:
+			var esc [6]byte
+			esc[0] = '\\'
+			esc[1] = 'u'
+			esc[2] = '0'
+			esc[3] = '0'
+			esc[4] = hexDigits[c>>4]
+			esc[5] = hexDigits[c&0x0f]
+			buf.Write(esc[:])
+		}
+		start = i + 1
+	}
+	if start < len(s) {
+		buf.WriteString(s[start:])
+	}
+	buf.WriteByte('"')
+}
+
+func writeJSONValue(buf *bytes.Buffer, v reflect.Value) (bool, error) {
 	switch v.Kind() {
 	case reflect.Invalid:
-		return "", nil
+		return false, nil
 	case reflect.Pointer, reflect.Interface:
 		if v.IsNil() {
-			return "", nil
+			return false, nil
 		}
-		return encodeValue(v.Elem())
+		return writeJSONValue(buf, v.Elem())
 	case reflect.String:
-		return encodeString(v.String()), nil
+		writeJSONString(buf, v.String())
+		return true, nil
 	case reflect.Bool:
-		return strconv.FormatBool(v.Bool()), nil
+		if v.Bool() {
+			buf.WriteString("true")
+		} else {
+			buf.WriteString("false")
+		}
+		return true, nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return strconv.FormatInt(v.Int(), 10), nil
+		var tmp [24]byte
+		buf.Write(strconv.AppendInt(tmp[:0], v.Int(), 10))
+		return true, nil
 	case reflect.Float32, reflect.Float64:
 		if f := v.Float(); !math.IsNaN(f) && !math.IsInf(f, 0) {
-			return strconv.FormatFloat(f, 'f', -1, 64), nil
+			var tmp [32]byte
+			buf.Write(strconv.AppendFloat(tmp[:0], f, 'f', -1, 64))
+			return true, nil
 		}
-		return "", fmt.Errorf("board data holds a number JSON cannot write: %v", v.Float())
+		return false, fmt.Errorf("board data holds a number JSON cannot write: %v", v.Float())
 	case reflect.Slice, reflect.Array:
-		parts := []string{}
+		buf.WriteByte('[')
+		wroteAny := false
 		for i := range v.Len() {
-			text, err := encodeValue(v.Index(i))
+			saved := buf.Len()
+			if wroteAny {
+				buf.WriteByte(',')
+			}
+			wrote, err := writeJSONValue(buf, v.Index(i))
 			if err != nil {
-				return "", err
+				return false, err
 			}
-			if text != "" {
-				parts = append(parts, text)
+			if !wrote {
+				buf.Truncate(saved)
+				continue
 			}
+			wroteAny = true
 		}
-		return "[" + strings.Join(parts, ",") + "]", nil
+		buf.WriteByte(']')
+		return true, nil
 	case reflect.Map:
-		members := make(map[string]reflect.Value, v.Len())
+		n := v.Len()
+		if n == 0 {
+			buf.WriteString("[]")
+			return true, nil
+		}
+		keys := make([]string, 0, n)
 		for it := v.MapRange(); it.Next(); {
 			if it.Key().Kind() != reflect.String {
-				return "", fmt.Errorf("board data cannot hold a map with %s keys", it.Key().Kind())
+				return false, fmt.Errorf("board data cannot hold a map with %s keys", it.Key().Kind())
 			}
-			members[it.Key().String()] = it.Value()
+			keys = append(keys, it.Key().String())
 		}
-		return encodeObject(members)
+		slices.Sort(keys)
+		startObj := buf.Len()
+		buf.WriteByte('{')
+		wroteAny := false
+		for _, k := range keys {
+			mv := v.MapIndex(reflect.ValueOf(k))
+			saved := buf.Len()
+			if wroteAny {
+				buf.WriteByte(',')
+			}
+			writeJSONString(buf, k)
+			buf.WriteByte(':')
+			wrote, err := writeJSONValue(buf, mv)
+			if err != nil {
+				return false, err
+			}
+			if !wrote {
+				buf.Truncate(saved)
+				continue
+			}
+			wroteAny = true
+		}
+		if !wroteAny {
+			buf.Truncate(startObj)
+			buf.WriteString("[]")
+			return true, nil
+		}
+		buf.WriteByte('}')
+		return true, nil
 	case reflect.Struct:
-		return encodeObject(structMembers(v))
+		fields := cachedStructFields(v.Type())
+		startObj := buf.Len()
+		buf.WriteByte('{')
+		wroteAny := false
+		for i := range fields {
+			f := fields[i]
+			fv := v.Field(f.index)
+			if f.omitempty && (fv.IsZero() || fv.Kind() == reflect.Slice && fv.Len() == 0) {
+				continue
+			}
+			saved := buf.Len()
+			if wroteAny {
+				buf.WriteByte(',')
+			}
+			writeJSONString(buf, f.name)
+			buf.WriteByte(':')
+			wrote, err := writeJSONValue(buf, fv)
+			if err != nil {
+				return false, err
+			}
+			if !wrote {
+				buf.Truncate(saved)
+				continue
+			}
+			wroteAny = true
+		}
+		if !wroteAny {
+			buf.Truncate(startObj)
+			buf.WriteString("[]")
+			return true, nil
+		}
+		buf.WriteByte('}')
+		return true, nil
 	}
-	return "", fmt.Errorf("board data cannot hold a %s", v.Kind())
+	return false, fmt.Errorf("board data cannot hold a %s", v.Kind())
+}
+
+// EncodeJSONTo writes v as deterministic JSON directly into buf: keys sorted, unset fields left out,
+// empty lists and objects as `[]`, and `<` escaped so that no text of the data can end the page's <script>.
+func EncodeJSONTo(buf *bytes.Buffer, v any) error {
+	_, err := writeJSONValue(buf, reflect.ValueOf(v))
+	return err
 }
 
 // EncodeJSON writes v as JSON that is the same for the same data: keys sorted, unset fields left out, empty lists and objects as `[]`,
 // and `<` escaped so that no text of the data can end the page's <script>.
 func EncodeJSON(v any) (string, error) {
-	return encodeValue(reflect.ValueOf(v))
+	var buf bytes.Buffer
+	if err := EncodeJSONTo(&buf, v); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
 }

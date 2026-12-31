@@ -1636,8 +1636,85 @@ func MatchRuled(all []Lesson, sources map[string][]string, queryText string, lim
 	return out
 }
 
+// loadSkillLessons loads and parses only skill lesson markdown files under root without scanning .trackers/.
+func loadSkillLessons(root string) ([]Lesson, error) {
+	reg, err := projects.Load(root)
+	if err != nil {
+		return nil, fmt.Errorf("lessons: %s", err.Error())
+	}
+	type baseEntry struct{ path string }
+	bases := make([]baseEntry, 0)
+	for _, f := range skills.Folders(reg) {
+		if guardutil.IsDir(filepath.Join(root, filepath.FromSlash(f.Path))) {
+			bases = append(bases, baseEntry{path: f.Path})
+		}
+	}
+	if len(bases) == 0 {
+		bases = []baseEntry{{path: LegacySkills}}
+	}
+	seenFolders := make(map[string]bool)
+	all := make([]Lesson, 0)
+	for _, b := range bases {
+		for _, sk := range sortedSubDirs(filepath.Join(root, filepath.FromSlash(b.path))) {
+			if seenFolders[sk] {
+				continue
+			}
+			seenFolders[sk] = true
+			lDir := filepath.Join(root, filepath.FromSlash(b.path+"/"+sk), "lessons")
+			if !guardutil.IsDir(lDir) {
+				continue
+			}
+			entries, rerr := os.ReadDir(lDir)
+			if rerr != nil {
+				continue
+			}
+			names := make([]string, 0, len(entries))
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				if strings.HasPrefix(name, ".") {
+					continue
+				}
+				slug, ok := strings.CutSuffix(name, ".md")
+				if !ok || slug == "" {
+					continue
+				}
+				full := filepath.Join(lDir, name)
+				if !guardutil.IsFile(full) {
+					continue
+				}
+				raw, ferr := os.ReadFile(full)
+				if ferr != nil {
+					continue
+				}
+				if l, prob := Parse(sk+"/"+slug, string(raw)); prob == "" && l != nil {
+					all = append(all, *l)
+				}
+			}
+		}
+	}
+	return all, nil
+}
+
 // LoadRuled loads all parsed lessons and their harvest sources under root once.
+// When no lesson carries tag "ruled", it returns immediately without scanning .trackers/.
 func LoadRuled(root string) ([]Lesson, map[string][]string, error) {
+	quick, err := loadSkillLessons(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	hasRuled := false
+	for _, l := range quick {
+		if slices.Contains(l.Tags, "ruled") {
+			hasRuled = true
+			break
+		}
+	}
+	if !hasRuled {
+		return quick, map[string][]string{}, nil
+	}
 	tree, err := Load(root)
 	if err != nil {
 		return nil, nil, err

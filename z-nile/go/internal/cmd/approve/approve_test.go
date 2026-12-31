@@ -2119,3 +2119,176 @@ func TestRefreshAllReusesContextSnapshotAndMemoizesMode(t *testing.T) {
 		t.Fatalf("collapsedRaftMode was not memoized: first=%q second=%q", m1, m2)
 	}
 }
+
+func TestReaderSubtreeCacheRevShortAndAcceptanceCache(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	env := guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"PATH=/usr/bin:/bin", "HOME=" + dir},
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/issues/active/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nrisk: normal\ndesign: ready\nraft: R0010\n---\n")
+	write(".trackers/z-nile/rafts/active/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Raft\nslug: raft\nissues: [c0010]\ndesign: ready\n---\n")
+	gittest.Run(t, dir, env.Environ, "init", "-q", "-b", "main")
+	gittest.Run(t, dir, env.Environ, "add", "-A")
+	gittest.Run(t, dir, env.Environ, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+	gittest.Run(t, dir, env.Environ, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+	// Second commit that changes an unrelated file so origin/main and HEAD differ while issues/active subtree OID matches.
+	write("README.md", "unrelated change\n")
+	gittest.Run(t, dir, env.Environ, "add", "README.md")
+	gittest.Run(t, dir, env.Environ, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "unrelated")
+
+	r, err := newReader(context.Background(), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// listSubtree returns repo-relative paths and caches by resolved tree OID.
+	p1 := r.listSubtree("HEAD", ".trackers/z-nile/issues/active")
+	if !slices.Contains(p1, ".trackers/z-nile/issues/active/c0010/c0010.md") {
+		t.Fatalf("listSubtree missing c0010.md: %v", p1)
+	}
+	if len(r.subtrees) != 1 {
+		t.Fatalf("expected 1 cached subtree OID, got %d", len(r.subtrees))
+	}
+	p2 := r.listSubtree("origin/main", ".trackers/z-nile/issues/active")
+	if !slices.Equal(p1, p2) || len(r.subtrees) != 1 {
+		t.Fatalf("expected subtree OID cache hit across revs: p1=%v p2=%v cache=%d", p1, p2, len(r.subtrees))
+	}
+	if miss := r.listSubtree("HEAD", ".trackers/z-nile/does-not-exist"); len(miss) != 0 {
+		t.Fatalf("expected empty list for missing subtree, got %v", miss)
+	}
+
+	// r.text reads directly without populating full-tree r.revs cache.
+	txt, ok, err := r.text("origin/main", ".trackers/z-nile/issues/active/c0010/c0010.md")
+	if err != nil || !ok || !strings.Contains(txt, "id: c0010") {
+		t.Fatalf("r.text failed: ok=%v err=%v txt=%q", ok, err, txt)
+	}
+	if len(r.revs) != 0 {
+		t.Fatalf("r.text unexpectedly populated full-tree r.revs: %v", len(r.revs))
+	}
+
+	// revShort memoizes short rev lookups.
+	s1 := r.revShort(dir, "origin/main")
+	s2 := r.revShort(dir, "origin/main")
+	if s1 == "" || s1 == "?" || s1 != s2 {
+		t.Fatalf("revShort mismatch: s1=%q s2=%q", s1, s2)
+	}
+	if len(r.shortRevs) != 1 {
+		t.Fatalf("expected 1 cached short rev, got %d", len(r.shortRevs))
+	}
+
+	// collectAcceptanceSummary memoizes by {repoRoot, tipRef, issueID}.
+	tracker, err := store.OpenTracker(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := tracker.Find("c0010")
+	if err != nil || item == nil {
+		t.Fatalf("Find(c0010): item=%v err=%v", item, err)
+	}
+	sum1, rev1, err1 := r.collectAcceptanceSummary(dir, tracker, *item, "HEAD")
+	if err1 != nil {
+		t.Fatalf("collectAcceptanceSummary first call: %v", err1)
+	}
+	if len(r.accSummaries) != 1 {
+		t.Fatalf("expected 1 cached acceptance summary, got %d", len(r.accSummaries))
+	}
+	sum2, rev2, err2 := r.collectAcceptanceSummary(dir, tracker, *item, "HEAD")
+	if err2 != nil || rev2 != rev1 || !slices.Equal(sum2.Problems, sum1.Problems) || len(sum2.Reports) != len(sum1.Reports) {
+		t.Fatalf("collectAcceptanceSummary cache hit mismatch: first=(%v,%d,%q,%v) second=(%v,%d,%q,%v)", sum1.Problems, len(sum1.Reports), rev1, err1, sum2.Problems, len(sum2.Reports), rev2, err2)
+	}
+	if len(r.accSummaries) != 1 {
+		t.Fatalf("expected cache size to remain 1, got %d", len(r.accSummaries))
+	}
+
+	// loadUnitWithReady reuses preloaded readyRecs map.
+	g := &gatherer{reader: r, tracker: tracker, units: make(map[string]*unitLayers)}
+	tk := ticket{item: *item, unit: "R0010"}
+	preloaded := map[string]guardutil.ReadyRecord{"R0010": {Lands: true}}
+	if err := g.loadUnitWithReady(tk, preloaded); err != nil {
+		t.Fatalf("loadUnitWithReady: %v", err)
+	}
+	if u := g.units["R0010"]; u == nil || !u.lands {
+		t.Fatalf("expected loadUnitWithReady to reuse preloaded readyRecs.Lands=true, got %+v", u)
+	}
+}
+
+func TestListSubtreeAndFolderAtSameOIDDifferentPaths(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	env := guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"PATH=/usr/bin:/bin", "HOME=" + dir},
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	doc := "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nrisk: normal\ndesign: ready\n---\n"
+	write(".trackers/z-nile/issues/c0010/c0010.md", doc)
+	write(".trackers/z-nile/issues/c0010/a.md", "short\n")
+	gittest.Run(t, dir, env.Environ, "init", "-q", "-b", "main")
+	gittest.Run(t, dir, env.Environ, "add", "-A")
+	gittest.Run(t, dir, env.Environ, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "backlog")
+	gittest.Run(t, dir, env.Environ, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+	// Move identical directory contents to a longer path so both subtrees share the exact same git tree OID.
+	if err := os.MkdirAll(filepath.Join(dir, ".trackers/z-nile/issues/active"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, ".trackers/z-nile/issues/c0010"), filepath.Join(dir, ".trackers/z-nile/issues/active/c0010")); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, dir, env.Environ, "add", "-A")
+	gittest.Run(t, dir, env.Environ, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "active")
+
+	r, err := newReader(context.Background(), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shortPaths := r.listSubtree("origin/main", ".trackers/z-nile/issues/c0010")
+	longPaths := r.listSubtree("HEAD", ".trackers/z-nile/issues/active/c0010")
+	if !slices.Equal(shortPaths, []string{".trackers/z-nile/issues/c0010/a.md", ".trackers/z-nile/issues/c0010/c0010.md"}) {
+		t.Fatalf("short listSubtree mismatch: %v", shortPaths)
+	}
+	if !slices.Equal(longPaths, []string{".trackers/z-nile/issues/active/c0010/a.md", ".trackers/z-nile/issues/active/c0010/c0010.md"}) {
+		t.Fatalf("long listSubtree mismatch: %v", longPaths)
+	}
+	if len(r.subtrees) != 2 {
+		t.Fatalf("expected 2 cached {oid, subPath} entries, got %d", len(r.subtrees))
+	}
+
+	fOrigin := r.folderAt("origin/main", "c0010")
+	if fOrigin == nil || fOrigin.dir != ".trackers/z-nile/issues/c0010" || !slices.Contains(fOrigin.files, ".trackers/z-nile/issues/c0010/c0010.md") {
+		t.Fatalf("folderAt(origin/main, c0010) mismatch: %+v", fOrigin)
+	}
+	fHead := r.folderAt("HEAD", "c0010")
+	if fHead == nil || fHead.dir != ".trackers/z-nile/issues/active/c0010" || !slices.Contains(fHead.files, ".trackers/z-nile/issues/active/c0010/c0010.md") {
+		t.Fatalf("folderAt(HEAD, c0010) mismatch: %+v", fHead)
+	}
+}

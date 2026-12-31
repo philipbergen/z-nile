@@ -695,3 +695,52 @@ func TestEscapeRulesAndHelpers(t *testing.T) {
 		t.Fatalf("Load omitted backlog item c0060 with stale 1-row approval.md")
 	}
 }
+
+func TestLoadRuledShortCircuitAndTieBreak(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeLessonFile(t, filepath.Join(dir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/SKILL.md"), "---\nname: zz-test\n---\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/plain.md"),
+		"---\ntitle: Plain rule\nwhen: both\ntags: [testing]\ncheck: Did it pass?\nfrom: c0010\n---\nBody.\n")
+	// Malformed approval.md in .trackers/ proves LoadRuled short-circuits without walking .trackers/ when no ruled lesson exists.
+	// Wait: Load doesn't fail on bad approval.md, so instead check that sources map is empty even when a harvest.md cites plain.md.
+	writeLessonFile(t, filepath.Join(dir, ".trackers/z-nile/issues/done/c0010/harvest.md"),
+		"- review-001 F1 (erred zz-test): zz-test/plain\n")
+
+	all, sources, err := LoadRuled(dir)
+	if err != nil {
+		t.Fatalf("LoadRuled (no ruled): %v", err)
+	}
+	if len(all) != 1 || all[0].ID != "zz-test/plain" {
+		t.Fatalf("LoadRuled (no ruled) lessons = %+v; want [zz-test/plain]", all)
+	}
+	if len(sources) != 0 {
+		t.Fatalf("LoadRuled (no ruled) unexpectedly loaded tracker sources: %+v", sources)
+	}
+
+	// Add two ruled lessons and harvest sources so tie-breaking by distinct source count must load .trackers/.
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/alpha.md"),
+		"---\ntitle: Alpha cache rule\nwhen: both\ntags: [ruled]\ncheck: Use cache alpha?\nfrom: c0010\n---\nCache.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/beta.md"),
+		"---\ntitle: Beta cache rule\nwhen: both\ntags: [ruled]\ncheck: Use cache beta?\nfrom: c0010\n---\nCache.\n")
+	writeLessonFile(t, filepath.Join(dir, ".trackers/z-nile/issues/done/c0010/harvest.md"),
+		"- review-001 F1 (erred zz-test): zz-test/beta\n")
+	writeLessonFile(t, filepath.Join(dir, ".trackers/z-nile/issues/done/c0011/harvest.md"),
+		"- review-001 F1 (erred zz-test): zz-test/beta\n")
+
+	all2, sources2, err := LoadRuled(dir)
+	if err != nil {
+		t.Fatalf("LoadRuled (with ruled): %v", err)
+	}
+	if len(all2) != 3 {
+		t.Fatalf("LoadRuled (with ruled) len = %d; want 3", len(all2))
+	}
+	if got := len(sources2["zz-test/beta"]); got != 2 {
+		t.Fatalf("LoadRuled (with ruled) beta sources = %v; want 2", sources2["zz-test/beta"])
+	}
+	matched := MatchRuled(all2, sources2, "cache", 2)
+	if len(matched) != 2 || matched[0].ID != "zz-test/beta" {
+		t.Fatalf("MatchRuled tie-break = %+v; want zz-test/beta first", matched)
+	}
+}

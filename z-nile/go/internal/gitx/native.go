@@ -1535,6 +1535,14 @@ func (r *nativeRepo) resolveRef(full string, depth int) (string, bool, bool) {
 	return oid, true, true
 }
 
+type cachedPackedRefs struct {
+	stamp  fileStamp
+	packed map[string]string
+	ok     bool
+}
+
+var packedRefsCache sync.Map // packed-refs path -> cachedPackedRefs
+
 // packedRefs reads packed-refs: refname to object name. The read is kept while the file is the one it was made of; a
 // file another process rewrote since (a gc's pack-refs) is read again, as git's files backend does.
 func (r *nativeRepo) packedRefs() (map[string]string, bool) {
@@ -1547,11 +1555,19 @@ func (r *nativeRepo) packedRefs() (map[string]string, bool) {
 	if r.packedRead && stamp == r.packedStamp {
 		return r.packed, r.packedOK
 	}
+	if cached, ok := packedRefsCache.Load(path); ok {
+		entry := cached.(cachedPackedRefs)
+		if entry.stamp == stamp {
+			r.packedRead, r.packedOK, r.packedStamp, r.packed = true, entry.ok, stamp, entry.packed
+			return r.packed, r.packedOK
+		}
+	}
 	r.packedRead, r.packedOK, r.packedStamp = true, false, stamp
 	r.packed = map[string]string{}
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		r.packedOK = true
+		packedRefsCache.Store(path, cachedPackedRefs{stamp: stamp, packed: r.packed, ok: true})
 		return r.packed, true
 	}
 	if err != nil {
@@ -1569,6 +1585,7 @@ func (r *nativeRepo) packedRefs() (map[string]string, bool) {
 		r.packed[name] = strings.ToLower(oid)
 	}
 	r.packedOK = true
+	packedRefsCache.Store(path, cachedPackedRefs{stamp: stamp, packed: r.packed, ok: true})
 	return r.packed, true
 }
 
