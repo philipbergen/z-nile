@@ -49,7 +49,9 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);m
 .bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .bn{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:8px}
 .bn-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:6px}
+.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:8px}
+.bn-chev{width:14px;height:14px;flex:0 0 14px;color:var(--text-2);transition:transform .14s ease}
+.bn-btn[aria-expanded="true"] .bn-chev{transform:rotate(90deg);color:var(--accent)}
 .bn-list{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:6px}
 .bn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
 .bn-row a{color:var(--accent);font-family:var(--mono);font-weight:600;text-decoration:underline;text-underline-offset:2px}
@@ -113,7 +115,7 @@ select,input{font:inherit;color:var(--text);background:var(--surface-2);border:1
 const BOTTLENECKS = [
   {
     category: "top_wait_stage",
-    title: "1. Top wait / stage bottleneck",
+    title: "Top wait / stage bottleneck",
     badge: "HumanWait · 38% of lead time",
     severity: "c-risky",
     tickets: [
@@ -123,7 +125,7 @@ const BOTTLENECKS = [
   },
   {
     category: "high_rework_slices",
-    title: "2. High-rework slices (> 20%)",
+    title: "High-rework slices (> 20%)",
     badge: "tributary:ui · 28.5% rework",
     severity: "c-risky",
     tickets: [
@@ -133,7 +135,7 @@ const BOTTLENECKS = [
   },
   {
     category: "review_loop_friction",
-    title: "3. Review-loop friction",
+    title: "Review-loop friction",
     badge: "2 tickets >= 3 rounds",
     severity: "c-normal",
     tickets: [
@@ -143,7 +145,7 @@ const BOTTLENECKS = [
   },
   {
     category: "gate_slowness",
-    title: "4. Gate slowness",
+    title: "Gate slowness",
     badge: "1 ticket > 2x median",
     severity: "c-normal",
     tickets: [
@@ -152,7 +154,7 @@ const BOTTLENECKS = [
   },
   {
     category: "model_outliers",
-    title: "5. Model cost / quality outliers",
+    title: "Model cost / quality outliers",
     badge: "1 model > 2x median (list price)",
     severity: "c-land",
     tickets: [
@@ -171,12 +173,13 @@ let savedViews = [
 ];
 const state = { measure: "tokens_total", divide_by: "none", slice: "stage", range: "30d" };
 const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 2200); };
+const CHEV_SVG = '<svg class="bn-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
 function renderBns() {
   const el = document.getElementById("bns");
   el.innerHTML = BOTTLENECKS.map(b => {
     const open = openCats.has(b.category);
     return '<article class="bn" data-stv-card="' + b.category + '"><div class="bn-head">' +
-      '<button type="button" class="bn-btn" data-toggle="' + b.category + '" aria-expanded="' + open + '">' + (open ? "▾ " : "▸ ") + b.title + '</button>' +
+      '<button type="button" class="bn-btn" data-toggle="' + b.category + '" aria-expanded="' + open + '">' + CHEV_SVG + '<span>' + b.title + '</span></button>' +
       '<span class="chip ' + b.severity + '">' + b.badge + '</span></div>' +
       (open ? '<ul class="bn-list">' + b.tickets.map(tk =>
         '<li class="bn-row"><a href="' + tk.route + '" data-route="' + tk.route + '">' + tk.ticket_id + '</a><span class="muted">' + tk.detail + '</span></li>'
