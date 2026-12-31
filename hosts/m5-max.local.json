@@ -1,22 +1,7 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12715,
-  "updated_at": 1798747405.91,
-  "claims": [
-    {
-      "unit": "R0593",
-      "activity": "done",
-      "worker": "agy-44260@M5-Max.local",
-      "since": 1798747399.666,
-      "raft": "R0593"
-    },
-    {
-      "unit": "R0611",
-      "activity": "done",
-      "worker": "agy-31643@M5-Max.local",
-      "since": 1798746935.014,
-      "raft": "R0611"
-    }
-  ]
+  "seq": 13005,
+  "updated_at": 1798751193.5,
+  "claims": []
 }
