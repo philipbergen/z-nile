@@ -1,0 +1,12 @@
+arcade/src/server/Catalog.luau
+arcade/src/shared/GameTable.luau
+arcade/src/shared/Hosted.luau
+arcade/src/shared/Places.luau
+portal/experience.json
+portal/scripts/deploy-live.luau
+portal/scripts/lib/beta.luau
+portal/scripts/lib/experience.luau
+portal/scripts/lib/live.luau
+portal/scripts/lib/opencloud.luau
+portal/scripts/runtime-test-live.luau
+portal/tests/runtime/live/paid-play.luau

@@ -1,0 +1,56 @@
+name: deploy-live
+# Manually publishes the live paid-play experience (Games then Portal) and runs live runtime checks (f0870).
+# Beta publishing stays in deploy.yml; this workflow never runs automatically on push or pull_request.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: live-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: z-nile/setup.sh --tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: deploy
+        working-directory: portal
+        run: lune run scripts/deploy-live
+        env:
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
+      - if: steps.deploy.outputs.lobby_version != ''
+        working-directory: portal
+        run: lune run scripts/runtime-test-live -- --place Portal "$VERSION"
+        env:
+          VERSION: ${{ steps.deploy.outputs.lobby_version }}
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
+      - if: steps.deploy.outputs.version != ''
+        working-directory: portal
+        run: lune run scripts/runtime-test-live -- --place Games "$VERSION"
+        env:
+          VERSION: ${{ steps.deploy.outputs.version }}
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}

@@ -31,3 +31,19 @@
 - Pros: Satisfies c0194/callers.spec.luau static scan of portal/scripts/ with zero overrides
 - Cons: Slightly different field name than f0169
 - Ref: none
+
+## D5 | implementation | 2026-12-31 | Forward VERSION and live env vars to runtime-test-live steps
+- Trigger: choice
+- Choice: Pass VERSION via step env and forward all 7 ROBLOX_LIVE_*/ROBLOX_BETA_UNIVERSE_ID vars to both runtime-test-live steps in deploy-live.yml
+- Alternatives: Interpolate steps.deploy.outputs into run shell line directly, or pass env vars only to the deploy step
+- Pros: Avoids GitHub Actions shell injection and gives runtime-test-live the credentials and IDs needed for OC1
+- Cons: Repeats the 7 env entries across 3 steps in deploy-live.yml
+- Ref: none
+
+## D6 | implementation | 2026-12-31 | Leave pre-existing c0485 zz-rules typo untouched in portal raft R0606
+- Trigger: choice
+- Choice: Do not edit z-nile/skills/zz-rules/SKILL.md inside portal raft R0606 for the pre-existing c0210/layout.spec.luau:156 failure from 6065b8f549 (c0485)
+- Alternatives: Fix .zn back to ../zn in z-nile/skills/zz-rules/SKILL.md in this PR, or add a waiting z-nile chore to R0606
+- Pros: Keeps R0606 strictly within portal scope and touched modules; does not mix z-nile and portal in one raft
+- Cons: Leaves the pre-existing c0210/layout line 156 failure on main until a separate z-nile chore fixes c0485's typo
+- Ref: none

@@ -1,0 +1,16 @@
+.trackers/portal/issues/active/f0870/acceptance/live-drivers.spec.luau
+	builds all targets before publishing, cleans tmp on error and success, writes GITHUB_OUTPUT, and runs live runtime scripts
+.trackers/portal/issues/active/f0870/acceptance/live-plan.spec.luau
+	plans live attributes for Portal and Games, fails closed without leaking the API key, and skips when unconfigured
+.trackers/portal/issues/active/f0870/acceptance/runtime.spec.luau
+	returns PASS on live-wired Portal and Games servers and fails on any broken live paid-play condition
+.trackers/portal/issues/active/f0870/acceptance/workflow.spec.luau
+	defines a manual-only deploy-live.yml from portal/ with ROBLOX_LIVE_* vars and leaves deploy.yml Beta-only
+portal/tests/unit/Live/live.spec.luau
+	configFromEnv accepts bounds, loopback OPENCLOUD_BASE, and rejects bad values
+	plan validates bounds and distinct IDs, preserves GamesHosted, and returns nil for unknown target
+	deploy handles plan errors, missing files, publish errors, and appends GITHUB_OUTPUT
+	runtime handles bad args, defaults to Games, sorts scripts, and propagates suite failures
+	paid-play.luau rejects additional broken states
+	deploy-live and runtime-test-live scripts exit 0 when unconfigured
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
