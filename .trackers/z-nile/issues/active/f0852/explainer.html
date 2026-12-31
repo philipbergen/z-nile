@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="1bb95c78b38c033f5645b8b9d71bd59e9651709e7ffa3fd573e6d7b6698cab1e">
+<meta name="zn-contract" content="bab1c9d5e6bb1c2e2674b329d3b6bfd4c743b1e7bd557719b5294d28b3f79908">
 <title>f0852: Ui favicon znile logo</title>
 <!--
   Usage:
@@ -410,7 +410,7 @@
       <span class="pill accent">f0852</span>
       <span class="pill ok">easy</span>
       <span class="pill teal">ui</span>
-      <span class="pill">contract 1bb95c78b38c</span>
+      <span class="pill">contract bab1c9d5e6bb</span>
     </div>
     <h1>f0852: Ui favicon znile logo</h1>
     <p class="lead">Add an inline SVG data-URI favicon link with the z-nile logo to <code>z-nile/app/index.html</code>.</p>
@@ -449,17 +449,22 @@
       </div>
       <div class="diagram-wrap">
         <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
-          <rect x="24" y="54" width="160" height="72" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
-          <text x="104" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Current behavior</text>
-          <text x="104" y="106" text-anchor="middle" font-size="11" fill="var(--text-2)">Replace with diagram</text>
-          <line x1="184" y1="90" x2="254" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <rect x="24" y="42" width="176" height="96" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <circle cx="62" cy="78" r="14" fill="none" stroke="var(--text-2)" stroke-width="1.8"/>
+          <line x1="48" y1="78" x2="76" y2="78" stroke="var(--text-2)" stroke-width="1.3"/>
+          <ellipse cx="62" cy="78" rx="6" ry="14" fill="none" stroke="var(--text-2)" stroke-width="1.3"/>
+          <text x="128" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">z-nile app</text>
+          <text x="128" y="94" text-anchor="middle" font-size="10.5" fill="var(--text-2)">No &lt;link rel="icon"&gt;</text>
+          <text x="112" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-2)">blank default globe</text>
+          <line x1="200" y1="90" x2="254" y2="90" stroke="var(--accent)" stroke-width="2"/>
           <polygon points="252,84 264,90 252,96" fill="var(--accent)"/>
-          <rect x="268" y="54" width="168" height="72" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
-          <text x="352" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Problem state</text>
-          <text x="352" y="106" text-anchor="middle" font-size="11" fill="var(--text-2)">Why it hurts today</text>
+          <rect x="268" y="42" width="168" height="96" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="352" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">GET /favicon.ico</text>
+          <text x="352" y="100" text-anchor="middle" font-size="11" fill="var(--text-2)">Unneeded request</text>
+          <text x="352" y="118" text-anchor="middle" font-size="11" fill="var(--text-2)">No z-nile mark</text>
         </svg>
       </div>
-      <p class="caption">Brief caption explaining what the current flow does and where it falls short.</p>
+      <p class="caption">Without a favicon link in <code>&lt;head&gt;</code>, browsers fall back to a generic globe and request <code>/favicon.ico</code>.</p>
       <!-- Optional wireframe slot: uncomment for UI tickets.
       <div class="wireframe">
         <p>Optional HTML/CSS wireframe preview. <a href="mockup/index.html">Open interactive mockup</a></p>
@@ -480,7 +485,7 @@
       </div>
       <div class="mod-groups">
         <div class="mod-group">
-          <div class="mod-group-head"><span>Group name</span><span class="cnt">1</span></div>
+          <div class="mod-group-head"><span>App page and spec</span><span class="cnt">2</span></div>
           <ul class="mod-list">
             <li>
               <code class="path">z-nile/app/index.html</code>
@@ -502,17 +507,51 @@
       </div>
       <div class="diagram-wrap">
         <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
-          <rect x="24" y="42" width="176" height="96" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
-          <text x="112" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">Proposed behavior</text>
-          <text x="112" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">Replace with diagram</text>
-          <line x1="200" y1="90" x2="256" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+          <rect x="24" y="42" width="184" height="96" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <g transform="translate(38,58)">
+            <rect x="0" y="0" width="64" height="64" rx="15" fill="#2c2723" stroke="#55493f" stroke-width="1.5"/>
+            <path d="M18.5 16.5H36C44 16.5 44.5 23 38 28L23 39C16.5 43.5 18 48.5 27 48.5H42.5" fill="none" stroke="#e3e0d6" stroke-width="10.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18.5 16.5H36C44 16.5 44.5 23 38 28L23 39C16.5 43.5 18 48.5 27 48.5H42.5" fill="none" stroke="#f8f7f4" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M15.5 6V7.8M9.8 8.4L11.2 9.8M21.2 8.4L19.8 9.8M7.5 14H9.3M9.8 19.2L11.2 17.9" stroke="#f4d98e" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="15.5" cy="14" r="5" fill="#f4d98e"/>
+            <path d="M12.7 17.8H18.3L17.4 20.5H13.6Z" fill="#d4a550"/>
+            <rect x="13.6" y="20.1" width="3.8" height="2.3" rx="0.9" fill="#7a5a18"/>
+            <circle cx="24.5" cy="16.5" r="1.15" fill="#d4a550"/>
+            <rect x="29.5" y="15.3" width="2.3" height="2.3" rx="0.4" fill="#d4a550"/>
+            <rect x="36.4" y="16.8" width="3" height="3" rx="0.5" fill="#e6b860" stroke="#a97f26" stroke-width="0.5"/>
+            <path d="M36 24.1L38.9 25.8L36 27.5L33.1 25.8Z" fill="#f4d98e"/>
+            <path d="M33.1 25.8L36 27.5V30.8L33.1 29.1Z" fill="#d4a550"/>
+            <path d="M36 27.5L38.9 25.8V29.1L36 30.8Z" fill="#a97f26"/>
+            <path d="M29.4 29.6L32.9 31.6L29.4 33.6L25.9 31.6Z" fill="#f4d98e"/>
+            <path d="M25.9 31.6L29.4 33.6V37.6L25.9 35.6Z" fill="#d4a550"/>
+            <path d="M29.4 33.6L32.9 31.6V35.6L29.4 37.6Z" fill="#a97f26"/>
+            <path d="M24.2 38L28.4 40.4L24.2 42.8L20 40.4Z" fill="#f4d98e"/>
+            <path d="M20 40.4L24.2 42.8V47.6L20 45.2Z" fill="#d4a550"/>
+            <path d="M24.2 42.8L28.4 40.4V45.2L24.2 47.6Z" fill="#a97f26"/>
+            <path d="M38.8 41.2H43.4V53.6H38.8ZM50.6 41.2H55.2V53.6H50.6Z" fill="#d4a550"/>
+            <path d="M38.6 39.4H40.1V41.2H40.9V39.4H42.1V41.2H42.9V39.4H43.6V41.8H38.6ZM50.4 39.4H51.9V41.2H52.7V39.4H53.9V41.2H54.7V39.4H55.4V41.8H50.4Z" fill="#e6b860"/>
+            <rect x="43.4" y="34.8" width="7.2" height="18.8" fill="#e6b860"/>
+            <rect x="47" y="34.8" width="3.6" height="18.8" fill="#a97f26"/>
+            <path d="M42 35.3L47 28.4L52 35.3Z" fill="#f4d98e"/>
+            <path d="M47 28.4L52 35.3H47Z" fill="#d4a550"/>
+            <rect x="40.6" y="44.6" width="12.8" height="9" fill="#d4a550"/>
+            <rect x="47" y="44.6" width="6.4" height="9" fill="#a97f26"/>
+            <rect x="46" y="38.4" width="2" height="3.3" rx="1" fill="#241f1b"/>
+            <path d="M44.8 53.6V49.3A2.2 2.2 0 0 1 49.2 49.3V53.6Z" fill="#241f1b"/>
+            <rect x="40.6" y="44.2" width="1" height="2.5" rx="0.4" fill="#241f1b"/>
+            <rect x="52.4" y="44.2" width="1" height="2.5" rx="0.4" fill="#241f1b"/>
+          </g>
+          <text x="155" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">z-nile app</text>
+          <text x="155" y="102" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Inline SVG mark</text>
+          <line x1="208" y1="90" x2="256" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
           <polygon points="254,84 266,90 254,96" fill="var(--ok-fg)"/>
           <rect x="270" y="42" width="166" height="96" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
-          <text x="353" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Desired outcome</text>
-          <text x="353" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">Clean and bounded</text>
+          <text x="353" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">0 extra requests</text>
+          <text x="353" y="100" text-anchor="middle" font-size="11" fill="var(--text-2)">Gold-e palette only</text>
+          <text x="353" y="118" text-anchor="middle" font-size="11" fill="var(--text-2)">Zero purple, no route</text>
         </svg>
       </div>
-      <p class="caption">Brief caption summarizing how the proposed change fixes the problem.</p>
+      <p class="caption">A single inline SVG data-URI <code>&lt;link rel="icon"&gt;</code> renders the approved <code>f0789</code> mark in browser tabs with zero server changes.</p>
       <!-- Optional wireframe slot: uncomment for UI tickets.
       <div class="wireframe">
         <p>Optional HTML/CSS wireframe preview. <a href="mockup/index.html">Open interactive mockup</a></p>
@@ -546,7 +585,7 @@
     </div>
   </section>
 
-  <footer class="foot">f0852 · zn-contract 1bb95c78b38c · self-contained explainer · run zn explain f0852</footer>
+  <footer class="foot">f0852 · zn-contract bab1c9d5e6bb · self-contained explainer · run zn explain f0852</footer>
 
 </div>
 </body>
