@@ -1,8 +1,8 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12246,
-  "updated_at": 1798675249.285,
+  "seq": 12250,
+  "updated_at": 1798675295.157,
   "workers": [
     {
       "id": "agy-44260@M5-Max.local",
@@ -11,7 +11,7 @@
       "mode": "session",
       "state": "lost",
       "started": 1798672393.773,
-      "heard": 1798675071.339,
+      "heard": 1798675271.01,
       "can": [
         "design/easy",
         "design/normal",
@@ -43,7 +43,7 @@
       "mode": "session",
       "state": "idle",
       "started": 1798666044.029,
-      "heard": 1798675249.259,
+      "heard": 1798675271.01,
       "can": [
         "design/easy",
         "design/normal",
