@@ -120,7 +120,7 @@ effort = "high"
 xlight = ["claude-haiku-5-5-low", "grok-4.7", "gemini-helium-low"]
 light = ["claude-sonnet-5-6-medium", "grok-4.7-high", "gemini-helium", "gemini-helium-medium", "gemini-4-neon-low"]
 heavy = ["claude-opus-5-5-high", "gemini-4-neon", "kimi-code-k3.1-pro", "gemini-helium-high", "gemini-4-neon-medium"]
-ultra = [{ id = "claude-fable-5-2-high", context = 1000000 }, "gemini-4-carbon", "gemini-helium-xhigh", "gemini-4-neon-high"]
+ultra = [{ id = "claude-fable-5-2-high", context = 1000000 }, "gemini-4-carbon", "gemini-4-carbon-medium", "gemini-helium-xhigh", "gemini-4-neon-high"]
 
 [clis.claude]
 offers = ["claude-"]
