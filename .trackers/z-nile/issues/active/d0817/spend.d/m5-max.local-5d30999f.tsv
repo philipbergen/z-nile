@@ -1,0 +1,8 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 23:23	d0817: honor validated PICKMAN_TEST_SCRATCH_BASE in repo-fence.spec.luau	86	9	build							tokens,wall,cpu,ai
+2026-12-30 23:29	static	0	0	test			315.131	1005.018		315.131	tokens,ai
+2026-12-31 00:01	d0817: update watchfiles	2	0	build							tokens,wall,cpu,ai
+2026-12-31 00:03	static	0	0	test			116.904	1018.393		116.904	tokens,ai
+2026-12-31 00:03	1 spec	0	0	test			5.882	4.840		5.882	tokens,ai
+2026-12-31 00:03	1 spec	0	0	test			9.016	7.314		9.016	tokens,ai
+2026-12-31 00:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=1828013 in=1616424 out=211589	0	0	build	1828013	gemini-helium-high					wall,cpu,ai

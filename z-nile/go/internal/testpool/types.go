@@ -204,6 +204,7 @@ type SpecEnvOpts struct {
 	RealGitDirs []string
 	WorkerID    string
 	ReqDir      string
+	ScratchBase string
 }
 
 // ValidateCommand enforces the strict test-command allowlist for kind, rejecting all general shell commands.
@@ -381,9 +382,10 @@ var strippedSpecVars = map[string]bool{
 	"ALL_PROXY":         true,
 	"GIT_PROXY_COMMAND": true,
 	// Runner internals & scratch
-	"PICKMAN_SWEEP_ONLY":  true,
-	"ZN_SCRATCH_DIR":      true,
-	"PICKMAN_FENCE_HOOKS": true,
+	"PICKMAN_SWEEP_ONLY":        true,
+	"ZN_SCRATCH_DIR":            true,
+	"PICKMAN_TEST_SCRATCH_BASE": true,
+	"PICKMAN_FENCE_HOOKS":       true,
 	// Replaced explicitly by SanitizeSpecEnv
 	"GIT_CEILING_DIRECTORIES":  true,
 	"PICKMAN_FENCE_REAL_GIT":   true,
@@ -517,6 +519,9 @@ func SanitizeSpecEnv(callerEnv []string, opts SpecEnvOpts) []string {
 	)
 	if realGit != "" {
 		out = append(out, "PICKMAN_FENCE_REAL_GIT="+realGit)
+	}
+	if opts.ScratchBase != "" {
+		out = append(out, "PICKMAN_TEST_SCRATCH_BASE="+opts.ScratchBase)
 	}
 	return out
 }

@@ -770,12 +770,17 @@ func (p *Pool) Exec(ctx context.Context, req ExecRequest, onStream StreamFunc) (
 	var childEnv []string
 	if req.Kind == KindSpec {
 		_ = os.MkdirAll(filepath.Join(cacheDir, "gh-none"), 0o755)
+		scratchBase := ""
+		if physScratch != "" {
+			scratchBase = filepath.Join(physScratch, "tmp")
+		}
 		childEnv = SanitizeSpecEnv(req.Env, SpecEnvOpts{
 			Here:        cwd,
 			Ceilings:    req.Ceilings,
 			RealGitDirs: realGitDirs,
 			WorkerID:    w.id,
 			ReqDir:      reqDir,
+			ScratchBase: scratchBase,
 		})
 	} else {
 		childEnv = sanitizeSignalEnv(req.Env, w.id)
