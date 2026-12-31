@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0149 | defect |  | 3447 | 368 | 392.0 | 162169 |
 
-**Total:** +3447 / -368 lines, 392.0 agent-minutes, 162169 tokens over 228 records
-<!-- totals: added=3447 removed=368 minutes=392.0 records=228 tokens=162169 -->
+**Total:** +3447 / -368 lines, 392.0 agent-minutes, 162169 tokens over 373 records
+<!-- totals: added=3447 removed=368 minutes=392.0 records=373 tokens=162169 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
