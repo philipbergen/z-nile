@@ -42,8 +42,11 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);m
 .c-land{color:var(--land);background:var(--land-bg);border-color:var(--land)}
 .c-trib{color:var(--text-2);background:var(--surface-2);border-color:var(--line)}
 .exec{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
-.kpi{background:var(--surface);border:1px solid var(--line-ui);border-radius:12px;padding:12px;display:grid;gap:4px}
+.kpi{background:var(--surface);border:1px solid var(--line-ui);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}
 .kpi strong{font-size:20px;line-height:1.2}
+.kpi-sub{border-radius:8px;padding:6px 9px;font-size:12px;font-weight:600;border:1px solid var(--line);line-height:1.4;display:grid;gap:4px}
+.kpi-list{margin:0;padding-left:16px;font-size:12.5px;color:var(--text-2);display:grid;gap:2px}
+.kpi-sub .kpi-list{color:inherit;font-size:12px;font-weight:500}
 .sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
 .sec h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
 .bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
@@ -84,13 +87,13 @@ select,input{font:inherit;color:var(--text);background:var(--surface-2);border:1
   </div>
 
   <section class="exec" aria-label="Executive metric summary">
-    <div class="kpi"><span class="muted">14-day throughput</span><strong>18 tickets</strong><span class="chip c-ok">+4 vs prior 14d</span></div>
-    <div class="kpi"><span class="muted">Rework rate (target &le; 20%)</span><strong>23.4%</strong><span class="chip c-risky">Above 20% target</span></div>
-    <div class="kpi"><span class="muted">Median lead-time split</span><strong>4h 12m</strong><span class="muted">Active 42% · Human 38% · Worker 14% · Quota 6%</span></div>
-    <div class="kpi"><span class="muted">First-pass quality</span><strong>76.6%</strong><span class="muted">1st-round findings 81% · Unchanged guesses 92%</span></div>
-    <div class="kpi"><span class="muted">AI spend (list price)</span><strong>$48.20</strong><span class="chip c-normal">list price · CLI-reported</span></div>
-    <div class="kpi"><span class="muted">Escapes (target 0)</span><strong>1 after merge</strong><span class="chip c-risky">5 total (2 design · 2 impl · 1 merged)</span></div>
-    <div class="kpi"><span class="muted">Trust streaks</span><strong>14 normal</strong><span class="chip c-ok">easy: 12 ready · normal: 14 · risky: 4</span></div>
+    <div class="kpi"><span class="muted">14-day throughput</span><strong>18 tickets</strong><div class="kpi-sub c-ok">+4 vs prior 14d</div></div>
+    <div class="kpi"><span class="muted">Rework rate (target &le; 20%)</span><strong>23.4%</strong><div class="kpi-sub c-risky">Above 20% target</div></div>
+    <div class="kpi"><span class="muted">Median lead-time split</span><strong>4h 12m</strong><ul class="kpi-list"><li>Active 42%</li><li>Human wait 38%</li><li>Worker wait 14%</li><li>Quota wait 6%</li></ul></div>
+    <div class="kpi"><span class="muted">First-pass quality</span><strong>76.6%</strong><ul class="kpi-list"><li>1st-round findings 81%</li><li>Unchanged guesses 92%</li></ul></div>
+    <div class="kpi"><span class="muted">AI spend (list price)</span><strong>$48.20</strong><div class="kpi-sub c-normal">list price · CLI-reported</div></div>
+    <div class="kpi"><span class="muted">Escapes (target 0)</span><strong>1 after merge</strong><div class="kpi-sub c-risky"><span>5 total</span><ul class="kpi-list"><li>2 design</li><li>2 impl</li><li>1 merged</li></ul></div></div>
+    <div class="kpi"><span class="muted">Trust streaks</span><strong>14 normal</strong><div class="kpi-sub c-ok"><ul class="kpi-list"><li>easy: 12 ready</li><li>normal: 14</li><li>risky: 4</li></ul></div></div>
   </section>
 
   <section class="sec" aria-label="SDLC bottleneck drill-down">
