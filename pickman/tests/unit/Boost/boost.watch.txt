@@ -25,7 +25,6 @@ pickman/src/shared/Logic/Boost/init.luau
 pickman/src/shared/Logic/Flow/init.luau
 pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Ghosts/Classic.luau
-pickman/src/shared/Logic/Ghosts/Rng.luau
 pickman/src/shared/Logic/Ghosts/init.luau
 pickman/src/shared/Logic/Hud/init.luau
 pickman/src/shared/Logic/Levels/init.luau

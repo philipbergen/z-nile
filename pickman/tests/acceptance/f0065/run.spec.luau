@@ -13,6 +13,7 @@ local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
 local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
@@ -72,7 +73,7 @@ end
 local function boot(lobby: any): Client
 	local player = fake.player(7)
 	local id = tostring(player.UserId)
-	local s = Session.new(SMALL, 3, RULES)
+	local s = Session.new(SMALL, rng.session(3), RULES)
 	Session.join(s, id)
 	local server = fake.server(gamePlace, { [BACK_ATTR] = lobby })
 	server.join(player)

@@ -2,13 +2,13 @@
 -- Ghosts: the four classic ghosts of one maze instance as pure state. Navigation (the exit that minimises
 -- the straight-line distance to a target, never reversing on its own), the scatter/chase schedule and
 -- frightened mode, the ghost house and its release rules, and the contacts with the player.
--- Time and randomness come in as parameters; a set holds its own seeded generator state.
+-- Time and randomness come in as parameters; a set holds an injected draw function.
 local Classic = require("@self/Classic")
 local Levels = require("./Levels")
 local Maze = require("./Maze")
 local Movement = require("./Movement")
-local Rng = require("@self/Rng")
 
+export type Draw = (n: number) -> number
 export type Name = Classic.Name
 export type Mode = "scatter" | "chase"
 export type Status = "house" | "leaving" | "active" | "eyes"
@@ -33,7 +33,7 @@ export type House = {
 export type Set = {
 	maze: Maze.Maze,
 	level: number,
-	rng: number,
+	draw: Draw,
 	mode: Mode,
 	phase: number, -- index into the level's schedule; past its end it is chase for good
 	phaseTicks: number, -- ticks spent in this phase (the clock stops while frightened)
@@ -283,15 +283,18 @@ local function place(set: Set)
 	end
 end
 
-function Ghosts.new(m: Maze.Maze, seed: number, opts: Options?): Set
+function Ghosts.new(m: Maze.Maze, draw: Draw, opts: Options?): Set
 	if Classic.of(m) == nil then
 		fail(`maze '{m.id}' has no ghost data`)
+	end
+	if type(draw) ~= "function" then
+		fail("draw must be a function")
 	end
 	local o: Options = opts or {}
 	local set: Set = {
 		maze = m,
 		level = o.level or 1,
-		rng = Rng.seed(seed),
+		draw = draw,
 		mode = "scatter",
 		phase = 1,
 		phaseTicks = 0,
@@ -502,8 +505,7 @@ local function randomExit(set: Set, tile: Maze.Tile, heading: Maze.Heading): Maz
 	if #exits == 0 then
 		return heading
 	end
-	local state, pick = Rng.next(set.rng, #exits)
-	set.rng = state
+	local pick = set.draw(#exits)
 	return exits[pick]
 end
 

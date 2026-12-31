@@ -5,6 +5,7 @@
 -- on the standing height when the first step in play is shown. The look stays live through the pause (the right
 -- stick, the arrow keys and the mouse turn the view at the top), a hop in play still lifts the eye by Hop.rise, and the height
 -- follows the clock, not the frame rate. Expected values come from the same Logic calls the design names.
+local ArcadeLook = require("@arcade/Logic/Look")
 local Hop = require("@logic/Hop")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
@@ -13,6 +14,7 @@ local View = require("@logic/View")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local game = place.load()
@@ -113,6 +115,10 @@ local function rig(): Rig
 		Enum = enumProxy(),
 		CFrame = cframe,
 		require = function(spec: string): any
+			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+			if arcade then
+				return (require :: any)("@arcade/Logic/" .. arcade)
+			end
 			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
@@ -123,7 +129,7 @@ local function rig(): Rig
 		},
 	}
 	local camera = luau.load(SOURCE, { environment = env, debugName = "Camera" })() :: any
-	local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG)
+	local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG)
 	Session.join(s, "p")
 	r = {
 		camera = camera,
@@ -167,7 +173,7 @@ end
 
 -- the tick the camera shows `elapsed` real seconds after the frame `latest` arrived, `prev` the one before
 local function shownAt(prev: Session.Frame?, latest: Session.Frame, elapsed: number): number
-	return View.shownTick(prev, latest, View.alpha(elapsed))
+	return View.shownTick(prev, latest, ArcadeLook.alpha(elapsed, Session.STEP_RATE))
 end
 
 local function near(a: number, b: number): boolean
@@ -278,8 +284,12 @@ return t.spec("f0234 the camera waits at the top of a hop", function(it)
 		local yaw1, pitch1 = r.yaw(), r.pitch()
 		r.mouse = { x = 50, y = -40 }
 		t.expect(r.render()).toBe(EYE + Hop.RISE)
-		t.expect(near(r.yaw(), yaw1 - 50 * View.MOUSE_RADIANS_PER_PIXEL)).toBe(true)
-		local pitch = math.clamp(pitch1 + 40 * View.MOUSE_RADIANS_PER_PIXEL, -View.MAX_PITCH, View.MAX_PITCH)
+		t.expect(near(r.yaw(), yaw1 - 50 * ArcadeLook.DEFAULT.radiansPerPixel)).toBe(true)
+		local pitch = math.clamp(
+			pitch1 + 40 * ArcadeLook.DEFAULT.radiansPerPixel,
+			-ArcadeLook.DEFAULT.maxPitch,
+			ArcadeLook.DEFAULT.maxPitch
+		)
 		t.expect(near(r.pitch(), pitch)).toBe(true)
 	end)
 

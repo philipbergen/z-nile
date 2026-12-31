@@ -14,6 +14,7 @@ local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Pellets = require("@logic/Pellets")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 -- a long straight corridor: the player spawns at its east end heading west, with room for a boost and more
@@ -36,7 +37,7 @@ local EATING: Session.Config =
 	{ movement = { speed = 30, turnBufferTicks = 24 }, maxIntentsPerTick = 4, eatSlowdown = true }
 
 local function new(config: Session.Config, ...: string): Session.Session
-	local s = Session.new(LONG, 1, config)
+	local s = Session.new(LONG, rng.session(1), config)
 	local ids = { ... }
 	if #ids == 0 then
 		ids = { "p" }
@@ -202,7 +203,7 @@ return t.spec("f0143 the boost in a session", function(it)
 			t.expect(count(events, "Hopped")).toBe(1)
 			t.expect(count(events, "Boosted")).toBe(1)
 
-			local e = Session.new(DOTTED, 1, EATING)
+			local e = Session.new(DOTTED, rng.session(1), EATING)
 			Session.join(e, "p")
 			Session.step(e)
 			t.expect((Session.submit(e, "p", Boost.INTENT))).toBe(true)
@@ -231,7 +232,7 @@ return t.spec("f0143 the boost in a session", function(it)
 		"a boost sent alone cancels a buffered turn, as W does, so every input pays what a double tap pays",
 		function()
 			local function goes(withBoost: boolean): number
-				local s = Session.new(JUNCTION, 1, FREE)
+				local s = Session.new(JUNCTION, rng.session(1), FREE)
 				Session.join(s, "p")
 				Session.step(s)
 				t.expect((Session.submit(s, "p", "Right"))).toBe(true) -- heading west: north at the next exit

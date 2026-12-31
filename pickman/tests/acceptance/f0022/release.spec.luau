@@ -4,6 +4,7 @@
 local Ghosts = require("@logic/Ghosts")
 local Levels = require("@logic/Levels")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -51,7 +52,7 @@ end
 
 return t.spec("f0210 releasing from the house", function(it)
 	it("Blinky starts active above the door; the other three start waiting inside the house", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		local blinky = Ghosts.ghost(set, "blinky")
 		t.expect(blinky.status).toBe("active")
 		t.expect(blinky.tile).toEqual({ x = 14, y = 11 })
@@ -66,7 +67,7 @@ return t.spec("f0210 releasing from the house", function(it)
 		end
 	end)
 	it("a ghost waiting in the house does not move", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		Ghosts.step(set, input()) -- pinky is released at once, the others are not
 		local inky = Ghosts.ghost(set, "inky")
 		local tile, progress = { x = inky.tile.x, y = inky.tile.y }, inky.progress
@@ -85,7 +86,7 @@ return t.spec("f0210 releasing from the house", function(it)
 	it(
 		"level 1 releases Pinky at once, Inky after 30 pellets and Clyde after 60 more, counting only for the ghost next in line",
 		function()
-			local set = Ghosts.new(classic, 1)
+			local set = Ghosts.new(classic, rng.ghosts(1))
 			-- before the first step Pinky is next in line: its limit is 0, so the first pellet releases it
 			t.expect(eatPellets(set, 1)).toEqual({ "pinky" })
 			t.expect(status(set, "pinky")).toBe("leaving")
@@ -100,7 +101,7 @@ return t.spec("f0210 releasing from the house", function(it)
 		end
 	)
 	it("a limit of 0 releases the ghost at the first step, without any pellet", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		local events = run(set, 1)
 		t.expect(released(events)).toEqual({ "pinky" })
 		t.expect(status(set, "inky")).toBe("house")
@@ -108,11 +109,11 @@ return t.spec("f0210 releasing from the house", function(it)
 	it(
 		"level 2 releases Inky straight after Pinky and Clyde after 50 pellets; level 3 and later release all three at once",
 		function()
-			local l2 = Ghosts.new(classic, 1, { level = 2 })
+			local l2 = Ghosts.new(classic, rng.ghosts(1), { level = 2 })
 			t.expect(released(run(l2, 1, 2))).toEqual({ "pinky", "inky" })
 			t.expect(eatPellets(l2, 49)).toEqual({})
 			t.expect(eatPellets(l2, 1)).toEqual({ "clyde" })
-			local l3 = Ghosts.new(classic, 1, { level = 3 })
+			local l3 = Ghosts.new(classic, rng.ghosts(1), { level = 3 })
 			t.expect(released(run(l3, 1, 3))).toEqual({ "pinky", "inky", "clyde" })
 		end
 	)
@@ -130,7 +131,7 @@ return t.spec("f0210 releasing from the house", function(it)
 	it(
 		"with no pellet eaten for 4 s (3 s from level 5) the next ghost in line leaves, and a pellet restarts the wait",
 		function()
-			local set = Ghosts.new(classic, 1)
+			local set = Ghosts.new(classic, rng.ghosts(1))
 			run(set, 1) -- Pinky out
 			t.expect(released(run(set, 118))).toEqual({})
 			t.expect(status(set, "inky")).toBe("house")
@@ -138,11 +139,11 @@ return t.spec("f0210 releasing from the house", function(it)
 			t.expect(released(run(set, 119))).toEqual({})
 			t.expect(released(run(set, 1))).toEqual({ "inky" })
 			-- level 5 waits 3 s = 90 ticks: after a death (the global counter is on, so nobody leaves at once)
-			local l5 = Ghosts.new(classic, 1, { level = 5 })
+			local l5 = Ghosts.new(classic, rng.ghosts(1), { level = 5 })
 			Ghosts.reset(l5, "respawn", 5)
 			t.expect(released(run(l5, 89, 5))).toEqual({})
 			t.expect(released(run(l5, 1, 5))).toEqual({ "pinky" })
-			local l1 = Ghosts.new(classic, 1)
+			local l1 = Ghosts.new(classic, rng.ghosts(1))
 			Ghosts.reset(l1, "respawn", 1)
 			t.expect(released(run(l1, 119))).toEqual({})
 			t.expect(released(run(l1, 1))).toEqual({ "pinky" })
@@ -151,7 +152,7 @@ return t.spec("f0210 releasing from the house", function(it)
 	it(
 		"after a death the house counts with one global counter: Pinky at 7 pellets, Inky at 17, Clyde at 32",
 		function()
-			local set = Ghosts.new(classic, 1)
+			local set = Ghosts.new(classic, rng.ghosts(1))
 			run(set, 1)
 			eatPellets(set, 100) -- Inky and Clyde are out and about
 			Ghosts.reset(set, "respawn", 1)
@@ -172,7 +173,7 @@ return t.spec("f0210 releasing from the house", function(it)
 		end
 	)
 	it("a new level or a new run clears the counters and the global mode", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		run(set, 1)
 		eatPellets(set, 20)
 		Ghosts.reset(set, "respawn", 1)
@@ -185,7 +186,7 @@ return t.spec("f0210 releasing from the house", function(it)
 		t.expect(status(set, "inky")).toBe("house")
 	end)
 	it("a death keeps the personal counters", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		run(set, 1)
 		eatPellets(set, 12)
 		Ghosts.reset(set, "respawn", 1)

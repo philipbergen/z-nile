@@ -4,6 +4,7 @@
 -- the run goes into play, whatever the seed, and the whole story is deterministic.
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -11,7 +12,7 @@ local MODEL: sim.Model<Session.Session> = {
 	name = "idle-player",
 	tickRate = Session.TICK_RATE,
 	new = function(seed: number): Session.Session
-		local s = Session.new(Maze.layout("classic"), seed, Session.GAME_CONFIG)
+		local s = Session.new(Maze.layout("classic"), rng.session(seed), Session.GAME_CONFIG)
 		Session.join(s, "p")
 		return s
 	end,

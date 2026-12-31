@@ -29,6 +29,7 @@ local View = require("@logic/View")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local game = place.load()
@@ -202,6 +203,10 @@ local function requirer(stubs: { [string]: any }): (string) -> any
 		local stub = stubs[spec]
 		if stub ~= nil then
 			return stub
+		end
+		local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+		if arcade then
+			return (require :: any)("@arcade/Logic/" .. arcade)
 		end
 		local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 		if name then
@@ -477,7 +482,7 @@ local function mainWorld(): ((Session.Frame) -> (), Calls, any)
 end
 
 local function frame(opened: { Maze.Tile }, marked: { Maze.Tile }): Session.Frame
-	local s = Session.new(classic, 1)
+	local s = Session.new(classic, rng.session(1))
 	Session.join(s, "p")
 	local f = Session.frame(s, "p")
 	f.walls = { opened = opened, marked = marked }

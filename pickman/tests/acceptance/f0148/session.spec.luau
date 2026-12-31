@@ -8,6 +8,7 @@ local Levels = require("@logic/Levels")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local LONG = Maze.parse(
@@ -19,7 +20,7 @@ local RAMPED: Session.Config =
 	{ movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4, ramp = Levels.RAMP }
 
 local function new(maze: Maze.Maze, config: Session.Config, start: number?): any
-	local s = Session.new(maze, 1, config)
+	local s = Session.new(maze, rng.session(1), config)
 	Session.join(s, "p", start)
 	return s
 end
@@ -105,7 +106,7 @@ return t.spec("f0148 a run started on a later level", function(it)
 
 	it("a start that is not a whole level of 1 or more is refused", function()
 		for _, bad in { 0, -2, 2.5, 0 / 0, math.huge } do
-			t.expect((pcall(Session.join, Session.new(LONG, 1, RAMPED), "p", bad))).toBe(false)
+			t.expect((pcall(Session.join, Session.new(LONG, rng.session(1), RAMPED), "p", bad))).toBe(false)
 			t.expect((pcall(Game.new, Game.IMMEDIATE_CONFIG, Levels.RAMP, bad))).toBe(false)
 		end
 	end)

@@ -5,11 +5,13 @@
 -- the player is still in the game, and parks a departed session until the runs let it go. Submits turns those
 -- events into one HiscoreStore.submit per run through Hiscores. Sessions requires only Maze and Session, so
 -- f0065's boot of it (no runs) behaves as today. Session itself is a spy here: its step returns scripted events.
+-- Narrowed by c0204: Sessions also requires Arcade/Logic/Rng; every check is unchanged.
 -- c0650: the Logic prefix, the remotes folder and the server entry (Main, or f0568's init module, which starts Sessions
 -- with Submits and the host's admission, f0568 R6) follow Pickman's layout (tests/lib/layout.luau), before and after
 -- f0568.
 local Hiscores = require("@arcade/Logic/Hiscores")
 local Maze = require("@logic/Maze")
+local Rng = require("@arcade/Logic/Rng")
 local Session = require("@logic/Session")
 local fs = require("@lune/fs")
 local layout = require("@tests/lib/layout")
@@ -174,7 +176,7 @@ local function world(runs: string): World
 					return seconds or 0
 				end,
 			},
-			-- an unknown module is recorded, not served: f0065's fake serves Sessions only Maze and Session
+			-- an unknown module is recorded, not served: stub serves Sessions only Maze, Session and Arcade/Logic/Rng
 			require = function(spec: string): any
 				local found = modules[spec]
 				if found == nil then
@@ -188,7 +190,11 @@ local function world(runs: string): World
 	local function load(path: string, modules: { [string]: any }): any
 		return luau.load(fs.readFile(path), { environment = env(modules), debugName = path })()
 	end
-	w.mod = load(SESSIONS, { [LOGIC .. "Maze"] = Maze, [LOGIC .. "Session"] = spy })
+	w.mod = load(SESSIONS, {
+		[LOGIC .. "Maze"] = Maze,
+		[LOGIC .. "Session"] = spy,
+		["@game/ReplicatedStorage/Arcade/Logic/Rng"] = Rng,
+	})
 	if runs == "record" then
 		w.mod.start({
 			ready = function(s: any, player: any)
@@ -369,12 +375,15 @@ return t.spec("f0025 Sessions wiring", function(it)
 		t.expect(string.find(main, call) ~= nil).toBe(true)
 	end)
 
-	it("Sessions requires only Maze and Session, the modules f0065's fake engine serves it", function()
-		for _, runs in { "record", "none" } do
-			local w = world(runs)
-			t.expect(w.unknown).toEqual({})
+	it(
+		"Sessions requires only Maze, Session and Arcade/Logic/Rng, the modules its stub engine serves it",
+		function()
+			for _, runs in { "record", "none" } do
+				local w = world(runs)
+				t.expect(w.unknown).toEqual({})
+			end
 		end
-	end)
+	)
 
 	it("Ready makes one session per player and tells the runs once, with that session and player", function()
 		local w = world("record")

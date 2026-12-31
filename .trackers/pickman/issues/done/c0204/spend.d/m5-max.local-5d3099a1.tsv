@@ -1,0 +1,83 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 17:40	1 spec	0	0	test			12.762	4.243		12.762	tokens,ai
+2026-12-31 17:40	1 spec	0	0	test			4.141	3.016		4.141	tokens,ai
+2026-12-31 17:40	1 spec	0	0	test			2.430	2.013		2.430	tokens,ai
+2026-12-31 17:40	1 spec	0	0	test			2.322	1.802		2.322	tokens,ai
+2026-12-31 17:40	6 specs	0	0	test			0.646	0.708		0.646	tokens,ai
+2026-12-31 17:41	3 specs	0	0	test			2.930	2.203		2.930	tokens,ai
+2026-12-31 17:43	1 spec	0	0	test			3.206	2.697		3.206	tokens,ai
+2026-12-31 17:43	1 spec	0	0	test			5.580	3.947		5.580	tokens,ai
+2026-12-31 17:43	1 spec	0	0	test			4.820	3.384		4.820	tokens,ai
+2026-12-31 17:43	1 spec	0	0	test			4.679	2.715		4.679	tokens,ai
+2026-12-31 17:43	6 specs	0	0	test			6.689	4.059		6.689	tokens,ai
+2026-12-31 17:46	full	0	0	test			4.203	22.768		4.203	tokens,ai
+2026-12-31 17:46	full	0	0	test			4.217	23.521		4.217	tokens,ai
+2026-12-31 17:46	c0204: switch Pickman to arcade input cores	1367	984	build							tokens,wall,cpu,ai
+2026-12-31 17:47	full	0	0	test			18.330	26.245		18.330	tokens,ai
+2026-12-31 17:48	7 specs	0	0	test			3.025	2.109		3.025	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.082	1.774		2.082	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.071	1.750		2.071	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.119	1.795		2.119	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.349	1.799		2.349	tokens,ai
+2026-12-31 17:49	6 specs	0	0	test			0.649	0.701		0.649	tokens,ai
+2026-12-31 17:49	c0204: serve Arcade Rng in remaining Sessions stub loaders and record G1/D3	37	18	build							tokens,wall,cpu,ai
+2026-12-31 17:49	1 spec	0	0	test			2.029	1.726		2.029	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.070	1.764		2.070	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.045	1.748		2.045	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			2.332	1.795		2.332	tokens,ai
+2026-12-31 17:49	6 specs	0	0	test			0.597	0.683		0.597	tokens,ai
+2026-12-31 17:49	static	0	0	test			7.013	45.187		7.013	tokens,ai
+2026-12-31 17:49	1 spec	0	0	test			3.364	2.619		3.364	tokens,ai
+2026-12-31 17:50	334 specs	0	0	test			13.106	2.052		13.106	tokens,ai
+2026-12-31 17:50	1 spec	0	0	test			0.631	0.706		0.631	tokens,ai
+2026-12-31 17:50	13 specs	0	0	test			2.602	1.819		2.602	tokens,ai
+2026-12-31 17:50	8 specs	0	0	test			0.648	0.699		0.648	tokens,ai
+2026-12-31 17:50	13 specs	0	0	test			3.267	2.260		3.267	tokens,ai
+2026-12-31 17:50	16 specs	0	0	test			3.217	2.344		3.217	tokens,ai
+2026-12-31 17:39	1 run	0	0	other			13.681	6.525			tokens,ai
+2026-12-31 17:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 17:51	affected	0	0	test			22.897	28.579		22.897	tokens,ai
+2026-12-31 17:51	1 spec	0	0	test			2.223	1.865		2.223	tokens,ai
+2026-12-31 17:51	1 spec	0	0	test			2.150	1.815		2.150	tokens,ai
+2026-12-31 17:51	1 spec	0	0	test			2.129	1.811		2.129	tokens,ai
+2026-12-31 17:51	1 spec	0	0	test			0.595	0.662		0.595	tokens,ai
+2026-12-31 17:51	6 specs	0	0	test			0.600	0.682		0.600	tokens,ai
+2026-12-31 17:51	1 spec	0	0	test			2.339	1.802		2.339	tokens,ai
+2026-12-31 17:51	affected	0	0	test			13.691	30.953		13.691	tokens,ai
+2026-12-31 17:54	13 specs	0	0	test			2.722	1.993		2.722	tokens,ai
+2026-12-31 17:54	21 specs	0	0	test			5.915	2.579		5.915	tokens,ai
+2026-12-31 17:54	1 spec	0	0	test			5.270	2.451		5.270	tokens,ai
+2026-12-31 17:55	2 specs	0	0	test			0.615	0.700		0.615	tokens,ai
+2026-12-31 17:56	4 runs	0	0	other			0.164	0.120			tokens,ai
+2026-12-31 18:00	R0605: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 18:00	4 specs	0	0	test			2.409	1.768		2.409	tokens,ai
+2026-12-31 18:01	c0204: address final review 001 (F1-F4)	148	5	code-review							tokens,wall,cpu,ai
+2026-12-31 18:01	1 spec	0	0	test			2.019	1.732		2.019	tokens,ai
+2026-12-31 18:01	1 spec	0	0	test			2.035	1.751		2.035	tokens,ai
+2026-12-31 18:01	1 spec	0	0	test			2.035	1.768		2.035	tokens,ai
+2026-12-31 18:01	1 spec	0	0	test			2.229	1.752		2.229	tokens,ai
+2026-12-31 18:01	6 specs	0	0	test			2.892	1.973		2.892	tokens,ai
+2026-12-31 18:01	static	0	0	test			4.823	20.338		4.823	tokens,ai
+2026-12-31 18:01	1 spec	0	0	test			3.169	2.470		3.169	tokens,ai
+2026-12-31 18:02	335 specs	0	0	test			11.747	2.012		11.747	tokens,ai
+2026-12-31 18:02	1 spec	0	0	test			0.607	0.684		0.607	tokens,ai
+2026-12-31 18:02	13 specs	0	0	test			2.517	1.787		2.517	tokens,ai
+2026-12-31 18:02	8 specs	0	0	test			0.619	0.700		0.619	tokens,ai
+2026-12-31 18:02	13 specs	0	0	test			2.459	1.980		2.459	tokens,ai
+2026-12-31 18:02	16 specs	0	0	test			2.493	2.008		2.493	tokens,ai
+2026-12-31 18:02	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 18:02	R0605: final-refute-001, harvest and trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 18:03	affected	0	0	test			22.670	35.748		22.670	tokens,ai
+2026-12-31 18:04	4 specs	0	0	test			0.609	0.689		0.609	tokens,ai
+2026-12-31 18:04	1 spec	0	0	test			2.245	1.760		2.245	tokens,ai
+2026-12-31 18:04	3 specs	0	0	test			0.588	0.677		0.588	tokens,ai
+2026-12-31 18:07	R0605: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 18:08	affected	0	0	test			22.267	28.500		22.267	tokens,ai
+2026-12-31 18:08	1 spec	0	0	test			2.219	1.903		2.219	tokens,ai
+2026-12-31 18:08	1 spec	0	0	test			2.235	1.911		2.235	tokens,ai
+2026-12-31 18:08	1 spec	0	0	test			2.238	1.913		2.238	tokens,ai
+2026-12-31 18:08	1 spec	0	0	test			0.640	0.729		0.640	tokens,ai
+2026-12-31 18:08	6 specs	0	0	test			0.654	0.734		0.654	tokens,ai
+2026-12-31 18:08	1 spec	0	0	test			2.421	1.839		2.421	tokens,ai
+2026-12-31 18:09	affected	0	0	test			34.265	45.091		34.265	tokens,ai
+2026-12-31 20:04	R0605: bind c0204	869	441	deliver	36874963	gemini-helium-high					wall,cpu,ai

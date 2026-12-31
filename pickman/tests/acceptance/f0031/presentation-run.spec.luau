@@ -9,6 +9,7 @@ local Hud = require("@logic/Hud")
 local Maze = require("@logic/Maze")
 local Pellets = require("@logic/Pellets")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 -- the spawn is at x = 4: walking west eats (3,1), (2,1) and the power pellet at (1,1), which clears the level
@@ -60,7 +61,7 @@ return t.spec("f0300 a whole run on screen", function(it)
 	it(
 		"shows the countdown, the score, the flash, the next level, the deaths, game over and a new run",
 		function()
-			local s = Session.new(SMALL, 3, RULES)
+			local s = Session.new(SMALL, rng.session(3), RULES)
 			Session.join(s, "p")
 
 			-- joining: READY! over level 1, a fresh HUD, every pellet
@@ -145,7 +146,7 @@ return t.spec("f0300 a whole run on screen", function(it)
 	)
 
 	it("a play-again request outside game over changes nothing on screen", function()
-		local s = Session.new(SMALL, 3, RULES)
+		local s = Session.new(SMALL, rng.session(3), RULES)
 		Session.join(s, "p")
 		until_(s, function(e)
 			return e.kind == "PelletEaten" and e.x == 3

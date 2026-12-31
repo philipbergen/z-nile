@@ -34,11 +34,15 @@
 -- built place has it (ReplicatedStorage.Remotes, or ReplicatedStorage.Pickman.Remotes after f0568), and the Logic
 -- modules are served under the place's own root (Shared, or Pickman); a place with both roots is an error. A view
 -- module (`fake.module`, the game client's) gets the root of the game project's layout.
+local ArcadePad = require("@arcade/Logic/Pad")
+local ArcadeTouch = require("@arcade/Logic/Touch")
 local Awareness = require("@logic/Awareness")
 local Flow = require("@logic/Flow")
 local Hud = require("@logic/Hud")
+local Look = require("@arcade/Logic/Look")
 local Maze = require("@logic/Maze")
 local Pad = require("@logic/Pad")
+local Rng = require("@arcade/Logic/Rng")
 local Session = require("@logic/Session")
 local Travel = require("@arcade/Logic/Travel")
 local View = require("@logic/View")
@@ -74,6 +78,10 @@ function fake.signal(): Signal
 end
 
 local ARCADE: { [string]: any } = {
+	Look = Look,
+	Pad = ArcadePad,
+	Rng = Rng,
+	Touch = ArcadeTouch,
 	Travel = Travel,
 }
 

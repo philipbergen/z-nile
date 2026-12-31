@@ -18,24 +18,24 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string } } = {
 	{
 		path = "tests/acceptance/f0013/snapshot.spec.luau",
-		sha = "17f986eb0cc0e738a1e14960287158362e74769bebd5dfcf6d6633a9ec389d27",
+		sha = "8a541b70e4d6e61da6eff376f26ef3dac9efcc1c322fdb0b6dd757ca18780143",
 	},
 	{
 		path = "tests/acceptance/f0018/frame.spec.luau",
-		sha = "f60662748b837844fcf956a7cebddc5ddd91443b8678d6329e2e989607e69e7b",
+		sha = "e2dd50cc773bd104f29c9e30dfa13ac46692731b244e45f5776b0c7e5fe57464",
 	},
 	{
 		path = "tests/acceptance/f0030/frame.spec.luau",
-		sha = "d3a2dbea246445efff4e201878b8070d326d8cfe261824dc8b2495381fc3f583",
+		sha = "590823b23297191b51804d019e8a62ff63fd2ae44433391fdee8b87c64f6acbe",
 	},
 	{
 		path = "tests/acceptance/f0032/frame.spec.luau",
-		sha = "7301e6bc1fe0ca9fa7abfb970059283f3c028205648eda7445124a80625b3b01",
+		sha = "0479996098321846f1b0ed10f79a0d732c5bd33fc55c98fddb5bbb9d99494d56",
 	},
 	{
 		path = "tests/acceptance/f0100/drops.spec.luau",
 		-- c0176: its sessions are built without f0147's ramp (three lines and one call); the round trip is as it was
-		sha = "611b2ed37535ad74fb53fc216693f6e13708e18bb9b106e2079ebbca0a89feb7",
+		sha = "c92ed870ac2af2cd53756e2e2937d0d17c43d676ad5d19d02c925b48b1fe451f",
 	},
 }
 

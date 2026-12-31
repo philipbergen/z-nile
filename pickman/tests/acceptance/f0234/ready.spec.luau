@@ -11,6 +11,7 @@ local Hop = require("@logic/Hop")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local function play(phase: Game.Phase, timer: number): Session.PlayFrame
@@ -26,7 +27,7 @@ type Run = {
 }
 
 local function new(): Run
-	local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG)
+	local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG)
 	Session.join(s, "p")
 	return { s = s, readyEnd = nil, phase = nil, starts = {}, reason = "start" }
 end

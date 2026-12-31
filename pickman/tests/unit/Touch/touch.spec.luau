@@ -1,7 +1,21 @@
 --!strict
 -- Touch: unit tests for the touch circle controls (d0149) beyond the acceptance specs.
-local Touch = require("@logic/Touch")
+local Touch: any = require("@logic/Touch")
 local t = require("@tests/lib/t")
+
+local STUB_FOLD = {
+	start = function(): any
+		return { held = nil }
+	end,
+	step = function(_state: any, x: number, y: number): (any, any)
+		if math.abs(x) > math.abs(y) and math.abs(x) >= 0.6 then
+			return { held = if x > 0 then "right" else "left" }, if x > 0 then "right" else "left"
+		elseif math.abs(y) >= 0.6 then
+			return { held = if y > 0 then "up" else "down" }, if y > 0 then "up" else "down"
+		end
+		return { held = nil }, nil
+	end,
+}
 
 local function layoutBox(w: number, h: number): Touch.Box
 	return {
@@ -61,13 +75,52 @@ return t.spec("Touch extras", function(it)
 		t.expect(Touch.quarters(0 / 0, 1)).toBe(nil)
 	end)
 
+	it("deletes toScreen and screenSize moved to Arcade", function()
+		t.expect(Touch.toScreen).toBe(nil)
+		t.expect(Touch.screenSize).toBe(nil)
+	end)
+
+	it("rejects missing or invalid steerFold and delegates steer state and step to it", function()
+		local ctx = { steer = { x = 100, y = 100, r = 50 } }
+		t.expect(function()
+			Touch.track(Touch.empty(), { id = 1, phase = "begin", x = 100, y = 100, t = 0 }, ctx)
+		end).toThrow()
+		t.expect(function()
+			Touch.track(Touch.empty(), { id = 1, phase = "begin", x = 100, y = 100, t = 0 }, ctx, {
+				start = function()
+					return {}
+				end,
+			})
+		end).toThrow()
+		local starts, steps = 0, 0
+		local fold = {
+			start = function(): any
+				starts += 1
+				return { n = starts }
+			end,
+			step = function(st: any, _x: number, _y: number): (any, any)
+				steps += 1
+				return { n = st.n + 1 }, "left"
+			end,
+		}
+		local s1, eff1 =
+			Touch.track(Touch.empty(), { id = 1, phase = "begin", x = 100, y = 100, t = 0 }, ctx, fold)
+		t.expect(starts).toBe(1)
+		t.expect(steps).toBe(1)
+		t.expect(eff1).toEqual({ { kind = "turn", intent = "Left" } })
+		local _, eff2 = Touch.track(s1, { id = 1, phase = "move", x = 60, y = 100, t = 0.1 }, ctx, fold)
+		t.expect(steps).toBe(2)
+		t.expect(eff2).toEqual({ { kind = "turn", intent = "Left" } })
+	end)
+
 	it("a begin leaves Touch.empty() as it was", function()
 		local empty = Touch.empty()
 		local steer: Touch.Circle = { x = 100, y = 100, r = 50 }
 		local next = Touch.track(
 			empty,
 			{ id = 1, phase = "begin", x = 100, y = 100, t = 0 },
-			{ steer = steer }
+			{ steer = steer },
+			STUB_FOLD
 		)
 		t.expect(next.fingers[1].zone).toBe("steer")
 		t.expect(empty.fingers[1]).toBe(nil)
@@ -88,7 +141,7 @@ return t.spec("Touch extras", function(it)
 		local look: Touch.Circle = { x = 500, y = 300, r = 50 }
 		local ctx: Touch.Context = { look = look }
 		local s0 = Touch.empty()
-		local s1 = Touch.track(s0, { id = 7, phase = "begin", x = 540, y = 300, t = 1 }, ctx)
+		local s1 = Touch.track(s0, { id = 7, phase = "begin", x = 540, y = 300, t = 1 }, ctx, STUB_FOLD)
 		local s2, eff = Touch.hold(s1, 7, ctx)
 		t.expect(s1.fingers[7].looking).toBe(false)
 		t.expect(s2.fingers[7].looking).toBe(true)

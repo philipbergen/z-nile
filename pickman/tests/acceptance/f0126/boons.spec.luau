@@ -14,6 +14,7 @@ local Movement = require("@logic/Movement")
 local Pellets = require("@logic/Pellets")
 local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local CORRIDOR = Maze.parse({ "#########", "#########", "#.....P.#", "#########", "#########" }, "corridor")
@@ -27,7 +28,7 @@ local PLAY: Session.Config = {
 }
 
 local function new(seed: number, config: Session.Config?): Session.Session
-	local s = Session.new(CORRIDOR, seed, config)
+	local s = Session.new(CORRIDOR, rng.session(seed), config)
 	Session.join(s, "p")
 	return s
 end
@@ -305,16 +306,20 @@ return t.spec("f0126 boons", function(it)
 	end)
 
 	it("a shot granted while three are held is wasted", function()
-		local b = Blaster.new(1)
+		local b = Blaster.new(rng.blaster(1))
 		t.expect(Blaster.gain(b)).toBe(true)
 		t.expect(Blaster.gain(b)).toBe(true)
 		t.expect(Blaster.gain(b)).toBe(true)
 		t.expect(b.shots).toBe(3)
 		t.expect(Blaster.gain(b)).toBe(false)
 		t.expect(b.shots).toBe(3)
-		local rng = b.rng
-		Blaster.gain(b)
-		t.expect(b.rng).toBe(rng) -- no roll: the drops that follow are as they were
+		local calls = 0
+		local spy = Blaster.new(function(_n: number): number
+			calls += 1
+			return 1
+		end)
+		Blaster.gain(spy)
+		t.expect(calls).toBe(0) -- no roll: the drops that follow are as they were
 	end)
 
 	it("pellets back: every eaten pellet and power pellet is there again", function()
@@ -419,7 +424,7 @@ return t.spec("f0126 boons", function(it)
 				Maze.parse({ "#########", "#########", "#....oP.#", "#########", "#########" }, "power")
 			local full = Pellets.encode(Pellets.new(POWER))
 			for seed = 1, 3000 do
-				local s = Session.new(POWER, seed)
+				local s = Session.new(POWER, rng.session(seed))
 				Session.join(s, "p")
 				local picked, events = pickOnce(s, 200)
 				local ate = false

@@ -9,6 +9,7 @@ local Ghosts = require("@logic/Ghosts")
 local Levels = require("@logic/Levels")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local UNITS = 120 -- Movement.UNITS: sub-tile units per tile
@@ -184,7 +185,7 @@ return t.spec("f0147 the speed ramp", function(it)
 			t.expect((pcall(Levels.validateRamp, r))).toBe(false)
 			local c = table.clone(Session.GAME_CONFIG) :: any
 			c.ramp = r
-			t.expect((pcall(Session.new, classic, 1, c))).toBe(false)
+			t.expect((pcall(Session.new, classic, rng.session(1), c))).toBe(false)
 		end
 		t.expect((pcall(Levels.validateRamp, R))).toBe(true)
 		-- a ramp whose top level would move the player more than a tile a step is refused
@@ -192,12 +193,12 @@ return t.spec("f0147 the speed ramp", function(it)
 		far.top = 35 -- the frightened player would be 124
 		local c = table.clone(Session.GAME_CONFIG) :: any
 		c.ramp = far
-		t.expect((pcall(Session.new, classic, 1, c))).toBe(false)
-		t.expect((pcall(Session.new, classic, 1, Session.GAME_CONFIG))).toBe(true)
+		t.expect((pcall(Session.new, classic, rng.session(1), c))).toBe(false)
+		t.expect((pcall(Session.new, classic, rng.session(1), Session.GAME_CONFIG))).toBe(true)
 	end)
 
 	it("a shipped session's ghosts get the ramp: their speeds are Session.speeds' on every level", function()
-		local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG) :: any
+		local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG) :: any
 		Session.join(s, "p")
 		local set = s.members.p.ghosts :: Ghosts.Set
 		t.expect(set.ramp).toBe(R)
@@ -257,7 +258,7 @@ return t.spec("f0147 the speed ramp", function(it)
 		"a shipped session's ghosts move the ramp's units a step, hunting and as eyes (capped at a tile)",
 		function()
 			for _, level in { 1, 8, 30 } do
-				local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG) :: any
+				local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG) :: any
 				Session.join(s, "p")
 				s.members.p.play.level = level
 				local set = s.members.p.ghosts :: Ghosts.Set
@@ -304,7 +305,7 @@ return t.spec("f0147 the speed ramp", function(it)
 				{ ramp = nil, first = Levels.schedule(5, 30)[1] },
 			}
 		do
-			local set = Ghosts.new(m, 1, { level = 5, ramp = case.ramp })
+			local set = Ghosts.new(m, rng.ghosts(1), { level = 5, ramp = case.ramp })
 			local n = 0
 			while set.mode == "scatter" and n < 1000 do
 				Ghosts.step(set, input(5))
@@ -316,17 +317,17 @@ return t.spec("f0147 the speed ramp", function(it)
 		t.expect(Levels.schedule(5, 30)[1]).toBe(150)
 		-- Inky waits for level 1's 30 pellets on a ramped level 2; the classic level 2 lets it out at once
 		for _, case in { { ramp = R :: Levels.Ramp?, waits = true }, { ramp = nil, waits = false } } do
-			local set = Ghosts.new(m, 1, { level = 2, ramp = case.ramp })
+			local set = Ghosts.new(m, rng.ghosts(1), { level = 2, ramp = case.ramp })
 			for _ = 1, 20 do
 				Ghosts.step(set, input(2))
 			end
 			t.expect(Ghosts.ghost(set, "inky").status == "house").toBe(case.waits)
 		end
 		-- level 1's five flashes on a ramped level 9 (the classic level 9 has three)
-		local onRamp = Ghosts.new(m, 1, { level = 9, ramp = R })
+		local onRamp = Ghosts.new(m, rng.ghosts(1), { level = 9, ramp = R })
 		Ghosts.power(onRamp, 60) -- 60 ticks left: inside five flashes of 14 ticks, outside three
 		t.expect(Ghosts.look(onRamp, Ghosts.ghost(onRamp, "blinky"))).toBe("blinking")
-		local classic = Ghosts.new(m, 1, { level = 9 })
+		local classic = Ghosts.new(m, rng.ghosts(1), { level = 9 })
 		Ghosts.power(classic, 60)
 		t.expect(Ghosts.look(classic, Ghosts.ghost(classic, "blinky"))).toBe("frightened")
 	end)
@@ -357,7 +358,8 @@ return t.spec("f0147 the speed ramp", function(it)
 			local m = Maze.layout("classic")
 			local rate = Levels.ghostRate(BASE, 5, "frightened", 1 / 1.1, R)
 			t.expect(math.abs(rate - 14.5) < 0.01).toBe(true)
-			local set = Ghosts.new(m, 1, { start = "active", level = 5, tuning = 1 / 1.1, ramp = R })
+			local set =
+				Ghosts.new(m, rng.ghosts(1), { start = "active", level = 5, tuning = 1 / 1.1, ramp = R })
 			Ghosts.power(set, 100000)
 			local input: Ghosts.Input =
 				{ player = m.spawn, heading = "W", level = 5, baseSpeed = BASE, tickRate = 30 }
@@ -384,7 +386,8 @@ return t.spec("f0147 the speed ramp", function(it)
 			t.expect(saw[14] > 0 and saw[15] > 0).toBe(true)
 			t.expect(math.abs(sum / #steps - rate) < 0.1).toBe(true)
 			-- a hunting ghost through the side tunnel on level 5: 11.6 units a step on average, as 11s and 12s
-			local hunt = Ghosts.new(m, 1, { start = "active", level = 5, tuning = 1 / 1.1, ramp = R })
+			local hunt =
+				Ghosts.new(m, rng.ghosts(1), { start = "active", level = 5, tuning = 1 / 1.1, ramp = R })
 			local blinky = Ghosts.ghost(hunt, "blinky") :: any
 			local w = blinky.walker or blinky
 			local tunnelRate = Levels.ghostRate(BASE, 5, "tunnel", 1 / 1.1, R)
@@ -420,7 +423,8 @@ return t.spec("f0147 the speed ramp", function(it)
 			local input: Ghosts.Input =
 				{ player = m.spawn, heading = "W", level = 2, baseSpeed = BASE, tickRate = 30 }
 			local function blue(): Ghosts.Set
-				local set = Ghosts.new(m, 1, { start = "active", level = 2, tuning = K, ramp = R })
+				local set =
+					Ghosts.new(m, rng.ghosts(1), { start = "active", level = 2, tuning = K, ramp = R })
 				Ghosts.power(set, 100000)
 				return set
 			end

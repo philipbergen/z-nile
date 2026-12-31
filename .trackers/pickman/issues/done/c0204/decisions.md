@@ -15,3 +15,11 @@
 - Pros: Makes the dependency explicit at every call site, keeps Touch.Context pure layout geometry, and preserves zero math duplication
 - Cons: Updates Touch.track call sites in Touch specs
 - Ref: none
+
+## D3 | implementation | 2026-12-31 | Serve Arcade Rng in three missed Sessions stub-loader specs
+- Trigger: guess
+- Choice: Update f0025/sessions.spec.luau, f0145/runs.spec.luau, and f0186/submit.spec.luau to serve @game/ReplicatedStorage/Arcade/Logic/Rng in their inline Sessions.luau stub loaders, keep f0025's exact-requires assertion strict over Maze, Session, and Arcade/Logic/Rng, refresh c0198/c0649/c0650/c0737 digests, and add the three specs to Overrides
+- Alternatives: Keep numeric seed fallback or avoid requiring Arcade/Logic/Rng in Sessions.luau; stop and wait for human input before editing the three missed specs
+- Pros: Preserves AC1, AC3, and the owner ruling (Q2 Option A) with minimal fixture edits and no weakened gameplay invariants
+- Cons: Widens Overrides by three promoted specs missed during prep and records build guess G1 for human review
+- Ref: G1

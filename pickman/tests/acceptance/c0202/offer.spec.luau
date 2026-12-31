@@ -16,6 +16,7 @@ local Travel = require("@arcade/Logic/Travel")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
@@ -472,7 +473,11 @@ end
 local function arrive(mode: any?, setup: ((any) -> ())?, shared: any?): any
 	local w = world(mode, shared)
 	local p = w.player(7)
-	local s = Session.new(Maze.parse({ "#######", "#..P..#", "#######" }, "corridor"), 1, Session.GAME_CONFIG)
+	local s = Session.new(
+		Maze.parse({ "#######", "#..P..#", "#######" }, "corridor"),
+		rng.session(1),
+		Session.GAME_CONFIG
+	)
 	Session.join(s, "7")
 	if setup then
 		setup(w) -- before the place boots: the attributes are read once, at Receipts.start

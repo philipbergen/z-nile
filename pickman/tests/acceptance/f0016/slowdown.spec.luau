@@ -3,6 +3,7 @@
 -- and three for a power pellet, which at 30 ticks a second and 30 units a tick is 15 and 45 units.
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -21,7 +22,7 @@ local function modelWith(maze: Maze.Maze, cfg: Session.Config): sim.Model<Sessio
 		name = "slowdown",
 		tickRate = Session.TICK_RATE,
 		new = function(seed: number): Session.Session
-			local s = Session.new(maze, seed, cfg)
+			local s = Session.new(maze, rng.session(seed), cfg)
 			Session.join(s, "p")
 			return s
 		end,
@@ -205,7 +206,7 @@ return t.spec("f0150 eating slowdown", function(it)
 				tickRate = 30,
 			},
 		}
-		local s = Session.new(CORRIDOR, 1, rules)
+		local s = Session.new(CORRIDOR, rng.session(1), rules)
 		Session.join(s, "p")
 		for _ = 1, 3 do
 			-- walk until a pellet is eaten, and die at once, so the pause for it is still owed

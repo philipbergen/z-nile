@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ArcadePad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
 local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
 local Movement = require("@game/ReplicatedStorage/Pickman/Logic/Movement")
 local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
@@ -15,7 +16,7 @@ local Sticks = {}
 function Sticks.start(stick: (name: string) -> (number?, number?, string?))
 	local intent =
 		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
-	local steer = Pad.steerStart()
+	local steer = ArcadePad.steerStart()
 	local taps = Boost.taps() -- the stick's own double-push fold; it shares nothing with Controls' keys
 	local source: string? = nil -- the controller the fold's state came from
 	RunService.Heartbeat:Connect(function()
@@ -27,10 +28,11 @@ function Sticks.start(stick: (name: string) -> (number?, number?, string?))
 		end
 		if from ~= source then
 			-- another controller drives now: its stick is a new reading, not the old one held (R0058 review 001 F3)
-			steer, source = Pad.steerStart(), from
+			steer, source = ArcadePad.steerStart(), from
 		end
-		local emitted: Movement.Intent?
-		steer, emitted = Pad.steer(steer, x, y)
+		local dir: ArcadePad.Dir?
+		steer, dir = ArcadePad.steer(steer, x, y)
+		local emitted: Movement.Intent? = Pad.intent(dir)
 		if emitted then
 			intent:FireServer(emitted)
 			if emitted == "Forward" then

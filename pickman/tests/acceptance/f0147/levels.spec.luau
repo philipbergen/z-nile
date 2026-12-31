@@ -18,6 +18,7 @@ local Movement = require("@logic/Movement")
 local Pellets = require("@logic/Pellets")
 local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 -- f0126's corridor: interior walls above and below, five pellets west of the player
@@ -38,7 +39,7 @@ local RAMPED: Session.Config = { movement = Movement.DEFAULT_CONFIG, maxIntentsP
 local CLASSIC: Session.Config = { movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4 }
 
 local function new(maze: Maze.Maze, config: Session.Config, seed: number?): any
-	local s = Session.new(maze, seed or 1, config)
+	local s = Session.new(maze, rng.session(seed or 1), config)
 	Session.join(s, "p")
 	return s
 end

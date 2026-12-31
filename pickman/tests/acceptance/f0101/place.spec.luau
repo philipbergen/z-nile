@@ -52,11 +52,15 @@ return t.spec("f0101 spy hop adapters", function(it)
 			-- that tick is View.shownTick of the two snapshots the pose is blended from, at the same View.alpha
 			local blend = string.match(
 				src,
-				"local%s+"
-					.. (at :: string)
-					.. "%s*=%s*View%.shownTick%(%s*prev%s*,%s*snap%s*,%s*View%.alpha%(%s*os%.clock%(%)%s*%-%s*arrived%s*%)%s*%)"
+				"local%s+" .. (at :: string) .. "%s*=%s*View%.shownTick%(%s*prev%s*,%s*snap%s*,%s*alpha%s*%)"
 			)
 			t.expect(blend ~= nil).toBe(true)
+			t.expect(
+				string.find(
+					src,
+					"local%s+alpha%s*=%s*ArcadeLook%.alpha%(%s*os%.clock%(%)%s*%-%s*arrived%s*,%s*Session%.STEP_RATE%s*%)"
+				) ~= nil
+			).toBe(true)
 			local frames = 0
 			for _ in string.gmatch(src, "camera%.CFrame%s*=") do
 				frames += 1

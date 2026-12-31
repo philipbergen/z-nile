@@ -16,6 +16,7 @@ local t = require("@tests/lib/t")
 local CORRIDOR = Maze.parse({ "#########", "#########", "#.....P.#", "#########", "#########" }, "corridor")
 local Blaster = require("@logic/Blaster")
 local Levels = require("@logic/Levels")
+local rng = require("@tests/lib/rng")
 
 -- level 1's numbers, from the tables (43 steps today: a hunting ghost walks 28 units a step, 1200 / 28 rounded up;
 -- the player walks 30 units a step, a tile in 4 steps)
@@ -51,7 +52,7 @@ local function firstStop(s: Session.Session, from: number): (number?, Maze.Tile?
 end
 
 local function new(seed: number, config: Session.Config?): Session.Session
-	local s = Session.new(CORRIDOR, seed, config)
+	local s = Session.new(CORRIDOR, rng.session(seed), config)
 	Session.join(s, "p")
 	return s
 end
@@ -531,7 +532,7 @@ return t.spec("f0126 picks in the session", function(it)
 		}, "thick")
 		local changed, levels = 0, 0
 		for seed = 1, 40 do
-			local s = Session.new(THICK, seed, PLAY)
+			local s = Session.new(THICK, rng.session(seed), PLAY)
 			Session.join(s, "p")
 			run(s, 60)
 			local r = run(s, 100, { [s.tick + 1] = { "Pick" } })
@@ -602,7 +603,7 @@ return t.spec("f0126 picks in the session", function(it)
 		}, "thick")
 		local changed, runs = 0, 0
 		for seed = 1, 40 do
-			local s = Session.new(THICK, seed, PLAY)
+			local s = Session.new(THICK, rng.session(seed), PLAY)
 			Session.join(s, "p")
 			run(s, 60)
 			local r = run(s, 100, { [s.tick + 1] = { "Pick" } })

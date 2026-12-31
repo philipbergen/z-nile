@@ -3,6 +3,7 @@
 -- comes out again.
 local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -18,7 +19,7 @@ end
 
 return t.spec("f0210 leaving and returning", function(it)
 	it("a ghost leaves through the door and is active, outside, at the tile above it", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		local left: Ghosts.Event? = nil
 		local sawDoor = false
 		for _ = 1, 30 do
@@ -38,7 +39,7 @@ return t.spec("f0210 leaving and returning", function(it)
 		t.expect(Maze.kind(classic, Ghosts.occupied(pinky))).toBe("empty")
 	end)
 	it("a ghost on its way out walks only on house, door and open tiles, never through a wall", function()
-		local set = Ghosts.new(classic, 1, { level = 3 })
+		local set = Ghosts.new(classic, rng.ghosts(1), { level = 3 })
 		for _ = 1, 80 do
 			Ghosts.step(set, input(3))
 			for _, name: Ghosts.Name in WAITERS do
@@ -56,7 +57,7 @@ return t.spec("f0210 leaving and returning", function(it)
 		"a ghost that is eaten turns to eyes, goes home through the door and comes out again, not blue",
 		function()
 			for _, from in { { x = 1, y = 29 }, { x = 26, y = 1 }, { x = 6, y = 5 }, { x = 21, y = 23 } } do
-				local set = Ghosts.new(classic, 1, { start = "active" })
+				local set = Ghosts.new(classic, rng.ghosts(1), { start = "active" })
 				Ghosts.power(set, 900)
 				local blinky = Ghosts.ghost(set, "blinky")
 				blinky.tile, blinky.progress = { x = from.x, y = from.y }, 0
@@ -98,7 +99,7 @@ return t.spec("f0210 leaving and returning", function(it)
 	it(
 		"a ghost still in the house when the power starts leaves blue, and a ghost eaten and revived does not",
 		function()
-			local set = Ghosts.new(classic, 1, { level = 3 })
+			local set = Ghosts.new(classic, rng.ghosts(1), { level = 3 })
 			Ghosts.power(set, 900)
 			for _, name: Ghosts.Name in WAITERS do
 				t.expect(Ghosts.ghost(set, name).frightened).toBe(true)
@@ -126,7 +127,7 @@ return t.spec("f0210 leaving and returning", function(it)
 	)
 
 	it("eyes run at the eyes' speed even in a tunnel, which slows every other ghost", function()
-		local set = Ghosts.new(classic, 1, { start = "active" })
+		local set = Ghosts.new(classic, rng.ghosts(1), { start = "active" })
 		local blinky = Ghosts.ghost(set, "blinky")
 		blinky.tile, blinky.heading, blinky.progress = { x = 3, y = 14 }, "W", 0
 		Ghosts.eat(set, "blinky")
@@ -137,12 +138,12 @@ return t.spec("f0210 leaving and returning", function(it)
 	it(
 		"a ghost that leaves the house blue moves at the frightened speed, one that leaves normal at the hunting speed",
 		function()
-			local blue = Ghosts.new(classic, 1)
+			local blue = Ghosts.new(classic, rng.ghosts(1))
 			Ghosts.power(blue, 900)
 			Ghosts.step(blue, input()) -- Pinky is released and takes its first step: 19 units at level 1
 			t.expect(Ghosts.ghost(blue, "pinky").status).toBe("leaving")
 			t.expect(Ghosts.ghost(blue, "pinky").progress).toBe(19)
-			local calm = Ghosts.new(classic, 1)
+			local calm = Ghosts.new(classic, rng.ghosts(1))
 			Ghosts.step(calm, input())
 			t.expect(Ghosts.ghost(calm, "pinky").progress).toBe(28)
 		end
@@ -151,7 +152,7 @@ return t.spec("f0210 leaving and returning", function(it)
 	it(
 		"a ghost eaten before its turn-back leaves the house heading west and does not turn back by itself",
 		function()
-			local set = Ghosts.new(classic, 1, { start = "active" })
+			local set = Ghosts.new(classic, rng.ghosts(1), { start = "active" })
 			local blinky = Ghosts.ghost(set, "blinky")
 			blinky.tile, blinky.heading, blinky.progress = { x = 6, y = 5 }, "E", 60
 			Ghosts.power(set, 30) -- every active ghost is told to turn back at its next centre
@@ -185,7 +186,7 @@ return t.spec("f0210 leaving and returning", function(it)
 	)
 
 	it("an eaten ghost's eyes run at twice level 1's player speed and ignore a power pellet", function()
-		local set = Ghosts.new(classic, 1, { start = "active" })
+		local set = Ghosts.new(classic, rng.ghosts(1), { start = "active" })
 		local blinky = Ghosts.ghost(set, "blinky")
 		blinky.tile, blinky.heading, blinky.progress = { x = 6, y = 5 }, "E", 0
 		Ghosts.eat(set, "blinky")

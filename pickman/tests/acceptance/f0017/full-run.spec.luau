@@ -5,6 +5,7 @@
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 -- walk west over a pellet and then a power pellet, which clears the level: 10 + 50 = 60 points a level.
@@ -48,7 +49,7 @@ end
 
 return t.spec("f0160 a whole run", function(it)
 	it("plays ready, eats, clears, gets harder, loses lives, ends and starts again", function()
-		local s = Session.new(SMALL, 7, RULES)
+		local s = Session.new(SMALL, rng.session(7), RULES)
 		Session.join(s, "p")
 		local events: { Session.Event } = {}
 
@@ -124,7 +125,7 @@ return t.spec("f0160 a whole run", function(it)
 
 	it("the same run twice gives the same frames", function()
 		local function play(): { string }
-			local s = Session.new(SMALL, 7, RULES)
+			local s = Session.new(SMALL, rng.session(7), RULES)
 			Session.join(s, "p")
 			local out = {}
 			for _ = 1, 400 do

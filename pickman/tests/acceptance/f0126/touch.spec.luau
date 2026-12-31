@@ -6,10 +6,13 @@
 -- after f0110"). Touch.pickRect is the fire button's size, one margin left of it and level with it, so the row
 -- reads PICK, FIRE, JUMP; Touch.buttons carries it beside f0110's three; a finger going down on it is the "pick"
 -- zone and emits one pick effect; it clears every other HUD block, both radars and the pick bar and banner.
+local ArcadePad = require("@arcade/Logic/Pad")
 local Awareness = require("@logic/Awareness")
 local Hud = require("@logic/Hud")
 local Touch = require("@logic/Touch")
 local t = require("@tests/lib/t")
+
+local STEER_FOLD = { start = ArcadePad.steerStart, step = ArcadePad.steer }
 
 type Rect = { x: number, y: number, w: number, h: number }
 
@@ -50,19 +53,24 @@ return t.spec("f0126 the touch PICK button", function(it)
 		local state = Touch.empty()
 		local out: { any } = {}
 		local effects
-		state, effects = Touch.track(state, { id = 1, phase = "begin", x = 410, y = 310 }, ctx :: any)
+		state, effects =
+			Touch.track(state, { id = 1, phase = "begin", x = 410, y = 310 }, ctx :: any, STEER_FOLD)
 		t.expect(effects).toEqual({ { kind = "pick" } })
-		state, effects = Touch.track(state, { id = 1, phase = "move", x = 450, y = 340 }, ctx :: any)
+		state, effects =
+			Touch.track(state, { id = 1, phase = "move", x = 450, y = 340 }, ctx :: any, STEER_FOLD)
 		t.expect(effects).toEqual({})
 		-- a second finger on the button while the first is down is ignored (one finger per zone)
-		state, effects = Touch.track(state, { id = 2, phase = "begin", x = 420, y = 320 }, ctx :: any)
+		state, effects =
+			Touch.track(state, { id = 2, phase = "begin", x = 420, y = 320 }, ctx :: any, STEER_FOLD)
 		for _, e in effects do
 			table.insert(out, e)
 		end
 		t.expect(#out == 0 or out[1].kind ~= "pick").toBe(true)
-		state, effects = Touch.track(state, { id = 1, phase = "end", x = 450, y = 340 }, ctx :: any)
+		state, effects =
+			Touch.track(state, { id = 1, phase = "end", x = 450, y = 340 }, ctx :: any, STEER_FOLD)
 		t.expect(effects).toEqual({})
-		local _, again = Touch.track(state, { id = 3, phase = "begin", x = 410, y = 310 }, ctx :: any)
+		local _, again =
+			Touch.track(state, { id = 3, phase = "begin", x = 410, y = 310 }, ctx :: any, STEER_FOLD)
 		t.expect(again).toEqual({ { kind = "pick" } })
 	end)
 

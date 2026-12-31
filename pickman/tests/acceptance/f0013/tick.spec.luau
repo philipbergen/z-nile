@@ -3,6 +3,7 @@
 -- the time, an intent submitted before step k acts in step k, events carry the player's id.
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -12,7 +13,7 @@ local MODEL: sim.Model<Session.Session> = {
 	name = "session",
 	tickRate = Session.TICK_RATE,
 	new = function(seed: number): Session.Session
-		local s = Session.new(classic, seed)
+		local s = Session.new(classic, rng.session(seed))
 		Session.join(s, "p1")
 		return s
 	end,

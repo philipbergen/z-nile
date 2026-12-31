@@ -10,12 +10,13 @@ local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Pellets = require("@logic/Pellets")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local CORRIDOR = Maze.parse({ "#######", "#..P..#", "#######" }, "corridor")
 
 local function new(offer: boolean): Session.Session
-	local s = Session.new(CORRIDOR, 1, Session.GAME_CONFIG)
+	local s = Session.new(CORRIDOR, rng.session(1), Session.GAME_CONFIG)
 	Session.join(s, "p")
 	if offer then
 		Session.allowOffer(s, "p")

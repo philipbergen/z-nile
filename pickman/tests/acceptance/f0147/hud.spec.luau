@@ -15,6 +15,7 @@ local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local moved = require("@tests/lib/moved")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 type Rect = { x: number, y: number, w: number, h: number }
@@ -81,7 +82,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 			local m = Maze.parse({ "#######", "#  P  #", "#######" }, "room")
 			local ramped = Session.new(
 				m,
-				1,
+				rng.session(1),
 				{ movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4, ramp = Levels.RAMP }
 			)
 			Session.join(ramped, "p")
@@ -90,7 +91,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 			t.expect(f.picksGoal).toBe(10);
 			(ramped :: any).members.p.play.level = 17
 			t.expect(Session.frame(ramped, "p").play.power).toBe(180)
-			local classic = Session.new(m, 1, Session.DEFAULT_CONFIG)
+			local classic = Session.new(m, rng.session(1), Session.DEFAULT_CONFIG)
 			Session.join(classic, "p")
 			local c = Session.frame(classic, "p").play
 			t.expect(c.picks).toBe(nil)
@@ -101,8 +102,11 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 			-- the goal is the ramp's own picks, not a fixed ten
 			local two = table.clone(Levels.RAMP) :: any
 			two.picks = 2
-			local short =
-				Session.new(m, 1, { movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4, ramp = two })
+			local short = Session.new(
+				m,
+				rng.session(1),
+				{ movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4, ramp = two }
+			)
 			Session.join(short, "p")
 			t.expect(Session.frame(short, "p").play.picksGoal).toBe(2)
 			t.expect(Hud.model(Session.frame(short, "p").play).picks).toBe("PICKS 0/2")
@@ -292,6 +296,10 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 			},
 			workspace = { CurrentCamera = { ViewportSize = viewport } },
 			require = function(path: string): any
+				local arcade = string.match(path, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+				if arcade then
+					return (require :: any)("@arcade/Logic/" .. arcade)
+				end
 				local name = moved.logic(path)
 				assert(name, `HudView requires {path}`)
 				return (require :: any)("@logic/" .. name)

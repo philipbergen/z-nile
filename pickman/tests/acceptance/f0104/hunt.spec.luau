@@ -3,19 +3,21 @@
 -- ghost eaten on contact drops a shot (a seed whose first roll drops); the player holds Left (an arrow, not a turn)
 -- and presses E: the key map says Fire, View.aim says where, Blaster.intent is what the client sends, Session.submit
 -- takes it, and the next step eats the ghost on the chain. The keys never turned the player.
+local ArcadeLook = require("@arcade/Logic/Look")
 local Blaster = require("@logic/Blaster")
 local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
 local function seedThatDrops(): number
 	for seed = 1, 1000 do
-		if Blaster.drop(Blaster.new(seed)) then
+		if Blaster.drop(Blaster.new(rng.blaster(seed))) then
 			return seed
 		end
 	end
@@ -33,7 +35,7 @@ end
 
 return t.spec("f0104 ghost hunt", function(it)
 	it("eat a ghost, get a shot, look right with an arrow, press E, and the ghost there is eaten", function()
-		local s = Session.new(classic, seedThatDrops(), Session.GAME_CONFIG)
+		local s = Session.new(classic, rng.session(seedThatDrops()), Session.GAME_CONFIG)
 		Session.join(s, "p")
 		for _ = 1, 101 do
 			Session.step(s)
@@ -65,13 +67,16 @@ return t.spec("f0104 ghost hunt", function(it)
 		-- the keys: Right held is an arrow look, E fires; neither turns the player
 		t.expect(View.action("Right")).toBe("LookRight")
 		t.expect(View.action("E")).toBe("Fire")
-		local held =
-			View.press({ up = false, down = false, left = false, right = false }, View.action("Right"), true)
-		local look: View.Steer = { look = { yaw = 0, pitch = 0 }, spring = false }
+		local held = ArcadeLook.press(ArcadeLook.arrows(), View.lookDir(View.action("Right")), true)
+		local look: ArcadeLook.Spring = ArcadeLook.rest()
 		for _ = 1, 3 do
-			look = View.steer(look, look.look, held, 1 / 60) -- mid-turn: the arrow decides the aim, not the look
+			look = ArcadeLook.spring(look, look.look, held, 1 / 60) -- mid-turn: the arrow decides the aim, not the look
 		end
-		local heading: Maze.Heading = View.aim(Session.snapshot(s, "p").player.heading, look, held)
+		local heading: Maze.Heading = View.aim(
+			Session.snapshot(s, "p").player.heading,
+			look.look.yaw,
+			View.pointQuarters(ArcadeLook.quarters(held), nil)
+		)
 		t.expect(heading).toBe("N")
 		local ok, why = Session.submit(s, "p", Blaster.intent(heading))
 		t.expect(ok).toBe(true)

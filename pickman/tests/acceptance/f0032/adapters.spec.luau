@@ -33,7 +33,7 @@ return t.spec("f0310 ghost adapter", function(it)
 	end)
 
 	it(
-		"blends through View.interpolateGhosts with View.alpha of the real time since the snapshot arrived, nothing else",
+		"blends through View.interpolateGhosts with ArcadeLook.alpha of the real time since the snapshot arrived, nothing else",
 		function()
 			local src = source({ CLIENT[1], CLIENT[2], CLIENT[3], "GhostView" })
 			local calls = 0
@@ -42,7 +42,7 @@ return t.spec("f0310 ghost adapter", function(it)
 				t.expect(
 					string.find(
 						call,
-						"^View%.interpolateGhosts%(%s*prev%s*,%s*snap%s*,%s*View%.alpha%(%s*os%.clock%(%)%s*%-%s*arrived%s*%)%s*%)$"
+						"^View%.interpolateGhosts%(%s*prev%s*,%s*snap%s*,%s*ArcadeLook%.alpha%(%s*os%.clock%(%)%s*%-%s*arrived%s*,%s*Session%.STEP_RATE%s*%)%s*%)$"
 					) ~= nil
 				).toBe(true)
 			end
@@ -63,11 +63,13 @@ return t.spec("f0310 ghost adapter", function(it)
 	end)
 
 	it(
-		"it requires the shared Logic only through the ReplicatedStorage alias, and no ServerScriptService",
+		"it requires the shared Logic only through the ReplicatedStorage alias (Pickman or Arcade), and no ServerScriptService",
 		function()
 			local src = source({ CLIENT[1], CLIENT[2], CLIENT[3], "GhostView" })
+			local arcade = "@game/ReplicatedStorage/Arcade"
 			for spec in string.gmatch(src, 'require%(%s*"([^"]+)"%s*%)') do
-				t.expect(string.sub(spec, 1, #SHARED)).toBe(SHARED)
+				t.expect(string.sub(spec, 1, #SHARED) == SHARED or string.sub(spec, 1, #arcade) == arcade)
+					.toBe(true)
 			end
 			t.expect((string.find(src, "ServerScriptService", 1, true))).toBe(nil)
 		end

@@ -8,7 +8,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Rng = require("@game/ReplicatedStorage/Arcade/Logic/Rng")
 local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+
+local GHOSTS_STREAM: Rng.Stream = table.freeze({ multiplier = 16807, mix = 1, offset = 0 })
+local BLASTER_STREAM: Rng.Stream = table.freeze({ multiplier = 16807, mix = 48271, offset = 11 })
+local PICKS_STREAM: Rng.Stream = table.freeze({ multiplier = 48271, mix = 69621, offset = 7 })
 
 export type Runs = {
 	ready: (s: Session.Session, player: Player) -> (), -- a session was made on Ready
@@ -73,7 +78,12 @@ function Sessions.start(runs: Runs?, admitted: ((Player) -> boolean)?)
 			then
 				return -- a repeat Ready made it while this one waited, the player left, or admission was lost
 			end
-			local s = Session.new(Maze.layout(Maze.DEFAULT), player.UserId, Session.GAME_CONFIG)
+			local draws: Session.Draws = {
+				ghosts = Rng.draw(Rng.new(player.UserId, GHOSTS_STREAM)),
+				blaster = Rng.draw(Rng.new(player.UserId, BLASTER_STREAM)),
+				picks = Rng.draw(Rng.new(player.UserId, PICKS_STREAM)),
+			}
+			local s = Session.new(Maze.layout(Maze.DEFAULT), draws, Session.GAME_CONFIG)
 			Session.join(s, tostring(player.UserId), start)
 			sessions[player] = s
 			if runs then

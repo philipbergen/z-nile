@@ -7,9 +7,25 @@ local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
+local function stubDraw(seed: number): (n: number) -> number
+	local i = seed
+	return function(n: number): number
+		i += 1
+		return (i % n) + 1
+	end
+end
+
+local function stubDraws(seed: number): Session.Draws
+	return {
+		ghosts = stubDraw(seed),
+		blaster = stubDraw(seed + 3),
+		picks = stubDraw(seed + 7),
+	}
+end
+
 return t.spec("Session pick", function(it)
 	it("a joined player's frame has three marks and no holes", function()
-		local s = Session.new(classic, 7)
+		local s = Session.new(classic, stubDraws(7))
 		Session.join(s, "a")
 		local f = Session.frame(s, "a")
 		t.expect(f.walls ~= nil).toBe(true)
@@ -21,15 +37,15 @@ return t.spec("Session pick", function(it)
 	end)
 
 	it("submit accepts the pick string and refuses look-alikes", function()
-		local s = Session.new(classic, 7)
+		local s = Session.new(classic, stubDraws(7))
 		Session.join(s, "a")
 		t.expect((Session.submit(s, "a", Picks.INTENT))).toBe(true)
 		t.expect((Session.submit(s, "a", "pick"))).toBe(false)
 	end)
 
-	it("the same seed marks the same walls", function()
+	it("identical draw sequences mark the same walls, different ones differ", function()
 		local function marks(seed: number)
-			local s = Session.new(classic, seed)
+			local s = Session.new(classic, stubDraws(seed))
 			Session.join(s, "a")
 			return (Session.frame(s, "a").walls :: Session.Walls).marked
 		end

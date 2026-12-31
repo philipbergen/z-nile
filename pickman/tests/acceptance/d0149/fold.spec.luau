@@ -2,9 +2,11 @@
 -- d0149 AC1: the touch controls' pure fold (Touch.track, Touch.zone, Touch.pull, Touch.quarters, Touch.knobs) and
 -- where Touch.buttons puts the controls. The circles and buttons are hand-made here, so the fold's rules are pinned
 -- apart from the layout.
-local Pad = require("@logic/Pad")
+local ArcadePad = require("@arcade/Logic/Pad")
 local Touch: any = require("@logic/Touch")
 local t = require("@tests/lib/t")
+
+local STEER_FOLD = { start = ArcadePad.steerStart, step = ArcadePad.steer }
 
 local STEER = { x = 100, y = 300, r = 50 }
 local LOOK = { x = 500, y = 300, r = 50 }
@@ -17,7 +19,7 @@ local function run(events: { any }, ctx: any?): ({ any }, any)
 	local all: { any } = {}
 	for _, e in events do
 		local effects
-		state, effects = Touch.track(state, e, ctx or CTX)
+		state, effects = Touch.track(state, e, ctx or CTX, STEER_FOLD)
 		for _, eff in effects do
 			table.insert(all, eff)
 		end
@@ -90,7 +92,7 @@ return t.spec("d0149 the touch circles' fold", function(it)
 
 	it("the steer circle sends what Pad.steer emits for the pull: one turn a push, as the keys", function()
 		-- up past STEER_ON: Forward once, however long it is held and moved within the sector
-		local up = STEER.y - STEER.r * (Pad.STEER_ON + 0.1)
+		local up = STEER.y - STEER.r * (ArcadePad.DEFAULT.on + 0.1)
 		local effects = run({
 			ev(1, "begin", 100, 300),
 			ev(1, "move", 100, up),
@@ -117,10 +119,10 @@ return t.spec("d0149 the touch circles' fold", function(it)
 	it(
 		"a pull short of STEER_ON sends nothing; back under STEER_OFF and out again is a second push",
 		function()
-			local short = STEER.y - STEER.r * (Pad.STEER_ON - 0.1)
+			local short = STEER.y - STEER.r * (ArcadePad.DEFAULT.on - 0.1)
 			t.expect(#kinds(run({ ev(1, "begin", 100, 300), ev(1, "move", 100, short) }), "turn")).toBe(0)
 			local far = STEER.y - STEER.r * 0.9
-			local back = STEER.y - STEER.r * (Pad.STEER_OFF - 0.1)
+			local back = STEER.y - STEER.r * (ArcadePad.DEFAULT.off - 0.1)
 			local effects = run({
 				ev(1, "begin", 100, 300),
 				ev(1, "move", 100, far),
@@ -202,7 +204,7 @@ return t.spec("d0149 the touch circles' fold", function(it)
 	it(
 		"a look finger still undecided when its tap time is up starts pointing from where it rests (Touch.hold), once",
 		function()
-			local state = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 10), CTX)
+			local state = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 10), CTX, STEER_FOLD)
 			local before = state
 			local effects
 			state, effects = Touch.hold(state, 1, CTX)
@@ -212,7 +214,7 @@ return t.spec("d0149 the touch circles' fold", function(it)
 			t.expect(before.fingers[1].looking).toBe(false) -- the given state is never changed
 			state, effects = Touch.hold(state, 1, CTX)
 			t.expect(#effects).toBe(0) -- once
-			state, effects = Touch.track(state, ev(1, "end", 530, 300, 10.1), CTX)
+			state, effects = Touch.track(state, ev(1, "end", 530, 300, 10.1), CTX, STEER_FOLD)
 			t.expect(#effects).toBe(1) -- let go: point nil, and no hop (it was no tap), whatever the clock says
 			t.expect(effects[1].kind).toBe("point")
 			t.expect(effects[1].quarters).toBe(nil)
@@ -222,14 +224,14 @@ return t.spec("d0149 the touch circles' fold", function(it)
 	it(
 		"Touch.hold does nothing for a lifted finger, another control, an unknown id, or without a look circle",
 		function()
-			local lifted = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 0), CTX)
-			lifted = Touch.track(lifted, ev(1, "end", 530, 300, 0.1), CTX)
+			local lifted = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 0), CTX, STEER_FOLD)
+			lifted = Touch.track(lifted, ev(1, "end", 530, 300, 0.1), CTX, STEER_FOLD)
 			local _, effects = Touch.hold(lifted, 1, CTX)
 			t.expect(#effects).toBe(0)
-			local steer = Touch.track(Touch.empty(), ev(1, "begin", 100, 300, 0), CTX)
+			local steer = Touch.track(Touch.empty(), ev(1, "begin", 100, 300, 0), CTX, STEER_FOLD)
 			_, effects = Touch.hold(steer, 1, CTX)
 			t.expect(#effects).toBe(0)
-			local look = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 0), CTX)
+			local look = Touch.track(Touch.empty(), ev(1, "begin", 530, 300, 0), CTX, STEER_FOLD)
 			_, effects = Touch.hold(look, 2, CTX)
 			t.expect(#effects).toBe(0)
 			_, effects = Touch.hold(look, 1, { steer = STEER })
@@ -340,10 +342,10 @@ return t.spec("d0149 the touch circles' fold", function(it)
 
 	it("the given state is never changed", function()
 		local s0 = Touch.empty()
-		local s1 = Touch.track(s0, ev(1, "begin", 100, 300), CTX)
+		local s1 = Touch.track(s0, ev(1, "begin", 100, 300), CTX, STEER_FOLD)
 		t.expect((next(s0.fingers))).toBe(nil)
 		local before = s1.fingers[1].x
-		Touch.track(s1, ev(1, "move", 60, 300), CTX)
+		Touch.track(s1, ev(1, "move", 60, 300), CTX, STEER_FOLD)
 		t.expect(s1.fingers[1].x).toBe(before)
 	end)
 

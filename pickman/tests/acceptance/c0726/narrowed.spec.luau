@@ -11,11 +11,11 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string } } = {
 	{
 		path = "tests/acceptance/c0228/walls.spec.luau",
-		sha = "8ccaac8e19e852b3098c6ef2d1d4dd0cb2073add7c153babacb4467458035722",
+		sha = "6b09b80f0cb056d4d9cd7cd41ebb60bd14eb098bf72f3ad153e26a2cfbaf1f1a",
 	},
 	{
 		path = "tests/acceptance/f0234/camera.spec.luau",
-		sha = "dd590b0aa713d190970128f25c124493c7ce79393028766de072d5583eb7ea91",
+		sha = "c27cbd722454587bf8ffa2dce3182c4326b82d545021d05035e55817cb428822",
 	},
 	{
 		path = "tests/acceptance/f0234/place.spec.luau",
@@ -23,7 +23,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0235/camera.spec.luau",
-		sha = "74cb4338726bd017fe9450908d3e9790ae93ed6b610770e890619e949071d82d",
+		sha = "b8d9dd793830a59da99b638609c01092ce813f5c0dbb40b3978b0233a8145ade",
 	},
 	{
 		path = "tests/acceptance/f0235/pellets.spec.luau",

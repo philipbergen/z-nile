@@ -9,6 +9,9 @@ local GuiService = game:GetService("GuiService") :: any -- the type library lack
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local ArcadeLook = require("@game/ReplicatedStorage/Arcade/Logic/Look")
+local ArcadePad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
+local ArcadeTouch = require("@game/ReplicatedStorage/Arcade/Logic/Touch")
 local Blaster = require("@game/ReplicatedStorage/Pickman/Logic/Blaster")
 local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
 local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
@@ -22,15 +25,20 @@ local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 -- first snapshot), and where the touch look circle points the view (d0149: quarter turns from the heading, nil
 -- when let go).
 export type Keys = {
-	arrows: (View.Arrows) -> (),
+	arrows: (ArcadeLook.Arrows) -> (),
 	aim: () -> Maze.Heading?,
 	point: ((quarters: number?) -> ())?,
+}
+
+local STEER_FOLD: Touch.SteerFold = {
+	start = ArcadePad.steerStart,
+	step = ArcadePad.steer,
 }
 
 local Controls = {}
 
 local keys: Keys? = nil
-local held: View.Arrows = { up = false, down = false, left = false, right = false }
+local held: ArcadeLook.Arrows = ArcadeLook.arrows()
 
 function Controls.keys(k: Keys)
 	keys = k
@@ -90,7 +98,7 @@ function Controls.start(
 		-- the arrows are held: they look while down, and a cancelled input (focus lost) lets go
 		local down = state == Enum.UserInputState.Begin
 		if down or state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-			local nextHeld = View.press(held, action, down)
+			local nextHeld = ArcadeLook.press(held, View.lookDir(action), down)
 			if
 				nextHeld.up ~= held.up
 				or nextHeld.down ~= held.down
@@ -224,14 +232,14 @@ function Controls.start(
 		if phase == "end" then
 			ids[input] = nil
 		end
-		local sx, sy = Touch.toScreen(
+		local sx, sy = ArcadeTouch.toScreen(
 			GuiService:GetInsetArea(Enum.ScreenInsets.None),
 			input.Position.X,
 			input.Position.Y
 		)
 		local event: Touch.Event = { id = id, phase = phase, x = sx, y = sy, t = os.clock() }
 		step(function(state: Touch.State, placed: Touch.Context): (Touch.State, { Touch.Effect })
-			return Touch.track(state, event, placed)
+			return Touch.track(state, event, placed, STEER_FOLD)
 		end)
 		local f = fingers.fingers[id]
 		if phase == "begin" and f and f.zone == "look" then

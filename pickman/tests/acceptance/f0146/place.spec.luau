@@ -51,6 +51,17 @@ local function resolvesPad(root: any, path: { string }): boolean
 	return false
 end
 
+local function resolvesArcadePad(root: any, path: { string }): boolean
+	local from = node(root, path)
+	local pad = node(root, { "ReplicatedStorage", "Arcade", "Logic", "Pad" })
+	for _, spec in place.requireSpecs(from.Source) do
+		if place.resolveRequire(from, spec) == pad then
+			return true
+		end
+	end
+	return false
+end
+
 return t.spec("f0146 the gamepad's adapters and documents", function(it)
 	it(
 		"Controls binds Pad.BUTTONS beside View.KEYS, reads View.action or Pad.action, passes the continue on, and never says Gamepad",
@@ -70,13 +81,17 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 	)
 
 	it("Pads, the one tracker, reads the gamepads; Main hands Pads.stick to Camera and Sticks", function()
-		for _, name in { "Pads", "Sticks" } do
-			t.expect(resolvesPad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", name }))
-				.toBe(true)
-		end
+		t.expect(resolvesArcadePad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Pads" }))
+			.toBe(true)
+		t.expect(resolvesPad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Sticks" }))
+			.toBe(true)
+		t.expect(
+			resolvesArcadePad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Sticks" })
+		)
+			.toBe(true)
 		local pads = client("Pads")
 		for _, needle in
-			{ "GetGamepadState(", "GetGamepadConnected(", "Pad.track(", "InputBegan", "InputChanged" }
+			{ "GetGamepadState(", "GetGamepadConnected(", "ArcadePad.track(", "InputBegan", "InputChanged" }
 		do
 			if not has(pads, needle) then
 				error(`Pads lacks {needle}`)
@@ -90,7 +105,9 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 			t.expect(has(src, "LastInputType")).toBe(false)
 		end
 		local sticks = client("Sticks")
-		for _, needle in { '"Thumbstick1"', "Pad.steer(", "Heartbeat", ':WaitForChild("Intent")' } do
+		for _, needle in
+			{ '"Thumbstick1"', "ArcadePad.steer(", "Pad.intent(", "Heartbeat", ':WaitForChild("Intent")' }
+		do
 			if not has(sticks, needle) then
 				error(`Sticks lacks {needle}`)
 			end
@@ -102,19 +119,21 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 	end)
 
 	it(
-		"Camera reads Thumbstick2 through Pads.stick and applies Pad.look through View.look before View.steer",
+		"Camera reads Thumbstick2 through Pads.stick and applies ArcadePad.look through ArcadeLook.turn before ArcadeLook.spring",
 		function()
-			t.expect(resolvesPad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" }))
+			t.expect(
+				resolvesArcadePad(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
+			)
 				.toBe(true)
 			local src = client("Camera")
 			-- the right stick of the driving controller, through Pads.stick (the one tracker), its own numbers in order
 			local x, y =
 				string.match(src, 'local%s+([%w_]+)%s*,%s*([%w_]+)%s*=%s*[%w_]+%(%s*"Thumbstick2"%s*%)')
 			t.expect(x ~= nil and y ~= nil).toBe(true)
-			t.expect(has(src, `Pad.look({x}, {y}, dt)`)).toBe(true)
+			t.expect(has(src, `ArcadePad.look({x}, {y}, dt)`)).toBe(true)
 			t.expect(has(src, "function Camera.pad(")).toBe(true)
-			local looked = string.find(src, "View%.look%(%s*look%s*,%s*Pad%.look%(")
-			local steered = string.find(src, "View.steer(", 1, true)
+			local looked = string.find(src, "ArcadeLook%.turn%(%s*look%s*,%s*dyaw%s*,%s*dpitch%s*%)")
+			local steered = string.find(src, "ArcadeLook.spring(", 1, true)
 			t.expect(looked ~= nil and steered ~= nil and (looked :: number) < (steered :: number)).toBe(true)
 			t.expect(has(src, "FireServer")).toBe(false)
 		end

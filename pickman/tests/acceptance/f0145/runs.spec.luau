@@ -6,7 +6,9 @@
 -- real source writes a submit's lives into the stored row.
 -- c0650: the adapters are found in the server folder of Pickman's layout (tests/lib/layout.luau), their Logic is
 -- required by the layout's prefix and their remotes found where the layout keeps them, before and after f0568.
+-- Narrowed by c0204: Sessions also requires Arcade/Logic/Rng; every check is unchanged.
 local Hiscores = require("@arcade/Logic/Hiscores")
+local Rng = require("@arcade/Logic/Rng")
 local Session = require("@logic/Session")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
@@ -107,6 +109,9 @@ local function run(): Run
 			end
 			if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
 				return Hiscores
+			end
+			if spec == "@game/ReplicatedStorage/Arcade/Logic/Rng" then
+				return Rng
 			end
 			return logic(spec)
 		end,

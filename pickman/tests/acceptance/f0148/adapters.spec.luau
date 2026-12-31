@@ -129,6 +129,10 @@ local function engine(extra: { [string]: any }?): Engine
 			end,
 		},
 		require = function(path: string): any
+			local arcade = string.match(path, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+			if arcade then
+				return (require :: any)("@arcade/Logic/" .. arcade)
+			end
 			local feature = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
 				or string.match(path, `^{PICKMAN.logic}([%w_]+)$`)
 			assert(feature, `the adapter requires {path}`)

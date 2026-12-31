@@ -18,28 +18,28 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string, calls: number } } = {
 	{
 		path = "tests/acceptance/f0023/session-ghosts.spec.luau",
-		sha = "1d1eae2e59718244846f703115b1f811e1d75926a16b66b7e2f38d73aac74db7",
+		sha = "56065d58aa7fa7308b1c6eba6e44a05f5b1ec1a70cac3e5abfc79e81d512bd1b",
 		calls = 2,
 	},
 	{
 		path = "tests/acceptance/f0100/drops.spec.luau",
-		sha = "611b2ed37535ad74fb53fc216693f6e13708e18bb9b106e2079ebbca0a89feb7",
+		sha = "c92ed870ac2af2cd53756e2e2937d0d17c43d676ad5d19d02c925b48b1fe451f",
 		calls = 1,
 	},
 	{
 		path = "tests/acceptance/f0100/shots.spec.luau",
-		sha = "99610158e59a6c40739b854a702dcf20bc2ef0036bd2909a7debea97e1d665b9",
+		sha = "8333d369deb23131aab6de1bfa7adc1a19ea8456193551c41573cdff7fb00b76",
 		calls = 2,
 	},
 	{
 		path = "tests/acceptance/f0101/airborne.spec.luau",
-		sha = "6e33099630acd6f869f725dcaba3dc2bb8fa2ef87e0cdd1e098ac3a51fc3b59d",
+		sha = "62d5b29dd360657029629e8f78096131ae2cad3d11e4c71ed5c0b6dde52df2c1",
 		calls = 3,
 	},
 	-- c0153's pin of drops.spec, whose digest moved with the narrowing; it builds no session
 	{
 		path = "tests/acceptance/c0153/golden.spec.luau",
-		sha = "03c493649e592e3ae91c067e76795aebb9458558a26ac0639170301a9579c115",
+		sha = "ae0a406faa6267381866f8c8d24b8bcb00b7cc3ddb6297b743bc706583841924",
 		calls = 0,
 	},
 }

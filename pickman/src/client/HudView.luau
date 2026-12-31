@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ArcadeTouch = require("@game/ReplicatedStorage/Arcade/Logic/Touch")
 local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
 local Hud = require("@game/ReplicatedStorage/Pickman/Logic/Hud")
 local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
@@ -280,7 +281,7 @@ function HudView.start()
 	RunService:BindToRenderStep("PickmanHud", Enum.RenderPriority.Last.Value, function()
 		local none = GuiService:GetInsetArea(Enum.ScreenInsets.None)
 		local core = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
-		local sw, sh = Touch.screenSize(none, camera.ViewportSize.X, camera.ViewportSize.Y)
+		local sw, sh = ArcadeTouch.screenSize(none, camera.ViewportSize.X, camera.ViewportSize.Y)
 		local inset = Hud.safeInset(none, core)
 		local last = laidFor
 		if

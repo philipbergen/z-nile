@@ -1,0 +1,5 @@
+raft: R0605
+main: 29b2d5b178316f9ce781ed913a718433bcbf627d
+tree: a6d6be08e202df149ce53b91ed81a22a980ea12f1efed80c856eb88080f8928f
+gate: affected
+when: 2026-12-31T18:09:10Z

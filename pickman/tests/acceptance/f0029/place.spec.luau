@@ -62,7 +62,7 @@ return t.spec("f0029 hud adapter", function(it)
 			local src = source("HudView")
 			local w, h = string.match(
 				src,
-				"local%s+([%w_]+)%s*,%s*([%w_]+)%s*=%s*Touch%.screenSize%(%s*[^\n]*ViewportSize"
+				"local%s+([%w_]+)%s*,%s*([%w_]+)%s*=%s*ArcadeTouch%.screenSize%(%s*[^\n]*ViewportSize"
 			)
 			t.expect(w ~= nil and h ~= nil).toBe(true)
 			if w and h then
@@ -89,7 +89,7 @@ return t.spec("f0029 hud adapter", function(it)
 			t.expect(string.find(body, "GetInsetArea%([^\n]-ScreenInsets%.None") ~= nil).toBe(true)
 			t.expect(string.find(body, "GetInsetArea%([^\n]-ScreenInsets%.CoreUISafeInsets") ~= nil)
 				.toBe(true)
-			t.expect(string.find(body, "Touch.screenSize(", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(body, "ArcadeTouch.screenSize(", 1, true) ~= nil).toBe(true)
 			local outside = string.sub(src, 1, bindAt - 1) .. string.sub(src, (closeAt or #src) + 1)
 			t.expect((string.find(outside, "GetInsetArea(", 1, true))).toBe(nil)
 		end

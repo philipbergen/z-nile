@@ -18,6 +18,7 @@ local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local View = require("@logic/View")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -28,7 +29,7 @@ local function at(x: number, y: number): Maze.Tile
 end
 
 local function frameWith(opened: { Maze.Tile }, marked: { Maze.Tile }?): Session.Frame
-	local s = Session.new(classic, 1)
+	local s = Session.new(classic, rng.session(1))
 	Session.join(s, "p")
 	local f = Session.frame(s, "p")
 	f.walls = { opened = opened, marked = marked or {} }
@@ -145,7 +146,7 @@ return t.spec("f0126 parts", function(it)
 	end)
 
 	it("Ghosts.useMaze swaps in a copy of the maze, and refuses another layout", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, rng.ghosts(1))
 		local opened = Maze.open(classic, at(14, 10))
 		Ghosts.useMaze(set, opened)
 		t.expect(set.maze).toBe(opened)
@@ -158,7 +159,7 @@ return t.spec("f0126 parts", function(it)
 		-- Blinky starts above the house heading west and scatters to the top right: with (14, 10) open above him,
 		-- up is nearer his corner than west
 		local function visits(opened: boolean): boolean
-			local set = Ghosts.new(classic, 1)
+			local set = Ghosts.new(classic, rng.ghosts(1))
 			-- the session hands the maze over in each step's input
 			local input: Ghosts.Input = {
 				player = at(13, 23),
@@ -310,7 +311,7 @@ return t.spec("f0126 parts", function(it)
 	it(
 		"the step's maze replaces the set's: a later step with the plain maze closes the hole again",
 		function()
-			local set = Ghosts.new(classic, 1)
+			local set = Ghosts.new(classic, rng.ghosts(1))
 			local holed = Maze.open(classic, at(14, 10))
 			local input: Ghosts.Input =
 				{ player = at(13, 23), heading = "W", level = 1, baseSpeed = 30, tickRate = 30, maze = holed }

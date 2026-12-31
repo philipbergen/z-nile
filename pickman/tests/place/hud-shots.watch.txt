@@ -12,6 +12,7 @@ pickman/src/client/FlowView.luau
 pickman/src/client/GhostView.luau
 pickman/src/client/HudView.luau
 pickman/src/client/MazeView.luau
+pickman/src/client/Pads.luau
 pickman/src/client/PelletView.luau
 pickman/src/client/Sticks.luau
 pickman/src/server/Ranks.luau
@@ -25,7 +26,6 @@ pickman/src/shared/Logic/Boost/init.luau
 pickman/src/shared/Logic/Flow/init.luau
 pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Ghosts/Classic.luau
-pickman/src/shared/Logic/Ghosts/Rng.luau
 pickman/src/shared/Logic/Ghosts/init.luau
 pickman/src/shared/Logic/Hop/init.luau
 pickman/src/shared/Logic/Hud/init.luau
@@ -35,6 +35,7 @@ pickman/src/shared/Logic/Maze/init.luau
 pickman/src/shared/Logic/Movement/init.luau
 pickman/src/shared/Logic/Pad/init.luau
 pickman/src/shared/Logic/Pellets/init.luau
+pickman/src/shared/Logic/Picks/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/Touch/init.luau
 pickman/src/shared/Logic/View/init.luau
@@ -47,6 +48,7 @@ pickman/tests/lib/layout.luau
 pickman/tests/lib/moved.luau
 pickman/tests/lib/place.luau
 pickman/tests/lib/renamed.luau
+pickman/tests/lib/rng.luau
 pickman/tests/lib/sim.luau
 pickman/tests/lib/t.luau
 pickman/tests/run.luau
