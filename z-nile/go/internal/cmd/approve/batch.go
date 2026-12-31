@@ -17,7 +17,6 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/explainer"
-	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -869,32 +868,19 @@ func (c *command) commitWorktreeBatch(writes []wtPendingWrite, tracker *store.Tr
 	if len(writes) == 0 {
 		return nil
 	}
-	var addPaths []string
-	var writeIDs []string
+	targets := make([]fileWrite, 0, len(writes)*2)
+	writeIDs := make([]string, 0, len(writes))
 	for _, wr := range writes {
 		if wr.replaces {
 			c.say("%s: origin/main's %s does not parse: this approval replaces it", wr.w.id, wr.w.path)
 		}
-		for _, f := range [][2]string{{wr.w.path, wr.text}, {wr.w.rec, wr.record}} {
-			if err := fsx.ReplaceFile(wr.w.abs(f[0]), []byte(f[1]), 0o644); err != nil {
-				for _, prev := range writes {
-					errs[prev.w.id] = err
-				}
-				return nil
-			}
-		}
-		addPaths = append(addPaths, wr.w.path, wr.w.rec)
+		targets = append(targets,
+			fileWrite{rel: wr.w.path, abs: wr.w.abs(wr.w.path), content: []byte(wr.text)},
+			fileWrite{rel: wr.w.rec, abs: wr.w.abs(wr.w.rec), content: []byte(wr.record)},
+		)
 		writeIDs = append(writeIDs, wr.w.id)
 	}
-	addArgs := append([]string{"add", "--"}, addPaths...)
-	if _, err := stateutil.MustGit(c.ctx, c.env, addArgs...); err != nil {
-		for _, wr := range writes {
-			errs[wr.w.id] = err
-		}
-		return nil
-	}
-	commitArgs := append([]string{"commit", "-q", "-m", formatApproveMessage(writeIDs), "--"}, addPaths...)
-	if _, err := stateutil.MustGit(c.ctx, c.env, commitArgs...); err != nil {
+	if err := writeAndCommitApprovalFiles(c.ctx, c.env, targets, formatApproveMessage(writeIDs)); err != nil {
 		for _, wr := range writes {
 			errs[wr.w.id] = err
 		}

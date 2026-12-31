@@ -18,7 +18,6 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/explainer"
-	"znile/internal/fsx"
 	"znile/internal/publish"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
@@ -769,15 +768,11 @@ func (w *work) record() error {
 	if replaces {
 		w.say("%s: origin/main's %s does not parse: this approval replaces it", w.id, w.path)
 	}
-	for _, f := range [][2]string{{w.path, text}, {w.rec, record}} {
-		if err := fsx.ReplaceFile(w.abs(f[0]), []byte(f[1]), 0o644); err != nil {
-			return err
-		}
+	targets := []fileWrite{
+		{rel: w.path, abs: w.abs(w.path), content: []byte(text)},
+		{rel: w.rec, abs: w.abs(w.rec), content: []byte(record)},
 	}
-	if _, err := stateutil.MustGit(w.ctx, w.env, "add", "--", w.path, w.rec); err != nil {
-		return err
-	}
-	if _, err := stateutil.MustGit(w.ctx, w.env, "commit", "-q", "-m", "tracker: approve "+w.id, "--", w.path, w.rec); err != nil {
+	if err := writeAndCommitApprovalFiles(w.ctx, w.env, targets, "tracker: approve "+w.id); err != nil {
 		return err
 	}
 	stateutil.LiveEmit(w.ctx, w.env, "approved", stateutil.LiveFields{Unit: w.id, Raft: raft})
