@@ -59,19 +59,19 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0027/place.spec.luau",
-		sha = "f1e4e9164b89dec4f2681ab222c987d54ba41c74fdd39cea3b0aa16aa7166069",
+		sha = "f721e4c3596ac78f7cfd92f73ba78ee0789a67dff826161bd1d497c0f589511f",
 	},
 	{
 		path = "tests/acceptance/f0028/place.spec.luau",
-		sha = "e96d68c2439155697d1851435749a4221ea936151167fd27f88b52aeb4f4ed07",
+		sha = "2e628f67e4802a44eb6185afb4ae68d201c5ba12a97e957fa9adfc9c870fe822",
 	},
 	{
 		path = "tests/acceptance/f0029/jump.spec.luau",
-		sha = "eaade4a14933a337228ce37f3132efdc47a5318195d2816000cc5ca14d93eee8",
+		sha = "559fa73af67177b115a9bdb06f81f96c91ed1667393b93eaccabd4b08223a83d",
 	},
 	{
 		path = "tests/acceptance/f0029/place.spec.luau",
-		sha = "8cf7782913c0bc26a4acb1bb89f7532150c67f7371a8fa33c65be16fcf76ff60",
+		sha = "98b06da00a4c23345384b3d6e4d2f959e253cdc1ae1d546f1944a86dda06b26d",
 	},
 	{
 		path = "tests/acceptance/f0030/place.spec.luau",
@@ -119,7 +119,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0110/adapters.spec.luau",
-		sha = "1dcc3e6359878cccbf875edc418fb9a195df2c4d067146a415d2f2d7cc0d3aa4",
+		sha = "cb59618bde6662bef15248c53b452a1f46ef419354050b821a3456e83676ed90",
 	},
 	{
 		path = "tests/acceptance/f0126/adapters.spec.luau",
@@ -127,11 +127,11 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0126/controls.spec.luau",
-		sha = "bc91f81b43d92173a84659bbf54ce6637db21570df92c15ff17bca3d0e7ca2f1",
+		sha = "7a46c92947d9bb7d760ec098fb11f1369f950d57579973d6381324b4927a3ef1",
 	},
 	{
 		path = "tests/acceptance/f0143/controls.spec.luau",
-		sha = "fe8691300f522eaa6be32555f0fafcc84e05b8de836e2bc4448b32a94fb282ac",
+		sha = "4fd8a86275410db7cde513c4b2e166ffc4bb9ce5e41473fb66639c1a143fc01c",
 	},
 	{
 		path = "tests/acceptance/f0143/hud.spec.luau",
@@ -139,7 +139,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0143/place.spec.luau",
-		sha = "0b10619b09121f9ad9a7f0bb0ab0dab2e78770da3c635cf2df49f69b625ad073",
+		sha = "1721381621766e6c5288f65f06df4ecfa9a94559e494d4567aa242ef4bf86916",
 	},
 	{
 		path = "tests/acceptance/f0146/controls.spec.luau",
