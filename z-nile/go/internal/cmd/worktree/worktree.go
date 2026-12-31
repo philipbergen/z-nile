@@ -133,7 +133,7 @@ func runWorktree(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	for _, w := range entries {
 		if w.Path == path {
 			if raftIDRe.MatchString(target) && branch != "" && w.Branch != branch {
-				if st, _, sc, serr := cli.GitRun(ctx, path, e.Environ, "status", "--porcelain"); serr == nil && sc == 0 && st == "" {
+				if st, _, sc, serr := cli.GitRun(ctx, path, e.Environ, "--no-optional-locks", "status", "--porcelain"); serr == nil && sc == 0 && st == "" {
 					_, _, _, _ = cli.GitRun(ctx, path, e.Environ, "switch", "--quiet", branch)
 				}
 			}

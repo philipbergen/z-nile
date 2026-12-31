@@ -1,0 +1,15 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 20:26	d0881: pass --no-optional-locks and default GIT_OPTIONAL_LOCKS=0	236	15	build							tokens,wall,cpu,ai
+2026-12-31 20:30	static	0	0	test			230.215	35.181		230.215	tokens,ai
+2026-12-31 20:31	1 spec	0	0	test			40.610	7.017		40.610	tokens,ai
+2026-12-31 20:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:33	R0614: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:44	affected	0	0	test			583.387	32.681		583.387	tokens,ai
+2026-12-31 20:47	affected	0	0	test			141.456	24.190		141.456	tokens,ai
+2026-12-31 20:52	1 run	0	0	other			1.551	0.468			tokens,ai
+2026-12-31 20:56	R0614: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 20:57	d0881: refresh explainer.html zn-contract hash	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 20:57	R0614: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 21:00	R0614: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 21:03	affected	0	0	test			120.247	20.547		120.247	tokens,ai
+2026-12-31 21:04	R0614: bind d0881	235	14	deliver	32264504	gemini-4-neon-high					wall,cpu,ai

@@ -1,0 +1,4 @@
+# Refute 001: R0614
+
+- F1: fixed c93184e25b: updated `<meta name="zn-contract">` (line 5) to `98d978621f2990c239ea8a35ecd2262245f19f41dff18c7a77f21b33be9d0032` and the displayed short hashes on lines 277 and 427 to `98d978621f29` in `.trackers/z-nile/issues/active/d0881/explainer.html`; consequences: `explainer.html` is non-sequestered and permitted post-finish by `trace.go`, verified with `./zn explain d0881` (`ok`) and `./zn trace R0614 --check` (`ok: R0614`).
+- F2: refuted: `.trackers/z-nile/issues/active/d0881/acceptance/trackerindex_locks_test.go` is sequestered (`zz-execute` Hard rule 3) and `d0881InitLinkedWorktree` always initializes a fresh repository under `t.TempDir()` so no commit reaches the real repository; as the review itself notes, altering a sequestered acceptance spec for a non-blocking low hygiene item is out of scope for R0614 and belongs in a separate follow-up chore alongside `staged_test.go`.
