@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 18:27	1 spec	0	0	test			52.397	12.760		52.397	tokens,ai
+2026-12-31 18:27	c0869: add failing AGENTS.md self-answer rule spec	88	0	build							tokens,wall,cpu,ai
+2026-12-31 18:27	1 spec	0	0	test			6.085	3.694		6.085	tokens,ai
+2026-12-31 18:28	1 spec	0	0	test			5.157	2.804		5.157	tokens,ai
+2026-12-31 18:29	1 spec	0	0	test			5.086	2.616		5.086	tokens,ai
+2026-12-31 18:29	static	0	0	test			4.832	30.210		4.832	tokens,ai
+2026-12-31 18:28	1 run	0	0	other			0.009	0.007			tokens,ai
+2026-12-31 18:29	c0869: add standing self-answer rule to AGENTS.md	2	0	build							tokens,wall,cpu,ai
+2026-12-31 18:33	1 spec	0	0	test			25.313	7.265		25.313	tokens,ai
+2026-12-31 18:33	1 spec	0	0	test			11.075	5.887		11.075	tokens,ai
+2026-12-31 18:34	1 spec	0	0	test			1.224	1.130		1.224	tokens,ai
+2026-12-31 18:34	affected	0	0	test			25.959	28.386		25.959	tokens,ai
+2026-12-31 18:34	1 spec	0	0	test			4.398	3.559		4.398	tokens,ai
+2026-12-31 18:36	static	0	0	test			26.786	16.294		26.786	tokens,ai
+2026-12-31 18:36	1 spec	0	0	test			6.625	4.988		6.625	tokens,ai
+2026-12-31 18:36	1 spec	0	0	test			3.696	3.128		3.696	tokens,ai
+2026-12-31 18:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 18:39	affected	0	0	test			125.386	39.007		125.386	tokens,ai
+2026-12-31 18:40	R0607: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:56	5 specs	0	0	test			5.018	2.586		5.018	tokens,ai
+2026-12-31 19:59	R0607: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-31 20:00	R0607: harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:00	affected	0	0	test			6.462	26.886		6.462	tokens,ai
+2026-12-31 20:02	affected	0	0	test			21.351	23.498		21.351	tokens,ai
+2026-12-31 20:03	R0607: bind c0869	90	0	deliver	31741424	gemini-4-neon-high					wall,cpu,ai
