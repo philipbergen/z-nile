@@ -881,6 +881,11 @@ func collectWithSnapshot(ctx context.Context, env guardutil.Env) (*Model, []live
 	c.addStats()
 	c.addBudgets()
 	c.addTributaryFlow()
+	snap := r.snapshot()
+	r.allIss = nil
+	for i := range r.issues {
+		r.issues[i].rawDoc = ""
+	}
 	entries, problems := readProvenance(ctx, r.dir, r.env, c.provItems(), c.history != nil || spendutil.AtTop(ctx, r.dir, r.env))
 	for n := range c.m.Issues {
 		c.m.Issues[n].Provenance = entries[c.m.Issues[n].ID]
@@ -901,7 +906,7 @@ func collectWithSnapshot(ctx context.Context, env guardutil.Env) (*Model, []live
 	}
 	c.m.Problems = append(r.problems, problems...)
 	slices.Sort(c.m.Problems)
-	return c.m, r.dropped, r.snapshot(), nil
+	return c.m, r.dropped, snap, nil
 }
 
 // addBudgets populates Model.Budgets from origin/main:z-nile/budgets.toml and refs/zn/state/budget.

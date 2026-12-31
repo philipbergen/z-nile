@@ -90,6 +90,11 @@ func ReadStagedStatus(ctx context.Context, env guardutil.Env, wtDir, raftID stri
 	if err != nil {
 		return stageproof.StagedStatus{State: "unstaged", Ready: false, Why: "cannot open tracker: " + err.Error()}
 	}
+	if wtDir == "" {
+		if snap := store.SnapshotFrom(ctx); snap != nil {
+			tracker = tracker.WithSnapshot(snap)
+		}
+	}
 	raft, err := tracker.Find(raftID)
 	if err != nil || raft == nil || raft.Kind != store.KindRaft {
 		return stageproof.StagedStatus{State: "unstaged", Ready: false, Why: "not an active raft"}
@@ -128,6 +133,9 @@ func ReadStagedStatus(ctx context.Context, env guardutil.Env, wtDir, raftID stri
 	stagedPath := raftDir + "/" + stageproof.File
 	raw, _, sCode, sErr := cli.GitRun(ctx, gitDir, e.Environ, "show", topRef+":"+stagedPath)
 	hasFile := sErr == nil && sCode == 0
+	if !hasFile {
+		return stageproof.EvaluateStatus(raw, false, raftID, "", "", "", nonApprovalReady, notReadyWhy)
+	}
 
 	mainSHA := ""
 	for _, ref := range []string{"refs/remotes/origin/main", "refs/heads/main"} {

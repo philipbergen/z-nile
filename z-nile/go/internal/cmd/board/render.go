@@ -1,6 +1,7 @@
 package board
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -245,29 +246,55 @@ func noticeHTML(line string) string {
 	return `<p class="note" id="no-pass">` + text + `</p>`
 }
 
-// Render puts marked, the notice, the statistics and the model in place of the template's placeholders, which must come in that order.
-// The page is assembled from pieces, so that nothing in them can be read as a placeholder.
-func Render(m *Model, template, markedJS string) (string, error) {
-	data, err := EncodeJSON(m)
-	if err != nil {
-		return "", err
+// RenderBytes puts marked, the notice, the statistics and the model into one buffer in place of the template's placeholders,
+// which must come in that order. The page is assembled from pieces, so that nothing in them can be read as a placeholder.
+func RenderBytes(m *Model, template, markedJS string) ([]byte, error) {
+	est := len(template) + len(markedJS) + 4096
+	if m != nil {
+		for i := range m.Issues {
+			est += len(m.Issues[i].Body) + len(m.Issues[i].Provenance)*120 + 640
+		}
+		for i := range m.Rafts {
+			est += len(m.Rafts[i].Body) + len(m.Rafts[i].Provenance)*120 + 640
+		}
 	}
-	var page strings.Builder
+	var page bytes.Buffer
+	page.Grow(est)
 	rest := template
-	for _, part := range []struct{ mark, text string }{
-		{"{{MARKED}}", InlineMarked(markedJS)},
-		{"{{NOTICE}}", noticeHTML(m.NoPass)},
-		{"{{STATS}}", statsHTML(m.Stats)},
-		{"{{DATA}}", data},
+	for _, part := range []struct {
+		mark string
+		text string
+		data bool
+	}{
+		{mark: "{{MARKED}}", text: InlineMarked(markedJS)},
+		{mark: "{{NOTICE}}", text: noticeHTML(m.NoPass)},
+		{mark: "{{STATS}}", text: statsHTML(m.Stats)},
+		{mark: "{{DATA}}", data: true},
 	} {
 		before, after, ok := strings.Cut(rest, part.mark)
 		if !ok {
-			return "", errors.New("the board template needs the MARKED, then the NOTICE, then the STATS, then the DATA placeholder, once each")
+			return nil, errors.New("the board template needs the MARKED, then the NOTICE, then the STATS, then the DATA placeholder, once each")
 		}
 		page.WriteString(before)
-		page.WriteString(part.text)
+		if part.data {
+			if err := EncodeJSONTo(&page, m); err != nil {
+				return nil, err
+			}
+		} else {
+			page.WriteString(part.text)
+		}
 		rest = after
 	}
 	page.WriteString(rest)
-	return page.String(), nil
+	return page.Bytes(), nil
+}
+
+// Render puts marked, the notice, the statistics and the model in place of the template's placeholders, which must come in that order.
+// The page is assembled from pieces, so that nothing in them can be read as a placeholder.
+func Render(m *Model, template, markedJS string) (string, error) {
+	page, err := RenderBytes(m, template, markedJS)
+	if err != nil {
+		return "", err
+	}
+	return string(page), nil
 }

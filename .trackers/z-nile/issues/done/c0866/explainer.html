@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="3c3d4e01b9de4e0a86876ed50f9a7f36cf5ef1f8bb079305643185501092b3a5">
+<meta name="zn-contract" content="e8489b2969f114d772a0844130803d00ad8f695d277531af987f69563b6e3840">
 <title>c0866: Board rss and approve gitrun</title>
 <style>
   :root {
@@ -219,7 +219,7 @@
       <span class="pill accent">c0866</span>
       <span class="pill ok">chore · normal</span>
       <span class="pill teal">velocity</span>
-      <span class="pill">contract 3c3d4e01b9de</span>
+      <span class="pill">contract e8489b2969f1</span>
     </div>
     <h1>c0866: Board rss and approve gitrun</h1>
     <p class="lead">Eliminate the 900–1,050 MB peak RSS spike and 25–37s wall time in <code>zn sync --board-only</code> by fixing five profiled waste sites in place — with zero schema, CLI, or output changes.</p>
@@ -240,7 +240,7 @@
     <div class="idea-grid">
       <div class="callout ok">
         <strong>Outcome</strong>
-        <p><code>zn sync --board-only</code> drops below 10s wall time and 250 MB peak RSS on the real ~12,800-file corpus, verified by black-box GC churn checks (AC1–AC3) and real-corpus measurement (OC1).</p>
+        <p><code>zn sync --board-only</code> drops warm RSS below 250 MB on the real ~12,800-file corpus, verified by black-box peak-heap/wall-time checks (AC1: <code>gcPeak&lt;=22MB, wall&lt;=5s</code>; AC2: <code>gcPeak&lt;=11MB, wall&lt;=15s</code>; AC3: <code>LoadRuled</code> short-circuit delta <code>&gt;=20MB</code>; recalibrated per owner ruling Q1-A) with cold <code>HistoryRead</code> RSS and warm wall follow-up deferred to <code>c0867</code>/<code>c0868</code>.</p>
       </div>
       <div class="callout teal">
         <strong>Boundary</strong>
@@ -434,7 +434,7 @@
     </div>
   </section>
 
-  <footer class="foot">c0866 · zn-contract 3c3d4e01b9de · self-contained explainer · run zn explain c0866</footer>
+  <footer class="foot">c0866 · zn-contract e8489b2969f1 · self-contained explainer · run zn explain c0866</footer>
 
 </div>
 </body>

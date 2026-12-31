@@ -83,27 +83,40 @@ func readMainline(ctx context.Context, dir string, env []string, items []provIte
 		return nil, err
 	}
 	cuts, cutFiles := guardutil.CutFiles(ctx, dir, env, head)
+	docSpecSet := make(map[string]bool, len(commits))
 	specs := []string{}
 	for _, c := range commits {
 		if key := c.SHA + ":" + c.Path; c.Doc && c.Status != "D" && path.Base(c.Path) != "provenance.md" {
+			docSpecSet[key] = true
 			specs = append(specs, key)
 		}
 	}
+	cutSpecSet := make(map[string]bool, len(cutFiles))
 	for sha, maps := range cutFiles {
 		for _, m := range maps {
-			specs = append(specs, sha+":"+m)
+			key := sha + ":" + m
+			cutSpecSet[key] = true
+			specs = append(specs, key)
 		}
 	}
 	slices.Sort(specs)
-	blobs, err := guardutil.BatchBlobs(ctx, dir, env, slices.Compact(specs))
-	if err != nil {
+	cutBlobs := make(map[string]string, len(cutSpecSet))
+	allFronts := make(map[string]stateutil.Front, len(docSpecSet))
+	if err := guardutil.StreamBlobs(ctx, dir, env, slices.Compact(specs), func(spec string, data []byte) {
+		if cutSpecSet[spec] {
+			cutBlobs[spec] = string(data)
+		}
+		if docSpecSet[spec] {
+			allFronts[spec] = who.FrontOfBytes(data)
+		}
+	}); err != nil {
 		return nil, err
 	}
 	renamed := make(map[string]renamedIDs, len(cutFiles))
 	for sha, maps := range cutFiles {
 		texts := []string{}
 		for _, m := range maps {
-			if body, ok := blobs[sha+":"+m]; ok {
+			if body, ok := cutBlobs[sha+":"+m]; ok {
 				texts = append(texts, body)
 			}
 		}
@@ -118,7 +131,7 @@ func readMainline(ctx context.Context, dir string, env []string, items []provIte
 		id := path.Base(path.Dir(c.Path))
 		byID[id] = append(byID[id], c)
 	}
-	all := []guardutil.Commit{}
+	fronts := make(map[string]stateutil.Front)
 	for _, item := range items {
 		life, notes := guardutil.LifeOf(byID[item.id], item.id, cuts, who.Want, func(sha string) bool {
 			r, ok := renamed[sha]
@@ -127,10 +140,15 @@ func readMainline(ctx context.Context, dir string, env []string, items []provIte
 		if len(life) > 0 {
 			out.lives[item.id] = life
 			out.marks[item.id] = who.Mark(notes, guardutil.Ambiguous(life))
-			all = append(all, life...)
+			for _, c := range life {
+				key := c.SHA + ":" + c.Path
+				if fm, ok := allFronts[key]; ok {
+					fronts[key] = fm
+				}
+			}
 		}
 	}
-	out.fronts = who.Fronts(ctx, dir, env, all, blobs)
+	out.fronts = fronts
 	out.people = who.People(ctx, dir, env, head)
 	return out, nil
 }

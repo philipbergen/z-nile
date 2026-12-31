@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-30 21:10	17 runs	0	0	other			506.986	551.526			tokens,ai
+2026-12-30 21:12	c0866: R1-R5 board/approve/lessons optimizations (WIP, blocked on AC1/AC2 gcMB and cold HistoryRead RSS)	988	185	build							tokens,wall,cpu,ai
+2026-12-30 23:11	static	0	0	test			142.248	11.039		142.248	tokens,ai
+2026-12-30 23:11	1 spec	0	0	test			3.360	2.517		3.360	tokens,ai
+2026-12-30 23:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 23:11	R0601: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 23:11	R0601: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 23:12	c0866: update explainer.html contract hash after Q1-A AC1/AC2 recalibration	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 23:33	affected	0	0	test			497.396	20.136		497.396	tokens,ai
+2026-12-30 23:33	2 runs	0	0	other			621.034	111.686			tokens,ai
+2026-12-30 23:34	R0601: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 23:38	c0866: fix final-review-001 F1-F3	205	70	code-review							tokens,wall,cpu,ai
+2026-12-30 23:38	R0601: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-30 23:43	static	0	0	test			268.203	19.014		268.203	tokens,ai
+2026-12-30 23:43	c0866: update acceptance watch.txt	0	0	deliver							tokens,wall,cpu,ai
+2026-12-30 23:51	static	0	0	test			466.056	15.138		466.056	tokens,ai
+2026-12-30 23:52	R0601: handoff after F1-F3 fixes and preflight load timeouts	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 00:05	static	0	0	test			7.048	9.312		7.048	tokens,ai
+2026-12-31 00:10	static	0	0	test			143.939	8.593		143.939	tokens,ai
+2026-12-31 00:10	1 spec	0	0	test			3.497	2.604		3.497	tokens,ai
+2026-12-31 00:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 00:12	R0601: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-31 00:32	R0601: bind c0866	1130	192	deliver	46578267	gemini-helium-high					wall,cpu,ai

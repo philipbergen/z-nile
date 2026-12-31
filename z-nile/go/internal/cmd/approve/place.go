@@ -249,6 +249,18 @@ type revTree struct {
 	paths []string
 }
 
+type accSummaryKey struct {
+	repoRoot string
+	tipRef   string
+	issueID  string
+}
+
+type cachedAccSummary struct {
+	sum     trackerfmt.AcceptanceGateResult
+	revName string
+	err     error
+}
+
 // reader reads copies of issues from commits and worktrees. It remembers what a revision held, so a new one is made after anything that
 // moves a ref.
 type reader struct {
@@ -258,7 +270,11 @@ type reader struct {
 	top                string // the checkout the command runs in, as git names it
 	trees              []Tree // the main checkout first, which is never a place
 	revs               map[string]*revTree
-	blobs              map[string]string  // <rev>:<path> -> text
+	regs               map[string]projects.Registry
+	blobs              map[string]string      // <rev>:<path> -> text
+	subtrees           map[[2]string][]string // {tree OID, subPath} -> sorted repo-relative paths under subtree
+	shortRevs          map[[2]string]string   // {dir, rev} -> short sha
+	accSummaries       map[accSummaryKey]cachedAccSummary
 	same               map[[3]string]bool // sameCommit's answers, which are the same for every issue
 	preCodeOff         bool
 	originLayersLoaded bool
@@ -274,13 +290,17 @@ func gitLines(out string) []string {
 
 func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
 	r := &reader{
-		ctx:   ctx,
-		env:   env,
-		revs:  make(map[string]*revTree),
-		blobs: make(map[string]string),
-		same:  make(map[[3]string]bool),
-		modes: make(map[string]string),
-		snap:  store.SnapshotFrom(ctx),
+		ctx:          ctx,
+		env:          env,
+		revs:         make(map[string]*revTree),
+		regs:         make(map[string]projects.Registry),
+		blobs:        make(map[string]string),
+		subtrees:     make(map[[2]string][]string),
+		shortRevs:    make(map[[2]string]string),
+		accSummaries: make(map[accSummaryKey]cachedAccSummary),
+		same:         make(map[[3]string]bool),
+		modes:        make(map[string]string),
+		snap:         store.SnapshotFrom(ctx),
 	}
 	preOff, warn := deliveryutil.PreCodeApprovalOff(ctx, env.RepoRoot, env.Environ)
 	if warn != "" && env.Stderr != nil {
@@ -441,33 +461,191 @@ func (r *reader) copyBlobs(rev string, paths []string) map[string]string {
 	return out
 }
 
-// text returns a file as rev holds it.
-func (r *reader) text(rev, path string) (text string, ok bool, err error) {
-	t := r.at(rev)
-	if t == nil {
-		return "", false, nil
-	}
-	if _, found := slices.BinarySearch(t.paths, path); !found {
-		return "", false, nil
-	}
-	if err := r.fetch(rev, []string{path}); err != nil {
-		return "", false, err
-	}
-	r.mu.Lock()
-	text = r.blobs[rev+":"+path]
-	r.mu.Unlock()
-	return text, true, nil
-}
-
-// prefetch reads the files of many issues at rev at once.
-func (r *reader) prefetch(rev string, ids []string) error {
-	t := r.at(rev)
-	if t == nil {
+// listSubtree returns sorted repo-relative paths under rev:subPath, cached by resolved tree OID.
+// Returns nil when the subtree does not exist or the ref cannot be resolved.
+func (r *reader) listSubtree(rev, subPath string) []string {
+	subPath = strings.Trim(subPath, "/")
+	if subPath == "" {
 		return nil
 	}
+	spec := rev + ":" + subPath
+	var oid string
+	if gr := gitx.ReaderFor(r.ctx, gitx.ReaderOptions{Dir: r.env.RepoRoot, Env: r.env.Environ}); gr != nil {
+		var typ string
+		var found bool
+		var err error
+		oid, typ, _, found, err = gr.Info(spec)
+		if err != nil || !found || typ != "tree" {
+			return nil
+		}
+	} else {
+		out, ok := r.git("rev-parse", "--verify", "-q", spec)
+		if !ok {
+			return nil
+		}
+		oid = strings.TrimSpace(out)
+		if oid == "" {
+			return nil
+		}
+	}
+	key := [2]string{oid, subPath}
+	r.mu.Lock()
+	if cached, ok := r.subtrees[key]; ok {
+		r.mu.Unlock()
+		return cached
+	}
+	r.mu.Unlock()
+	listed, ok := r.git("ls-tree", "-r", "-z", "--name-only", spec)
+	if !ok {
+		return nil
+	}
+	prefix := subPath + "/"
+	var paths []string
+	for _, rel := range strings.Split(strings.TrimSuffix(listed, "\x00"), "\x00") {
+		if rel != "" {
+			paths = append(paths, prefix+rel)
+		}
+	}
+	slices.Sort(paths)
+	r.mu.Lock()
+	r.subtrees[key] = paths
+	r.mu.Unlock()
+	return paths
+}
+
+// revShort returns the memoized short SHA of rev in dir, or "?" if git cannot resolve it.
+func (r *reader) revShort(dir, rev string) string {
+	key := [2]string{dir, rev}
+	r.mu.Lock()
+	if cached, ok := r.shortRevs[key]; ok {
+		r.mu.Unlock()
+		return cached
+	}
+	r.mu.Unlock()
+	out, ok := r.gitIn(dir, "rev-parse", "--short", rev)
+	short := "?"
+	if ok {
+		short = strings.TrimSpace(out)
+	}
+	r.mu.Lock()
+	r.shortRevs[key] = short
+	r.mu.Unlock()
+	return short
+}
+
+// collectAcceptanceSummary memoizes query.CollectAcceptanceSummary per {repoRoot, tipRef, issueID}.
+func (r *reader) collectAcceptanceSummary(repoRoot string, tracker *store.Tracker, item store.Item, tipRef string) (trackerfmt.AcceptanceGateResult, string, error) {
+	key := accSummaryKey{repoRoot: repoRoot, tipRef: tipRef, issueID: item.ID}
+	r.mu.Lock()
+	if cached, ok := r.accSummaries[key]; ok {
+		r.mu.Unlock()
+		return cached.sum, cached.revName, cached.err
+	}
+	r.mu.Unlock()
+	sum, revName, err := query.CollectAcceptanceSummary(r.ctx, repoRoot, r.env.Environ, tracker, item, "", tipRef, 0)
+	r.mu.Lock()
+	r.accSummaries[key] = cachedAccSummary{sum: sum, revName: revName, err: err}
+	r.mu.Unlock()
+	return sum, revName, err
+}
+
+// text returns a file as rev holds it without walking the full commit tree.
+func (r *reader) text(rev, path string) (text string, ok bool, err error) {
+	key := rev + ":" + path
+	r.mu.Lock()
+	if cached, hit := r.blobs[key]; hit {
+		r.mu.Unlock()
+		return cached, true, nil
+	}
+	r.mu.Unlock()
+	if objs, found, used := gitx.ReadObjects(r.ctx, r.env.RepoRoot, r.env.Environ, []string{key}); used {
+		if !found[0] || objs[0].Type != "blob" {
+			return "", false, nil
+		}
+		text = string(objs[0].Data)
+		r.mu.Lock()
+		r.blobs[key] = text
+		r.mu.Unlock()
+		return text, true, nil
+	}
+	out, okShow := r.git("show", key)
+	if !okShow {
+		return "", false, nil
+	}
+	r.mu.Lock()
+	r.blobs[key] = out
+	r.mu.Unlock()
+	return out, true, nil
+}
+
+// registryAt caches projects.AtEnv per rev.
+func (r *reader) registryAt(rev string) (projects.Registry, bool) {
+	r.mu.Lock()
+	if reg, ok := r.regs[rev]; ok {
+		r.mu.Unlock()
+		return reg, true
+	}
+	r.mu.Unlock()
+	reg, err := projects.AtEnv(r.ctx, r.env.RepoRoot, r.env.Environ, rev)
+	if err != nil {
+		return projects.Registry{}, false
+	}
+	r.mu.Lock()
+	r.regs[rev] = reg
+	r.mu.Unlock()
+	return reg, true
+}
+
+// folderAt locates id's folder and contract files at rev using subtree lookups instead of a full-tree walk.
+func (r *reader) folderAt(rev, id string) *folder {
+	reg, ok := r.registryAt(rev)
+	if !ok {
+		return nil
+	}
+	for _, root := range reg.Roots() {
+		for _, state := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+			dir := store.DirFor(store.KindIssue, state, id, root)
+			sub := r.listSubtree(rev, dir)
+			if len(sub) == 0 {
+				continue
+			}
+			var files []string
+			hasDoc, hasSpec := false, false
+			for _, p := range sub {
+				rel, ok := strings.CutPrefix(p, dir+"/")
+				if !ok {
+					continue
+				}
+				spec := strings.HasPrefix(rel, "acceptance/")
+				if spec || deliveryutil.IsDesignRoundFile(rel) || slices.Contains([]string{id + ".md", "check.sh", query.ApprovalFile, query.GuessesFile}, rel) {
+					files = append(files, p)
+				}
+				hasDoc = hasDoc || rel == id+".md"
+				hasSpec = hasSpec || spec && strings.HasSuffix(rel, ".spec.luau")
+			}
+			if !hasDoc {
+				continue
+			}
+			f := &folder{dir: dir, files: files}
+			if !hasSpec {
+				f.promoted = reg.PromotedDir(root, id)
+				for _, p := range r.listSubtree(rev, f.promoted) {
+					if strings.HasSuffix(p, ".spec.luau") {
+						f.files = append(f.files, p)
+					}
+				}
+			}
+			return f
+		}
+	}
+	return nil
+}
+
+// prefetch reads the files of many issues at rev at once without walking the full commit tree.
+func (r *reader) prefetch(rev string, ids []string) error {
 	var paths []string
 	for _, id := range ids {
-		if f := t.folderOf(id); f != nil {
+		if f := r.folderAt(rev, id); f != nil {
 			paths = append(paths, f.files...)
 		}
 	}
@@ -476,11 +654,7 @@ func (r *reader) prefetch(rev string, ids []string) error {
 
 // atRev is the issue as a commit holds it, nil when it has none.
 func (r *reader) atRev(rev, id string) (*Copy, error) {
-	t := r.at(rev)
-	if t == nil {
-		return nil, nil
-	}
-	f := t.folderOf(id)
+	f := r.folderAt(rev, id)
 	if f == nil {
 		return nil, nil
 	}
@@ -639,13 +813,13 @@ func (r *reader) raftActiveOnMain(raft string) bool {
 // originActiveRafts maps every active raft ID on origin/main to its tracker root.
 func (r *reader) originActiveRafts() map[string]string {
 	out := make(map[string]string)
-	t := r.at(originMain)
-	if t == nil {
+	reg, ok := r.registryAt(originMain)
+	if !ok {
 		return out
 	}
-	for _, root := range t.reg.Roots() {
+	for _, root := range reg.Roots() {
 		prefix := root + "/rafts/active/"
-		for _, p := range t.under(root + "/rafts/active") {
+		for _, p := range r.listSubtree(originMain, root+"/rafts/active") {
 			rel, ok := strings.CutPrefix(p, prefix)
 			if !ok {
 				continue
@@ -778,22 +952,20 @@ func (r *reader) computeCollapsedRaftMode(tracker *store.Tracker, raftID, issueI
 		if len(memberIDs) == 0 && topName != "" {
 			if root, ok := r.originActiveRafts()[raftID]; ok {
 				prefix := root + "/issues/active/"
-				if t := r.at(topRef); t != nil {
-					for _, p := range t.under(root + "/issues/active") {
-						rel, okP := strings.CutPrefix(p, prefix)
-						if !okP {
-							continue
-						}
-						mid, file, okF := strings.Cut(rel, "/")
-						if !okF || !store.IsIssueID(mid) || file != mid+".md" {
-							continue
-						}
-						if txt, okT, _ := r.text(topRef, p); okT && cli.LenientFront(txt)["raft"] == raftID {
-							memberIDs = append(memberIDs, mid)
-							memberDocs[mid] = txt
-							if orig, okO, _ := r.text(originMain, p); okO {
-								originDocs[mid] = orig
-							}
+				for _, p := range r.listSubtree(topRef, root+"/issues/active") {
+					rel, okP := strings.CutPrefix(p, prefix)
+					if !okP {
+						continue
+					}
+					mid, file, okF := strings.Cut(rel, "/")
+					if !okF || !store.IsIssueID(mid) || file != mid+".md" {
+						continue
+					}
+					if txt, okT, _ := r.text(topRef, p); okT && cli.LenientFront(txt)["raft"] == raftID {
+						memberIDs = append(memberIDs, mid)
+						memberDocs[mid] = txt
+						if orig, okO, _ := r.text(originMain, p); okO {
+							originDocs[mid] = orig
 						}
 					}
 				}
@@ -850,13 +1022,11 @@ func (r *reader) computeCollapsedRaftMode(tracker *store.Tracker, raftID, issueI
 				}
 			}
 			if len(finals) == 0 && topName != "" {
-				if t := r.at(topRef); t != nil {
-					for _, p := range t.under(raftDir) {
-						base := filepath.Base(p)
-						if strings.HasPrefix(base, "final-review-") && strings.HasSuffix(base, ".md") {
-							if txt, okT, _ := r.text(topRef, p); okT {
-								finals = append(finals, txt)
-							}
+				for _, p := range r.listSubtree(topRef, raftDir) {
+					base := filepath.Base(p)
+					if strings.HasPrefix(base, "final-review-") && strings.HasSuffix(base, ".md") {
+						if txt, okT, _ := r.text(topRef, p); okT {
+							finals = append(finals, txt)
 						}
 					}
 				}
@@ -1204,7 +1374,7 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 			if !foundItem {
 				return nil
 			}
-			res, _, aerr := query.CollectAcceptanceSummary(r.ctx, repoRoot, r.env.Environ, tracker, item, "", tipRef, 0)
+			res, _, aerr := r.collectAcceptanceSummary(repoRoot, tracker, item, tipRef)
 			if aerr != nil {
 				return aerr
 			}

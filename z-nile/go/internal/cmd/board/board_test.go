@@ -16,6 +16,9 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/who"
+	"znile/internal/gittest"
+	"znile/internal/gitx"
 )
 
 func num64(f float64) *float64 { return &f }
@@ -720,5 +723,123 @@ func TestProvItemsReusesBusSpend(t *testing.T) {
 	}
 	if items[1].id != "R0010" || !items[1].raft {
 		t.Fatalf("raft provItem = %+v", items[1])
+	}
+}
+
+func TestStreamBlobsAndFrontOfBytes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + dir}
+	gittest.Run(t, dir, env, "init", "-q", "-b", "main")
+	docBody := "---\nid: c0010\nstatus: active-quiet-amber-otter\nraft: R0010\n---\n" + strings.Repeat("x", 4096) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "doc.md"), []byte(docBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, dir, env, "add", "doc.md")
+	gittest.Run(t, dir, env, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "add doc")
+
+	specs := []string{"HEAD:doc.md", "HEAD:missing.md"}
+	want, err := guardutil.BatchBlobs(context.Background(), dir, env, specs)
+	if err != nil {
+		t.Fatalf("BatchBlobs: %v", err)
+	}
+
+	// Fallback path (no session ReaderFor)
+	gotFallback := make(map[string]string)
+	if err := guardutil.StreamBlobs(context.Background(), dir, env, specs, func(spec string, data []byte) {
+		gotFallback[spec] = string(data)
+	}); err != nil {
+		t.Fatalf("StreamBlobs fallback: %v", err)
+	}
+	if len(gotFallback) != len(want) || gotFallback["HEAD:doc.md"] != want["HEAD:doc.md"] {
+		t.Fatalf("StreamBlobs fallback mismatch: got len=%d want len=%d", len(gotFallback), len(want))
+	}
+
+	// Session ReaderFor path
+	sctx, end := gitx.StartSession(context.Background())
+	defer end()
+	gotSession := make(map[string]string)
+	if err := guardutil.StreamBlobs(sctx, dir, env, specs, func(spec string, data []byte) {
+		gotSession[spec] = string(data)
+	}); err != nil {
+		t.Fatalf("StreamBlobs session: %v", err)
+	}
+	if len(gotSession) != len(want) || gotSession["HEAD:doc.md"] != want["HEAD:doc.md"] {
+		t.Fatalf("StreamBlobs session mismatch: got len=%d want len=%d", len(gotSession), len(want))
+	}
+
+	// FrontOfBytes parity with missing fence, normal frontmatter, and large body
+	fm := who.FrontOfBytes([]byte(docBody))
+	if fm.Status != "active-quiet-amber-otter" || fm.Raft != "R0010" {
+		t.Fatalf("FrontOfBytes(docBody) = %+v", fm)
+	}
+	if got := who.FrontOfBytes([]byte("no frontmatter here\n")); got.Status != "" || got.Raft != "" {
+		t.Fatalf("FrontOfBytes(no fence) = %+v; want empty", got)
+	}
+	if got := who.FrontOfBytes([]byte("---\nstatus: done\n")); got.Status != "" || got.Raft != "" {
+		t.Fatalf("FrontOfBytes(unclosed) = %+v; want empty", got)
+	}
+	if got := who.FrontOfBytes([]byte("---\n---\nbody\n")); got.Status != "" || got.Raft != "" {
+		t.Fatalf("FrontOfBytes(empty) = %+v; want empty", got)
+	}
+}
+
+func TestEncodeJSONToAndRenderBytesParity(t *testing.T) {
+	t.Parallel()
+	type inner struct {
+		A int      `json:"a"`
+		B string   `json:"b,omitempty"`
+		C []string `json:"c,omitempty"`
+		D *int     `json:"d"`
+		E string   `json:"-"`
+	}
+	type sample struct {
+		Z string         `json:"z"`
+		A inner          `json:"a"`
+		M map[string]any `json:"m"`
+	}
+	empty := sample{
+		Z: "hello <world>\n\"quoted\"\\\t\r\x01\x7f",
+		A: inner{A: 7, E: "secret"},
+		M: map[string]any{},
+	}
+	var buf bytes.Buffer
+	if err := EncodeJSONTo(&buf, empty); err != nil {
+		t.Fatalf("EncodeJSONTo: %v", err)
+	}
+	want, err := EncodeJSON(empty)
+	if err != nil {
+		t.Fatalf("EncodeJSON: %v", err)
+	}
+	if buf.String() != want {
+		t.Fatalf("EncodeJSONTo != EncodeJSON:\ngot:  %s\nwant: %s", buf.String(), want)
+	}
+	expected := `{"a":{"a":7},"m":[],"z":"hello \u003cworld>\n\"quoted\"\\\t\r\u0001\u007f"}`
+	if buf.String() != expected {
+		t.Fatalf("EncodeJSONTo = %s\nwant: %s", buf.String(), expected)
+	}
+
+	m := &Model{Projects: []Project{{Name: "z-nile", Root: ".trackers/z-nile"}}}
+	tmpl := "<div>{{MARKED}}|{{NOTICE}}|{{STATS}}|{{DATA}}</div>"
+	gotBytes, err := RenderBytes(m, tmpl, "/* marked */")
+	if err != nil {
+		t.Fatalf("RenderBytes: %v", err)
+	}
+	wantStr, err := Render(m, tmpl, "/* marked */")
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if string(gotBytes) != wantStr {
+		t.Fatalf("RenderBytes != Render:\ngot:  %s\nwant: %s", gotBytes, wantStr)
+	}
+
+	// WriteMainBoardHTMLBytes preserves .cache symlink refusal
+	tmp := t.TempDir()
+	link := filepath.Join(tmp, ".cache")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMainBoardHTMLBytes(tmp, []byte("ok")); err == nil {
+		t.Fatal("WriteMainBoardHTMLBytes allowed symlink .cache")
 	}
 }

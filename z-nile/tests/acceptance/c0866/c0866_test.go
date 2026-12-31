@@ -360,9 +360,12 @@ func TestC0866AC1_BoardProvenanceAndJSONLowAlloc(t *testing.T) {
 	}
 	t.Logf("AC1 zn board: gcMB=%d gcPeak=%dMB gcRuns=%d wall=%s htmlBytes=%d", res.gcMB, res.gcPeak, res.gcRuns, res.wall, len(html))
 	// Unfixed board buffers all historical doc bodies in BatchBlobs map[string]string and builds JSON via reflect+strings.Join.
-	const maxGCMB = 85
-	if res.gcMB > maxGCMB {
-		t.Fatalf("zn board GC churn too high: %d MB (peak %d MB) across %d GC cycles (limit %d MB)", res.gcMB, res.gcPeak, res.gcRuns, maxGCMB)
+	// Owner ruling Q1-A (2026-12-30): assert real post-GC peak heap and wall time rather than summing gctrace post-GC heap floor across cycles.
+	// Wall limit accommodates pickman_signal_jail / machine-load overhead (~3.4s observed inside zn finish vs ~0.2s unjailed).
+	const maxGCPeakMB = 22
+	const maxWall = 5 * time.Second
+	if res.gcPeak > maxGCPeakMB || res.wall > maxWall {
+		t.Fatalf("zn board peak/wall too high: gcPeak=%d MB (limit %d MB), wall=%s (limit %s), gcMB=%d across %d GC cycles", res.gcPeak, maxGCPeakMB, res.wall, maxWall, res.gcMB, res.gcRuns)
 	}
 }
 
@@ -436,9 +439,12 @@ func TestC0866AC2_SyncBoardOnlySubtreeAndChurn(t *testing.T) {
 		}
 	}
 	t.Logf("AC2 sync --board-only: gcMB=%d gcPeak=%dMB gcRuns=%d wall=%s", res.gcMB, res.gcPeak, res.gcRuns, res.wall)
-	const maxGCMB = 180
-	if res.gcMB > maxGCMB {
-		t.Fatalf("sync --board-only GC churn too high: %d MB (peak %d MB) across %d GC cycles (limit %d MB)", res.gcMB, res.gcPeak, res.gcRuns, maxGCMB)
+	// Owner ruling Q1-A (2026-12-30): assert real post-GC peak heap and wall time rather than summing gctrace post-GC heap floor across cycles.
+	// Wall limit accommodates pickman_signal_jail / machine-load overhead (~7.9s observed inside zn finish vs ~1.7s unjailed).
+	const maxGCPeakMB = 11
+	const maxWall = 15 * time.Second
+	if res.gcPeak > maxGCPeakMB || res.wall > maxWall {
+		t.Fatalf("sync --board-only peak/wall too high: gcPeak=%d MB (limit %d MB), wall=%s (limit %s), gcMB=%d across %d GC cycles", res.gcPeak, maxGCPeakMB, res.wall, maxWall, res.gcMB, res.gcRuns)
 	}
 }
 

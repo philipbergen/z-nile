@@ -1,0 +1,14 @@
+z-nile/go/internal/cmd/approve/approve_test.go
+z-nile/go/internal/cmd/approve/gather.go
+z-nile/go/internal/cmd/approve/place.go
+z-nile/go/internal/cmd/board/board.go
+z-nile/go/internal/cmd/board/board_test.go
+z-nile/go/internal/cmd/board/boardprov.go
+z-nile/go/internal/cmd/board/collect.go
+z-nile/go/internal/cmd/board/encode.go
+z-nile/go/internal/cmd/board/render.go
+z-nile/go/internal/cmd/deliveryutil/staged.go
+z-nile/go/internal/cmd/guardutil/batch.go
+z-nile/go/internal/cmd/who/who.go
+z-nile/go/internal/gitx/native.go
+z-nile/go/internal/gitx/packed_refs_cache_test.go
