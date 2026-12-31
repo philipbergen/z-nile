@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>d0861 mockup — Queue drawer overflow fix</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --line:#e3e0d6; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --risky:#b4123a; --risky-bg:#fde0e6;
+  --ok:#146c34; --ok-bg:#d9f6e2; --normal:#7a4a00; --normal-bg:#fbefc6;
+  --sans:"Geist",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+h1{font-size:18px;margin:0 0 12px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:520px}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.label{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2)}
+.gv-run-controls{flex:none;display:grid;gap:4px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line-ui);border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600}
+.c-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-risky{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:600;cursor:pointer}
+.drawer-after{max-height:min(160px,30vh);overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:8px 10px;font-size:12px}
+.drawer-before{font-size:12px;padding:4px 0}
+.river{flex:1;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.card{border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);padding:8px;font-size:12px}
+ul{margin:4px 0 0;padding-left:18px}
+.mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<h1>d0861 mockup: Queue drawer collapsed by default + bounded internal scroll</h1>
+<div class="panes">
+  <section class="pane">
+    <div class="label">Before (forced open, unbounded)</div>
+    <div class="gv-run-controls">
+      <div class="row">
+        <span class="chip c-ok">Running</span>
+        <span class="chip c-risky">15 stale claims</span>
+        <button class="btn" disabled>Hide queue</button>
+      </div>
+      <div class="drawer-before">
+        <strong>Silent &amp; expired claims</strong>
+        <ul id="before-list"></ul>
+      </div>
+    </div>
+    <div class="river"><div class="card">River pushed off-screen</div></div>
+  </section>
+  <section class="pane">
+    <div class="label">After (closed by default, bounded max-height + scroll)</div>
+    <div class="gv-run-controls">
+      <div class="row">
+        <span class="chip c-ok">Running</span>
+        <span class="chip c-risky">15 stale claims</span>
+        <button class="btn" id="toggle" aria-expanded="false">Queue</button>
+      </div>
+      <div class="drawer-after" id="after-drawer" hidden>
+        <strong>Silent &amp; expired claims</strong>
+        <ul id="after-list"></ul>
+      </div>
+    </div>
+    <div class="river">
+      <div class="card"><strong>ui</strong><br>c0010 Sample UI ticket</div>
+      <div class="card"><strong>pipeline</strong><br>c0011 Sample pipeline ticket</div>
+      <div class="card"><strong>gate</strong><br>c0012 Gate spec ticket</div>
+      <div class="card"><strong>stewardship</strong><br>c0013 Board ticket</div>
+    </div>
+  </section>
+</div>
+<script>
+const rows = Array.from({length: 15}, (_, i) =>
+  '<li><span class="chip c-risky">expired</span> <span class="mono">R' + String(301 + i).padStart(4, "0") + '</span> — no live worker and carrier absent or older than 6h</li>'
+).join("");
+document.getElementById("before-list").innerHTML = rows;
+document.getElementById("after-list").innerHTML = rows;
+const btn = document.getElementById("toggle");
+const drawer = document.getElementById("after-drawer");
+btn.addEventListener("click", () => {
+  const open = drawer.hidden;
+  drawer.hidden = !open;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  btn.textContent = open ? "Hide queue" : "Queue";
+});
+</script>
+</body>
+</html>
