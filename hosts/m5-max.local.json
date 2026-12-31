@@ -1,9 +1,39 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12461,
-  "updated_at": 1798741901.894,
+  "seq": 12606,
+  "updated_at": 1798744248.935,
   "workers": [
+    {
+      "id": "agy-31643@M5-Max.local",
+      "cli": "agy",
+      "model": "gemini-4-neon-high",
+      "mode": "session",
+      "state": "idle",
+      "started": 1798744248.909,
+      "heard": 1798744248.909,
+      "can": [
+        "idea-challenge/risky",
+        "design/easy",
+        "design/normal",
+        "design/risky",
+        "design-review/easy",
+        "design-review/normal",
+        "design-review/risky",
+        "raft/easy",
+        "raft/normal",
+        "raft/risky",
+        "raft-review/easy",
+        "raft-review/normal",
+        "raft-review/risky",
+        "code/easy",
+        "code/normal",
+        "code/risky",
+        "final-review/easy",
+        "final-review/normal",
+        "final-review/risky"
+      ]
+    },
     {
       "id": "agy-44260@M5-Max.local",
       "cli": "agy",
