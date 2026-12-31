@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="193d4114e8cc8ddc72c5f0ec3c6f5f7613d734969c816f6d231b826dbc7e707f">
+<title>d0863 — Godview sidepane overlaps river</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  .wireframe { margin-top: 0.85rem; padding: 0.85rem 1rem; border: 1px dashed var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .wireframe a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0863</span>
+      <span class="pill ok">defect · ui</span>
+      <span class="pill teal">reworks f0630</span>
+      <span class="pill">contract 193d4114e8cc</span>
+    </div>
+    <h1>d0863: Godview sidepane overlaps river</h1>
+    <p class="lead">Place the open desktop Item Sidepane in flow inside <code>.gv-shell</code>'s right grid track at <code>min(520px, 42vw)</code> so it never overlaps or clips the rightmost column of <code>.gp-grid</code> in <code>.gv-river</code>.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">pure CSS grid fix</span>
+    </div>
+    <p style="margin:0">Today, God View reserves a <code>336px</code> right grid track for the Approval Outbox while opening <code>.gv-sidepane</code> as a <code>position:fixed</code> overlay at <code>min(520px, 96vw)</code> — <code>184px</code> wider than the track. Because <code>.gv-river</code> hides horizontal overflow, the open sidepane overlaps and chops off the rightmost column of <code>.gp-grid</code>. Adding a 4-rule desktop <code>@media (min-width:1025px)</code> CSS block places the open non-expanded sidepane in flow inside a matched <code>min(520px, 42vw)</code> right grid track, with zero JavaScript changes.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Opening any item, tributary, or walkthrough sidepane on desktop cleanly narrows <code>.gv-river</code> beside it so all three <code>.gp-grid</code> columns stay completely visible and clickable.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Closed sidepane keeps the compact <code>336px</code> Outbox; Wide view (<code>data-expanded="true"</code>) keeps its <code>60vw</code> fixed overlay; narrow viewports (<code>&lt;= 1024px</code>) keep the fixed overlay drawer.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">184px overlap clips Col 3</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="12" y="16" width="66" height="156" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="45" y="90" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Actions</text>
+          <text x="45" y="106" text-anchor="middle" font-size="10" fill="var(--text-2)">268px</text>
+
+          <rect x="86" y="16" width="248" height="156" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="165" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">.gv-river (.gp-grid)</text>
+          <rect x="94" y="44" width="72" height="118" rx="6" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <text x="130" y="106" text-anchor="middle" font-size="11" fill="var(--text)">Col 1</text>
+          <rect x="172" y="44" width="72" height="118" rx="6" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <text x="208" y="106" text-anchor="middle" font-size="11" fill="var(--text)">Col 2</text>
+          <rect x="250" y="44" width="76" height="118" rx="6" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="288" y="98" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">Col 3</text>
+          <text x="288" y="114" text-anchor="middle" font-size="9.5" fill="var(--warn-fg)">CLIPPED</text>
+
+          <rect x="342" y="16" width="106" height="156" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+          <text x="395" y="162" text-anchor="middle" font-size="9.5" fill="var(--text-2)">track 336px</text>
+
+          <rect x="276" y="10" width="172" height="168" rx="8" fill="var(--warn-bg)" fill-opacity="0.88" stroke="var(--warn-fg)" stroke-width="2"/>
+          <text x="362" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">.gv-sidepane</text>
+          <text x="362" y="102" text-anchor="middle" font-size="10.5" fill="var(--text)">position:fixed 520px</text>
+          <text x="362" y="120" text-anchor="middle" font-size="10" fill="var(--warn-fg)">overhangs 184px</text>
+        </svg>
+      </div>
+      <p class="caption">Fixed <code>520px</code> sidepane overhangs the <code>336px</code> track by <code>184px</code>, covering the right edge of Col 3 in <code>.gp-grid</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">1 file · ~12 CSS lines</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>God View stylesheet</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/app/index.html</code>
+              <span class="desc">Add desktop <code>@media (min-width:1025px)</code> rules widening <code>.gv-shell</code>'s right track to <code>min(520px,42vw)</code> when <code>.gv-sidepane[data-open="true"]:not([data-expanded="true"])</code> is open (both actions-open states), hiding <code>.gv-outbox</code> in that slot, and placing <code>.gv-sidepane</code> in flow (<code>position:static; width:auto; min-width:0; min-height:0</code>).</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">disjoint in-flow grid track</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="12" y="16" width="66" height="156" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="45" y="90" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Actions</text>
+          <text x="45" y="106" text-anchor="middle" font-size="10" fill="var(--text-2)">268px</text>
+
+          <rect x="86" y="16" width="194" height="156" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="183" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">.gv-river (minmax(0,1fr))</text>
+          <rect x="94" y="44" width="54" height="118" rx="6" fill="var(--surface)" stroke="var(--teal-line)"/>
+          <text x="121" y="106" text-anchor="middle" font-size="10.5" fill="var(--text)">Col 1</text>
+          <rect x="156" y="44" width="54" height="118" rx="6" fill="var(--surface)" stroke="var(--teal-line)"/>
+          <text x="183" y="106" text-anchor="middle" font-size="10.5" fill="var(--text)">Col 2</text>
+          <rect x="218" y="44" width="54" height="118" rx="6" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="245" y="100" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ok-fg)">Col 3</text>
+          <text x="245" y="114" text-anchor="middle" font-size="9" fill="var(--ok-fg)">CLEAR</text>
+
+          <rect x="288" y="16" width="160" height="156" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="2"/>
+          <text x="368" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">.gv-sidepane</text>
+          <text x="368" y="102" text-anchor="middle" font-size="10.5" fill="var(--text)">in-flow grid cell</text>
+          <text x="368" y="120" text-anchor="middle" font-size="10" fill="var(--ok-fg)">min(520px, 42vw)</text>
+        </svg>
+      </div>
+      <p class="caption">In-flow <code>.gv-sidepane</code> occupies the right grid track beside <code>.gv-river</code>; all 3 columns fit inside <code>minmax(0,1fr)</code> with zero overlap.</p>
+      <div class="wireframe">
+        <p>Interactive before/after preview with clickable cards, Actions drawer toggle, and Wide view toggle: <a href="mockup/index.html">Open interactive mockup</a></p>
+      </div>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: In-flow desktop right track via CSS <code>:has()</code> vs fixed overlay with wider track</h3>
+        <div class="tag-row">Chosen: in-flow desktop right track</div>
+        <ul class="pros">
+          <li>Zero JavaScript changes — CSS reads existing <code>data-open</code>, <code>data-expanded</code>, and <code>data-actions-open</code> attributes directly.</li>
+          <li>Eliminates both river overlap and any overlap with a wrapped <code>#top</code> filter bar (unlike <code>position:fixed; top:56px</code>).</li>
+          <li>Keeps the compact <code>336px</code> Outbox when the sidepane is closed, the <code>60vw</code> fixed overlay when expanded (<code>f0843</code>), and the fixed drawer on <code>&lt;= 1024px</code> viewports.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires modern CSS <code>:has()</code> (supported in Chrome 105+, Safari 15.4+, Firefox 121+).</li>
+          <li>Hides <code>.gv-outbox</code> via <code>display:none</code> while the sidepane occupies the right track (it was previously covered by the opaque <code>z-index:65</code> pane anyway).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0863 · zn-contract 193d4114e8cc · self-contained explainer · run zn explain d0863</footer>
+
+</div>
+</body>
+</html>
