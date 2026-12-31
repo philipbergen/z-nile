@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0873 Mockup — Single-Item Inbox View</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc;
+  --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a;
+  --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --tint-line:#a97f26; --focus:#7a5a18;
+  --shadow:0 10px 30px rgba(44,39,35,.14);
+  --easy:#0b6b62; --easy-bg:#d5f5ef;
+  --normal:#7a4a00; --normal-bg:#fbefc6;
+  --risky:#b4123a; --risky-bg:#fde0e6;
+  --wait:#4d6b00; --wait-bg:#eef5c8;
+  --ok:#146c34; --ok-bg:#d9f6e2;
+  --back:#9a3705; --back-bg:#ffe6d3;
+  --land:#075985; --land-bg:#d9efff;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038;
+  --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba;
+  --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --tint-line:#d4a550; --focus:#f4d98e;
+  --shadow:0 10px 30px rgba(0,0,0,.45);
+  --easy:#5eead4; --easy-bg:#0f3438;
+  --normal:#fcd34d; --normal-bg:#372d10;
+  --risky:#fda4af; --risky-bg:#41202b;
+  --wait:#bef264; --wait-bg:#2f3a0e;
+  --ok:#86efac; --ok-bg:#123824;
+  --back:#fdba74; --back-bg:#412912;
+  --land:#7dd3fc; --land-bg:#11314a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p{margin:0}
+button,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:.9em}
+.muted{color:var(--text-2)}
+.top{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:20}
+.nav{display:flex;gap:6px;align-items:center}
+.nav-tab{border:1px solid transparent;background:transparent;padding:5px 11px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--text-2)}
+.nav-tab[aria-current="page"]{background:var(--tint);border-color:var(--tint-line);color:var(--text)}
+.badge{display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;background:var(--accent-strong);color:var(--on-accent);font-family:var(--mono);font-size:11.5px;font-weight:700}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:10px;padding:7px 13px;font-weight:600;font-size:13.5px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.btn.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.btn.warn{background:var(--back-bg);border-color:var(--back);color:var(--back)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:650;border:1px solid var(--line)}
+.c-approval{color:var(--land);background:var(--land-bg);border-color:var(--land)}
+.c-question{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-open{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-risky{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.c-easy{color:var(--easy);background:var(--easy-bg);border-color:var(--easy)}
+.c-unblock{color:var(--ok);background:var(--ok-bg);border-color:var(--ok);font-family:var(--mono)}
+.inbox-wrap{max-width:960px;margin:0 auto;padding:20px 18px 48px;display:grid;gap:14px}
+.inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.inbox-head h1{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.15}
+.pill-wrap{position:relative}
+.queue-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-ui);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:650}
+.queue-pill:hover{border-color:var(--accent);background:var(--tint)}
+.queue-peek{position:absolute;right:0;top:calc(100% + 8px);width:min(440px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;z-index:30}
+.queue-peek[hidden]{display:none}
+.queue-peek h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-2);margin-bottom:8px}
+.peek-row{display:grid;gap:3px;padding:8px 0;border-top:1px solid var(--line-soft)}
+.peek-row:first-of-type{border-top:0}
+.peek-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rationale{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--tint);border:1px solid var(--tint-line);border-radius:12px;padding:11px 15px}
+.rationale-txt{font-weight:600;font-size:14px}
+.rationale-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:grid;gap:16px}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);padding-bottom:12px}
+.card-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.card-title{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.18}
+.payload{display:grid;gap:14px}
+.exp-box{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.exp-box h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2)}
+.opt-grid{display:grid;gap:10px}
+.opt-card{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.opt-card:hover{border-color:var(--accent)}
+.opt-card[aria-pressed="true"]{border-color:var(--accent);background:var(--tint)}
+.opt-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.note-box{width:100%;min-height:66px;border:1px solid var(--line-ui);border-radius:10px;padding:9px 11px;background:var(--bg)}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:14px}
+.rework-form{background:var(--back-bg);border:1px solid var(--back);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.rework-form[hidden]{display:none}
+.empty{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:42px 24px;text-align:center;display:grid;gap:8px;justify-items:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:var(--shadow)}
+.toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mono" style="font-weight:700">z-nile</span>
+  <nav class="nav" aria-label="Primary views">
+    <span class="nav-tab">Grand Plan</span>
+    <span class="nav-tab" aria-current="page">Inbox <span class="badge" id="nav-badge">3</span></span>
+    <span class="nav-tab">Outbox</span>
+    <span class="nav-tab">Stats</span>
+    <span class="nav-tab">Progress Report</span>
+  </nav>
+  <div class="sp"></div>
+  <button type="button" class="btn sm ghost" id="reset-btn">Reset demo queue</button>
+  <button type="button" class="btn sm ghost" id="theme-btn">Dark theme</button>
+</header>
+
+<main class="inbox-wrap" data-view-slot="inbox">
+  <div class="inbox-head">
+    <h1>Inbox</h1>
+    <div class="pill-wrap">
+      <button type="button" class="queue-pill" id="queue-pill" data-inbox-queue-pill aria-expanded="false"></button>
+      <aside class="queue-peek" id="queue-peek" data-inbox-queue-peek hidden aria-label="Remaining ranked queue"></aside>
+    </div>
+  </div>
+  <div id="inbox-root"></div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+const SEED = [
+  {
+    key: "f0871:approval",
+    kind: "approval",
+    id: "f0871",
+    title: "Ui instant engine",
+    project: "z-nile",
+    tributary: "ui",
+    risk: "risky",
+    created: "2026-12-31",
+    immediate_unblocked: ["f0872"],
+    transitive_downstream: ["f0872", "f0873", "f0874", "f0875", "f0876"],
+    critical_path_depth: 3,
+    rationale: "Unblocks 1 immediately (f0872), 5 transitive downstream, critical-path depth 3",
+    approval: {
+      hash: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      why: "risky design waiting for owner approval",
+      idea: "Add a lock-free stale-while-revalidate SnapshotFast read path in trackerindex so all six znlive GET handlers respond in under 100 ms even during a rebuild.",
+      changes: ["z-nile/go/internal/trackerindex/index.go", "z-nile/go/internal/trackerindex/webviews.go", "z-nile/go/internal/web/approvals.go"],
+      guesses: [{ id: "G1", chose: "Coalesce concurrent misses into one background rebuild per Index instance." }]
+    }
+  },
+  {
+    key: "f0873:question:dispatch",
+    kind: "question",
+    id: "f0873",
+    title: "Ui inbox view",
+    project: "z-nile",
+    tributary: "ui",
+    risk: "normal",
+    created: "2026-12-31",
+    immediate_unblocked: ["f0874", "f0875"],
+    transitive_downstream: ["f0874", "f0875", "f0876"],
+    critical_path_depth: 2,
+    rationale: "Unblocks 2 immediately (f0874, f0875), 3 transitive downstream, critical-path depth 2",
+    question: {
+      source: "dispatch",
+      sections: [{
+        key: "Q1",
+        heading: "Q1: Should Open-to-the-human findings reuse /api/rework or wait for a new ruling endpoint?",
+        prompt: "Choosing /api/rework keeps f0873 strictly within existing write endpoints as specified in Non-goals.",
+        options: [
+          { key: "Option A", label: "Option A", cost: "Recommended · zero new write routes", description: "Wire Open-to-the-human cards to existing POST /api/rework with the owner's ruling note." },
+          { key: "Option B", label: "Option B", cost: "Adds a new write endpoint", description: "Introduce a dedicated POST /api/rulings endpoint (deferred by Non-goals)." },
+          { key: "Option C", label: "Option C", cost: "Read-only display", description: "Show Open-to-the-human bullets without an inline action button." }
+        ]
+      }]
+    }
+  },
+  {
+    key: "f0875:open_human",
+    kind: "open_human",
+    id: "f0875",
+    title: "Ui stats view",
+    project: "z-nile",
+    tributary: "ui",
+    risk: "normal",
+    created: "2026-12-31",
+    immediate_unblocked: [],
+    transitive_downstream: [],
+    critical_path_depth: 0,
+    rationale: "Unblocks 0 immediately (none), 0 transitive downstream, critical-path depth 0",
+    open_human: {
+      bullets: [
+        "F1: Bottleneck analyzer buckets active wait time by stage; confirm whether paused workers count toward queue wait.",
+        "F2: Confirm whether throughput sparkline defaults to 14 days or 30 days."
+      ]
+    }
+  }
+];
+
+let queue = structuredClone(SEED);
+let peekOpen = false;
+let selectedOpt = "";
+let reworkOpen = false;
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function flash(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(flash._t); flash._t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function render(){
+  const badge = document.getElementById("nav-badge");
+  badge.textContent = String(queue.length);
+  badge.hidden = queue.length === 0;
+  const pill = document.getElementById("queue-pill");
+  const peek = document.getElementById("queue-peek");
+  const root = document.getElementById("inbox-root");
+
+  if (!queue.length) {
+    pill.textContent = "0 items waiting";
+    pill.setAttribute("aria-expanded", "false");
+    peek.hidden = true; peekOpen = false;
+    root.innerHTML = '<section class="empty" data-inbox-empty><h2>Inbox clear</h2><p class="muted">No pending approvals, blocking questions, or unruled findings.</p></section>';
+    return;
+  }
+  const rest = queue.slice(1);
+  pill.textContent = "1 of " + queue.length + " · " + rest.length + " more";
+  pill.setAttribute("aria-expanded", String(peekOpen));
+  peek.hidden = !peekOpen;
+  peek.innerHTML = '<h2>Remaining ranked queue (read-only)</h2>' + (rest.length ? rest.map((e, i) =>
+    '<div class="peek-row"><div class="peek-top"><span class="mono muted">#' + (i + 2) + '</span><span class="mono" style="font-weight:700">' + esc(e.id) + '</span><span>' + esc(e.title) + '</span><span class="chip c-' + (e.kind === 'approval' ? 'approval' : e.kind === 'question' ? 'question' : 'open') + '">' + esc(e.kind) + '</span></div><div class="muted" style="font-size:12.5px">' + esc(e.rationale) + '</div></div>'
+  ).join("") : '<p class="muted" style="font-size:13px">This is the last item in your Inbox.</p>');
+
+  const top = queue[0];
+  let body = "";
+  let actions = "";
+  if (top.kind === "approval") {
+    body = '<div class="exp-box"><h3>Inline Explainer</h3><p>' + esc(top.approval.idea) + '</p>' +
+      '<div><strong>Touched modules:</strong> ' + top.approval.changes.map(p => '<span class="mono">' + esc(p) + '</span>').join(", ") + '</div>' +
+      '<div><strong>Guesses:</strong> ' + top.approval.guesses.map(g => esc(g.id + ": " + g.chose)).join("; ") + '</div></div>';
+    actions = '<button type="button" class="btn warn" data-act="toggle-rework">Send back</button>' +
+      '<button type="button" class="btn ok" data-act="approve">Approve ' + esc(top.id) + '</button>';
+  } else if (top.kind === "question") {
+    const s = top.question.sections[0];
+    body = '<div class="exp-box"><h3>' + esc(s.heading) + '</h3><p>' + esc(s.prompt) + '</p><div class="opt-grid">' +
+      s.options.map(o => '<button type="button" class="opt-card" data-opt="' + esc(o.key) + '" aria-pressed="' + (selectedOpt === o.key) + '"><div class="opt-head"><strong>' + esc(o.label) + '</strong><span class="muted mono" style="font-size:12px">' + esc(o.cost) + '</span></div><span class="muted">' + esc(o.description) + '</span></button>').join("") +
+      '</div><textarea class="note-box" id="ans-note" placeholder="Optional note..."></textarea></div>';
+    actions = '<button type="button" class="btn primary" data-act="answer">Submit answer</button>';
+  } else {
+    body = '<div class="exp-box"><h3>Open to the human</h3><ul>' + top.open_human.bullets.map(b => '<li>' + esc(b) + '</li>').join("") + '</ul></div>';
+    actions = '<button type="button" class="btn warn" data-act="toggle-rework">Send ruling via rework</button>';
+  }
+
+  root.innerHTML =
+    '<section class="rationale" data-inbox-rationale><span class="rationale-txt">' + esc(top.rationale) + '</span>' +
+    '<div class="rationale-chips">' + top.immediate_unblocked.map(id => '<span class="chip c-unblock">unblocks ' + esc(id) + '</span>').join("") +
+    '<span class="chip">depth ' + top.critical_path_depth + '</span></div></section>' +
+    '<article class="card" data-inbox-card data-id="' + esc(top.id) + '">' +
+      '<div class="card-head"><div><div class="card-meta"><span class="mono" style="font-weight:700">' + esc(top.id) + '</span>' +
+      '<span class="chip c-' + (top.kind === 'approval' ? 'approval' : top.kind === 'question' ? 'question' : 'open') + '">' + esc(top.kind) + '</span>' +
+      '<span class="chip c-' + esc(top.risk) + '">' + esc(top.risk) + '</span><span class="muted mono">' + esc(top.project + ' / ' + top.tributary) + '</span></div>' +
+      '<h2 class="card-title">' + esc(top.title) + '</h2></div></div>' +
+      '<div class="payload" data-inbox-payload>' + body + '</div>' +
+      '<div class="rework-form" ' + (reworkOpen ? '' : 'hidden') + '><strong>Send back via POST /api/rework</strong>' +
+        '<textarea class="note-box" id="rw-reason" placeholder="Reason for rework or ruling..."></textarea>' +
+        '<div><button type="button" class="btn warn sm" data-act="submit-rework">Confirm send back</button></div></div>' +
+      '<div class="actions">' + actions + '</div>' +
+    '</article>';
+}
+
+document.getElementById("queue-pill").addEventListener("click", () => { peekOpen = !peekOpen; render(); });
+document.getElementById("reset-btn").addEventListener("click", () => { queue = structuredClone(SEED); peekOpen = false; selectedOpt = ""; reworkOpen = false; render(); flash("Demo queue restored"); });
+document.getElementById("theme-btn").addEventListener("click", e => {
+  const html = document.documentElement;
+  const dark = html.dataset.theme === "dark";
+  html.dataset.theme = dark ? "light" : "dark";
+  e.target.textContent = dark ? "Dark theme" : "Light theme";
+});
+document.getElementById("inbox-root").addEventListener("click", e => {
+  const opt = e.target.closest("[data-opt]");
+  if (opt) { selectedOpt = opt.dataset.opt; render(); return; }
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const top = queue[0];
+  if (act === "toggle-rework") { reworkOpen = !reworkOpen; render(); return; }
+  if (act === "approve") { queue.shift(); reworkOpen = false; selectedOpt = ""; render(); flash("POST /api/approve -> " + top.id + " resolved"); return; }
+  if (act === "answer") {
+    if (!selectedOpt && !document.getElementById("ans-note").value.trim()) { flash("Select an option or enter a note first"); return; }
+    queue.shift(); reworkOpen = false; selectedOpt = ""; render(); flash("POST /api/answer -> " + top.id + " answered"); return;
+  }
+  if (act === "submit-rework") {
+    if (!document.getElementById("rw-reason").value.trim()) { flash("Enter a reason first"); return; }
+    queue.shift(); reworkOpen = false; selectedOpt = ""; render(); flash("POST /api/rework -> " + top.id + " sent back");
+  }
+});
+render();
+</script>
+</body>
+</html>
