@@ -5404,6 +5404,7 @@
       const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
       if (oldB && newB) oldB.innerHTML = newB.innerHTML;
       paintPlanSidepaneOwner();
+      updateActionsOverlay();
     }
     function markItemsStale() {
       for (const rec of ITEM_CACHE.values()) {
@@ -6051,14 +6052,22 @@
       return AP.resp && AP.resp.state === "ok" && AP.resp.facts && typeof AP.resp.facts === "object" && !Array.isArray(AP.resp.facts) ? AP.resp.facts : null;
     }
     function updateActionsOverlay() {
-      function measureSvgOverlayLines(riverEl, drawerEl, cards, mode, hoverId) {
+      function measureSvgOverlayLines(riverEl, drawerEl, cards, mode, hoverId, selectedItemId) {
         const vr = riverEl.getBoundingClientRect();
+        const clip = {
+          x: Math.round(vr.left),
+          y: Math.round(vr.top),
+          w: Math.max(0, Math.round(vr.right - vr.left)),
+          h: Math.max(0, Math.round(vr.bottom - vr.top)),
+        };
         const dr = drawerEl && typeof drawerEl.getBoundingClientRect === "function" ? drawerEl.getBoundingClientRect() : null;
         const clipDrawer = !!(dr && dr.height > 24);
         const out = [];
         for (const card of cards) {
           const aid = card.getAttribute("data-act-id") || "";
+          const itemId = card.getAttribute("data-act-item") || "";
           if (mode === "hover" && (!hoverId || aid !== hoverId)) continue;
+          if (mode === "hover" && selectedItemId && itemId !== selectedItemId) continue;
           const trib = card.getAttribute("data-trib") || "";
           if (!trib) continue;
           const target = doc.querySelector('.gp-trib-card[data-col-trib="' + trib + '"]');
@@ -6067,10 +6076,11 @@
           if (clipDrawer && (cr.bottom < dr.top + 4 || cr.top > dr.bottom - 4)) continue;
           const tr = target.getBoundingClientRect();
           if (!(tr.right >= vr.left + 4 && tr.left <= vr.right - 4)) continue;
+          if (!(tr.top >= vr.top + 4 && tr.top <= vr.bottom - 4)) continue;
           const sx = Math.round(cr.right);
           const sy = Math.round((cr.top + cr.bottom) / 2);
           const tx = Math.round(tr.left);
-          const ty = Math.round(Math.max(vr.top + 12, Math.min(vr.bottom - 12, tr.top)));
+          const ty = Math.round(tr.top);
           out.push({
             id: aid,
             kind: card.getAttribute("data-kind") || "",
@@ -6079,7 +6089,7 @@
             d: R.plan.corner45Path(sx, sy, tx, ty),
           });
         }
-        return out;
+        return { clip, segs: out };
       }
       const svg = typeof doc.querySelector === "function" ? doc.querySelector("#gp-overlay-svg") : null;
       if (!svg) return;
@@ -6102,10 +6112,16 @@
         svg.innerHTML = "";
         return;
       }
-      const segs = measureSvgOverlayLines(riverEl, drawerEl, cards, mode, GV.hoverAction);
-      svg.innerHTML = segs.map(s =>
-        '<path class="gp-ov-line" data-kind="' + esc(s.kind) + '" data-trib="' + esc(s.trib) + '" data-act-id="' + esc(s.id) + '" data-hi="' + (s.hi ? "true" : "false") + '" d="' + esc(s.d) + '"></path>'
-      ).join("");
+      const selectedItemId = (GV.sidepaneOpen && GV.sidepaneView !== "trib" && GV.selectedId) ? String(GV.selectedId) : "";
+      const res = measureSvgOverlayLines(riverEl, drawerEl, cards, mode, GV.hoverAction, selectedItemId);
+      if (!res.segs.length) {
+        svg.innerHTML = "";
+        return;
+      }
+      svg.innerHTML = '<defs><clipPath id="gp-river-clip"><rect x="' + res.clip.x + '" y="' + res.clip.y + '" width="' + res.clip.w + '" height="' + res.clip.h + '"></rect></clipPath></defs><g clip-path="url(#gp-river-clip)">' +
+        res.segs.map(s =>
+          '<path class="gp-ov-line" data-kind="' + esc(s.kind) + '" data-trib="' + esc(s.trib) + '" data-act-id="' + esc(s.id) + '" data-hi="' + (s.hi ? "true" : "false") + '" d="' + esc(s.d) + '"></path>'
+        ).join("") + "</g>";
     }
     function paintPlan(keepSlots) {
       if (!LIVE.on) return;

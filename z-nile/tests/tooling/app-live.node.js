@@ -1002,5 +1002,129 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     await runTrailCheck("stopped", false);
   }
 
+  // 18. d0862: #gp-overlay-svg river clipPath, vertical target bounds omission (no ty clamping), and sidepane-selection hover suppression.
+  {
+    const fOv = sampleFacts();
+    fOv["/api/units"].facts.units = [
+      { id: "f0301", kind: "ticket", title: "UI item", project: "z-nile", state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], risk: "normal", since: NOW_S - 100 },
+      { id: "f0302", kind: "ticket", title: "Gate item", project: "z-nile", state: "active", tributary: "gate", themes: ["gate"], raft: "", members: [], depends_on: [], risk: "normal", since: NOW_S - 50 },
+    ];
+    fOv["/api/themes"].facts.themes = [];
+    fOv["/api/approvals"].facts = {
+      version: 2, at: NOW_S, run: "", scope: "", projects: ["z-nile"],
+      questions: [
+        { id: "f0302", title: "Gate question", project: "z-nile", tributary: "gate", source: "questions.md", sha256: "qsha-ov", answered: false, sections: [] },
+      ],
+      themes: [{
+        id: "ui", project: "z-nile", title: "UI", purpose: "UI",
+        rafts: [{ id: "f0301", title: "UI approval", single: true, themes: ["ui"], tickets: [{ id: "f0301", title: "UI approval", hash: "h301", why: "waiting", place: "origin/main", idea: { problem: "P", solution: "S" }, design: [], extra: [], guesses: [], reviews: [], links: {} }] }],
+      }],
+    };
+    const hOv = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: fOv }));
+    await hOv.flush();
+
+    let t1Top = 180;
+    const elProto = Object.getPrototypeOf(hOv.elOf(".gv-river"));
+    const origGetBCR = elProto.getBoundingClientRect;
+    elProto.getBoundingClientRect = function () {
+      if (this.classList && this.classList.contains("gv-river")) {
+        return { left: 280, top: 120, right: 1080, bottom: 760, width: 800, height: 640, x: 280, y: 120 };
+      }
+      if (this.getAttribute && this.getAttribute("data-region") === "actions-drawer") {
+        return { left: 10, top: 80, right: 260, bottom: 760, width: 250, height: 680, x: 10, y: 80 };
+      }
+      if (this.getAttribute && this.getAttribute("data-act-item") === "f0301") {
+        return { left: 16, top: 140, right: 240, bottom: 200, width: 224, height: 60, x: 16, y: 140 };
+      }
+      if (this.getAttribute && this.getAttribute("data-act-item") === "f0302") {
+        return { left: 16, top: 220, right: 240, bottom: 280, width: 224, height: 60, x: 16, y: 220 };
+      }
+      if (this.getAttribute && this.getAttribute("data-col-trib") === "ui") {
+        return { left: 340, top: t1Top, right: 620, bottom: t1Top + 160, width: 280, height: 160, x: 340, y: t1Top };
+      }
+      if (this.getAttribute && this.getAttribute("data-col-trib") === "gate") {
+        return { left: 650, top: 260, right: 930, bottom: 420, width: 280, height: 160, x: 650, y: 260 };
+      }
+      return origGetBCR ? origGetBCR.call(this) : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
+    };
+    try {
+      const river = hOv.elOf(".gv-river");
+      const c1 = hOv.elOf('.gp-act-card[data-act-item="f0301"]');
+
+      // River clipPath wraps emitted paths
+      hOv.fire("mouseenter", c1);
+      await hOv.flush();
+      const svgOv = hOv.elOf("#gp-overlay-svg");
+      const clipRect = svgOv && svgOv.querySelector("clipPath#gp-river-clip rect");
+      const clipG = svgOv && svgOv.querySelector('g[clip-path="url(#gp-river-clip)"]');
+      check("d0862: #gp-overlay-svg emits clipPath#gp-river-clip matching .gv-river",
+        !!clipRect &&
+        clipRect.getAttribute("x") === "280" &&
+        clipRect.getAttribute("y") === "120" &&
+        clipRect.getAttribute("width") === "800" &&
+        clipRect.getAttribute("height") === "640" &&
+        !!clipG && clipG.querySelectorAll("path.gp-ov-line").length === 1);
+
+      // Vertically out-of-bounds target omitted (above and below), in-bounds near top and bottom edges unclamped
+      t1Top = 100; // < vr.top + 4 (124)
+      hOv.fire("scroll", river);
+      await hOv.flush();
+      check("d0862: target scrolled above .gv-river is omitted", hOv.all("#gp-overlay-svg path.gp-ov-line").length === 0);
+      t1Top = 758; // > vr.bottom - 4 (756)
+      hOv.fire("scroll", river);
+      await hOv.flush();
+      check("d0862: target scrolled below .gv-river is omitted", hOv.all("#gp-overlay-svg path.gp-ov-line").length === 0);
+      t1Top = 126; // vr.top + 6 (inside bounds, would have been clamped to 132)
+      hOv.fire("scroll", river);
+      await hOv.flush();
+      const unclampedTop = hOv.all("#gp-overlay-svg path.gp-ov-line");
+      check("d0862: in-bounds near-top target uses unclamped ty",
+        unclampedTop.length === 1 && unclampedTop[0].getAttribute("d") === "M240,170 L322,108 L340,126",
+        unclampedTop[0] ? unclampedTop[0].getAttribute("d") : "no path");
+      t1Top = 754; // vr.bottom - 6 (inside bounds, would have been clamped to 748)
+      hOv.fire("scroll", river);
+      await hOv.flush();
+      const unclampedBot = hOv.all("#gp-overlay-svg path.gp-ov-line");
+      check("d0862: in-bounds near-bottom target uses unclamped ty",
+        unclampedBot.length === 1 && unclampedBot[0].getAttribute("d") === "M240,170 L322,736 L340,754",
+        unclampedBot[0] ? unclampedBot[0].getAttribute("d") : "no path");
+
+      // Immediate sidepane-change redraws (no mouseleave/scroll/mouseenter needed):
+      // While hovering f0301 (1 path active), clicking f0302 in river immediately suppresses the hover connector
+      hOv.click('.gv-river [data-node-id="f0302"] a[data-gv-link="ticket"]');
+      await hOv.flush();
+      check("d0862: opening different item in sidepane immediately suppresses active hover connector",
+        hOv.all("#gp-overlay-svg path.gp-ov-line").length === 0);
+      // Hovering matching item f0302 draws connector
+      hOv.fire("mouseenter", hOv.elOf('.gp-act-card[data-act-item="f0302"]'));
+      await hOv.flush();
+      check("d0862: hovering matching sidepane item draws connector",
+        hOv.all("#gp-overlay-svg path.gp-ov-line").length === 1);
+      // Re-hovering f0301 while f0302 is open stays suppressed
+      hOv.fire("mouseenter", hOv.elOf('.gp-act-card[data-act-item="f0301"]'));
+      await hOv.flush();
+      check("d0862: re-hovering f0301 while f0302 open stays suppressed",
+        hOv.all("#gp-overlay-svg path.gp-ov-line").length === 0);
+      // Switching sidepane to trib view (openTribDetail -> paintPlan(true)) immediately restores hover connector without scroll/mouseenter
+      hOv.click('[data-gp-open-trib="ui"]');
+      await hOv.flush();
+      check("d0862: switching sidepane to trib view immediately restores hover connector",
+        hOv.all("#gp-overlay-svg path.gp-ov-line").length === 1);
+
+      // Lines: Bus mode renders all visible connectors even when an item sidepane is open
+      hOv.click('.gv-river [data-node-id="f0302"] a[data-gv-link="ticket"]');
+      await hOv.flush();
+      check("d0862: sidepane open on f0302 before switching to bus mode",
+        hOv.elOf(".gv-sidepane").getAttribute("data-selected") === "f0302");
+      hOv.click('[data-gv-act="gp-lines-toggle"]');
+      await hOv.flush();
+      check("d0862: Lines: Bus renders both connectors while item sidepane is open",
+        hOv.all("#gp-overlay-svg path.gp-ov-line").length === 2,
+        String(hOv.all("#gp-overlay-svg path.gp-ov-line").length));
+    } finally {
+      elProto.getBoundingClientRect = origGetBCR;
+    }
+  }
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });
