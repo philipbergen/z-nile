@@ -315,7 +315,7 @@ func readQueueForRun(t *testing.T, root, stdout string) string {
 	return ""
 }
 
-// AC1: `./zn lessons --approval <issue-id>` surfaces relevant rejection patterns ahead of approval patterns
+// AC1: `zn lessons --approval <issue-id>` surfaces relevant rejection patterns ahead of approval patterns
 // (self-excluded, human-only, respecting type/risk/tributary/path overlap), ignores unrelated/noise records,
 // and supports word queries and `--limit`.
 func TestAC1_LessonsApprovalMatchesSimilarTicketAndWords(t *testing.T) {
@@ -580,8 +580,8 @@ func TestAC5_DesignAndApproveSkillsDocumentConsumer(t *testing.T) {
 	}
 	design := string(designBytes)
 	approve := string(approveBytes)
-	if !strings.Contains(design, "./zn lessons --approval") {
-		t.Errorf("z-design/SKILL.md must instruct running ./zn lessons --approval")
+	if !strings.Contains(design, "zn lessons --approval") {
+		t.Errorf("z-design/SKILL.md must instruct running zn lessons --approval")
 	}
 	if !strings.Contains(approve, "approval & rejection lessons") {
 		t.Errorf("z-approve/SKILL.md must direct walkthroughs to review approval & rejection lessons in brief.md")

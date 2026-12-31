@@ -34,11 +34,11 @@ run_ac() {
   return "$rc"
 }
 
-check "AC1: ./zn lessons --approval surfaces matching owner rejection and approval patterns and supports word queries and --limit" \
+check "AC1: zn lessons --approval surfaces matching owner rejection and approval patterns and supports word queries and --limit" \
   run_ac ac1 '^TestAC1_LessonsApprovalMatchesSimilarTicketAndWords$'
-check "AC2: ./zn lessons --approval reads strictly from origin/main, handles empty and malformed history cleanly, and rejects invalid flags" \
+check "AC2: zn lessons --approval reads strictly from origin/main, handles empty and malformed history cleanly, and rejects invalid flags" \
   run_ac ac2 '^TestAC2_LessonsApprovalIgnoresLocalEditsAndHandlesEmptyOrBadHistory$'
-check "AC3: ./zn approve --walk <id> --queue includes approval & rejection lessons in brief.md when matched, omits when empty, and leaves verdicts unchanged" \
+check "AC3: zn approve --walk <id> --queue includes approval & rejection lessons in brief.md when matched, omits when empty, and leaves verdicts unchanged" \
   run_ac ac3 '^TestAC3_ApproveBriefSurfacesApprovalLessonsAndOmitsWhenEmpty$'
 check "AC4: surfacing approval lessons leaves approval-rules.toml and digest.tsv untouched and ignores outcomes.md and AI review files" \
   run_ac ac4 '^TestAC4_NonGoalRuleGateAndDigestUntouched$'
