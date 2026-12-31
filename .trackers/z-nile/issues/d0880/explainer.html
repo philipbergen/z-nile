@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="fd3f4c7b2c8ec1ee2e800936fed6b15ed29eb73abf0fe11ccd581abff10f88d2">
+<title>d0880: Approve index lock rollback</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0880</span>
+      <span class="pill ok">defect · normal</span>
+      <span class="pill teal">internal/cmd/approve</span>
+      <span class="pill">contract fd3f4c7b2c8e</span>
+    </div>
+    <h1>d0880: Approve index lock rollback</h1>
+    <p class="lead">Make worktree approvals in <code>zn approve</code> retry transient <code>index.lock</code> contention with bounded backoff and roll back written or staged <code>approval.md</code> and <code>provenance.md</code> files on failure so the worktree is never left dirty.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">When <code>zn approve</code> records an approval inside a linked worktree (single issue via <code>work.record</code> or batch via <code>commitWorktreeBatch</code>), it writes <code>approval.md</code> and <code>provenance.md</code> and then runs <code>git add</code> and <code>git commit</code>. If another git process briefly holds <code>index.lock</code>, or if a stale <code>index.lock</code> or hook failure stops the commit, the worktree was previously left dirty and blocked the next <code>zn approve</code> run. This fix adds a shared helper that snapshots targets before writing, retries transient <code>index.lock</code> errors with short bounded backoff, and restores/unstages every touched file on failure.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Brief <code>index.lock</code> contention succeeds automatically; persistent locks or commit errors leave the worktree clean so re-running <code>zn approve</code> works immediately.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Never deletes or steals <code>index.lock</code>; scoped strictly to <code>work.record</code> and <code>commitWorktreeBatch</code> in <code>internal/cmd/approve</code> without changing <code>stateutil.MustGit</code> or plumbing approvals.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="24" width="126" height="62" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="79" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">ReplaceFile</text>
+          <text x="79" y="68" text-anchor="middle" font-size="10" fill="var(--text-2)">writes approval.md</text>
+          <line x1="142" y1="55" x2="174" y2="55" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="172,50 182,55 172,60" fill="var(--accent)"/>
+          <rect x="184" y="24" width="116" height="62" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="242" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">git add/commit</text>
+          <text x="242" y="68" text-anchor="middle" font-size="10" fill="var(--text-2)">fails on index.lock</text>
+          <line x1="300" y1="55" x2="328" y2="55" stroke="var(--warn-fg)" stroke-width="2"/>
+          <polygon points="326,50 336,55 326,60" fill="var(--warn-fg)"/>
+          <rect x="338" y="24" width="106" height="62" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="391" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Dirty worktree</text>
+          <text x="391" y="68" text-anchor="middle" font-size="10" fill="var(--text-2)">no retry/rollback</text>
+          <rect x="90" y="114" width="280" height="52" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="230" y="137" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">Next zn approve fails:</text>
+          <text x="230" y="155" text-anchor="middle" font-size="10" fill="var(--text-2)">"has uncommitted changes; commit them"</text>
+        </svg>
+      </div>
+      <p class="caption">Any <code>index.lock</code> or commit failure after <code>fsx.ReplaceFile</code> leaves untracked/modified/staged approval files behind.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>internal/cmd/approve</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/approve/index_lock.go</code>
+              <span class="desc">New package-private helper: <code>isIndexLockError</code>, bounded <code>mustGitRetryIndexLock</code>, and <code>writeAndCommitApprovalFiles</code> (snapshot, atomic write, retry add/commit, restore/remove + retried <code>git reset -q HEAD --</code> rollback).</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/approve/index_lock_test.go</code>
+              <span class="desc">Unit tests for lock-error detection, retry backoff bounds, non-lock short-circuit, context cancellation, mid-write rollback, mode preservation, and rollback error propagation.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/approve/approve.go</code>
+              <span class="desc">Replace direct <code>ReplaceFile</code> + <code>MustGit</code> add/commit in <code>work.record</code> with <code>writeAndCommitApprovalFiles</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/approve/batch.go</code>
+              <span class="desc">Replace direct <code>ReplaceFile</code> + <code>MustGit</code> add/commit in <code>commitWorktreeBatch</code> with <code>writeAndCommitApprovalFiles</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="20" width="118" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="75" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">Snapshot + Write</text>
+          <text x="75" y="63" text-anchor="middle" font-size="10" fill="var(--text-2)">bytes &amp; mode saved</text>
+          <line x1="134" y1="49" x2="162" y2="49" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="160,44 170,49 160,54" fill="var(--ok-fg)"/>
+          <rect x="172" y="20" width="134" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="239" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">Retry add &amp; commit</text>
+          <text x="239" y="63" text-anchor="middle" font-size="10" fill="var(--text-2)">5 retries · 1.55 s max</text>
+          <line x1="306" y1="49" x2="334" y2="49" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="332,44 342,49 332,54" fill="var(--ok-fg)"/>
+          <rect x="344" y="20" width="100" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="394" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">Committed</text>
+          <text x="394" y="63" text-anchor="middle" font-size="10" fill="var(--text-2)">clean worktree</text>
+          <line x1="239" y1="78" x2="239" y2="108" stroke="var(--accent)" stroke-width="1.8"/>
+          <polygon points="234,106 239,116 244,106" fill="var(--accent)"/>
+          <rect x="70" y="118" width="320" height="56" rx="8" fill="var(--surface-2)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="230" y="141" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">On failure: restore/remove files + retried git reset</text>
+          <text x="230" y="159" text-anchor="middle" font-size="10" fill="var(--text-2)">preserves index.lock · wraps rollback errors · clean worktree</text>
+        </svg>
+      </div>
+      <p class="caption">Transient locks clear within the bounded backoff window; persistent errors restore the exact pre-write working tree and index.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Package-private helper in <code>internal/cmd/approve</code> vs global retry in <code>stateutil.MustGit</code></h3>
+        <div class="tag-row">Decision: package-private helper (<code>index_lock.go</code>)</div>
+        <ul class="pros">
+          <li>Matches the issue's Non-goals with zero blast radius to unrelated git commands.</li>
+          <li>Unifies both <code>work.record</code> and <code>commitWorktreeBatch</code> under one tested snapshot/retry/rollback routine.</li>
+        </ul>
+        <ul class="cons">
+          <li>Other commands outside <code>internal/cmd/approve</code> do not automatically inherit <code>index.lock</code> retries.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Retry <code>git reset -q HEAD --</code> during rollback and surface rollback errors</h3>
+        <div class="tag-row">Decision: bounded retry on reset + wrapped rollback errors</div>
+        <ul class="pros">
+          <li>Experiment E1 proved <code>git reset</code> also acquires <code>index.lock</code>; retrying it handles transient locks during cleanup.</li>
+          <li>Always runs file restoration even if <code>git reset</code> fails, and joins rollback errors onto the primary error instead of swallowing them.</li>
+        </ul>
+        <ul class="cons">
+          <li>A stale lock that appears between <code>git add</code> and <code>git commit</code> adds one more 1.55 s backoff window during rollback before returning both errors.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0880 · zn-contract fd3f4c7b2c8e · self-contained explainer · run zn explain d0880</footer>
+
+</div>
+</body>
+</html>
