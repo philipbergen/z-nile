@@ -103,22 +103,29 @@ func LookGitInEnv(dir string, env []string) (string, error) {
 // memo while the files its answer depends on are unchanged, and a read SessionRead serves from the context's session.
 func RunEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
 	if stdin != nil || ctx.Err() != nil {
-		return runEnv(ctx, dir, env, stdin, args...)
+		out, errOut, runErr := runEnv(ctx, dir, env, stdin, args...)
+		if !IsReadOnlyGitArgs(args) {
+			InvalidateSession(ctx)
+		}
+		return out, errOut, runErr
 	}
-	if errOut, _, e, ok := FetchAnswer(dir, env, args); ok {
+	if errOut, _, e, ok := FetchAnswerWithContext(ctx, dir, env, args); ok {
 		return "", errOut, e // a quiet fetch from a local origin whose outcome is sure (f0643)
 	}
-	if out, errOut, _, e, ok := NativeWrite(dir, env, args); ok {
+	if out, errOut, _, e, ok := NativeWriteWithContext(ctx, dir, env, args); ok {
 		return out, errOut, e
 	}
-	if out, errOut, _, e, ok := Native(dir, env, args); ok {
+	if out, errOut, _, e, ok := NativeWithContext(ctx, dir, env, args); ok {
 		return out, errOut, e
 	}
 	if out, errOut, _, e, ok := ReadAnswer(ctx, dir, env, args); ok {
 		return out, errOut, e
 	}
-	stdout, stderr, _, err = Recall(dir, env, args, func() (string, string, int, error) {
+	stdout, stderr, _, err = RecallWithContext(ctx, dir, env, args, func() (string, string, int, error) {
 		out, errOut, runErr := runEnv(ctx, dir, env, nil, args...)
+		if !IsReadOnlyGitArgs(args) {
+			InvalidateSession(ctx)
+		}
 		return out, errOut, execErrorCode(runErr), runErr
 	})
 	return stdout, stderr, err

@@ -404,6 +404,39 @@ func TestReaderTreeCacheMutationIsolated(t *testing.T) {
 	}
 }
 
+// TestReaderStampMismatchInvalidatesSession verifies Reader.nativeRepoLocked invalidates the session cache on config edit.
+func TestReaderStampMismatchInvalidatesSession(t *testing.T) {
+	t.Parallel()
+	dir, env := readerRepo(t, "sha1")
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+
+	r := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir, Env: env})
+	if r == nil {
+		t.Fatal("SessionReader returned nil")
+	}
+	if _, ok, err := r.Resolve("HEAD"); !ok || err != nil {
+		t.Fatalf("Resolve HEAD: %v, %v", ok, err)
+	}
+	if out, _, _, _, ok := gitx.NativeWithContext(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}); !ok || out == "" {
+		t.Fatalf("warm NativeWithContext failed: ok=%v out=%q", ok, out)
+	}
+	cfgPath := filepath.Join(dir, ".git", "config")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, append(raw, []byte("\n[core]\n\tworktree = .\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := r.Read("HEAD"); !ok || err != nil {
+		t.Fatalf("Read HEAD after config edit: %v, %v", ok, err)
+	}
+	if _, _, _, _, ok := gitx.NativeWithContext(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}); ok {
+		t.Fatal("expected Reader stamp mismatch to invalidate session nativeRepo cache")
+	}
+}
+
 // gittestRaw is git's untrimmed stdout.
 func gittestRaw(t *testing.T, dir string, env []string, args ...string) string {
 	t.Helper()

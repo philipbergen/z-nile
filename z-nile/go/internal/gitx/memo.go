@@ -22,6 +22,11 @@ import (
 // Recall runs a git query through run, or gives the answer an earlier run gave for the same folder, environment and
 // arguments while none of the files that answer depends on has changed. Arguments not in the memo's table always run.
 func Recall(dir string, env []string, args []string, run func() (stdout, stderr string, code int, err error)) (stdout, stderr string, code int, err error) {
+	return RecallWithContext(context.Background(), dir, env, args, run)
+}
+
+// RecallWithContext runs a git query through run or the memo, using ctx's session canonicalDir cache when present.
+func RecallWithContext(ctx context.Context, dir string, env []string, args []string, run func() (stdout, stderr string, code int, err error)) (stdout, stderr string, code int, err error) {
 	q, ok := tableQuery(args)
 	if !ok {
 		return run()
@@ -38,7 +43,7 @@ func Recall(dir string, env []string, args []string, run func() (stdout, stderr 
 	if !envConfigPairsOK(vars) {
 		return run()
 	}
-	cdir, ok := canonicalDir(dir)
+	cdir, ok := sessionCanonicalDir(ctx, dir)
 	if !ok {
 		return run()
 	}

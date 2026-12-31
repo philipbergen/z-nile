@@ -1,0 +1,5 @@
+raft: R0602
+main: 915e01dd3e4ee4adb0af7fd218126dbf573997e2
+tree: 7b8f5b16683e555c980ef41073264ce8e2f5efe719bad27f2974d177faf1795b
+gate: affected
+when: 2026-12-30T23:57:29Z

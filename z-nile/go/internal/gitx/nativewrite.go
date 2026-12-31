@@ -3,6 +3,7 @@ package gitx
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
@@ -24,6 +25,10 @@ import (
 // writeRepo is the repository dir names under env, for a write: a work tree Native opens, under an environment and a
 // git Native reads, in the SHA-1 format, not shared.
 func writeRepo(dir string, env []string) (*nativeRepo, map[string]string, bool) {
+	return writeRepoCtx(context.Background(), dir, env)
+}
+
+func writeRepoCtx(ctx context.Context, dir string, env []string) (*nativeRepo, map[string]string, bool) {
 	if env == nil {
 		env = osEnviron()
 	}
@@ -35,11 +40,11 @@ func writeRepo(dir string, env []string) (*nativeRepo, map[string]string, bool) 
 	if !ok {
 		return nil, nil, false
 	}
-	cwd, ok := canonicalDir(dir)
+	cwd, ok := sessionCanonicalDir(ctx, dir)
 	if !ok {
 		return nil, nil, false
 	}
-	ceiling, ok := ceilingOf(cwd, vars)
+	ceiling, ok := ceilingOfCtx(ctx, cwd, vars)
 	if !ok {
 		return nil, nil, false
 	}
@@ -379,7 +384,11 @@ func nativeCommit(dir string, env []string, tree string, parents []string, messa
 // hook watches: the loose ref written under its lock, after checking the old value; ok is false (and nothing is
 // changed) whenever git might do otherwise or say something.
 func nativeUpdateRef(dir string, env []string, ref, newOID, oldOID string) bool {
-	r, vars, ok := writeRepo(dir, env)
+	return nativeUpdateRefCtx(context.Background(), dir, env, ref, newOID, oldOID)
+}
+
+func nativeUpdateRefCtx(ctx context.Context, dir string, env []string, ref, newOID, oldOID string) bool {
+	r, vars, ok := writeRepoCtx(ctx, dir, env)
 	if !ok {
 		return false
 	}
@@ -496,10 +505,14 @@ func (r *nativeRepo) refWritable(vars map[string]string, ref string) bool {
 // folders it leaves empty below refs/<first>/ removed as git removes them. ok is false, with nothing changed, whenever
 // git might do otherwise (a packed or missing ref, a symbolic one, a lock held, an old value that does not match).
 func nativeDeleteRefs(dir string, env []string, refs []string, oldOID string) bool {
+	return nativeDeleteRefsCtx(context.Background(), dir, env, refs, oldOID)
+}
+
+func nativeDeleteRefsCtx(ctx context.Context, dir string, env []string, refs []string, oldOID string) bool {
 	if len(refs) == 0 || oldOID != "" && (len(refs) != 1 || !validOID(oldOID) || oldOID == ZeroOID) {
 		return false
 	}
-	r, vars, ok := writeRepo(dir, env)
+	r, vars, ok := writeRepoCtx(ctx, dir, env)
 	if !ok {
 		return false
 	}
@@ -579,6 +592,11 @@ func nativeDeleteRefs(dir string, env []string, refs []string, oldOID string) bo
 // NativeWrite makes the ref writes `git update-ref <ref> <new> [<old>]` and `git update-ref -d <ref> [<old>]` (a full
 // ref name, full object names) in Go when it can be sure of git's result, which prints nothing; ok is false otherwise.
 func NativeWrite(dir string, env []string, args []string) (stdout, stderr string, code int, err error, ok bool) {
+	return NativeWriteWithContext(context.Background(), dir, env, args)
+}
+
+// NativeWriteWithContext performs a native ref write using ctx's session canonicalDir cache and invalidates the session on success.
+func NativeWriteWithContext(ctx context.Context, dir string, env []string, args []string) (stdout, stderr string, code int, err error, ok bool) {
 	if len(args) < 3 || len(args) > 4 || args[0] != "update-ref" {
 		return "", "", 0, nil, false
 	}
@@ -587,7 +605,11 @@ func NativeWrite(dir string, env []string, args []string) (stdout, stderr string
 		if len(args) == 4 {
 			old = args[3]
 		}
-		return "", "", 0, nil, nativeDeleteRefs(dir, env, args[2:3], old)
+		if nativeDeleteRefsCtx(ctx, dir, env, args[2:3], old) {
+			InvalidateSession(ctx)
+			return "", "", 0, nil, true
+		}
+		return "", "", 0, nil, false
 	}
 	old := ""
 	if len(args) == 4 {
@@ -596,7 +618,11 @@ func NativeWrite(dir string, env []string, args []string) (stdout, stderr string
 	if !validOID(args[2]) || old != "" && !validOID(old) {
 		return "", "", 0, nil, false
 	}
-	return "", "", 0, nil, nativeUpdateRef(dir, env, args[1], strings.ToLower(args[2]), strings.ToLower(old))
+	if nativeUpdateRefCtx(ctx, dir, env, args[1], strings.ToLower(args[2]), strings.ToLower(old)) {
+		InvalidateSession(ctx)
+		return "", "", 0, nil, true
+	}
+	return "", "", 0, nil, false
 }
 
 // DeleteRefs deletes refs in one transaction, as `git update-ref --stdin` given a delete line for each does, in Go when

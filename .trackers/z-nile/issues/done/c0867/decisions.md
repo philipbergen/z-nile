@@ -31,3 +31,11 @@
 - Pros: Removes a guaranteed duplicate canonicalDir and openNative lookup on every non-native git command.
 - Cons: None; behavior is identical.
 - Ref: none
+
+## D5 | implementation | 2026-12-30 | Cache LookGitInEnv and GIT_CEILING_DIRECTORIES resolution per session
+- Trigger: choice
+- Choice: Add sessionLookGit (s.gits) and ceilingOfCtx (routing GIT_CEILING_DIRECTORIES through sessionCanonicalDir), both cleared on InvalidateSession and end(), and defer cli.GitRun's LookGitInEnv past native fast paths.
+- Alternatives: Keep LookGitInEnv and ceilingOf EvalSymlinks uncached on every session hit; or cache them globally across processes.
+- Pros: Eliminates ~286 allocs/run from GIT_CEILING_DIRECTORIES EvalSymlinks and ~360 allocs/run from PATH os.Stat inside fenced/CLI runs while keeping session scoping and fail-closed invalidation (E3).
+- Cons: Adds one small map (s.gits) cleared alongside s.dirs on InvalidateSession and end().
+- Ref: none
