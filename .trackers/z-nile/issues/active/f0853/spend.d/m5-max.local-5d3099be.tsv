@@ -22,3 +22,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-31 19:30	R0611: record prompt failure, G3, D2, and updated explainer	0	0	deliver							tokens,wall,cpu,ai
 2026-12-31 19:30	R0611: fix prompt-failure quote syntax	0	0	deliver							tokens,wall,cpu,ai
 2026-12-31 19:31	R0611: cite z-design lesson on max-rounds prompt note	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:32	affected	0	0	test			14.050	21.175		14.050	tokens,ai
+2026-12-31 20:02	affected	0	0	test			15.510	28.209		15.510	tokens,ai
+2026-12-31 20:01	1 run	0	0	other			1.027	1.005			tokens,ai
+2026-12-31 20:05	R0611: update trace-001 commit sha after rebase	0	0	deliver							tokens,wall,cpu,ai
