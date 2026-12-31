@@ -1,17 +1,17 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12286,
-  "updated_at": 1798677364.658,
+  "seq": 12303,
+  "updated_at": 1798737189.246,
   "workers": [
     {
       "id": "agy-44260@M5-Max.local",
       "cli": "agy",
       "model": "gemini-helium-high",
       "mode": "session",
-      "state": "idle",
+      "state": "lost",
       "started": 1798672393.773,
-      "heard": 1798677341.316,
+      "heard": 1798737166.47,
       "can": [
         "design/easy",
         "design/normal",
@@ -41,9 +41,9 @@
       "cli": "agy",
       "model": "gemini-helium-high",
       "mode": "session",
-      "state": "idle",
+      "state": "lost",
       "started": 1798666044.029,
-      "heard": 1798677341.316,
+      "heard": 1798737166.47,
       "can": [
         "design/easy",
         "design/normal",
