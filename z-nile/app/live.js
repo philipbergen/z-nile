@@ -7113,7 +7113,7 @@
 
     /* f0566: live Grand Plan Running controls (plan.run-controls) and Item Sidepane run controls + trail.log tail (plan.sidepane-run). */
     const QF = { resp: null, etag: "", err: null, busy: false, open: false };
-    const TR = { id: "", resp: null, etag: "", err: null, busy: false, timer: null };
+    const TR = { id: "", resp: null, etag: "", err: null, busy: false, timer: null, open: false };
     function stopTrailPoll() {
       if (TR.timer) { clearInterval(TR.timer); TR.timer = null; }
     }
@@ -7146,6 +7146,7 @@
     function refreshTrailFacts(id) {
       const target = String(id || "");
       if (!target || !/^[fdcR][0-9]{4}$/.test(target) || typeof g.fetch !== "function") {
+        TR.open = false;
         stopTrailPoll();
         return;
       }
@@ -7155,6 +7156,7 @@
         TR.etag = "";
         TR.err = null;
         TR.busy = false;
+        TR.open = false;
       }
       if (TR.busy) return;
       TR.busy = true;
@@ -7278,11 +7280,16 @@
     function renderSidepaneRunSlot() {
       const id = GV.selectedId || "";
       if (!id || !/^[fdcR][0-9]{4}$/.test(id)) {
+        TR.id = "";
+        TR.open = false;
         stopTrailPoll();
         return '<div class="gv-slot-row"><span class="muted">Select an item to inspect its run state and trail.</span></div>';
       }
-      if (TR.id !== id && GV.sidepaneOpen) {
-        refreshTrailFacts(id);
+      if (TR.id !== id) {
+        TR.open = false;
+        if (GV.sidepaneOpen) {
+          refreshTrailFacts(id);
+        }
       }
       const cl = claimForId(id);
       const st = LIVE.state || {};
@@ -7310,8 +7317,9 @@
       let trailHtml = "";
       if (TR.id === id && TR.resp) {
         if (TR.resp.state === "ok" && Array.isArray(TR.resp.lines)) {
-          trailHtml = '<div class="gv-trail-panel"><strong>Trail log' + (TR.resp.running ? " (running)" : "") + "</strong>" +
-            '<pre class="mono gv-trail-pre">' + esc(TR.resp.lines.join("\n")) + "</pre></div>";
+          const isTrailOpen = TR.id === id && TR.open === true;
+          trailHtml = '<details class="gv-trail-panel" data-trail-id="' + esc(id) + '"' + (isTrailOpen ? " open" : "") + '><summary><strong>Trail log' + (TR.resp.running ? " (running)" : "") + "</strong></summary>" +
+            '<pre class="mono gv-trail-pre">' + esc(TR.resp.lines.join("\n")) + "</pre></details>";
         } else if (TR.resp.state === "unreadable") {
           trailHtml = '<p class="muted">Trail unreadable: ' + esc(TR.resp.why || "unknown error") + "</p>";
         } else {
@@ -7329,6 +7337,16 @@
     }
     function paintSidepaneRunSlot() {
       const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="plan.sidepane-run"]') : [];
+      const id = GV.selectedId || "";
+      if (id && TR.id === id) {
+        for (const el of els) {
+          const panel = typeof el.querySelector === "function" ? el.querySelector(".gv-trail-panel") : null;
+          if (panel && typeof panel.getAttribute === "function" && panel.getAttribute("data-trail-id") === id) {
+            TR.open = (typeof panel.hasAttribute === "function" && panel.hasAttribute("open")) || Boolean(panel.open);
+            break;
+          }
+        }
+      }
       const html = renderSidepaneRunSlot();
       for (const el of els) el.innerHTML = html;
     }
@@ -8477,6 +8495,14 @@
     doc.addEventListener("scroll", e => {
       if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; }
       if (LIVE.on && isPlanPage() && e && e.target && e.target.classList && (e.target.classList.contains("gv-river") || e.target.classList.contains("gp-actions-drawer"))) updateActionsOverlay();
+    }, true);
+    doc.addEventListener("toggle", e => {
+      const t = e && e.target;
+      if (!t || t.tagName !== "DETAILS" || !t.classList || !t.classList.contains("gv-trail-panel")) return;
+      const tid = typeof t.getAttribute === "function" ? t.getAttribute("data-trail-id") : "";
+      if (tid && tid === TR.id) {
+        TR.open = Boolean(t.open) || (typeof t.hasAttribute === "function" && t.hasAttribute("open"));
+      }
     }, true);
     if (typeof g.addEventListener === "function") {
       g.addEventListener("resize", () => { if (LIVE.on && isPlanPage()) updateActionsOverlay(); });
