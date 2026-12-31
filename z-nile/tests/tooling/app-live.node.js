@@ -892,5 +892,38 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
       JSON.stringify(editPostsF2));
   }
 
+  // f0850 final-review-001 F4: repeated mismatched hello events invoke location.reload() at most once and close EventSource.
+  {
+    let reloads = 0;
+    let closes = 0;
+    const sources = [];
+    const hReload = pinNow(H.loadPage({
+      dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: f,
+      after: (_s, box) => {
+        if (!box.__f0850Hooked) {
+          box.__f0850Hooked = true;
+          box.location.reload = () => { reloads++; };
+          box.EventSource = function () {
+            this.readyState = 1;
+            this.close = () => { closes++; };
+            this.addEventListener = () => {};
+            sources.push(this);
+          };
+        }
+      },
+    }));
+    await hReload.flush();
+    check("f0850 final-review F4: live.js opened EventSource", sources.length === 1, String(sources.length));
+    const es = sources[0];
+    es.onmessage({ data: JSON.stringify({ kind: "hello", seq: 1, build: "build-v1" }) });
+    check("f0850 final-review F4: first hello does not reload", reloads === 0 && closes === 0, `reloads=${reloads} closes=${closes}`);
+    es.onmessage({ data: JSON.stringify({ kind: "hello", seq: 2, build: "build-v2" }) });
+    es.onmessage({ data: JSON.stringify({ kind: "hello", seq: 3, build: "build-v2" }) });
+    es.onmessage({ data: JSON.stringify({ kind: "hello", seq: 4, build: "build-v3" }) });
+    check("f0850 final-review F4: repeated mismatched hello reloads once and closes EventSource",
+      reloads === 1 && closes === 1,
+      `reloads=${reloads} closes=${closes}`);
+  }
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

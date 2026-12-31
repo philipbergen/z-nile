@@ -4979,7 +4979,7 @@
     const doc = g.document;
     let ownerToken = "";
     const SU = { data: null, err: null, busy: false, saving: false, saveMsg: "", saveErr: "", draft: null };
-    const LIVE = { on: !!g.location && (g.location.protocol === "http:" || g.location.protocol === "https:"), state: null, err: null, stream: false, why: "", busy: false, again: false };
+    const LIVE = { on: !!g.location && (g.location.protocol === "http:" || g.location.protocol === "https:"), state: null, err: null, stream: false, why: "", build: "", reloading: false, busy: false, again: false };
     LIVE.ap = { resp: null, err: null, raw: null, note: null, appliedHash: null, idx: 0, stage: "design", msg: "", busy: false, again: false, theme: null, project: null };
     LIVE.th = { resp: null, err: null, raw: null, busy: false, again: false };
     LIVE.un = { resp: null, err: null, raw: null, etag: null, old: false, busy: false, again: false };
@@ -5096,7 +5096,7 @@
       const k = LIVE.state && LIVE.state.kzone;
       let el = doc.getElementById("kzone-badge");
       if (!k || !k.available) {
-        if (el) el.remove();
+        if (el && typeof el.remove === "function") el.remove();
         return;
       }
       if (!el) {
@@ -8514,7 +8514,7 @@
     }
     /* EventSource does not retry after an answer that is not 200 (the daemon caps the streams at 16 and answers 503), so a
        closed stream is reopened here, with a growing pause, and the badge says why */
-    let delay = 1000;
+    let delay = 250;
     function subscribe() {
       doc.addEventListener("input", e => {
         if (e && e.target && e.target.id === "st-view-name") ST.viewName = e.target.value || "";
@@ -8556,13 +8556,30 @@
         }
       });
       const es = new g.EventSource("/api/events");
-      es.onopen = () => { LIVE.stream = true; LIVE.why = ""; delay = 1000; updateBadge(); };
-      es.onmessage = () => { refresh(); if (GV.statsOpen) refreshStats(); };
+      es.onopen = () => { LIVE.stream = true; LIVE.why = ""; delay = 250; updateBadge(); };
+      es.onmessage = ev => {
+        let msg = null;
+        if (ev && typeof ev.data === "string") {
+          try { msg = JSON.parse(ev.data); } catch (_) {}
+        }
+        if (msg && msg.kind === "hello" && typeof msg.build === "string" && msg.build) {
+          if (!LIVE.build) LIVE.build = msg.build;
+          else if (LIVE.build !== msg.build) {
+            if (LIVE.reloading) return;
+            LIVE.reloading = true;
+            if (typeof es.close === "function") es.close();
+            if (g.location && typeof g.location.reload === "function") g.location.reload();
+            return;
+          }
+        }
+        refresh();
+        if (GV.statsOpen) refreshStats();
+      };
       es.onerror = () => {
         LIVE.stream = false;
         if (es.readyState === 2) {
           es.close();
-          LIVE.why = "the event stream was refused or closed (too many tabs, or the daemon restarted: run ./zn app); trying again in " + Math.round(delay / 1000) + " s";
+          LIVE.why = "the event stream closed (too many tabs or daemon restarting); trying again in " + Math.max(1, Math.round(delay / 1000)) + " s";
           g.setTimeout(subscribe, delay);
           delay = Math.min(delay * 2, 30000);
         } else LIVE.why = "reconnecting";

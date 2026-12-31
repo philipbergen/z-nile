@@ -393,7 +393,7 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 		return ExitTimeout
 	case "usage":
 		if strings.HasPrefix(why, "unknown op ") {
-			fmt.Fprintf(stderr, "znlive %s: the running daemon is an older build that does not know %s. It exits within 10 s of a rebuild: repeat the command (zn live build rebuilds)\n", op, op)
+			fmt.Fprintf(stderr, "znlive %s: the running daemon is an older build that does not know %s. It restarts within 10 s of a rebuild: repeat the command (zn live build rebuilds)\n", op, op)
 			return ExitUnavailable
 		}
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, why)
@@ -405,7 +405,7 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "znlive %s: %s. The pointer %s/socket leads to another repository's daemon: delete that file and start this repository's daemon\n", op, why, dir)
 		return ExitUnavailable
 	case "proto":
-		fmt.Fprintf(stderr, "znlive %s: %s. The daemon is from another build: it exits within 10 s of its binary being replaced, or send it SIGTERM\n", op, why)
+		fmt.Fprintf(stderr, "znlive %s: %s. The daemon is from another build: it restarts within 10 s of its binary being replaced, or send it SIGTERM\n", op, why)
 		return ExitUnavailable
 	case "storage", "probe":
 		fmt.Fprintf(stderr, "znlive %s: the live daemon cannot do that: %s. Fix the disk or permissions it names and repeat the op\n", op, why)

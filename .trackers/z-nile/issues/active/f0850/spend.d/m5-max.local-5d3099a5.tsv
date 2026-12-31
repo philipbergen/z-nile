@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 18:50	affected	0	0	test			7.315	36.749		7.315	tokens,ai
+2026-12-31 18:53	affected	0	0	test			157.562	24.842		157.562	tokens,ai
+2026-12-31 18:49	4 runs	0	0	other			1.150	1.241			tokens,ai
+2026-12-31 18:53	f0850: auto exec ui on rebuild	748	41	build							tokens,wall,cpu,ai
+2026-12-31 18:55	static	0	0	test			118.034	15.553		118.034	tokens,ai
+2026-12-31 18:55	1 spec	0	0	test			3.875	2.820		3.875	tokens,ai
+2026-12-31 18:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 18:56	R0609: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:01	1 spec	0	0	test			5.299	3.794		5.299	tokens,ai
+2026-12-31 19:03	6 runs	0	0	other			26.928	14.210			tokens,ai
+2026-12-31 19:05	R0609: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 19:11	2 runs	0	0	other			35.229	64.805			tokens,ai
+2026-12-31 19:11	R0609: fix final-review-001 F1-F4	274	7	code-review							tokens,wall,cpu,ai
+2026-12-31 19:18	static	0	0	test			374.711	18.609		374.711	tokens,ai
+2026-12-31 19:21	static	0	0	test			110.452	15.809		110.452	tokens,ai
+2026-12-31 19:21	1 spec	0	0	test			3.686	2.709		3.686	tokens,ai
+2026-12-31 19:21	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

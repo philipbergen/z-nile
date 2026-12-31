@@ -390,6 +390,13 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// helloEvent is the first SSE message sent on /api/events so tabs learn the daemon's build ID.
+type helloEvent struct {
+	Kind  string `json:"kind"`
+	Seq   int64  `json:"seq"`
+	Build string `json:"build"`
+}
+
 // events streams one message per daemon event after the connection opened, woken by the Core's own notification (the one
 // `wait` and `events --follow` use), with a comment every heartbeat while nothing happens. The first message, kind
 // "hello", carries the seq the stream starts after. At most MaxStreams streams are open; every write must finish within
@@ -420,7 +427,13 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	since := h.Core.Seq()
 	rc.SetWriteDeadline(time.Now().Add(wt))
-	fmt.Fprintf(w, "data: {\"kind\":\"hello\",\"seq\":%d}\n\n", since)
+	helloBytes, err := json.Marshal(helloEvent{Kind: "hello", Seq: since, Build: BuildID})
+	if err != nil {
+		return
+	}
+	if _, err := fmt.Fprintf(w, "data: %s\n\n", helloBytes); err != nil {
+		return
+	}
 	fl.Flush()
 	hb := h.Heartbeat
 	if hb <= 0 {

@@ -1,0 +1,10 @@
+z-nile/app/live.js
+z-nile/go/cmd/znlive/znlive_test.go
+z-nile/go/internal/livecmd/appd.go
+z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/reexec.go
+z-nile/go/internal/livecmd/reexec_test.go
+z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/web/web.go
+z-nile/go/internal/web/web_test.go
+z-nile/tests/tooling/app-live.node.js
