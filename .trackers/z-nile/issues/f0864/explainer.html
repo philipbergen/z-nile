@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3992ce6a31b3250e4a39208795138889639a21b7be7c13c4e253bebc68a1f1f3">
+<title>f0864: UI visual browser verification</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.86em; background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0864</span>
+      <span class="pill ok">headless CDP visual gate</span>
+      <span class="pill teal">zero npm deps</span>
+      <span class="pill">risk: normal</span>
+    </div>
+    <h1>f0864: UI visual browser verification</h1>
+    <p class="lead">Adds a zero-npm-dep headless Chrome/Chromium CDP visual check helper for <code>z-nile/app/</code>, wires it into <code>z-nile/check.sh</code>, and requires real-browser layout/console verification and PNG screenshot inspection across design, execution, review, and testing skills.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">real CSS layout + screenshot inspection</span>
+    </div>
+    <p style="margin:0">Today every <code>z-nile/app/</code> test runs inside a fake Node VM DOM (<code>app-page-harness.js</code>) with no CSS layout engine, so real visual bugs — horizontal occlusion, crushed <code>.gv-river</code> height, fixed <code>.gv-sidepane</code> overlap over <code>.gp-grid</code>, dangling <code>#gp-overlay-svg</code> endpoints, and runtime console errors — pass review undetected. This feature adds a fast (~2s), offline, zero-npm-dep headless Chromium CDP helper (<code>app-visual.node.js</code>) that catches those defects deterministically, saves PNGs strictly under <code>.cache/.tmp/</code> for direct <code>read_file</code> inspection in interactive and dispatched <code>agy</code> sessions, and updates the four workflow skills to require it for all UI tickets.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Every UI change in <code>z-nile/app/</code> is rendered in real headless Chromium, checked against 5 layout/console invariants in <code>z-nile/check.sh</code>, and visually inspected via PNG screenshots under <code>.cache/.tmp/</code>.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Zero npm dependencies, zero visible GUI windows, zero edits to <code>z-nile/app/</code>, and the fast Node VM DOM harness (<code>app-page-harness.js</code>) stays intact alongside the new visual stage.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">fake Node VM DOM only</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="132" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="86" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">z-nile/app/</text>
+          <text x="86" y="78" text-anchor="middle" font-size="10.5" fill="var(--text-2)">HTML + CSS + JS</text>
+          <line x1="152" y1="63" x2="188" y2="63" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="186,57 198,63 186,69" fill="var(--accent)"/>
+          <rect x="200" y="24" width="240" height="78" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="320" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">app-page-harness.js (Node VM)</text>
+          <text x="320" y="69" text-anchor="middle" font-size="10.5" fill="var(--text-2)">No CSS engine · stubbed rects</text>
+          <text x="320" y="86" text-anchor="middle" font-size="10.5" fill="var(--text-2)">No screenshots · overlaps slip past</text>
+          <rect x="70" y="126" width="320" height="44" rx="8" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1"/>
+          <text x="230" y="152" text-anchor="middle" font-size="11" fill="var(--text-2)">Crushed .gv-river, sidepane overlap &amp; dangling SVG pass green</text>
+        </svg>
+      </div>
+      <p class="caption">UI checks run only in a stubbed Node VM with no layout engine, allowing real visual regressions to ship.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">7 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Visual Helper &amp; Gate</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/tests/tooling/app-visual.node.js</code>
+              <span class="desc">Zero-npm-dep headless Chrome/Chromium CDP visual checker, local 127.0.0.1 stub server, PNG capture under <code>.cache/.tmp/</code>, and pure <code>evaluateSnapshot</code> rules.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/tooling/app-visual-unit.node.js</code>
+              <span class="desc">Fast unit tests for CLI parsing, <code>.cache/.tmp/</code> fence, browser discovery, SVG endpoint parsing, and all 5 defect rules.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/check.sh</code>
+              <span class="desc">Adds dedicated <code>app visual (browser)</code> stage (<code>app_visual_wanted</code>/<code>app_visual</code>) without modifying <code>f0578</code>'s <code>APP_NODE</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Workflow Skills</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/skills/z-design/SKILL.md</code>
+              <span class="desc">Requires real-browser visual acceptance checks via <code>app-visual.node.js</code> on all <code>z-nile/app/</code> tickets.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/skills/zz-execute/SKILL.md</code>
+              <span class="desc">Requires <code>.cache/.tmp/</code> PNG screenshot capture and <code>read_file</code> inspection before <code>zn finish</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/skills/zz-review/SKILL.md</code>
+              <span class="desc">Adds Design mode 15b and Code mode 18b visual browser verification checks.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/skills/zz-test/SKILL.md</code>
+              <span class="desc">Documents <code>app-visual.node.js</code>, interactive/dispatched <code>agy</code> visual inspection paths (<code>omarchy-agent-look-page</code>, <code>/browser</code>, <code>read_file</code>), and clarifies <code>No browsers</code> forbids GUI popups only.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">Node VM + headless Chromium CDP</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="18" width="128" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="80" y="45" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">app-visual.node.js</text>
+          <text x="80" y="63" text-anchor="middle" font-size="10" fill="var(--text-2)">127.0.0.1 stub + CDP</text>
+          <line x1="144" y1="49" x2="176" y2="49" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="174,43 186,49 174,55" fill="var(--ok-fg)"/>
+          <rect x="188" y="14" width="256" height="70" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="316" y="38" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal-fg)">Headless Chrome/Chromium</text>
+          <text x="316" y="56" text-anchor="middle" font-size="10" fill="var(--text-2)">Console · Occlusion · .gv-river · Sidepane · SVG</text>
+          <text x="316" y="72" text-anchor="middle" font-size="10" fill="var(--text-2)">PNG saved under .cache/.tmp/ → read_file</text>
+          <rect x="16" y="108" width="428" height="64" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="230" y="133" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">Gate &amp; Skills Enforced</text>
+          <text x="230" y="153" text-anchor="middle" font-size="10.5" fill="var(--text-2)">z-nile/check.sh (app visual) · z-design · zz-execute · zz-review · zz-test</text>
+        </svg>
+      </div>
+      <p class="caption">Real headless Chromium checks layout geometry and console errors in ~2s with zero GUI windows and zero npm dependencies.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>1. Dedicated <code>app visual (browser)</code> stage in <code>z-nile/check.sh</code></h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Leaves <code>f0578</code>'s five-file <code>APP_NODE</code> contract untouched so existing promoted gate specs stay green with <code>Overrides: none</code>.</li>
+          <li>Adds 0ms to non-UI gates via <code>zn affected --touches</code> narrowing.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds a second narrow stage function alongside <code>app_page_wanted</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>2. Zero-npm-dep Node 22+ CDP helper over wrapping <code>omarchy-agent-look-page</code> alone</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Works identically on macOS and Linux using built-in Node <code>WebSocket</code> and headless Chrome/Chromium.</li>
+          <li>Exports pure <code>evaluateSnapshot</code> rules for instant unit tests and mutant kills; still documents <code>omarchy-agent-look-page</code> and <code>/browser</code> for <code>agy</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Maintains a small (~260 line) self-contained CDP driver in <code>z-nile/tests/tooling/</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>3. Idle <code>#/plan</code> default gate with active overlap &amp; overlay detectors</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Lands cleanly on green <code>main</code> without blocking on unfixed backlog defects <code>d0862</code> and <code>d0863</code>.</li>
+          <li>Proves all 5 defect detectors in acceptance tests and lets <code>d0862</code>/<code>d0863</code> invoke <code>--click</code>/<code>--hover</code> directly.</li>
+        </ul>
+        <ul class="cons">
+          <li>Open-sidepane and off-screen-hover regressions in default <code>#/plan</code> are gated once <code>d0862</code>/<code>d0863</code> land their checks.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0864 · self-contained explainer · run zn explain f0864</footer>
+
+</div>
+</body>
+</html>
