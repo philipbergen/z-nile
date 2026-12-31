@@ -212,7 +212,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if waitingBlocker != "" {
 		if through == "" {
 			if waitingBelow == "" {
-				return stateutil.CLIFailf("%s has nothing to land: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, waitingBlocker, waitingBlocker, waitingBlocker)
+				return stateutil.CLIFailf("%s has nothing to land: %s waits for zn approve %s, or zn reject %s", raft.ID, waitingBlocker, waitingBlocker, waitingBlocker)
 			}
 			through = waitingBelow
 			direct = true
@@ -227,7 +227,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 			}
 			if tIdx >= 0 && bIdx >= 0 && tIdx >= bIdx {
-				return stateutil.CLIFailf("%s cannot land through %s: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, through, waitingBlocker, waitingBlocker, waitingBlocker)
+				return stateutil.CLIFailf("%s cannot land through %s: %s waits for zn approve %s, or zn reject %s", raft.ID, through, waitingBlocker, waitingBlocker, waitingBlocker)
 			}
 		}
 	}
@@ -558,7 +558,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				harvestText = string(raw)
 			}
 			if missing := rework.MissingReworkLessonNotes(rwEntries, harvestText); len(missing) > 0 {
-				return stateutil.CLIFailf("%s: %s has rework lesson W%d missing its harvest.md note: run ./zn rework %s --lessons and commit it before ./zn done %s", raft.ID, m.ID, missing[0].N, m.ID, raft.ID)
+				return stateutil.CLIFailf("%s: %s has rework lesson W%d missing its harvest.md note: run zn rework %s --lessons and commit it before zn done %s", raft.ID, m.ID, missing[0].N, m.ID, raft.ID)
 			}
 		}
 	}
@@ -1528,7 +1528,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		landNote = fmt.Sprintf("through %s", bindIDs[len(bindIDs)-1])
 	}
 	if waitingBlocker != "" && early {
-		landNote = fmt.Sprintf("through %s: %s waits for ./zn approve %s", bindIDs[len(bindIDs)-1], waitingBlocker, waitingBlocker)
+		landNote = fmt.Sprintf("through %s: %s waits for zn approve %s", bindIDs[len(bindIDs)-1], waitingBlocker, waitingBlocker)
 	}
 	if hasLegacyDeferred {
 		fmt.Fprintln(e.Stdout, "deferred is legacy (c0394): answer dropped or added")

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="83b56fda5771eca0ca1c6b0b3f56d8cb452b80280555c77abbb662cf293560ee">
+<title>c0830: Bare zn on path messages</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 { margin: 0 0 0.45rem; font-size: 1.65rem; letter-spacing: -0.02em; }
+  .lead { margin: 0; color: var(--text-2); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 1rem; font-size: 0.88rem; }
+  nav.toc a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  nav.toc a:hover { border-bottom-color: var(--accent); }
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.4rem;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; }
+  #after { grid-area: after; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.8rem; }
+  .sec-head h2 { margin: 0; font-size: 1.12rem; }
+  .sec-note { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.76rem; color: var(--text-2); }
+  .idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-top: 1rem; }
+  .callout { border-radius: 10px; padding: 0.85rem 1rem; border: 1px solid var(--line); font-size: 0.92rem; }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  .callout strong { display: block; margin-bottom: 0.2rem; }
+  .callout p { margin: 0; color: var(--text); }
+  .diagram-wrap { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem; }
+  svg.diagram { width: 100%; height: auto; display: block; }
+  .caption { margin: 0.65rem 0 0; font-size: 0.88rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 0.95rem 1.05rem; background: var(--surface-2); }
+  .choice h3 { margin: 0 0 0.35rem; font-size: 0.98rem; }
+  .tag-row { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.74rem; color: var(--accent); margin-bottom: 0.45rem; }
+  .choice ul { margin: 0.35rem 0 0; padding-left: 1.15rem; font-size: 0.9rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .mod-group-head { display: flex; justify-content: space-between; padding: 0.45rem 0.85rem; background: var(--surface-2); font-size: 0.82rem; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.45rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.84rem; display: flex; flex-direction: column; gap: 0.1rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.82rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+    .idea-grid, .choices-grid, .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0830</span>
+      <span class="pill ok">chore · easy</span>
+      <span class="pill teal">R0585</span>
+      <span class="pill">contract 83b56fda5771</span>
+    </div>
+    <h1>c0830: Bare <code>zn</code> on PATH messages</h1>
+    <p class="lead">Aligns 18 Go CLI source files with <code>c0485</code> so user-facing hints, errors, and approval prompts print bare <code>zn ...</code> instead of <code>./zn ...</code>, while keeping bootstrap/install prompts unchanged.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea" class="card">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0"><code>c0485</code> already updated skills, hooks, and templates to print bare <code>zn</code> because <code>zn</code> is installed on <code>PATH</code>. Eighteen Go CLI packages still printed <code>./zn ...</code> in normal user-facing messages, which breaks when a user pastes a printed command from a subdirectory or worktree. This chore updates those 40 lines (and their 4 matching Go unit tests) to bare <code>zn</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Every non-install Go CLI user-facing message prints copy-pasteable bare <code>zn ...</code>, verified by <code>acceptance/cli_bare_zn.spec.luau</code> (0 hits across all 18 files).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>./zn install</code> bootstrap prompts (<code>install.go</code>, <code>doctor.go</code>) and internal execution paths stay untouched. No runtime <code>PATH</code> check is added.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="before" class="card">
+    <div class="sec-head">
+      <h2>Before</h2>
+      <span class="sec-note">mixed ./zn and zn output</span>
+    </div>
+    <div class="diagram-wrap">
+      <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+        <rect x="20" y="36" width="175" height="108" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+        <text x="107" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">Skills / hooks (c0485)</text>
+        <text x="107" y="92" text-anchor="middle" font-size="11" fill="var(--text)">prints: zn approve ...</text>
+        <text x="107" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">works from any directory</text>
+        <line x1="195" y1="90" x2="250" y2="90" stroke="var(--warn-fg)" stroke-width="2" stroke-dasharray="4 3"/>
+        <rect x="255" y="36" width="185" height="108" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+        <text x="347" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">18 Go CLI files</text>
+        <text x="347" y="92" text-anchor="middle" font-size="11" fill="var(--text)">prints: ./zn ...</text>
+        <text x="347" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">34 stale hits; fails in subdirs</text>
+      </svg>
+    </div>
+    <p class="caption">Normal Go CLI prompts drifted from <code>c0485</code>, printing <code>./zn</code> even after <code>zn</code> is installed on <code>PATH</code>.</p>
+  </section>
+
+  <section id="changes" class="card">
+    <div class="sec-head">
+      <h2>What changes where</h2>
+      <span class="sec-note">22 Go files + acceptance spec</span>
+    </div>
+    <div class="mod-groups">
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Go CLI sources</span><span class="cnt">18</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/boundcmd/boundcmd.go</code><span class="desc">Default ZN label changed from <code>./zn</code> to <code>zn</code>.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/approve/owner.go</code><span class="desc">Bare <code>zn</code> in approval message.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/approve/walk.go</code><span class="desc">Bare <code>zn</code> in approval walk output.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/deliveryutil/layergit_ext.go</code><span class="desc">Bare <code>zn</code> in delivery hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/deliveryutil/readycheck.go</code><span class="desc">Bare <code>zn</code> in ready-check hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/done/done.go</code><span class="desc">Bare <code>zn</code> in done error/hint messages.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/guardutil/modelconsent.go</code><span class="desc">Bare <code>zn</code> in model consent hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/hooks/hooks.go</code><span class="desc">Bare <code>zn</code> in hooks output.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/hooks/plan.go</code><span class="desc">Bare <code>zn</code> in hook plan instructions.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/lessons/lessons.go</code><span class="desc">Bare <code>zn</code> in lessons hints.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/rebalance/rebalance.go</code><span class="desc">Bare <code>zn</code> in rebalance hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/restack/restack.go</code><span class="desc">Bare <code>zn</code> in restack hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/trace/trace.go</code><span class="desc">Bare <code>zn</code> in trace hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/tributarydesc/tributarydesc.go</code><span class="desc">Bare <code>zn</code> in tributary hint.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/work/work.go</code><span class="desc">Bare <code>zn</code> in work output.</span></li>
+          <li><code class="path">z-nile/go/internal/livecmd/engine.go</code><span class="desc">Bare <code>zn</code> in live engine message.</span></li>
+          <li><code class="path">z-nile/go/internal/stageproof/status.go</code><span class="desc">Bare <code>zn</code> in stageproof hint.</span></li>
+          <li><code class="path">z-nile/go/internal/trackerfmt/designrecord.go</code><span class="desc">Bare <code>zn</code> in design-record hint.</span></li>
+        </ul>
+      </div>
+      <div class="mod-group">
+        <div class="mod-group-head"><span>Tests &amp; acceptance</span><span class="cnt">5</span></div>
+        <ul class="mod-list">
+          <li><code class="path">z-nile/go/internal/cmd/deliveryutil/readycheck_order_test.go</code><span class="desc">Updated expected bare <code>zn</code> string.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/hooks/hooks_test.go</code><span class="desc">Updated expected bare <code>zn</code> strings.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/stagegate/stagegate_test.go</code><span class="desc">Updated expected bare <code>zn</code> string.</span></li>
+          <li><code class="path">z-nile/go/internal/cmd/work/added_work_test.go</code><span class="desc">Updated expected bare <code>zn</code> strings.</span></li>
+          <li><code class="path">z-nile/tests/cli_bare_zn.spec.luau</code><span class="desc">Promoted from <code>acceptance/cli_bare_zn.spec.luau</code> (uses <code>@tests/lib/t</code> and <code>--!strict</code>).</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="after" class="card">
+    <div class="sec-head">
+      <h2>After</h2>
+      <span class="sec-note">uniform bare zn output</span>
+    </div>
+    <div class="diagram-wrap">
+      <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+        <rect x="20" y="36" width="185" height="108" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+        <text x="112" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">All 18 Go CLI files</text>
+        <text x="112" y="92" text-anchor="middle" font-size="11" fill="var(--text)">prints: zn ...</text>
+        <text x="112" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">0 non-comment ./zn hits</text>
+        <line x1="205" y1="90" x2="255" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+        <polygon points="253,84 265,90 253,96" fill="var(--ok-fg)"/>
+        <rect x="268" y="36" width="172" height="108" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+        <text x="354" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Bootstrap only</text>
+        <text x="354" y="92" text-anchor="middle" font-size="11" fill="var(--text)">install.go / doctor.go</text>
+        <text x="354" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">keeps ./zn install</text>
+      </svg>
+    </div>
+    <p class="caption">Every normal CLI message emits bare <code>zn</code> unconditionally; only install/bootstrap commands retain <code>./zn install</code>.</p>
+  </section>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>No runtime PATH detection</h3>
+        <div class="tag-row">Simplicity</div>
+        <ul class="pros"><li>Messages stay deterministic and easy to test.</li></ul>
+        <ul class="cons"><li>Assumes normal users already ran <code>./zn install</code>.</li></ul>
+      </div>
+      <div class="choice">
+        <h3>Acceptance spec runner adaptation (G1)</h3>
+        <div class="tag-row">Build guess G1</div>
+        <ul class="pros"><li>Replaced missing <code>@tests/lib/runner</code> import with <code>@tests/lib/t</code> and added <code>--!strict</code>; preserves exact 18-file list and <code>#hits == 0</code> invariant.</li></ul>
+        <ul class="cons"><li>Requires owner approval of guess <code>G1</code>.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0830 · zn-contract 83b56fda5771 · self-contained explainer · run zn explain c0830</footer>
+
+</div>
+</body>
+</html>

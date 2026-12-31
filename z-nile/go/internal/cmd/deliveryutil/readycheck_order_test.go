@@ -39,7 +39,7 @@ func TestReadyCheckReasonOrderProblem(t *testing.T) {
 			why, _ := deliveryutil.ReadyCheckReason(r)
 			if !strings.Contains(why, "c0099 is in R0030's Order and is not a member") ||
 				!strings.Contains(why, "## Cross-raft waits") ||
-				!strings.Contains(why, "./zn stack <R-id>") {
+				!strings.Contains(why, "zn stack <R-id>") {
 				t.Fatalf("ReadyCheckReason(%s) = %q", name, why)
 			}
 		})

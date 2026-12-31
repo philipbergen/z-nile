@@ -25,7 +25,7 @@ import (
 )
 
 // Usage is the command-line usage banner for rebalance-tributaries.
-const Usage = "usage: ./zn rebalance-tributaries [--project <name>] [--apply]"
+const Usage = "usage: zn rebalance-tributaries [--project <name>] [--apply]"
 
 type options struct {
 	project string

@@ -577,7 +577,7 @@ func (e *engineRunner) SpawnWorker(_ context.Context, _ web.SpawnWorkerReq) (web
 	if e.core != nil {
 		e.core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "worker-spawn"})
 	}
-	return web.SpawnWorkerResp{OK: true, Launched: true, Command: "./zn work"}, http.StatusOK, nil
+	return web.SpawnWorkerResp{OK: true, Launched: true, Command: "zn work"}, http.StatusOK, nil
 }
 
 // RunControl handles start, stop, pause, and resume globally or for a single item ID.

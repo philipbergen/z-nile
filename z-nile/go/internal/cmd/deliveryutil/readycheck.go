@@ -32,7 +32,7 @@ import (
 const LightBound = 150
 
 // OrderFix is the shared refusal advice for invalid Order & dependencies text.
-const OrderFix = "name only members there, each once, and write an order against another raft or its issues under ## Cross-raft waits (z-raft); ./zn stack <R-id> reads it as start does"
+const OrderFix = "name only members there, each once, and write an order against another raft or its issues under ## Cross-raft waits (z-raft); zn stack <R-id> reads it as start does"
 
 var (
 	rcCheckLineRe         = regexp.MustCompile(`(?m)^\s*check "`)
@@ -59,7 +59,7 @@ var (
 		"z-nile/lib/gitpath.sh":                     true,
 		"z-nile/lib/ac.sh":                          true,
 		"z-nile/lib/cpu.sh":                         true,
-		"z-nile/lib/gobuild.sh":                     true, // the engine's build: every ./zn call runs what it builds
+		"z-nile/lib/gobuild.sh":                     true, // the engine's build: every zn call runs what it builds
 		"z-nile/lib/znbuild.sh":                     true,
 		"z-nile/lib/goenv.sh":                       true,
 		"z-nile/settings.toml":                      true,

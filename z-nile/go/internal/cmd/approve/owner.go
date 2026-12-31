@@ -400,7 +400,7 @@ func (c *command) ownerApply(args []string) (int, error) {
 	}
 	c.refreshFactsAfterOwner(r.mainRoot())
 	if doneCode != 0 {
-		fmt.Fprintf(c.env.Stderr, "approval was recorded for %s, but ./zn done %s failed (exit %d)\n", id, raftID, doneCode)
+		fmt.Fprintf(c.env.Stderr, "approval was recorded for %s, but zn done %s failed (exit %d)\n", id, raftID, doneCode)
 		return 1, nil
 	}
 	reply := struct {

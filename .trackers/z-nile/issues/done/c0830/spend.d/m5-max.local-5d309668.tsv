@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 17:03	1 spec	0	0	test			3.713	3.774		3.713	tokens,ai
+2026-12-28 17:04	1 spec	0	0	test			3.235	2.732		3.235	tokens,ai
+2026-12-28 17:05	1 spec	0	0	test			22.681	7.463		22.681	tokens,ai
+2026-12-28 17:07	1 spec	0	0	test			37.018	8.029		37.018	tokens,ai
+2026-12-28 17:09	c0830: bare zn on path messages	39	39	build							tokens,wall,cpu,ai
+2026-12-28 17:10	1 spec	0	0	test			19.218	6.550		19.218	tokens,ai
+2026-12-28 17:13	static	0	0	test			150.896	30.727		150.896	tokens,ai
+2026-12-28 17:13	c0830: update stagegate test to expect bare zn	1	1	build							tokens,wall,cpu,ai
+2026-12-28 17:17	1 spec	0	0	test			20.254	9.103		20.254	tokens,ai
+2026-12-28 18:05	1 spec	0	0	test			3.054	2.644		3.054	tokens,ai
+2026-12-28 18:08	static	0	0	test			166.983	48.765		166.983	tokens,ai
+2026-12-29 07:37	static	0	0	test			131.640	10.261		131.640	tokens,ai
+2026-12-30 03:39	static	0	0	test			157.894	55.176		157.894	tokens,ai
+2026-12-30 18:32	static	0	0	test			599.354	18.575		599.354	tokens,ai
+2026-12-30 18:45	static	0	0	test			771.602	18.550		771.602	tokens,ai
+2026-12-30 21:09	static	0	0	test			141.920	12.924		141.920	tokens,ai
+2026-12-30 21:09	1 spec	0	0	test			4.003	3.013		4.003	tokens,ai
+2026-12-30 21:09	1 spec	0	0	test			3.444	2.925		3.444	tokens,ai
+2026-12-30 21:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-30 21:10	1 spec	0	0	test			4.211	4.251		4.211	tokens,ai
+2026-12-30 21:14	1 run	0	0	other			122.179	412.671			tokens,ai
+2026-12-30 21:14	R0585: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-30 21:16	affected	0	0	test			117.039	1354.720		117.039	tokens,ai
+2026-12-30 21:17	affected	0	0	test			3.475	4.729		3.475	tokens,ai
+2026-12-30 21:19	affected	0	0	test			121.364	10.876		121.364	tokens,ai
+2026-12-30 21:19	1 spec	0	0	test			2.926	2.456		2.926	tokens,ai
+2026-12-30 21:22	affected	0	0	test			141.624	16.337		141.624	tokens,ai
+2026-12-30 21:22	1 spec	0	0	test			3.161	2.445		3.161	tokens,ai
+2026-12-30 21:22	1 spec	0	0	test			2.933	2.488		2.933	tokens,ai
+2026-12-30 21:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:05	R0585: bind c0830	40	40	deliver	2791602	gemini-helium-high					wall,cpu,ai

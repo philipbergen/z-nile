@@ -1399,7 +1399,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	if blocker, below := added.Blocker(orderedIDs, facts); blocker != "" {
 		if through == "" {
 			if below == "" {
-				return fail(fmt.Sprintf("%s has nothing to trace: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, blocker, blocker, blocker))
+				return fail(fmt.Sprintf("%s has nothing to trace: %s waits for zn approve %s, or zn reject %s", raft.ID, blocker, blocker, blocker))
 			}
 			through = below
 		}

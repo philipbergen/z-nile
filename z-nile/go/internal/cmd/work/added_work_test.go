@@ -46,7 +46,7 @@ func TestForActiveRaft_TailAndFrontWaiting(t *testing.T) {
 		Stacked: true,
 	}
 	gotFront := ForRaft(front, nil)
-	if gotFront.Action != "wait" || !strings.Contains(gotFront.Why, "./zn approve c0100") || !strings.Contains(gotFront.Why, "./zn reject c0100") {
+	if gotFront.Action != "wait" || !strings.Contains(gotFront.Why, "zn approve c0100") || !strings.Contains(gotFront.Why, "zn reject c0100") {
 		t.Fatalf("front waiting issue must wait with approve and reject commands, got %+v", gotFront)
 	}
 
@@ -62,7 +62,7 @@ func TestForActiveRaft_TailAndFrontWaiting(t *testing.T) {
 		Stacked: true,
 	}
 	gotLanded := ForRaft(landedBelow, nil)
-	if gotLanded.Action != "wait" || !strings.Contains(gotLanded.Why, "./zn approve c0100") {
+	if gotLanded.Action != "wait" || !strings.Contains(gotLanded.Why, "zn approve c0100") {
 		t.Fatalf("only waiting member left (below landed) must wait, got %+v", gotLanded)
 	}
 }
