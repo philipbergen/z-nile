@@ -384,3 +384,21 @@ func TestViewModelCarriesAccountLabel(t *testing.T) {
 		t.Fatalf("accounts %v", got)
 	}
 }
+
+func TestEventsHelloIncludesBuildID(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	ch := r.events()
+	line := next(t, ch, "data: ")
+	var hello struct {
+		Kind  string `json:"kind"`
+		Seq   int64  `json:"seq"`
+		Build string `json:"build"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &hello); err != nil {
+		t.Fatalf("unmarshal hello %q: %v", line, err)
+	}
+	if hello.Kind != "hello" || hello.Build != web.BuildID || hello.Build == "" {
+		t.Fatalf("hello = %+v, want kind=hello build=%q", hello, web.BuildID)
+	}
+}

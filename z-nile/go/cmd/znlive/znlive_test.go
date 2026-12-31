@@ -383,6 +383,37 @@ func TestBinaryReplacedExits(t *testing.T) {
 	if err := os.Rename(fresh, copyOf); err != nil {
 		t.Fatal(err)
 	}
+	// Replacing with a valid executable execs in place with the same PID and writes snapshot.json.
+	pid := cmd.Process.Pid
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(filepath.Join(r.dir, "snapshot.json")); err == nil {
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	hasSnapshot(t, r.dir)
+	if err := proc.ProbePID(pid); err != nil {
+		t.Fatalf("daemon pid %d exited instead of execing on valid replacement: %v", pid, err)
+	}
+	deadline = time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		if code, _, _ := r.zn(r.dir, "status"); code == 0 {
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if code, _, _ := r.zn(r.dir, "status"); code != 0 {
+		t.Fatal("daemon not serving after in-place exec")
+	}
+	// Replacing with a non-executable file exits cleanly with snapshot.json.
+	bad := copyOf + ".bad"
+	if err := os.WriteFile(bad, []byte("not executable"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(bad, copyOf); err != nil {
+		t.Fatal(err)
+	}
 	waitExit(t, cmd, 4*time.Second)
 	hasSnapshot(t, r.dir)
 }

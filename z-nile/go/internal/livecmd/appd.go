@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"znile/internal/host"
@@ -34,12 +35,16 @@ type appd struct {
 	appRoot       string // optional extracted app root carrying z-nile/app/{index.html,live.js}
 	stderr        io.Writer
 
-	mu     sync.Mutex
-	h      *web.Handler
-	engine *engineRunner
-	addr   string
-	wg     sync.WaitGroup
-	kzone  *kzoneCache
+	mu           sync.Mutex
+	h            *web.Handler
+	engine       *engineRunner
+	addr         string
+	inheritedLn  net.Listener
+	lnDupFD      int
+	page         string
+	explicitPage bool
+	wg           sync.WaitGroup
+	kzone        *kzoneCache
 }
 
 type kzoneCache struct {
@@ -242,7 +247,7 @@ func (a *appd) handleApp(r live.Request) (string, string, error) {
 		}
 		return "", "", &web.ErrPage{Why: ownerCanonicalPageRefusal}
 	}
-	addr, err := a.ensureLocked(r.Port, page, pages, canonical)
+	addr, err := a.ensureLocked(r.Port, page, pages, canonical, r.ExplicitPage)
 	if err != nil {
 		return "", "", err
 	}
@@ -271,10 +276,10 @@ func (a *appd) ensure(port int, page string) (string, error) {
 			return "", err
 		}
 	}
-	return a.ensureLocked(port, page, pages, a.isCanonicalPage(page))
+	return a.ensureLocked(port, page, pages, a.isCanonicalPage(page), page != "")
 }
 
-func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bool) (string, error) {
+func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical, explicitPage bool) (string, error) {
 	if a.h != nil {
 		if port != 0 && fmt.Sprint(port) != portOf(a.addr) {
 			return "", fmt.Errorf("the app already serves on %s; stop the daemon to change its port", a.addr)
@@ -283,6 +288,8 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 			if !canonical {
 				a.clearOwnerLocked()
 			}
+			a.page = page
+			a.explicitPage = explicitPage
 			a.h.SetPage(page)
 		}
 		return a.addr, nil
@@ -291,7 +298,20 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 	// reads it, never the start of a daemon
 	var ln net.Listener
 	var err error
-	if port == 0 {
+	if a.inheritedLn != nil {
+		cand := a.inheritedLn
+		a.inheritedLn = nil
+		if tcpLn, ok := cand.(*net.TCPListener); ok {
+			if addr, ok := tcpLn.Addr().(*net.TCPAddr); ok && addr.IP.Equal(net.IPv4(127, 0, 0, 1)) && addr.Port > 0 && (port == 0 || addr.Port == port) {
+				ln = tcpLn
+			} else {
+				_ = cand.Close()
+			}
+		} else {
+			_ = cand.Close()
+		}
+	}
+	if ln == nil && port == 0 {
 		if last, e := strconv.Atoi(strings.TrimSpace(readFile(filepath.Join(a.dir, "http.last")))); e == nil && last > 0 && last < 65536 {
 			ln, err = web.Listen(last)
 		}
@@ -301,11 +321,21 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 			return "", fmt.Errorf("cannot listen on 127.0.0.1 port %d: %v", port, err)
 		}
 	}
+	dupFD := -1
+	if d, derr := dupListenerFD(ln); derr == nil && d >= 3 {
+		dupFD = d
+	}
 	addr := ln.Addr().String()
 	if err := writeAtomic(a.dir, "http", addr); err != nil {
+		if dupFD >= 3 {
+			_ = syscall.Close(dupFD)
+		}
 		ln.Close()
 		return "", fmt.Errorf("cannot write the app address: %v", err)
 	}
+	a.lnDupFD = dupFD
+	a.page = page
+	a.explicitPage = explicitPage
 	writeAtomic(a.dir, "http.last", portOf(addr)) // best effort: only the next request for the app uses it
 	sroot := a.setupRoot
 	if sroot == "" {
@@ -361,13 +391,80 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 	return addr, nil
 }
 
-// close waits for the listener to end (the daemon's context has ended), clears owner state, and removes the address file.
-func (a *appd) close() {
+// snapshot returns the minimal HTTP state and duplicated listener FD to carry across syscall.Exec.
+func (a *appd) snapshot() (appState, int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.h == nil {
+		return appState{}, -1
+	}
+	portInt, _ := strconv.Atoi(portOf(a.addr))
+	pageForExec := a.page
+	if a.appRoot != "" && !a.explicitPage && pageForExec != "" && isPathUnder(pageForExec, a.appRoot) {
+		pageForExec = ""
+	}
+	if pageForExec != "" && (a.root != "" || a.appRoot != "") {
+		if _, err := a.pages().Resolve(pageForExec, "index.html"); err != nil {
+			pageForExec = ""
+		}
+	}
+	fd := a.lnDupFD
+	if fd < 3 {
+		fd = -1
+	}
+	return appState{Serving: true, Port: portInt, Page: pageForExec}, fd
+}
+
+func isPathUnder(p, base string) bool {
+	if rel, err := filepath.Rel(base, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return true
+	}
+	rp, err1 := filepath.EvalSymlinks(p)
+	rb, err2 := filepath.EvalSymlinks(base)
+	if err1 == nil && err2 == nil {
+		if rel, err := filepath.Rel(rb, rp); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// closeKeep waits for the listener to end, clears owner state, and removes the address file unless keepHTTPFile is true.
+func (a *appd) closeKeep(keepHTTPFile bool) {
 	a.wg.Wait()
 	a.mu.Lock()
 	a.clearOwnerLocked()
 	a.mu.Unlock()
-	os.Remove(filepath.Join(a.dir, "http"))
+	if !keepHTTPFile {
+		os.Remove(filepath.Join(a.dir, "http"))
+	}
+}
+
+// close waits for the listener to end (the daemon's context has ended), clears owner state, and removes the address file.
+func (a *appd) close() {
+	a.closeKeep(false)
+}
+
+// closeInherited closes any unadopted inherited HTTP listener.
+func (a *appd) closeInherited() {
+	a.mu.Lock()
+	ln := a.inheritedLn
+	a.inheritedLn = nil
+	a.mu.Unlock()
+	if ln != nil {
+		_ = ln.Close()
+	}
+}
+
+// closeDupFD closes the duplicated listener FD if open.
+func (a *appd) closeDupFD() {
+	a.mu.Lock()
+	fd := a.lnDupFD
+	a.lnDupFD = -1
+	a.mu.Unlock()
+	if fd >= 3 {
+		_ = syscall.Close(fd)
+	}
 }
 
 // ownerToken mints or returns the session's in-memory owner setup token from the running HTTP handler.

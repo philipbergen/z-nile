@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -105,12 +106,25 @@ func serve(o *optsState, opts Options) int {
 		}
 	}
 	envRoot := os.Getenv("ZN_LIVE_ROOT")
+	absFlagPath := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
+		return p
+	}
+	absSockDir := absFlagPath(o.sockDir)
+	absRepoRoot := absFlagPath(o.repoRoot)
+	absPoolScratch := absFlagPath(o.poolScratch)
+	self, _ := os.Executable()
 	// the daemon belongs to nobody who started it: it works from "/" (a deleted folder cannot hurt it), and its socket
 	// folder is the one the starter named, else the default rule's
 	if err := os.Chdir("/"); err != nil {
 		return fail(ExitUnavailable, "cannot change to /: %v", err)
 	}
-	sockDir := o.sockDir
+	sockDir := absSockDir
 	if sockDir == "" {
 		if sockDir, err = where.SocketDir(named, os.Getenv("ZN_LIVE_SOCKDIR")); err != nil {
 			return fail(ExitUnavailable, "no folder for the socket: %v", err)
@@ -120,16 +134,28 @@ func serve(o *optsState, opts Options) int {
 	if err != nil {
 		return fail(ExitUnavailable, "cannot prepare %s: %v", dir, err)
 	}
-	lk, err := os.OpenFile(filepath.Join(real, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return fail(ExitUnavailable, "%v", err)
+	lk, inheritedLock := takeInheritedLock(filepath.Join(real, "lock"))
+	if !inheritedLock {
+		lk, err = os.OpenFile(filepath.Join(real, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			return fail(ExitUnavailable, "%v", err)
+		}
+		if err := syscall.Flock(int(lk.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			lk.Close()
+			return fail(ExitUnavailable, "another daemon already serves %s", real)
+		}
 	}
 	defer lk.Close()
-	if err := syscall.Flock(int(lk.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return fail(ExitUnavailable, "another daemon already serves %s", real)
+	inheritedHTTP := takeInheritedHTTP(o.port)
+	if inheritedHTTP != nil {
+		o.http = true
 	}
 	st, snap, events, err := store.Open(real)
 	if err != nil {
+		if inheritedHTTP != nil {
+			_ = inheritedHTTP.Close()
+			os.Remove(filepath.Join(real, "http"))
+		}
 		return fail(ExitUnavailable, "cannot read the event log: %v", err)
 	}
 	core := live.New(live.Config{Sink: st, Probe: where.OSProbe{}, LostAfter: lostAfter, TickEvery: tickEvery})
@@ -139,13 +165,23 @@ func serve(o *optsState, opts Options) int {
 	}
 	sock := where.SocketPathIn(sockDir, real)
 	os.Remove(sock) // stale from a crash: the flock proves no live daemon owns it
-	os.Remove(filepath.Join(real, "http"))
+	if inheritedHTTP == nil {
+		os.Remove(filepath.Join(real, "http"))
+	}
 	ln, err := listenPrivate(sock)
 	if err != nil {
+		if inheritedHTTP != nil {
+			_ = inheritedHTTP.Close()
+			os.Remove(filepath.Join(real, "http"))
+		}
 		st.Close()
 		return fail(ExitUnavailable, "cannot listen on %s: %v", sock, err)
 	}
 	if err := writePointer(real, sock); err != nil {
+		if inheritedHTTP != nil {
+			_ = inheritedHTTP.Close()
+			os.Remove(filepath.Join(real, "http"))
+		}
 		ln.Close()
 		st.Close()
 		return fail(ExitUnavailable, "cannot write the socket pointer: %v", err)
@@ -159,9 +195,9 @@ func serve(o *optsState, opts Options) int {
 		canonicalRepo = root
 	} else {
 		// Named test daemons never attach to an implicitly inherited ZN_LIVE_ROOT; only an explicit --repo-root attaches Index and busSyncLoop.
-		if o.repoRoot != "" {
-			root = o.repoRoot
-			canonicalRepo = o.repoRoot
+		if absRepoRoot != "" {
+			root = absRepoRoot
+			canonicalRepo = absRepoRoot
 		} else if opts.RepoRoot != "" {
 			root = opts.RepoRoot
 			canonicalRepo = opts.RepoRoot
@@ -198,12 +234,16 @@ func serve(o *optsState, opts Options) int {
 		BuildID:      build,
 		WorkerBin:    workerBin,
 		ExecPrefix:   opts.ServePrefix,
-		ScratchRoot:  o.poolScratch,
+		ScratchRoot:  absPoolScratch,
 		MaxWorkers:   maxWorkers,
 		MaxPerKey:    o.poolPerKey,
 		IdleTimeout:  poolIdle,
 	})
 	if err != nil {
+		if inheritedHTTP != nil {
+			_ = inheritedHTTP.Close()
+			os.Remove(filepath.Join(real, "http"))
+		}
 		ln.Close()
 		st.Close()
 		os.Remove(sock)
@@ -217,7 +257,7 @@ func serve(o *optsState, opts Options) int {
 	} else {
 		defer os.RemoveAll(chal)
 	}
-	app := &appd{ctx: ctx, core: core, index: webIdx, queueExplicit: opts.QueueExplicit, dir: real, root: root, canonicalRepo: canonicalRepo, named: named, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
+	app := &appd{ctx: ctx, core: core, index: webIdx, queueExplicit: opts.QueueExplicit, dir: real, root: root, canonicalRepo: canonicalRepo, named: named, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr, inheritedLn: inheritedHTTP, lnDupFD: -1}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
 		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, AppReq: app.handleApp, OwnerToken: app.ownerToken,
 		ExtraOpen:        func() int { return app.open() + pool.BusyCount() },
@@ -241,7 +281,7 @@ func serve(o *optsState, opts Options) int {
 	// (never ZN_LIVE_ROOT, never the folder the daemon was started from): with none there is no train
 	trainRoot := root
 	if named {
-		trainRoot = o.repoRoot
+		trainRoot = absRepoRoot
 	}
 	var train *mergetrain.Train
 	if trainRoot != "" {
@@ -260,6 +300,10 @@ func serve(o *optsState, opts Options) int {
 	}
 	if o.http {
 		if _, err := app.ensure(o.port, o.page); err != nil {
+			app.closeInherited()
+			if inheritedHTTP != nil {
+				os.Remove(filepath.Join(real, "http"))
+			}
 			if train != nil {
 				_ = train.Close()
 			}
@@ -273,10 +317,11 @@ func serve(o *optsState, opts Options) int {
 	if err := core.Tick(true); err != nil {
 		fmt.Fprintf(stderr, "znlive serve: first liveness check: %v\n", err)
 	}
+	var replaced atomic.Bool
 	done := make(chan struct{})
 	go func() { // owner: serve; ends when ctx ends
 		defer close(done)
-		watch(ctx, stop, core, srv, tickEvery, checkEvery, idleExit, stderr, sock, real)
+		watch(ctx, stop, core, srv, tickEvery, checkEvery, idleExit, stderr, sock, real, func() { replaced.Store(true) })
 	}()
 	notifySince := core.Seq()
 	notifier := notify.New(real, stderr, nil)
@@ -311,14 +356,59 @@ func serve(o *optsState, opts Options) int {
 	<-notifyDone
 	<-busDone
 	<-trainDone
-	app.close()
+	doExec := replaced.Load()
+	var hs appState
+	httpDupFD := -1
+	if doExec {
+		hs, httpDupFD = app.snapshot()
+	}
+	app.closeKeep(doExec && hs.Serving)
+	if idx != nil {
+		idx.Close()
+	}
 	perr := pool.Close()
+	snapErr := st.WriteSnapshot(core.Snapshot())
+	closeErr := st.Close()
+	if doExec && snapErr == nil && closeErr == nil && self != "" {
+		if serr != nil {
+			fmt.Fprintf(stderr, "znlive serve: %v\n", serr)
+		}
+		if perr != nil {
+			fmt.Fprintf(stderr, "znlive serve: %v\n", perr)
+		}
+		if chalErr == nil {
+			_ = os.RemoveAll(chal)
+		}
+		argv := reexecArgs(self, os.Args, opts.ServePrefix, real, sockDir, absRepoRoot, absPoolScratch, hs)
+		sendHTTPFD := -1
+		if hs.Serving && httpDupFD >= 3 {
+			if err := clearCloexec(uintptr(httpDupFD)); err == nil {
+				sendHTTPFD = httpDupFD
+			} else {
+				app.closeDupFD()
+			}
+		} else {
+			app.closeDupFD()
+		}
+		sendLockFD := -1
+		if err := clearCloexec(lk.Fd()); err == nil {
+			sendLockFD = int(lk.Fd())
+		}
+		env := reexecEnv(os.Environ(), sendLockFD, sendHTTPFD)
+		if err := execReplace(self, argv, env); err != nil {
+			fmt.Fprintf(stderr, "znlive serve: exec %s failed: %v; exiting\n", self, err)
+			app.closeDupFD()
+			cleanupExitFiles(real, sock)
+			return ExitUnavailable
+		}
+	}
+	app.closeDupFD()
 	code := ExitOK
-	if err := errors.Join(serr, perr, st.WriteSnapshot(core.Snapshot()), st.Close()); err != nil {
+	if err := errors.Join(serr, perr, snapErr, closeErr); err != nil {
 		fmt.Fprintf(stderr, "znlive serve: %v\n", err)
 		code = ExitUnavailable
 	}
-	os.Remove(sock)
+	cleanupExitFiles(real, sock)
 	return code
 }
 
@@ -351,7 +441,7 @@ func writeAtomic(dir, name, line string) error {
 
 // watch runs the periodic work until ctx ends: process checks every tickEvery (start times every minute), and every
 // check interval whether the binary was replaced or the daemon has idled for idleExit. It calls stop to end the daemon.
-func watch(ctx context.Context, stop func(), core *live.Core, srv *wire.Server, tickEvery, checkEvery, idleExit time.Duration, stderr io.Writer, sock, stateDir string) {
+func watch(ctx context.Context, stop func(), core *live.Core, srv *wire.Server, tickEvery, checkEvery, idleExit time.Duration, stderr io.Writer, sock, stateDir string, onReplace func()) {
 	self, err := os.Executable()
 	var first os.FileInfo
 	if err == nil {
@@ -415,8 +505,16 @@ func watch(ctx context.Context, stop func(), core *live.Core, srv *wire.Server, 
 				return
 			}
 			if first != nil {
-				if cur, err := os.Stat(self); err != nil || !os.SameFile(first, cur) || !cur.ModTime().Equal(first.ModTime()) || cur.Size() != first.Size() {
-					fmt.Fprintf(stderr, "znlive serve: the binary %s was replaced, exiting\n", self)
+				cur, err := os.Stat(self)
+				if replaced, execOK, _ := classifyBinaryChange(first, cur, err); replaced {
+					if execOK {
+						fmt.Fprintf(stderr, "znlive serve: the binary %s was replaced, draining and execing\n", self)
+						if onReplace != nil {
+							onReplace()
+						}
+					} else {
+						fmt.Fprintf(stderr, "znlive serve: the binary %s was replaced, exiting\n", self)
+					}
 					stop()
 					return
 				}

@@ -780,6 +780,8 @@ z-nile/go/internal/livecmd/owner_test.go
 z-nile/go/internal/livecmd/pool.go
 z-nile/go/internal/livecmd/pool_review_test.go
 z-nile/go/internal/livecmd/pool_test.go
+z-nile/go/internal/livecmd/reexec.go
+z-nile/go/internal/livecmd/reexec_test.go
 z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/livecmd/term.go
 z-nile/go/internal/livecmd/term_test.go
