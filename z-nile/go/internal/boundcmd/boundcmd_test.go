@@ -615,3 +615,29 @@ func TestModelConsentGuards(t *testing.T) {
 		}
 	}
 }
+
+func TestRuleGuards(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	for _, allowed := range []string{
+		`./zn rule --help`,
+		`./zn rule -h`,
+	} {
+		if got := Check(allowed, ctx); !got.OK {
+			t.Errorf("expected %q allowed, got %+v", allowed, got)
+		}
+	}
+	for _, refused := range []string{
+		`./zn rule c0010 "idea-review-001 F1" --note "proceed"`,
+		`./zn rule c0010 F1 --note "ok"`,
+		`./zn rule`,
+		`./zn rule c0010 F1 --note "--help"`,
+		`./zn rule --check c0010 F1 --note "ok"`,
+		`script -q /dev/null ./zn rule c0010 F1 --note "ok"`,
+		`unset CLAUDECODE && ./zn rule c0010 F1 --note "ok"`,
+	} {
+		if got := Check(refused, ctx); got.OK {
+			t.Errorf("expected %q refused, got OK", refused)
+		}
+	}
+}

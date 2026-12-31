@@ -1,0 +1,14 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/conflicts_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_b.go
+z-nile/go/internal/boundcmd/boundcmd.go
+z-nile/go/internal/boundcmd/boundcmd_test.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/cmd/rule/rule.go
+z-nile/go/internal/cmd/rule/rule_test.go
+z-nile/go/internal/publish/guard.go
+z-nile/go/internal/publish/publish_test.go
+z-nile/go/internal/trackerfmt/openrule.go
+z-nile/go/internal/trackerfmt/openrule_test.go

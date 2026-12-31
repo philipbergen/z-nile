@@ -478,6 +478,8 @@ z-nile/go/internal/cmd/rework/rework_count_test.go
 z-nile/go/internal/cmd/rework/rework_test.go
 z-nile/go/internal/cmd/roots/roots.go
 z-nile/go/internal/cmd/roots/roots_test.go
+z-nile/go/internal/cmd/rule/rule.go
+z-nile/go/internal/cmd/rule/rule_test.go
 z-nile/go/internal/cmd/rulings/rulings.go
 z-nile/go/internal/cmd/run/measure.go
 z-nile/go/internal/cmd/run/run.go
@@ -1047,6 +1049,8 @@ z-nile/go/internal/trackerfmt/designrecord.go
 z-nile/go/internal/trackerfmt/done_check_digest.go
 z-nile/go/internal/trackerfmt/done_check_digest_test.go
 z-nile/go/internal/trackerfmt/modelconsent.go
+z-nile/go/internal/trackerfmt/openrule.go
+z-nile/go/internal/trackerfmt/openrule_test.go
 z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/ownership.go
 z-nile/go/internal/trackerfmt/ownership_test.go

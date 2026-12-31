@@ -18,6 +18,7 @@ import (
 	cmdreject "znile/internal/cmd/reject"
 	cmdrelease "znile/internal/cmd/release"
 	cmdrework "znile/internal/cmd/rework"
+	cmdrule "znile/internal/cmd/rule"
 	cmdstack "znile/internal/cmd/stack"
 	cmdstage "znile/internal/cmd/stage"
 	cmdstatus "znile/internal/cmd/status"
@@ -31,7 +32,7 @@ func isWaveBCmd(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "new", "status", "close", "decision", "fold", "unfold", "recombine", "reject", "release", "guess", "rework", "stack", "stage":
+	case "new", "status", "close", "decision", "fold", "unfold", "recombine", "reject", "release", "guess", "rework", "rule", "stack", "stage":
 		return true
 	}
 	return false
@@ -61,6 +62,8 @@ func runWaveBCmd(ctx context.Context, name string, args []string, env guardutil.
 		return cmdguess.Run(ctx, env, args)
 	case "rework":
 		return cmdrework.RunWithOptions(ctx, env, args, cmdrework.Options{RefreshApprovals: approve.RefreshAll})
+	case "rule":
+		return cmdrule.Run(ctx, env, args)
 	case "stack":
 		return cmdstack.Run(ctx, env, args)
 	case "stage":

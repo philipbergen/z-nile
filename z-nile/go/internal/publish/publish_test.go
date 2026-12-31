@@ -486,3 +486,51 @@ func TestValidateIdeaDocGuard(t *testing.T) {
 		t.Fatal("expected retired doc edit to be refused even when ValidateIdeaDoc is configured")
 	}
 }
+
+func TestValidateOpenRuleHook(t *testing.T) {
+	t.Parallel()
+	roots := []string{".trackers/z-nile"}
+	docPath := ".trackers/z-nile/issues/c0010/c0010.md"
+	existing := "---\nid: c0010\ntype: chore\nstatus: new-a-b-c\n---\n\n## Open to the human\n- F1: Needs ruling.\n"
+	next := existing + "  Ruled (user, 2026-12-30): ok\n"
+	files := map[string]string{docPath: existing}
+	onOrigin := map[string]string{docPath: "100644"}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	// Nil hook fails closed.
+	if err := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected nil ValidateOpenRule to refuse")
+	}
+	// Handled error refuses.
+	if err := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateOpenRule: func(_, _, _, _ string) (bool, error) { return true, os.ErrPermission },
+	}); err == nil {
+		t.Fatal("expected ValidateOpenRule error to refuse")
+	}
+	// Handled nil allows.
+	if err := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateOpenRule: func(path, id, _, _ string) (bool, error) { return path == docPath && id == "c0010", nil },
+	}); err != nil {
+		t.Fatalf("expected handled ValidateOpenRule to allow: %v", err)
+	}
+	// Active/done/retired paths never call the hook.
+	for _, p := range []string{
+		".trackers/z-nile/issues/active/c0010/c0010.md",
+		".trackers/z-nile/issues/done/c0010/c0010.md",
+		".trackers/z-nile/issues/retired/c0010/c0010.md",
+	} {
+		files[p] = existing
+		onOrigin[p] = "100644"
+		called := false
+		if err := publish.ValidateChanges([]publish.Change{{Path: p, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+			ValidateOpenRule: func(_, _, _, _ string) (bool, error) { called = true; return true, nil },
+		}); err == nil {
+			t.Errorf("expected %s refused", p)
+		}
+		if called {
+			t.Errorf("ValidateOpenRule called for %s", p)
+		}
+	}
+}

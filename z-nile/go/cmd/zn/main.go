@@ -138,6 +138,7 @@ const usage = `usage: zn <command> ...
                                                 approve, reject, or revoke a low-risk rule on origin/main (human terminal only)
   rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons
                                                 send an issue back to idea, design or code (human terminal only)
+  rule <issue-id> <finding-ref> --note "<text>" publish a single owner Ruled (user, YYYY-MM-DD): line onto origin/main (human terminal only)
   guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>
                                                 record one guess in the issue's guesses.md (commits nothing)
   guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
