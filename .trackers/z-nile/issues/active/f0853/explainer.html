@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="e4f85f3d033bf77b6acde29795cd10e4fee00dd20ca1599f479229cc0eda2b76">
+<meta name="zn-contract" content="47d31b6df91402bee699ea23c77321da63cdf0d0535fc27bf5525b9b809d51c7">
 <title>f0853: Hide raw Trail log by default in Grand Plan side pane</title>
 <style>
   :root {
@@ -365,7 +365,7 @@
       <span class="pill accent">f0853</span>
       <span class="pill ok">R0611 · UI</span>
       <span class="pill teal">risk: easy</span>
-      <span class="pill">contract e4f85f3d033b</span>
+      <span class="pill">contract 47d31b6df914</span>
     </div>
     <h1>f0853: Hide raw Trail log in Grand Plan side pane</h1>
     <p class="lead">Collapse the raw tool-call Trail log inside a closed-by-default disclosure panel so the Grand Plan side pane stays quiet while keeping every log line expandable on demand and untouched on disk.</p>
@@ -491,6 +491,17 @@
         </ul>
       </div>
       <div class="choice">
+        <h3>G3 (build): Settle F1 open-state fix at round 1 of 1</h3>
+        <div class="tag-row">Decision · guesses.md &amp; D2</div>
+        <ul class="pros">
+          <li>Fixes the real 2s poll collapse bug on the layer (<code>2602b2bd49</code>) with red-then-green tests for toggle, poll, close, and item-switch reset.</li>
+          <li>Avoids raising an easy ticket to normal solely for a second review round.</li>
+        </ul>
+        <ul class="cons">
+          <li>No independent second review round re-checks the F1 fix commit before owner approval.</li>
+        </ul>
+      </div>
+      <div class="choice">
         <h3>Collapse with <code>&lt;details&gt;</code> instead of removing the markup</h3>
         <div class="tag-row">Design choice</div>
         <ul class="pros">
@@ -504,7 +515,7 @@
     </div>
   </section>
 
-  <footer class="foot">f0853 · zn-contract e4f85f3d033b · self-contained explainer · run zn explain f0853</footer>
+  <footer class="foot">f0853 · zn-contract 47d31b6df914 · self-contained explainer · run zn explain f0853</footer>
 
 </div>
 </body>
