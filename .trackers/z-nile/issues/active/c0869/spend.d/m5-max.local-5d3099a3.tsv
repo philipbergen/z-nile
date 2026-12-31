@@ -20,3 +20,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-31 18:40	R0607: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2026-12-31 19:56	5 specs	0	0	test			5.018	2.586		5.018	tokens,ai
 2026-12-31 19:59	R0607: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-31 20:00	R0607: harvest	0	0	deliver							tokens,wall,cpu,ai
