@@ -8,3 +8,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-31 20:47	affected	0	0	test			141.456	24.190		141.456	tokens,ai
 2026-12-31 20:52	1 run	0	0	other			1.551	0.468			tokens,ai
 2026-12-31 20:56	R0614: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 20:57	d0881: refresh explainer.html zn-contract hash	0	0	code-review							tokens,wall,cpu,ai
