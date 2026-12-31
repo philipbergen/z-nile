@@ -14,3 +14,7 @@
 - design-review-001 F9: z-design/restated-rules-move-together
 - design-review-001 F10: one-off: an unused require in a prototype, which the gate's types stage already reports as a warning
 - note design review 001's reviewer suggested a zz-review lesson (run the gate's static stages over the item folder, not only its specs; F1 was found only because the gate was run): zz-test/format-tracker-specs-by-path
+- design-review-002 F1 (erred z-design): one-off: Subcase C edited the last line of c0001.md right above other's append, causing a 3-way merge conflict; fixed with 4 unchanged context lines and verified with a git-merge probe
+- design-review-002 F2 (erred z-design): one-off: selfHelpCommands omitted outcome whose custom --help output is pinned by f0706/outcome_cmd_test.go
+- design-review-002 F3 (erred z-design): one-off: early-dispatched commands in switch args[0] were missed by a post-switch help check and approve's --help check lives in walk.go not approve.go
+- design-review-002 F4 (erred z-design): one-off: staged.go state transitions (gatedSHA, stagePaths, contains before restoreSpend) were underspecified

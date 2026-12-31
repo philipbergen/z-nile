@@ -1,18 +1,55 @@
 #!/usr/bin/env bash
 # Acceptance checks for c0258. SEQUESTERED: never edit during execution.
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
+set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0258 after it
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home (z-nile/)
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0258"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-check "AC1: ./zn -h, ./zn --help and -h/--help after any command print usage and run nothing; a value another option takes is not help; every command has an entry" lune run tests/run -- "$A/usage.spec.luau" "$A/help.spec.luau"
-check "AC2: after a lost race land pushes again with no gate when main moved by tracker state alone and changed no capture file, and runs the gate again on the merged tree otherwise, saying already landed when main took the change, folding the gate's row on every try" lune run tests/run -- "$A/landrace.spec.luau" "$A/race.spec.luau"
-check "AC3: one land makes up to ten pushes with one gate run, an unmoved failed push is a push failure, a broker with no answer stops at once, and the last lost race gives up naming the last push" lune run tests/run -- "$A/landrace.spec.luau" "$A/retries.spec.luau"
-check "AC4: a push that reports a failure while origin/main holds its commit has landed, and a branch whose own changes main already holds says already landed and exits 0, also after merging that main" lune run tests/run -- "$A/landrace.spec.luau" "$A/landed.spec.luau"
-check "AC5: zz-rules' Landing step states the regate rule, the ten pushes, the landed and already-landed outcomes and -h, and no longer says a lost push never reruns the gate; the capture lesson counts already landed as landed" lune run tests/run -- "$A/docs.spec.luau"
+go_cache() {
+  source "$PWD/lib/goenv.sh" || return 1
+  go_shared_cache "$ZN_ROOT/.cache/go-build"
+}
+
+gotest() {
+  local ac=$1 want=$2 cache tmp bin log rc=0 unformatted
+  unformatted=$(gofmt -l "$A") || return 1
+  [[ -z $unformatted ]] || { echo "gofmt: $unformatted"; return 1; }
+  [[ -z $(find "$A" -name '*.luau') ]] || { echo "c0258 acceptance must hold no .luau files"; return 1; }
+  cache=$(go_cache) || return 1
+  mkdir -p "$PWD/.cache"
+  tmp=$(mktemp -d "$PWD/.cache/c0258-${ac}.XXXXXX") || return 1
+  bin="$tmp/zn"
+  log="$tmp/test.log"
+  if (cd "$PWD/go" && GOCACHE="$cache" TMPDIR="$tmp" GOTOOLCHAIN=local GOTELEMETRY=off go build -buildvcs=false -o "$bin" ./cmd/zn) >"$log" 2>&1; then
+    (
+      source "$FENCE" &&
+        cd "$PWD/go" &&
+        GOCACHE="$cache" TMPDIR="$tmp" GOTOOLCHAIN=local GOTELEMETRY=off \
+          C0258_ZN="$bin" C0258_TOP="$ZN_ROOT" ZN_REAL_GIT="${ZN_REAL_GIT:-}" \
+          pickman_signal_jail -- go test -count=1 -timeout 180s -v -run "$want" "$A/c0258_test.go"
+    ) >"$log" 2>&1
+    rc=$?
+    local name="${want#^}"
+    name="${name%\$}"
+    if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name}( |$)" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+      tail -n 80 "$log"
+      rc=1
+    fi
+  else
+    tail -n 80 "$log"
+    rc=1
+  fi
+  rm -rf "$tmp"
+  return "$rc"
+}
+
+check "AC1: zn -h/--help and subcommand -h/--help print usage and run nothing; option values and post--- args are not help; every command has a usage entry" gotest ac1 '^TestC0258AC1_HelpPrintsUsageAndRunsNothing$'
+check "AC2: lost race skips gate on disjoint tracker-only moves, regates on merged tree for non-tracker or capture-file moves, and reports already landed when main took the change" gotest ac2 '^TestC0258AC2_LostRaceRegateRules$'
+check "AC3: up to 10 pushes with 1 gate on tracker-only races, immediate fail on unmoved push or broker no-answer, clean give-up naming last push" gotest ac3 '^TestC0258AC3_RetryBoundAndStopConditions$'
+check "AC4: silent push already on origin/main succeeds; already-landed branch succeeds before and after merging origin/main with no gate; empty branch still fails nothing to publish" gotest ac4 '^TestC0258AC4_AlreadyLandedAndSilentPush$'
+check "AC5: zz-rules Merging step 2 and confirm-landed-before-removing lesson state the new publish retry, regate, already-landed, and help rules" gotest ac5 '^TestC0258AC5_DocsAndLessonRules$'
 
 finish

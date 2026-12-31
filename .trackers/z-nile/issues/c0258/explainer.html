@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="498eff8c19c1cbf467a5e80890cb3a9f07a1766dbf072bb12f7c15355b3657f3">
+<title>c0258: Land prints usage and retries cheaply</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --surface: #ffffff; --surface-2: #f2efe8; --line: #e2ddd0; --line-strong: #c9bfa7;
+    --text: #2c2723; --text-2: #655c51; --accent: #7a5a18; --accent-bg: #fff6dc; --accent-line: #d4a550;
+    --ok-bg: #dcfce7; --ok-fg: #146c34; --ok-line: #86efac;
+    --teal-bg: #d9f5ef; --teal-fg: #0b6e63; --teal-line: #5eead4;
+    --warn-bg: #fff3d6; --warn-fg: #854d0e; --warn-line: #fcd34d; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18; --surface: #2c2723; --surface-2: #38312b; --line: #4b4138; --line-strong: #736456;
+      --text: #fdfcfa; --text-2: #cfc6ba; --accent: #f4d98e; --accent-bg: #3b3019; --accent-line: #d4a550;
+      --ok-bg: #133923; --ok-fg: #86efac; --ok-line: #22c55e;
+      --teal-bg: #0e3531; --teal-fg: #5eead4; --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12; --warn-fg: #fcd34d; --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 2.25rem 1.5rem 4rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "idea idea" "before after" "choices choices" "changes changes" "foot foot"; gap: 1.25rem; }
+  header.hero { grid-area: hero; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent-line); border-radius: var(--radius); padding: 1.5rem 1.75rem; }
+  .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.65rem; font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.78rem; color: var(--text-2); }
+  .pill { display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); font-weight: 700; }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+  .lead { margin: 0 0 1rem; color: var(--text-2); }
+  .toc { display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.88rem; }
+  .toc a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  section.card, #idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.4rem; }
+  #idea { grid-area: idea; }
+  .compare { display: contents; }
+  #before { grid-area: before; }
+  #after { grid-area: after; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.85rem; }
+  .sec-head h2 { margin: 0; font-size: 1.1rem; }
+  .sec-note { font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  .idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-top: 0.9rem; }
+  .callout { border-radius: 10px; padding: 0.85rem 1rem; border: 1px solid var(--line); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout p { margin: 0.25rem 0 0; font-size: 0.9rem; }
+  .diagram-wrap { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0.75rem; }
+  svg.diagram { display: block; width: 100%; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) { .page { grid-template-areas: "hero hero" "idea idea" "before before" "after after" "choices choices" "changes changes" "foot foot"; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0258</span>
+      <span class="pill ok">chore · risky</span>
+      <span class="pill teal">z-nile · pipeline</span>
+      <span class="pill">contract 498eff8c19c1</span>
+    </div>
+    <h1>c0258: Land prints usage and retries cheaply</h1>
+    <p class="lead">Make <code>zn &lt;command&gt; -h/--help</code> print usage without running side effects across all 110 Go commands, and make <code>zn publish</code> / <code>zn land</code> retry cheaply up to 10 times on disjoint tracker-only races, regate on merged code/capture-file moves, stop on broker timeouts, and detect already-landed or silently-pushed branches.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea" class="card">
+    <div class="sec-head"><h2>The idea</h2><span class="sec-note">plain-English summary</span></div>
+    <p style="margin:0">Today, running <code>zn publish --help</code> or <code>zn land --help</code> ignores the flag and runs the gate and push, while <code>zn run --help</code> exits with an unknown-option error. Meanwhile, capture publishes still give up after 3 lost push races, never re-run the gate when <code>main</code> moves by non-tracker code, never stop immediately on a broker timeout, and fail with <code>nothing to publish</code> when an earlier push already landed the branch's change.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Every <code>zn</code> subcommand prints usage on <code>-h</code>/<code>--help</code> with zero side effects; capture publishes retry up to 10 times cheaply on tracker-only races, regate on merged code/capture-file moves, stop on broker no-answer, and exit 0 when already landed.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Does not change what the gate checks or how PRs merge (c0152). Preserves all promoted custom <code>--help</code> outputs (<code>approve</code>, <code>eval</code>, <code>gocache</code>, <code>hook</code>, <code>kzone</code>, <code>merge-ready</code>, <code>outcome</code>, <code>questions</code>, <code>release</code>, <code>replace-file</code>, <code>rework</code>, <code>run</code>, <code>tmp</code>, <code>upgrade</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head"><h2>Before</h2><span class="sec-note">current state</span></div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="16" y="24" width="170" height="54" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="101" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">zn publish --help</text>
+          <text x="101" y="65" text-anchor="middle" font-size="10" fill="var(--text-2)">ignores flag</text>
+          <line x1="186" y1="51" x2="244" y2="51" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="242,46 252,51 242,56" fill="var(--accent)"/>
+          <rect x="256" y="24" width="188" height="54" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="350" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Runs gate &amp; pushes</text>
+          <text x="350" y="65" text-anchor="middle" font-size="10" fill="var(--text-2)">zn run --help exits 2</text>
+
+          <rect x="16" y="102" width="170" height="54" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="101" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Lost push race</text>
+          <text x="101" y="143" text-anchor="middle" font-size="10" fill="var(--text-2)">3 tries, no regate check</text>
+          <line x1="186" y1="129" x2="244" y2="129" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="242,124 252,129 242,134" fill="var(--accent)"/>
+          <rect x="256" y="102" width="188" height="54" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="350" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Fails / nothing to publish</text>
+          <text x="350" y="143" text-anchor="middle" font-size="10" fill="var(--text-2)">misses silent push &amp; synced branch</text>
+        </svg>
+      </div>
+      <p class="caption">Subcommand <code>--help</code> runs handlers, and <code>publish</code> has a 3-try blind loop with no regate or already-landed detection.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head"><h2>What changes where</h2><span class="sec-note">paths from ### Touched modules</span></div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Help &amp; CLI</span><span class="cnt">9</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/cmd/zn/main.go</code><span class="desc">Central subcommand -h/--help dispatch, dream/stage usage entries, usage header without ./zn.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/help_test.go</code><span class="desc">Unit tests for centralized subcommand help, option-value non-help, and all 110 usage entries.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/cli/flags.go</code><span class="desc">Add -h to defaultBoolFlags alongside --help.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/cli/usage.go</code><span class="desc">Pure WantsHelp (stops at --) and UsageOf (whole-word entry + continuation extractor).</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/cli/usage_test.go</code><span class="desc">Unit tests for WantsHelp and UsageOf.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/run/run.go</code><span class="desc">Handle -h/--help before -- or the command; print usage on stdout and exit 0.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/run/run_test.go</code><span class="desc">Unit tests for run -h/--help and post--- forwarding.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/walk.go</code><span class="desc">Accept -h alongside --help even under ZN_DISPATCH=1 and non-TTY.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/rework/rework.go</code><span class="desc">Accept -h alongside --help even under ZN_DISPATCH=1 and non-TTY.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Publish race &amp; docs</span><span class="cnt">11</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/publish/publish.go</code><span class="desc">Export BrokerNoAnswer constant for broker timeout detection.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/race.go</code><span class="desc">Pure PushTries=10, Next, Touched, and ClassifyStart state machine.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/race_test.go</code><span class="desc">Exhaustive unit tests for race.go.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/land.go</code><span class="desc">Wire own-commit check, alreadyLanded, silent-push contains, trackerstate regate, and 10-try loop.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/staged.go</code><span class="desc">Share PushTries=10, contains, broker no-answer stop, and regate check in staged publish.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/staged_test.go</code><span class="desc">Unit tests for staged publish silent-push spend preservation, no-answer stop, regate, and give-up.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/land_test.go</code><span class="desc">Update TestLandNotPushed to 10 tries and add integration tests.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Update Merging a change step 2 with regate, 10 pushes, already-landed, and -h/--help rules.</span></li>
+            <li><code class="path">z-nile/skills/z-idea/lessons/confirm-landed-before-removing.md</code><span class="desc">Update lesson to ten lost races and accept already landed on main.</span></li>
+            <li><code class="path">z-nile/README.md</code><span class="desc">Flip c0258 roadmap row from designed to exists at delivery.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0258</code><span class="desc">Promoted black-box Go acceptance test suite (AC1–AC5).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head"><h2>After</h2><span class="sec-note">proposed state</span></div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="16" y="24" width="170" height="54" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="101" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">zn &lt;cmd&gt; -h/--help</text>
+          <text x="101" y="65" text-anchor="middle" font-size="10" fill="var(--text-2)">cli.WantsHelp + UsageOf</text>
+          <line x1="186" y1="51" x2="244" y2="51" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="242,46 252,51 242,56" fill="var(--ok-fg)"/>
+          <rect x="256" y="24" width="188" height="54" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="350" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Prints usage, exits 0</text>
+          <text x="350" y="65" text-anchor="middle" font-size="10" fill="var(--text-2)">all 110 commands covered</text>
+
+          <rect x="16" y="102" width="170" height="54" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="101" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">land/race.go (10 tries)</text>
+          <text x="101" y="143" text-anchor="middle" font-size="10" fill="var(--text-2)">contains + trackerstate + own</text>
+          <line x1="186" y1="129" x2="244" y2="129" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="242,124 252,129 242,134" fill="var(--ok-fg)"/>
+          <rect x="256" y="102" width="188" height="54" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="350" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Cheap retry or clean exit</text>
+          <text x="350" y="143" text-anchor="middle" font-size="10" fill="var(--text-2)">regate only on code/overlap</text>
+        </svg>
+      </div>
+      <p class="caption">Help exits 0 with zero side effects; publish uses a pure 10-try race state machine with fail-closed regating and already-landed checks.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head"><h2>Choices</h2><span class="sec-note">key trade-offs</span></div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Preserve self-help commands while centralizing subcommand -h/--help</h3>
+        <div class="tag-row">Decision (D1)</div>
+        <ul class="pros">
+          <li>Zero promoted spec overrides: <code>approve</code>, <code>eval</code>, <code>gocache</code>, <code>hook</code>, <code>kzone</code>, <code>merge-ready</code>, <code>outcome</code>, <code>questions</code>, <code>release</code>, <code>replace-file</code>, <code>rework</code>, <code>run</code>, <code>tmp</code>, and <code>upgrade</code> keep their custom help text.</li>
+          <li>Every remaining command in <code>nativeGoCommands</code> (including early-switch commands <code>version</code>, <code>init</code>, <code>install</code>, <code>live</code>, <code>app</code>, <code>wrap</code>) gets automatic <code>-h</code>/<code>--help</code> with zero side effects.</li>
+        </ul>
+        <ul class="cons">
+          <li>Maintains a small 14-entry <code>selfHelpCommands</code> map in <code>cmd/zn/main.go</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Share pure <code>race.go</code> state machine across capture and staged publish</h3>
+        <div class="tag-row">Decision (D2)</div>
+        <ul class="pros">
+          <li>Exhaustive fast unit tests for all 6 race outcomes without git subprocesses.</li>
+          <li>Prevents drift between <code>land.go</code> (capture worktree) and <code>staged.go</code> (plumbing stage).</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one small pure Go file (<code>z-nile/go/internal/cmd/land/race.go</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0258 · zn-contract 498eff8c19c1 · self-contained explainer · run zn explain c0258</footer>
+</div>
+</body>
+</html>
