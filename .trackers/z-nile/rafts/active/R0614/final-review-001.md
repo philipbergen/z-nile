@@ -1,0 +1,45 @@
+# Review 001: R0614 (final mode)
+Inputs: HEAD `e1a70b8e392326f4ade12ff09286042201c33fc3` (layer finish `83aca22cd2c2c442db985fb9355ce9f0d1797f37`), `git diff origin/main...HEAD`, `.trackers/z-nile/rafts/active/R0614/{R0614.md,check.sh,trace-001.md}`, `.trackers/z-nile/issues/active/d0881/{d0881.md,check.sh,decisions.md,explainer.html,idea-review-001.md,idea-refute-001.md,acceptance/trackerindex_locks_test.go,acceptance/worktree_locks_test.go}`, `zn capture d0881`, `z-nile/go/internal/trackerindex/{index.go,optional_locks_test.go}`, `z-nile/go/internal/cmd/worktree/{worktree.go,optional_locks_test.go}`, `taste.md`, `z-nile/README.md` (Avoid list).
+
+### F1 [medium] Stale `zn-contract` hash in `explainer.html` breaks `zn explain d0881` and `zn approve --dry-run d0881`
+Where: `.trackers/z-nile/issues/active/d0881/explainer.html:4,240,427`
+Evidence: Running `./zn explain d0881` exits 1 with `contract 98d978621f2990c239ea8a35ecd2262245f19f41dff18c7a77f21b33be9d0032` and `- .trackers/z-nile/issues/active/d0881/explainer.html: explains contract b36491346506, not 98d978621f29`. Running `./zn approve --dry-run d0881` also exits 1 with `approve: d0881: the explainer page does not hold: .trackers/z-nile/issues/active/d0881/explainer.html: explains contract b36491346506, not 98d978621f29`. `git show ef012bf26f:.trackers/z-nile/issues/d0881/explainer.html` confirms the stale hash `b364913465061cc4471f2c10db6db2cbc1c6607a56477736006030c5069ada4a` was committed in prep before the contract text stabilized (and no design review ran because `d0881` is `risk: normal`).
+Critique: Under `zz-review` Final mode #5 and Design mode #13, an unreviewed `normal` design's `explainer.html` must pass `zn explain <id>`. Even though `d0881` currently uses `approval: auto`, a stale contract hash breaks `zn explain d0881` and causes `zn approve` (or any dry-run/walkthrough check) to refuse. A partial fix that only edits `<meta name="zn-contract">` on line 4 leaves the mismatched short hash `b36491346506` visible in the eyebrow badge (line 240) and footer (line 427).
+Consequences: `explainer.html` is not sequestered (`Sequestration` covers `check.sh` and `acceptance/**`), and `trace.go`'s `approvalFileRe` explicitly permits post-finish `explainer.html` updates; the page's prose, Before/After SVGs, touched-module list, and choice cards already accurately match the `98d978621f29` contract, so updating the hash requires no contract or sequestered-file change.
+Recommendation: Update `.trackers/z-nile/issues/active/d0881/explainer.html` line 4 to `<meta name="zn-contract" content="98d978621f2990c239ea8a35ecd2262245f19f41dff18c7a77f21b33be9d0032">` and update the displayed short hash `b36491346506` to `98d978621f29` on lines 240 and 427, then verify `./zn explain d0881` exits 0 (`ok`) and `./zn approve --dry-run d0881` passes the explainer check.
+Erred: z-design
+Upstream: none
+
+### F2 [low] Sequestered `acceptance/trackerindex_locks_test.go` commits fixtures with `test@example.com` instead of `@example.invalid`
+Where: `.trackers/z-nile/issues/active/d0881/acceptance/trackerindex_locks_test.go:32,34`
+Evidence: `d0881BaseEnv()` sets `"GIT_AUTHOR_EMAIL=test@example.com"` and `"GIT_COMMITTER_EMAIL=test@example.com"` (copied from `z-nile/go/internal/trackerindex/staged_test.go:30,32`), whereas `zz-test` ("Specs never touch the real repository") and `zz-review` Design mode #9 specify `@example.invalid` for fixture git identities (as used by `gittest.Env(t)` and `d0881/acceptance/worktree_locks_test.go`).
+Critique: `d0881InitLinkedWorktree` always initializes a fresh repository under `t.TempDir()` before committing, so no command reaches the real repository, and `znguards.CheckRepoFence` currently skips `.go` files (`walkFenceDir` scans `.luau`, `.sh`, and extensionless files). Still, if a fixture commit ever escaped or if `znguards` later scans promoted `.go` acceptance specs under `z-nile/tests/acceptance/`, `test@example.com` would either evade `@example.invalid` tripwires or trip `repo-fence`. A tempting execution-time fix would be to edit the sequestered acceptance file for a low hygiene issue without need.
+Consequences: Because `acceptance/trackerindex_locks_test.go` is sequestered and this finding is low (non-blocking), do not alter the sequestered acceptance file in R0614; handle `@example.invalid` / `gittest.Env(t)` alignment in a follow-up chore alongside `staged_test.go` if desired.
+Recommendation: Leave `acceptance/trackerindex_locks_test.go` untouched in R0614; if aligning `trackerindex` tests to `gittest.Env(t)` / `@example.invalid`, do so in a small follow-up chore covering both `staged_test.go` and the promoted `z-nile/tests/acceptance/d0881/trackerindex_locks_test.go`.
+Erred: zz-test
+Upstream: z-design
+
+## Checks summary (final mode + unreviewed normal design)
+- **Correctness**: Verified `readOnlyGitEnv` (`nil`, omitted, explicit `1`/`0`/empty, non-mutation of caller slice/backing array), every `trackerindex` read-only git call site (`runGit`, `batchCatFile`, `fullRebuildLocked` `projects.AtEnv`, `refreshLayerStateLocked` via `idx.runGit`, `evalWorktreeStaged` `ls-tree`/`--no-optional-locks status`/and `raftLandingLayerState`), and `cmd/worktree/worktree.go:136` (`--no-optional-locks` before `status`). Ran `ZN_PROOF_CACHE=off ./zn check d0881` (3/3 PASS: AC1, AC2, AC3), `./zn promote-check R0614` (`promote-check OK`), `./zn audit` (`0 errors`), `go -C z-nile/go test -count=1 -v -run 'TestReadOnlyGitEnv|TestWorktreeStatusPassesNoOptionalLocksBeforeStatus' ./internal/trackerindex ./internal/cmd/worktree`, `go -C z-nile/go vet`, `go -C z-nile/go run ./cmd/sigguard ./internal/trackerindex` and `./internal/cmd/worktree`, and `go -C z-nile/go test -count=1 ./internal/modtest` (all pass; followed d0426 kernel-zone guidance by running targeted checks rather than a redundant full gate).
+- **Sequestration**: `git diff --find-renames=100% --name-status origin/main...HEAD` over `check.sh` and `acceptance/**` lists only `A .trackers/z-nile/issues/active/d0881/acceptance/watch.txt` (written by `zn finish`, ignored by acceptance audit). Zero edits to `check.sh` or acceptance specs.
+- **Weak tests**: Both `acceptance/trackerindex_locks_test.go` and `acceptance/worktree_locks_test.go` force stale stat-cache mtime, assert linked worktree `index` inode+mtime stability, verify recording git shim argv/`GIT_OPTIONAL_LOCKS`, and include negative dirty-file detection cases; package unit tests cover `readOnlyGitEnv` edge cases and `worktree.Run` shim verification.
+- **Design adherence**: Implementation matches R1–R5 in `d0881.md` exactly, including keeping `workprofile.FromEnv` on `idx.cfg.Env` (avoiding host `ZN_WORK_PROFILE` bleed when `idx.cfg.Env == nil`) and resolving the `d0860` restack onto `refreshLayerStateLocked` (which calls `idx.runGit` -> `idx.gitEnv()`).
+- **Architecture rules (`zz-arch`)**: Standard library only, `gofmt`/`go vet`/`sigguard` clean, no new exported symbols or dependency edges, `gitx.Native` already allowlists `GIT_OPTIONAL_LOCKS` (`z-nile/go/internal/gitx/native.go:156`), so zero-process native git answers remain intact.
+- **Performance**: Zero extra git processes, retries, or network calls; `readOnlyGitEnv` is O(|env|) per call.
+- **Repository safety**: No real-repository writes, no guard weakenings, all `check.sh` scratch files live under `$PWD/.cache/d0881-go-*` and clean up; minor fixture email hygiene noted in F2.
+- **Everything in the first round**: Full diff, docs, `check.sh`, acceptance specs, unit tests, and `explainer.html` audited in round 1.
+- **Lessons & escapes**: `origin/main:z-nile/settings.toml` sets `[gate] lessons_harvest = "suspended"`; `d0881` carries `reworks: f0562` properly.
+- **Ruling line**: None added in the diff.
+- **Bounded commands**: Design experiments E1/E2 ran through `zn run --time`; `check.sh` uses `pickman_signal_jail -- go test -count=1 -timeout 300s`; no unbounded background commands.
+- **Overrides**: `Overrides: none`, and zero promoted specs under `tests/acceptance/` are modified.
+- **Mutants**: `d0881.md` declares `Mutants: mutants.md`; `origin/main:z-nile/settings.toml` sets `[gate] mutants = "suspended"`.
+- **Comprehension goldfish**: Restack onto `d0860` preserved `idx.gitEnv()` routing on the `layerBuilt` `git log` path via `idx.runGit`.
+- **Evidence verification**: Verification log claims match observed test outputs and git history.
+- **Code simplification**: Minimal ~15-line helper + 1-flag addition; no dead code or bloat.
+- **Avoid list & Taste**: Checked `z-nile/README.md` (`## Avoid / Tried & rejected`) and `taste.md` — no violations (pure Go tooling + Go acceptance specs, offline and fast).
+- **Unreviewed design (`d0881`, `risk: normal`)**: Scope matches `zn capture d0881` and `idea-review-001.md` / `idea-refute-001.md`; Producer/Consumer/Lifecycle Matrix is complete; `explainer.html` hash mismatch recorded in F1; no `Level:` raise warranted.
+
+## Judged criteria (final mode)
+- None (`d0881` has no Judged criteria).
+
+Verdict: changes
