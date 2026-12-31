@@ -49,10 +49,11 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);m
 .kpi-sub .kpi-list{color:inherit;font-size:12px;font-weight:500}
 .sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
 .sec h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
-.bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
-.bn{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:8px}
-.bn-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:8px}
+.bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start}
+.bn{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:8px;align-content:start}
+.bn-head{display:grid;gap:8px}
+.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:8px;width:100%}
+.bn-panel{border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;border:1px solid var(--line);line-height:1.35}
 .bn-chev{width:14px;height:14px;flex:0 0 14px;color:var(--text-2);transition:transform .14s ease}
 .bn-btn[aria-expanded="true"] .bn-chev{transform:rotate(90deg);color:var(--accent)}
 .bn-list{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:6px}
@@ -194,7 +195,7 @@ function renderBns() {
     const open = openCats.has(b.category);
     return '<article class="bn" data-stv-card="' + b.category + '"><div class="bn-head">' +
       '<button type="button" class="bn-btn" data-toggle="' + b.category + '" aria-expanded="' + open + '">' + CHEV_SVG + '<span>' + b.title + '</span></button>' +
-      '<span class="chip ' + b.severity + '">' + b.badge + '</span></div>' +
+      '<div class="bn-panel ' + b.severity + '">' + b.badge + '</div></div>' +
       (open ? '<ul class="bn-list">' + b.tickets.map(tk =>
         '<li class="bn-row"><a href="' + tk.route + '" data-route="' + tk.route + '">' + tk.ticket_id + '</a><span class="muted">' + tk.detail + '</span></li>'
       ).join("") + '</ul>' : '') + '</article>';
