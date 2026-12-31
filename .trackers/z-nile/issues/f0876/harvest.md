@@ -1,0 +1,11 @@
+# harvest
+- design-review-001 F1 (erred zz-test, upstream z-design): one-off: fixture TOML table name, znlive serve flags, and async lock drain were caught before sequestration and verified with a 7/7 synthetic stub run
+- design-review-001 F2 (erred z-design): one-off: blocker frontier predicate, rework formula, and prior-fallback window slide were tightened in Design §1 for f0876
+- design-review-001 F3 (erred z-design): one-off: zn explain reads main checkout rather than $ZN_STAGE_DIR, so staged contract hash must be computed over staged files
+- design-review-001 F4 (erred z-design): one-off: guardutil OptionalActivities validation and settingActivity support were added to Design §2 for progress-report
+- design-review-001 F5 (erred z-design): one-off: daemon wiring, bannedWeb read-only rule, and modtest allowlists were added to Touched modules and Design §4
+- design-review-001 F6 (erred zz-test, upstream z-design): one-off: synchronous first-paint contract and executable AST/DOM checks replaced source-text substring checks
+- design-review-001 F7 (erred z-design): one-off: atomic closed-quarter check and --async flag forwarding were specified in Design §3
+- design-review-002 F1 (erred zz-test, upstream z-design): one-off: TestF0876AC7 loadPage option name, stubFacts shapes, and doc.querySelector fixed and verified against the real app-page-harness.js
+- design-review-002 F2 (erred z-design): one-off: scoped ValidateProse blocker_actions validation to KindRolling while keeping KindQuarter narrative grounding strict
+- design-review-002 F3 (erred zz-test, upstream z-design): one-off: added short --sock-dir, --idle-exit, and graceful SIGINT shutdown to TestF0876AC6 znlive serve launch

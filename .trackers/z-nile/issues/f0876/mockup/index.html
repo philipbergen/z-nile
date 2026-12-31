@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0876 Mockup — Progress Reports (#/reports)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc; --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#f8efd6; --tint-line:#a97f26;
+  --focus:#7a5a18; --ok:#146c34; --ok-bg:#d9f6e2; --normal:#7a4a00; --normal-bg:#fbefc6; --risky:#b4123a; --risky-bg:#fde0e6;
+  --land:#075985; --land-bg:#d9efff; --s1:#2c4fd1; --s2:#0a7d70; --s3:#a16207; --s4:#c2255c;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038; --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#3a332e; --tint-line:#d4a550;
+  --focus:#f4d98e; --ok:#86efac; --ok-bg:#123824; --normal:#fcd34d; --normal-bg:#372d10; --risky:#fda4af; --risky-bg:#41202b;
+  --land:#7dd3fc; --land-bg:#11314a; --s1:#8fa8ff; --s2:#5eead4; --s3:#fcd34d; --s4:#fda4af;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.nav a,.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);text-decoration:none;font-size:13px;font-weight:600;cursor:pointer}
+.nav a.active,.pill.active{background:var(--accent-strong);border-color:var(--tint-line);color:var(--on-accent)}
+.wrap{max-width:1160px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.header h1{font:400 30px/1.15 var(--display);margin:0}
+.meta{font:500 12.5px/1.4 var(--mono);color:var(--text-2)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font:600 12px/1.3 var(--mono);border:1px solid var(--line)}
+.badge.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.badge.warn{background:var(--normal-bg);color:var(--normal);border-color:var(--normal)}
+.badge.risky{background:var(--risky-bg);color:var(--risky);border-color:var(--risky)}
+.badge.closed{background:var(--land-bg);color:var(--land);border-color:var(--land)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi-label{font-size:12px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em}
+.kpi-val{font:600 26px/1.2 var(--mono);margin:4px 0}
+.kpi-delta{font:500 12.5px/1.3 var(--mono);color:var(--text-2)}
+.kpi-delta.good{color:var(--ok)}
+.kpi-delta.bad{color:var(--risky)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.prose h2,.section-h{font:600 16px/1.3 var(--sans);margin:0 0 8px}
+.prose p{margin:0 0 10px;color:var(--text)}
+.blocker{border:1px solid var(--line);border-left:4px solid var(--risky);border-radius:10px;padding:12px 14px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.blocker-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.cmd{font:500 12.5px/1.4 var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:inline-block}
+.link{color:var(--accent);font-weight:600;text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line-soft)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-2)}
+.mono{font-family:var(--mono)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--surface);border:1px solid var(--tint-line);border-radius:10px;padding:10px 14px;font-size:13px;display:none}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="nav" aria-label="Five views">
+    <a href="#/plan" data-jump="#/plan">Grand Plan</a>
+    <a href="#/inbox" data-jump="#/inbox">Inbox <span class="badge warn">3</span></a>
+    <a href="#/outbox" data-jump="#/outbox">Outbox</a>
+    <a href="#/stats" data-jump="#/stats">Stats</a>
+    <a href="#/reports" class="active">Progress Reports</a>
+  </div>
+  <button type="button" class="pill" id="themeBtn">Theme: Light</button>
+</header>
+
+<main class="wrap" data-view-slot="reports">
+  <section class="header">
+    <div>
+      <h1>Progress Reports</h1>
+      <div class="meta" id="metaLine"></div>
+    </div>
+    <div class="nav" id="periodTabs" role="tablist" aria-label="Report period"></div>
+  </section>
+
+  <section class="kpis" id="kpiStrip"></section>
+
+  <section class="charts" id="chartGrid"></section>
+
+  <section class="grid2">
+    <article class="card prose" id="narrativeCard"></article>
+    <article class="card" id="blockersCard"></article>
+  </section>
+
+  <section class="card" id="deliveriesCard"></section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const MOCK_REPORTS = {
+  "rolling-14d": {
+    key: "rolling-14d", kind: "rolling-14d", label: "Rolling 14 Days",
+    window: "2026-12-17 -> 2026-12-31 UTC", generatedAt: "2026-12-31T18:10:00Z",
+    model: "claude-opus-5-5-high", closed: false, proseStatus: "ok",
+    metrics: { landings: 14, split: "8 feat · 4 chore · 2 defect", lines: 6420, rework: 14.3, lead: 6.4, tokens: "4.2M", mins: 312 },
+    deltas: { landings: "+4 vs prior 14d", lines: "+1,180", rework: "-5.7pp vs 20% target", lead: "-1.8h", tokens: "-12%" },
+    series: [
+      { d: "12-18", l: 1, r: 22, h: 9.1 }, { d: "12-20", l: 2, r: 19, h: 8.0 },
+      { d: "12-22", l: 1, r: 18, h: 7.4 }, { d: "12-24", l: 3, r: 16, h: 6.8 },
+      { d: "12-26", l: 2, r: 15, h: 6.5 }, { d: "12-28", l: 2, r: 14, h: 6.2 },
+      { d: "12-30", l: 3, r: 14.3, h: 6.4 }
+    ],
+    narrative: [
+      "Over the last 14 days the pipeline landed 14 tickets (+4 vs baseline), bringing rework down to 14.3%—5.7 points below the 20% target—while cutting median lead time to 6.4h.",
+      "Highlights include the lock-free snapshot engine (f0871) and five-view navigation shell (f0872), which together removed UI blocking during index rebuilds."
+    ],
+    blockers: [
+      { id: "f0873", title: "Ui inbox view", impact: 4, bucket: "human_wait", reason: "Awaiting pre-code owner approval (18h)", action: "zn approve f0873", route: "#/inbox" },
+      { id: "f0875", title: "Ui stats bottlenecks", impact: 2, bucket: "quota_wait", reason: "Heavy-tier design waiting on worker slot", action: "zn work next f0875", route: "#/plan" }
+    ],
+    deliveries: [
+      { id: "f0871", kind: "feature", title: "Ui instant engine", project: "z-nile", landed: "2026-12-30", lines: 920 },
+      { id: "f0872", kind: "feature", title: "Ui five view shell", project: "z-nile", landed: "2026-12-30", lines: 740 },
+      { id: "c0838", kind: "chore", title: "Go affected package parity", project: "z-nile", landed: "2026-12-28", lines: 410 }
+    ]
+  },
+  "2026-Q4": {
+    key: "2026-Q4", kind: "quarter", label: "2026-Q4 (Active)",
+    window: "2026-10-01 -> 2027-01-01 UTC", generatedAt: "2026-12-31T18:10:00Z",
+    model: "claude-opus-5-5-high", closed: false, proseStatus: "ok",
+    metrics: { landings: 86, split: "42 feat · 31 chore · 13 defect", lines: 41200, rework: 15.1, lead: 7.2, tokens: "29.4M", mins: 1940 },
+    deltas: { landings: "+19 vs 2026-Q3", lines: "+6,400", rework: "-4.9pp vs 20% target", lead: "-2.3h", tokens: "-8%" },
+    series: [
+      { d: "W41", l: 6, r: 21, h: 9.8 }, { d: "W43", l: 7, r: 19, h: 8.9 },
+      { d: "W45", l: 8, r: 17, h: 8.1 }, { d: "W47", l: 9, r: 16, h: 7.5 },
+      { d: "W49", l: 10, r: 15.5, h: 7.3 }, { d: "W51", l: 11, r: 15.1, h: 7.2 }
+    ],
+    narrative: [
+      "2026-Q4 has delivered 86 landed tickets (+19 over 2026-Q3) with sustained rework below the 20% ceiling at 15.1%.",
+      "The quarter completed the Go cutover and worktree-free staging pipeline, cutting median lead time by 2.3 hours."
+    ],
+    blockers: [],
+    deliveries: [
+      { id: "f0871", kind: "feature", title: "Ui instant engine", project: "z-nile", landed: "2026-12-30", lines: 920 },
+      { id: "f0872", kind: "feature", title: "Ui five view shell", project: "z-nile", landed: "2026-12-30", lines: 740 },
+      { id: "f0618", kind: "feature", title: "Worktree-free staging", project: "z-nile", landed: "2026-12-12", lines: 1850 }
+    ]
+  },
+  "2026-Q3": {
+    key: "2026-Q3", kind: "quarter", label: "2026-Q3",
+    window: "2026-07-01 -> 2026-10-01 UTC", generatedAt: "2026-10-01T00:02:00Z",
+    model: "claude-opus-5-5-high", closed: true, proseStatus: "ok",
+    metrics: { landings: 67, split: "31 feat · 24 chore · 12 defect", lines: 34800, rework: 17.9, lead: 9.5, tokens: "31.8M", mins: 2110 },
+    deltas: { landings: "+11 vs 2026-Q2", lines: "+3,100", rework: "-2.1pp vs 20% target", lead: "-1.1h", tokens: "-4%" },
+    series: [
+      { d: "W27", l: 5, r: 22, h: 11.0 }, { d: "W30", l: 6, r: 20, h: 10.2 },
+      { d: "W33", l: 7, r: 19, h: 9.8 }, { d: "W36", l: 8, r: 18.2, h: 9.6 },
+      { d: "W39", l: 9, r: 17.9, h: 9.5 }
+    ],
+    narrative: [
+      "2026-Q3 closed cleanly with 67 landed tickets and rework at 17.9%. This archive is frozen (closed: true) and read-only."
+    ],
+    blockers: [],
+    deliveries: [
+      { id: "f0512", kind: "feature", title: "Go tooling foundation", project: "z-nile", landed: "2026-09-22", lines: 2200 }
+    ]
+  }
+};
+
+let currentKey = "rolling-14d";
+
+function svgBar(title, series, field, colorVar, targetVal) {
+  const maxV = Math.max(...series.map(s => s[field]), targetVal || 1, 1);
+  const w = 300, h = 110, pad = 22;
+  const step = (w - pad * 2) / Math.max(series.length, 1);
+  const bars = series.map((s, i) => {
+    const bh = Math.max(4, Math.round(((s[field] / maxV) * (h - 34))));
+    const x = Math.round(pad + i * step + 4);
+    const y = h - 20 - bh;
+    return `<rect x="${x}" y="${y}" width="${Math.max(10, Math.round(step - 8))}" height="${bh}" rx="3" fill="var(${colorVar})"></rect>` +
+           `<text x="${x + Math.max(5, Math.round((step - 8) / 2))}" y="${h - 6}" text-anchor="middle" font-size="9" fill="var(--text-2)" font-family="var(--mono)">${s.d}</text>`;
+  }).join("");
+  const targetLine = targetVal ? (() => {
+    const ty = Math.round(h - 20 - ((targetVal / maxV) * (h - 34)));
+    return `<line x1="${pad}" y1="${ty}" x2="${w - pad}" y2="${ty}" stroke="var(--risky)" stroke-dasharray="4 3" stroke-width="1.5"></line>`;
+  })() : "";
+  return `<div class="card"><div class="kpi-label">${title}</div><svg viewBox="0 0 ${w} ${h}" width="100%" height="110" role="img" aria-label="${title}">${bars}${targetLine}</svg></div>`;
+}
+
+function render() {
+  const rep = MOCK_REPORTS[currentKey];
+  document.getElementById("metaLine").innerHTML =
+    `${rep.window} · Updated ${rep.generatedAt} · Model ${rep.model} ` +
+    (rep.closed ? `<span class="badge closed">Closed · Immutable</span>` : `<span class="badge ok">Active</span>`);
+
+  document.getElementById("periodTabs").innerHTML = Object.values(MOCK_REPORTS).map(r =>
+    `<button type="button" class="pill ${r.key === currentKey ? "active" : ""}" data-key="${r.key}">${r.label}${r.closed ? " · Closed" : ""}</button>`
+  ).join("");
+
+  document.getElementById("kpiStrip").innerHTML = [
+    ["Landings", rep.metrics.landings, rep.deltas.landings, "good", rep.metrics.split],
+    ["Lines Changed", rep.metrics.lines.toLocaleString(), rep.deltas.lines, "", "added + removed"],
+    ["Rework Rate", rep.metrics.rework + "%", rep.deltas.rework, rep.metrics.rework <= 20 ? "good" : "bad", "target <= 20%"],
+    ["Median Lead Time", rep.metrics.lead + "h", rep.deltas.lead, "good", "created -> landed"],
+    ["AI Spend", rep.metrics.tokens, rep.deltas.tokens, "good", rep.metrics.mins + " active min"]
+  ].map(([l, v, d, cls, sub]) =>
+    `<div class="card"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div><div class="kpi-delta ${cls}">${d}</div><div class="meta">${sub}</div></div>`
+  ).join("");
+
+  document.getElementById("chartGrid").innerHTML =
+    svgBar("Velocity (Landings)", rep.series, "l", "--s1", 0) +
+    svgBar("Rework Rate % (vs 20% target)", rep.series, "r", "--s3", 20) +
+    svgBar("Median Lead Time (hours)", rep.series, "h", "--s2", 0);
+
+  document.getElementById("narrativeCard").innerHTML =
+    `<h2>Executive & Engineering Summary</h2>` +
+    rep.narrative.map(p => `<p>${p}</p>`).join("");
+
+  document.getElementById("blockersCard").innerHTML = rep.kind === "rolling-14d"
+    ? `<h2 class="section-h">Active SDLC Blockers (Ranked by Unblock Impact)</h2>` +
+      rep.blockers.map(b =>
+        `<div class="blocker"><div class="blocker-top"><strong><span class="mono">${b.id}</span> · ${b.title}</strong><span><span class="badge risky">Unblocks ${b.impact}</span> <span class="badge warn">${b.bucket}</span></span></div>` +
+        `<div class="meta">${b.reason}</div><div><span class="cmd">${b.action}</span> &nbsp; <a class="link" href="${b.route}" data-jump="${b.route}">Open in ${b.route}</a></div></div>`
+      ).join("")
+    : `<h2 class="section-h">Quarter Archive Scope</h2><p class="meta">SDLC blockers are surfaced on the Rolling 14 Days view. Quarter reports preserve landed deliveries, velocity, rework, and lead-time trends.</p>`;
+
+  document.getElementById("deliveriesCard").innerHTML =
+    `<h2 class="section-h">Landed Deliveries (${rep.deliveries.length} shown)</h2>` +
+    `<table><thead><tr><th>ID</th><th>Type</th><th>Title</th><th>Project</th><th>Landed</th><th>Lines</th></tr></thead><tbody>` +
+    rep.deliveries.map(d => `<tr><td class="mono">${d.id}</td><td>${d.kind}</td><td>${d.title}</td><td class="mono">${d.project}</td><td class="mono">${d.landed}</td><td class="mono">${d.lines}</td></tr>`).join("") +
+    `</tbody></table>`;
+}
+
+document.addEventListener("click", e => {
+  const tab = e.target.closest("[data-key]");
+  if (tab) { currentKey = tab.dataset.key; render(); return; }
+  const jump = e.target.closest("[data-jump]");
+  if (jump) {
+    e.preventDefault();
+    const t = document.getElementById("toast");
+    t.textContent = "Mockup navigation -> " + jump.dataset.jump;
+    t.style.display = "block";
+    clearTimeout(window.__t);
+    window.__t = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+});
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const d = document.documentElement;
+  const next = d.dataset.theme === "dark" ? "light" : "dark";
+  d.dataset.theme = next;
+  document.getElementById("themeBtn").textContent = "Theme: " + (next === "dark" ? "Dark" : "Light");
+});
+render();
+</script>
+</body>
+</html>
