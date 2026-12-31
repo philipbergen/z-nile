@@ -1,0 +1,4 @@
+portal/scripts/deploy-live.luau
+portal/scripts/lib/live.luau
+portal/scripts/runtime-test-live.luau
+portal/tests/runtime/live/paid-play.luau

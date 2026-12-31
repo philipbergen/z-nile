@@ -1,5 +1,0 @@
-# Provenance: f0870
-
-| when | event | actor | detail |
-|---|---|---|---|
-| 2026-12-31 18:13 | approved | human:Phil Bergen | design=22b570495096 |

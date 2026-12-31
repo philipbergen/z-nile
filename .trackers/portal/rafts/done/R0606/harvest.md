@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: Live.runtime returned 0 on missing or empty default tests/runtime/live dir when configured; fixed in 1feaa7a38e
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: live.spec.luau asserted only wf.permissions under a comment claiming runtime step env checks; fixed in 1feaa7a38e
