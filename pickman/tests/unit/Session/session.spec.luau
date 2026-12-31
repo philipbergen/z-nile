@@ -6,7 +6,34 @@ local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
+local function stubDraw(seed: number): (n: number) -> number
+	local i = seed
+	return function(n: number): number
+		i += 1
+		return (i % n) + 1
+	end
+end
+
+local function stubDraws(seed: number): Session.Draws
+	return {
+		ghosts = stubDraw(seed),
+		blaster = stubDraw(seed + 3),
+		picks = stubDraw(seed + 7),
+	}
+end
+
 return t.spec("Session extras", function(it)
+	it("rejects missing or incomplete draws", function()
+		t.expect(function()
+			(Session.new :: any)(classic, 1)
+		end).toThrow()
+		t.expect(function()
+			(Session.new :: any)(classic, { ghosts = stubDraw(1) })
+		end).toThrow()
+		t.expect(function()
+			(Session.new :: any)(classic, { ghosts = stubDraw(1), blaster = stubDraw(2) })
+		end).toThrow()
+	end)
 	it("has the designed defaults", function()
 		t.expect(Session.DEFAULT_CONFIG.maxIntentsPerTick).toBe(4)
 		t.expect(Session.DEFAULT_CONFIG.movement).toEqual({ speed = 30, turnBufferTicks = 24 })
@@ -16,7 +43,7 @@ return t.spec("Session extras", function(it)
 	end)
 
 	it("players no longer lists someone who left", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, stubDraws(1))
 		Session.join(s, "a")
 		Session.join(s, "b")
 		Session.leave(s, "a")
@@ -24,7 +51,7 @@ return t.spec("Session extras", function(it)
 	end)
 
 	it("step returns each player's events in player id order", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, stubDraws(1))
 		Session.join(s, "b")
 		Session.join(s, "a")
 		local events
@@ -40,7 +67,7 @@ return t.spec("Session extras", function(it)
 	end)
 
 	it("a player who leaves gets no more events", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, stubDraws(1))
 		Session.join(s, "a")
 		Session.leave(s, "a")
 		t.expect(Session.step(s)).toEqual({})
@@ -53,7 +80,7 @@ return t.spec("Session extras", function(it)
 			-- base speed 90 makes a tile take less than two ticks, so a tile is entered while a pause is paid
 			local corridor =
 				Maze.parse({ "############", "#.........P#", "##########.#", "############" }, "fast")
-			local s = Session.new(corridor, 1, {
+			local s = Session.new(corridor, stubDraws(1), {
 				movement = { speed = 90, turnBufferTicks = 24 },
 				maxIntentsPerTick = 4,
 				eatSlowdown = true,
@@ -70,25 +97,24 @@ return t.spec("Session extras", function(it)
 	)
 
 	it("a new player's frame carries every pellet of the classic maze", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, stubDraws(1))
 		Session.join(s, "p")
 		t.expect(Session.frame(s, "p").pellets).toBe(string.rep("_", 40) .. "P")
 	end)
 
-	it("each session's ghosts are seeded from the session's seed", function()
-		local function rng(seed: number): number
-			local s = Session.new(classic, seed, Session.GAME_CONFIG)
-			Session.join(s, "p")
-			return (s.members.p.ghosts :: any).rng
-		end
-		t.expect(rng(1)).toBe(rng(1))
-		t.expect(rng(1) ~= rng(2)).toBe(true)
+	it("each session's ghosts, blaster and picks receive the injected draws", function()
+		local d = stubDraws(1)
+		local s = Session.new(classic, d, Session.GAME_CONFIG)
+		Session.join(s, "p")
+		t.expect((s.members.p.ghosts :: any).draw).toBe(d.ghosts)
+		t.expect((s.members.p.blaster :: any).draw).toBe(d.blaster)
+		t.expect((s.members.p.picks :: any).draw).toBe(d.picks)
 	end)
 
 	-- f0145 (S3): a continue resets the ghosts as a death's respawn does (the house's global counter back to 0,
 	-- each ghost's personal counter kept), never as a new level (global nil, personal counters back to 0)
 	it("a continue resets the ghost house as after a death, not as a new level", function()
-		local s = Session.new(classic, 1, Session.GAME_CONFIG)
+		local s = Session.new(classic, stubDraws(1), Session.GAME_CONFIG)
 		Session.join(s, "p")
 		Session.allowOffer(s, "p")
 		local function stepUntil(phase: string)
@@ -117,7 +143,7 @@ return t.spec("Session extras", function(it)
 
 	it("the frame's revives follow each continue the session grants, nil before the first", function()
 		local corridor = Maze.parse({ "#######", "#..P..#", "#######" }, "corridor")
-		local s = Session.new(corridor, 1, Session.GAME_CONFIG)
+		local s = Session.new(corridor, stubDraws(1), Session.GAME_CONFIG)
 		Session.join(s, "p")
 		Session.allowOffer(s, "p")
 		local function toOffer()

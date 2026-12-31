@@ -36,7 +36,8 @@ return t.spec("f0027 touch adapter", function(it)
 		local src = source("Controls")
 		local area = "GuiService:GetInsetArea%([^\n]-ScreenInsets%.None"
 		-- the conversion reads the area inline, so it cannot be cached at start
-		local a, b = string.match(src, "local%s+([%w_]+)%s*,%s*([%w_]+)%s*=%s*Touch%.toScreen%(%s*" .. area)
+		local a, b =
+			string.match(src, "local%s+([%w_]+)%s*,%s*([%w_]+)%s*=%s*ArcadeTouch%.toScreen%(%s*" .. area)
 		t.expect(a ~= nil and b ~= nil).toBe(true)
 		-- one Touch.track(, after the conversion, fed those names
 		local n = 0
@@ -44,7 +45,7 @@ return t.spec("f0027 touch adapter", function(it)
 			n += 1
 		end
 		t.expect(n).toBe(1)
-		local convertAt = string.find(src, "Touch.toScreen(", 1, true)
+		local convertAt = string.find(src, "ArcadeTouch.toScreen(", 1, true)
 		local trackAt = string.find(src, "Touch.track(", 1, true)
 		t.expect(convertAt ~= nil and trackAt ~= nil and convertAt < trackAt).toBe(true)
 		local call = string.match(src, "Touch%.track%b()") or ""
@@ -57,7 +58,7 @@ return t.spec("f0027 touch adapter", function(it)
 		t.expect((string.find(call, "Position", 1, true))).toBe(nil)
 		-- both reads are evaluated per event: they sit in the same function as the one Touch.track( call
 		-- (no helper between, nothing hoisted to start), and toScreen reads the event's own Position
-		local convertLocal = string.find(src, "local%s+[%w_]+%s*,%s*[%w_]+%s*=%s*Touch%.toScreen%(")
+		local convertLocal = string.find(src, "local%s+[%w_]+%s*,%s*[%w_]+%s*=%s*ArcadeTouch%.toScreen%(")
 		local fnAt: number? = nil
 		local from = 1
 		while trackAt do
@@ -75,7 +76,7 @@ return t.spec("f0027 touch adapter", function(it)
 		t.expect(
 			string.find(
 				src,
-				"Touch%.toScreen%(%s*GuiService:GetInsetArea%b()%s*,%s*[%w_]+%.Position%.X%s*,%s*[%w_]+%.Position%.Y"
+				"ArcadeTouch%.toScreen%(%s*GuiService:GetInsetArea%b()%s*,%s*[%w_]+%.Position%.X%s*,%s*[%w_]+%.Position%.Y"
 			) ~= nil
 		).toBe(true)
 	end)

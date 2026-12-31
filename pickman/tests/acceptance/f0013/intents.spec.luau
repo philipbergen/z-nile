@@ -3,12 +3,13 @@
 -- queued, at most maxIntentsPerTick per player per tick, and queued intents apply in order.
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
 local function fresh(): Session.Session
-	local s = Session.new(classic, 1)
+	local s = Session.new(classic, rng.session(1))
 	Session.join(s, "p")
 	return s
 end
@@ -43,7 +44,7 @@ return t.spec("f0120 intent validation", function(it)
 	it("rate-limits each player per tick and resets after the step", function()
 		local s = Session.new(
 			classic,
-			1,
+			rng.session(1),
 			{ movement = { speed = 30, turnBufferTicks = 24 }, maxIntentsPerTick = 3 }
 		)
 		Session.join(s, "p")

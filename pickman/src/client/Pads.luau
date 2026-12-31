@@ -5,7 +5,7 @@
 -- (design review 002 F3: LastInputType is not relied on). Buttons need no tracking: any controller's act.
 local UserInputService = game:GetService("UserInputService")
 
-local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+local ArcadePad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
 
 local Pads = {}
 
@@ -19,7 +19,7 @@ local function seen(input: InputObject, begun: boolean)
 	elseif begun then
 		magnitude = 1
 	end
-	active = Pad.track(active, input.UserInputType.Name, magnitude)
+	active = ArcadePad.track(active, input.UserInputType.Name, magnitude)
 end
 
 function Pads.start()

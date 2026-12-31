@@ -6,13 +6,14 @@ local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local plain = require("@tests/lib/plain")
+local rng = require("@tests/lib/rng")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
 local function new(): Session.Session
-	local s = Session.new(classic, 1, Session.GAME_CONFIG)
+	local s = Session.new(classic, rng.session(1), Session.GAME_CONFIG)
 	Session.join(s, "p")
 	return s
 end
@@ -150,7 +151,7 @@ return t.spec("f0310 ghosts in the snapshot and the frame", function(it)
 	end)
 
 	it("a session without ghosts replicates exactly what it did before: no ghosts field anywhere", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, rng.session(1))
 		Session.join(s, "p")
 		t.expect(Session.snapshot(s, "p").ghosts).toBe(nil)
 		t.expect(Session.frame(s, "p").ghosts).toBe(nil)

@@ -3,6 +3,7 @@
 -- scores them. No pause for eating here (slowdown is off), so the ticks are the plain walking ticks.
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -24,7 +25,7 @@ local function model(maze: Maze.Maze, players: { string }): sim.Model<Session.Se
 		name = "eating",
 		tickRate = Session.TICK_RATE,
 		new = function(seed: number): Session.Session
-			local s = Session.new(maze, seed, PLAIN)
+			local s = Session.new(maze, rng.session(seed), PLAIN)
 			for _, id in players do
 				Session.join(s, id)
 			end
@@ -127,7 +128,7 @@ return t.spec("f0150 eating", function(it)
 	end)
 
 	it("each player eats their own pellets: two players in one session don't share them", function()
-		local s = Session.new(CORRIDOR, 1, PLAIN)
+		local s = Session.new(CORRIDOR, rng.session(1), PLAIN)
 		Session.join(s, "a")
 		Session.join(s, "b")
 		local events: { Session.Event } = {}

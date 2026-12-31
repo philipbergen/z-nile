@@ -11,7 +11,7 @@
 -- The screen's size comes from the same area: Touch.screenSize(none, fallbackW, fallbackH) is none.Max - none.Min,
 -- or the fallback (the camera's ViewportSize) while the area is empty or bad. ViewportSize itself is the device
 -- safe area (Roblox: "not equal to the fullscreen area size on displays with cutouts or notches"), 733 x 371 here.
-local Touch = require("@logic/Touch")
+local Touch = require("@arcade/Logic/Touch")
 local t = require("@tests/lib/t")
 
 -- Added by this issue. The cast keeps the spec type-legal before it exists.

@@ -43,6 +43,8 @@ local Movement = require("./Movement")
 local Pellets = require("./Pellets")
 local Picks = require("./Picks")
 
+export type Draw = (n: number) -> number
+export type Draws = { ghosts: Draw, blaster: Draw, picks: Draw }
 export type PlayerId = string
 export type Config = {
 	movement: Movement.Config,
@@ -164,7 +166,7 @@ type Member = {
 export type Session = {
 	tick: number, -- steps completed
 	maze: Maze.Maze,
-	seed: number,
+	draws: Draws,
 	config: Config,
 	members: { [PlayerId]: Member },
 }
@@ -240,7 +242,15 @@ local function checkGhostSpeeds(c: Config)
 	end
 end
 
-function Session.new(maze: Maze.Maze, seed: number, config: Config?): Session
+function Session.new(maze: Maze.Maze, draws: Draws, config: Config?): Session
+	if
+		type(draws) ~= "table"
+		or type(draws.ghosts) ~= "function"
+		or type(draws.blaster) ~= "function"
+		or type(draws.picks) ~= "function"
+	then
+		error("session: draws must be a table with ghosts, blaster and picks functions", 0)
+	end
 	local c = config or Session.DEFAULT_CONFIG
 	Movement.validateConfig(c.movement)
 	if type(c.maxIntentsPerTick) ~= "number" or c.maxIntentsPerTick < 1 then
@@ -261,7 +271,7 @@ function Session.new(maze: Maze.Maze, seed: number, config: Config?): Session
 	end
 	checkLevelSpeeds(c.movement.speed, c.ramp)
 	checkGhostSpeeds(c)
-	return { tick = 0, maze = maze, seed = seed, config = c, members = {} }
+	return { tick = 0, maze = maze, draws = draws, config = c, members = {} }
 end
 
 -- `start` (f0148): the level the run starts on, 1 when nil; the server decides it from the player's stored best.
@@ -279,18 +289,18 @@ function Session.join(s: Session, id: PlayerId, start: number?)
 		ghosts = if s.config.ghosts and Ghosts.available(s.maze)
 			then Ghosts.new(
 				s.maze,
-				s.seed,
+				s.draws.ghosts,
 				{ tuning = s.config.ghostTuning, ramp = s.config.ramp, level = start }
 			)
 			else nil,
 		ghostJump = {},
-		blaster = Blaster.new(s.seed),
+		blaster = Blaster.new(s.draws.blaster),
 		fire = nil,
 		hop = false,
 		hopTicks = Hop.TICKS,
 		opened = {},
 		cache = { list = {}, n = -1, maze = s.maze },
-		picks = Picks.new(s.seed),
+		picks = Picks.new(s.draws.picks),
 		armed = 0,
 		pick = nil,
 		longHops = false,

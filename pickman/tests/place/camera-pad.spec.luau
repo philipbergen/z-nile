@@ -6,13 +6,15 @@
 -- player looks (Camera.aim). Expected values come from the same Logic calls, so the spec does not restate the rates.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+local ArcadeLook = require("@arcade/Logic/Look")
+local ArcadePad = require("@arcade/Logic/Pad")
 local Maze = require("@logic/Maze")
-local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local game = place.load()
@@ -23,7 +25,6 @@ local SOURCE = (function(): string
 end)()
 
 local DT = 1 / 60
-local NO_ARROWS: View.Arrows = { up = false, down = false, left = false, right = false }
 
 local function enumProxy(): any
 	return setmetatable({}, {
@@ -45,6 +46,7 @@ type Rig = {
 	camera: any,
 	render: (frames: number) -> (),
 	stick: { x: number?, y: number? },
+	clock: { now: number },
 	pitch: () -> number, -- the pitch of the latest frame's CFrame (its last CFrame.Angles x)
 	heading: Maze.Heading,
 }
@@ -52,6 +54,7 @@ type Rig = {
 local function rig(): Rig
 	local step: ((number) -> ())? = nil
 	local angles: { { number } } = {}
+	local clock = { now = 0 }
 	local frame: any = {}
 	local cframe = {
 		new = function(): any
@@ -89,12 +92,16 @@ local function rig(): Rig
 		Enum = enumProxy(),
 		CFrame = cframe,
 		require = function(spec: string): any
+			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/(%w+)$")
+			if arcade then
+				return (require :: any)("@arcade/Logic/" .. arcade)
+			end
 			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 		os = {
 			clock = function(): number
-				return 0
+				return clock.now
 			end,
 		},
 	}
@@ -107,13 +114,14 @@ local function rig(): Rig
 		return nil, nil
 	end)
 	camera.start()
-	local s = Session.new(Maze.layout(Maze.DEFAULT), 1)
+	local s = Session.new(Maze.layout(Maze.DEFAULT), rng.session(1))
 	Session.join(s, "p")
 	local snap = Session.snapshot(s, "p")
 	camera.push(snap)
 	return {
 		camera = camera,
 		stick = stick,
+		clock = clock,
 		heading = snap.player.heading,
 		render = function(frames: number)
 			for _ = 1, frames do
@@ -127,10 +135,11 @@ local function rig(): Rig
 end
 
 -- the look the stick at (x, y) gives after `frames` render steps, by the Logic the camera uses
-local function expected(x: number, y: number, frames: number): View.Look
-	local l: View.Look = { yaw = 0, pitch = 0 }
+local function expected(x: number, y: number, frames: number): ArcadeLook.Look
+	local l: ArcadeLook.Look = ArcadeLook.snap()
 	for _ = 1, frames do
-		l = View.look(l, Pad.look(x, y, DT))
+		local dyaw, dpitch = ArcadePad.look(x, y, DT)
+		l = ArcadeLook.turn(l, dyaw, dpitch)
 	end
 	return l
 end
@@ -174,7 +183,7 @@ return t.spec("Camera's right stick on a stub engine", function(it)
 	it("a read of nothing, or a tilt inside the dead zone, changes nothing", function()
 		local r = rig()
 		r.render(10)
-		r.stick.x, r.stick.y = Pad.LOOK_DEAD / 2, 0
+		r.stick.x, r.stick.y = ArcadePad.DEFAULT.lookDead / 2, 0
 		r.render(10)
 		t.expect(near(lookYaw(r), 0)).toBe(true)
 		r.stick.x, r.stick.y = 1, nil
@@ -197,8 +206,43 @@ return t.spec("Camera's right stick on a stub engine", function(it)
 		local r = rig()
 		r.stick.x, r.stick.y = 1, 0
 		r.render(30)
-		local want = View.aim(r.heading, { look = expected(1, 0, 30), spring = false }, NO_ARROWS)
+		local want = View.aim(r.heading, expected(1, 0, 30).yaw, nil)
 		t.expect(want ~= r.heading).toBe(true)
 		t.expect(r.camera.aim()).toBe(want)
 	end)
+
+	it(
+		"touch look circle points via View.pointStep, eases headings via ArcadeLook.ease, and interpolates via ArcadeLook.alpha",
+		function()
+			local r = rig()
+			r.render(1)
+			local p0 = r.camera.pose()
+			-- push a second snapshot moved +1 tile in x and turned north, then step half a snapshot interval
+			r.clock.now = 0
+			r.camera.push({
+				v = 1,
+				tick = 1,
+				maze = Maze.DEFAULT,
+				player = { x = p0.x + 1, y = p0.y, heading = "N", moving = true, jumpTick = -1 },
+			})
+			r.clock.now = 0.5 / Session.STEP_RATE
+			r.camera.point(1)
+			r.render(1)
+			local p1 = r.camera.pose()
+			local alpha = ArcadeLook.alpha(0.5 / Session.STEP_RATE, Session.STEP_RATE)
+			t.expect(p1.x).toBeNear(p0.x + alpha, 1e-9)
+			local wantHeadingYaw = ArcadeLook.ease(View.headingYaw(r.heading), View.headingYaw("N"), DT)
+			local wantPoint =
+				View.pointStep({ yaw = 0, pitch = 0 }, 1, ArcadeLook.rate() * DT, ArcadeLook.approach)
+			t.expect(p1.yaw).toBeNear(wantHeadingYaw + wantPoint.yaw, 1e-9)
+			-- releasing point springs back toward heading
+			r.camera.point(nil)
+			r.render(1)
+			local p2 = r.camera.pose()
+			local wantHeading2 = ArcadeLook.ease(wantHeadingYaw, View.headingYaw("N"), DT)
+			local back =
+				ArcadeLook.spring({ look = wantPoint, spring = true }, wantPoint, ArcadeLook.arrows(), DT)
+			t.expect(p2.yaw).toBeNear(wantHeading2 + back.look.yaw, 1e-9)
+		end
+	)
 end)

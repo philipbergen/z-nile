@@ -11,6 +11,7 @@
 -- HudView.buttons to Controls.start.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+local ArcadeTouch = require("@arcade/Logic/Touch")
 local Hud = require("@logic/Hud")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
@@ -151,6 +152,7 @@ local function hudView(touch: boolean): Screen
 		Session = Session,
 		Touch = Touch,
 	})
+	modules["@game/ReplicatedStorage/Arcade/Logic/Touch"] = ArcadeTouch
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any

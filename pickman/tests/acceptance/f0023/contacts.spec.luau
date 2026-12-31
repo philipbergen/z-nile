@@ -4,12 +4,13 @@
 -- in the house never touch the player.
 local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
 local function setup(): Ghosts.Set
-	local set = Ghosts.new(classic, 1, { start = "active" })
+	local set = Ghosts.new(classic, rng.ghosts(1), { start = "active" })
 	-- park the ghosts well apart, away from the player
 	local spots = { { x = 1, y = 1 }, { x = 26, y = 1 }, { x = 1, y = 29 }, { x = 26, y = 29 } }
 	for i, g in set.ghosts do

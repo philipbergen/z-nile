@@ -3,6 +3,7 @@
 -- timetable stops, they blink before they recover, and the end comes after exactly the level's ticks.
 local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -18,7 +19,7 @@ local function input(level: number?, player: Maze.Tile?): Ghosts.Input
 end
 
 local function newSet(seed: number?, level: number?): Ghosts.Set
-	return Ghosts.new(classic, seed or 1, { start = "active", level = level })
+	return Ghosts.new(classic, rng.ghosts(seed or 1), { start = "active", level = level })
 end
 
 local function run(set: Ghosts.Set, ticks: number, level: number?): { Ghosts.Event }
@@ -140,7 +141,7 @@ return t.spec("f0200 frightened mode", function(it)
 	)
 
 	it("the speeds follow the level and the tuning factor", function()
-		local set = Ghosts.new(classic, 1, { start = "active", level = 5, tuning = 0.5 })
+		local set = Ghosts.new(classic, rng.ghosts(1), { start = "active", level = 5, tuning = 0.5 })
 		inCorridor(set)
 		Ghosts.step(set, input(5))
 		t.expect(Ghosts.ghost(set, "blinky").progress).toBe(18) -- round(30 * 1.1875 * 0.5) = round(17.8)

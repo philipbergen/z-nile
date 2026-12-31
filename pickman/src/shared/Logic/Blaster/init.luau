@@ -5,14 +5,14 @@
 -- carries it round once. Session owns the rules of when a shot is taken and what a hit does.
 local Maze = require("./Maze")
 
+export type Draw = (n: number) -> number
 export type Blaster = {
 	shots: number, -- 0..MAX_SHOTS
-	rng: number, -- the drop roll's generator state (Park-Miller), in 1..MODULUS-1
+	draw: Draw, -- the injected drop roll generator
 }
 -- One ghost as the shot sees it: the tile it occupies, and whether it can be hit (only an active ghost can).
 export type Target = { tile: Maze.Tile, active: boolean }
 
-local MODULUS = 2147483647
 local INTENTS: { [Maze.Heading]: string } = { N = "FireN", E = "FireE", S = "FireS", W = "FireW" }
 
 local Blaster = {}
@@ -20,21 +20,18 @@ Blaster.MAX_SHOTS = 3
 Blaster.DROP_PERCENT = 50 -- the chance that eating a ghost drops a shot (a tuning constant; user, 2026-10-17)
 Blaster.INTENTS = table.freeze(INTENTS)
 
--- A seed's own stream: not the ghosts' (Ghosts seeds its generator with the same session seed), so the drops and
--- the frightened ghosts' wandering do not move together.
-function Blaster.new(seed: number): Blaster
-	local s = math.floor(seed)
-	if s ~= s or math.abs(s) == math.huge then
-		s = 0
+-- Takes an injected draw function returning 1..n (owned by the server adapter's independent Arcade/Logic/Rng stream).
+function Blaster.new(draw: Draw): Blaster
+	if type(draw) ~= "function" then
+		error("blaster: draw must be a function", 0)
 	end
-	return { shots = 0, rng = (s * 48271 + 11) % (MODULUS - 1) + 1 }
+	return { shots = 0, draw = draw }
 end
 
 -- A ghost was eaten: roll for a drop. True when a shot was gained; a drop while full is lost. The roll is made
 -- either way, so the drops depend only on how many ghosts were eaten, not on what was held.
 function Blaster.drop(b: Blaster): boolean
-	b.rng = (b.rng * 16807) % MODULUS
-	local dropped = b.rng % 100 < Blaster.DROP_PERCENT
+	local dropped = b.draw(100) <= Blaster.DROP_PERCENT
 	if dropped and b.shots < Blaster.MAX_SHOTS then
 		b.shots += 1
 		return true

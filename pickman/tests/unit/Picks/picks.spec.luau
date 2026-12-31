@@ -5,22 +5,38 @@ local Movement = require("@logic/Movement")
 local Picks = require("@logic/Picks")
 local t = require("@tests/lib/t")
 
+local function stubDraw(seed: number): (n: number) -> number
+	local i = seed
+	return function(n: number): number
+		i += 1
+		return (i % n) + 1
+	end
+end
+
 return t.spec("Picks extras", function(it)
 	-- a small maze: interior walls at (2, 2) and (3, 2), a corridor around them
 	local m = Maze.parse({ "######", "#P...#", "#.##.#", "#....#", "######" })
 
 	it("starts with no marks and no fast picks", function()
-		local p = Picks.new(1)
+		local p = Picks.new(stubDraw(1))
 		t.expect(#p.marked).toBe(0)
 		t.expect(p.fast).toBe(0)
 	end)
 
-	it("a seed that is not a finite number still gives a usable stream", function()
-		for _, seed in { 0 / 0, math.huge, -math.huge, -5, 0 } do
-			local p = Picks.new(seed)
-			t.expect(p.rng >= 1 and p.rng < 2147483647).toBe(true)
-			t.expect(table.find(Picks.BOONS, Picks.roll(p)) ~= nil).toBe(true)
-		end
+	it("rejects missing or non-function draw and rolls boons through draw", function()
+		t.expect(function()
+			(Picks.new :: any)(nil)
+		end).toThrow()
+		t.expect(function()
+			(Picks.new :: any)(1)
+		end).toThrow()
+		local asked: { number } = {}
+		local p = Picks.new(function(n: number): number
+			table.insert(asked, n)
+			return 3
+		end)
+		t.expect(Picks.roll(p)).toBe(Picks.BOONS[3])
+		t.expect(asked).toEqual({ #Picks.BOONS })
 	end)
 
 	it("only the wire string is the intent", function()
@@ -31,7 +47,7 @@ return t.spec("Picks extras", function(it)
 	end)
 
 	it("marks the two interior walls of a small maze and no more", function()
-		local p = Picks.new(3)
+		local p = Picks.new(stubDraw(3))
 		local added = Picks.mark(p, m)
 		t.expect(#added).toBe(2)
 		t.expect(Picks.isMarked(p, { x = 2, y = 2 })).toBe(true)
@@ -40,7 +56,7 @@ return t.spec("Picks extras", function(it)
 	end)
 
 	it("unmark frees a wall to be marked again, and unmarking a wall not marked does nothing", function()
-		local p = Picks.new(3)
+		local p = Picks.new(stubDraw(3))
 		Picks.mark(p, m)
 		Picks.unmark(p, { x = 4, y = 4 })
 		t.expect(#p.marked).toBe(2)
@@ -50,7 +66,7 @@ return t.spec("Picks extras", function(it)
 	end)
 
 	it("wallBeside finds nothing beside a tile with no marked neighbour", function()
-		local p = Picks.new(3)
+		local p = Picks.new(stubDraw(3))
 		Picks.mark(p, m)
 		t.expect(Picks.wallBeside(p, m, { x = 1, y = 1 }, "E")).toBe(nil)
 		t.expect(Picks.wallBeside(p, m, { x = 2, y = 1 }, "E")).toEqual({ x = 2, y = 2 })

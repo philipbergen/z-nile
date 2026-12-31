@@ -53,12 +53,16 @@ return t.spec("f0104 key adapters", function(it)
 		end
 	end)
 
-	it("it hears a key going up and a cancelled input, and tracks the arrows with View.press", function()
-		local src = source("Controls")
-		t.expect(has(src, "UserInputState.End")).toBe(true)
-		t.expect(has(src, "UserInputState.Cancel")).toBe(true)
-		t.expect(has(src, "View.press(")).toBe(true)
-	end)
+	it(
+		"it hears a key going up and a cancelled input, and tracks the arrows with ArcadeLook.press",
+		function()
+			local src = source("Controls")
+			t.expect(has(src, "UserInputState.End")).toBe(true)
+			t.expect(has(src, "UserInputState.Cancel")).toBe(true)
+			t.expect(has(src, "ArcadeLook.press(")).toBe(true)
+			t.expect(has(src, "View.lookDir(")).toBe(true)
+		end
+	)
 
 	it("the camera's part comes in through Controls.keys: arrows and aim", function()
 		local src = source("Controls")
@@ -86,18 +90,23 @@ return t.spec("f0104 key adapters", function(it)
 		t.expect(keys ~= nil and ready ~= nil and (keys :: number) < (ready :: number)).toBe(true)
 	end)
 
-	it("Camera looks with View.steer and aims with View.aim, and has the arrows' entry point", function()
-		local src = source("Camera")
-		for _, word in { "View.steer(", "View.aim(", "function Camera.arrows(", "function Camera.aim(" } do
-			t.expect(has(src, word)).toBe(true)
+	it(
+		"Camera looks with ArcadeLook.spring and aims with View.aim, and has the arrows' entry point",
+		function()
+			local src = source("Camera")
+			for _, word in
+				{ "ArcadeLook.spring(", "View.aim(", "function Camera.arrows(", "function Camera.aim(" }
+			do
+				t.expect(has(src, word)).toBe(true)
+			end
+			-- the mouse still looks through ArcadeLook.mouse, and the arrow look runs after it, on the look the mouse left
+			local mouse = string.find(src, "ArcadeLook.mouse(look, delta.X, delta.Y)", 1, true)
+			local arrow =
+				string.find(src, "ArcadeLook%.spring%(%s*steer%s*,%s*look%s*,%s*arrows%s*,%s*dt%s*%)")
+			t.expect(mouse ~= nil and arrow ~= nil and (mouse :: number) < (arrow :: number)).toBe(true)
+			t.expect(string.find(src, "look%s*=%s*steer%.look") ~= nil).toBe(true)
 		end
-		-- the mouse still looks through View.look (R0012 guards that very line), and the arrow look runs after it,
-		-- on the look the mouse left
-		local mouse = string.find(src, "View.look(look, delta.X, delta.Y)", 1, true)
-		local arrow = string.find(src, "View%.steer%(%s*steer%s*,%s*look%s*,%s*arrows%s*,%s*dt%s*%)")
-		t.expect(mouse ~= nil and arrow ~= nil and (mouse :: number) < (arrow :: number)).toBe(true)
-		t.expect(string.find(src, "look%s*=%s*steer%.look") ~= nil).toBe(true)
-	end)
+	)
 
 	it(
 		"E sends the shot as Blaster.intent of the aim, on the one Intent remote, with no wire strings of its own",

@@ -5,6 +5,9 @@
 -- HudView keep source pins for their touch wiring.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+local ArcadeLook = require("@arcade/Logic/Look")
+local ArcadePad = require("@arcade/Logic/Pad")
+local ArcadeTouch = require("@arcade/Logic/Touch")
 local Blaster = require("@logic/Blaster")
 local Boost = require("@logic/Boost")
 local Hop = require("@logic/Hop")
@@ -80,7 +83,7 @@ type World = {
 	touch: () -> any,
 	enum: any,
 	bound: { handler: any, codes: { any } },
-	arrows: { View.Arrows },
+	arrows: { ArcadeLook.Arrows },
 	timers: { () -> () },
 }
 
@@ -167,6 +170,9 @@ local function start(buttons: Touch.Buttons?, keys: Keys?): World
 		Touch = Touch,
 		View = View,
 	})
+	modules["@game/ReplicatedStorage/Arcade/Logic/Look"] = ArcadeLook
+	modules["@game/ReplicatedStorage/Arcade/Logic/Pad"] = ArcadePad
+	modules["@game/ReplicatedStorage/Arcade/Logic/Touch"] = ArcadeTouch
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any
@@ -192,7 +198,7 @@ local function start(buttons: Touch.Buttons?, keys: Keys?): World
 	local Controls = luau.load(script("Controls").Source, { environment = env, debugName = "Controls" })()
 	if keys then
 		Controls.keys({
-			arrows = function(a: View.Arrows)
+			arrows = function(a: ArcadeLook.Arrows)
 				table.insert(world.arrows, table.clone(a))
 			end,
 			aim = keys.aim,
@@ -299,7 +305,7 @@ return t.spec("touch adapters", function(it)
 		return w.bound.handler("PickmanControls", w.enum.UserInputState[state], { KeyCode = { Name = key } })
 	end
 
-	local function arrowsOf(up: boolean, down: boolean, left: boolean, right: boolean): View.Arrows
+	local function arrowsOf(up: boolean, down: boolean, left: boolean, right: boolean): ArcadeLook.Arrows
 		return { up = up, down = down, left = left, right = right }
 	end
 

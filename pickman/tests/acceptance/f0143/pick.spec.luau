@@ -9,6 +9,7 @@ local Boost = require("@logic/Boost")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local CORRIDOR = Maze.parse({ "#########", "#########", "#.....P.#", "#########", "#########" }, "corridor")
@@ -35,7 +36,7 @@ local function firstStop(s: Session.Session): number?
 end
 
 local function new(seed: number): Session.Session
-	local s = Session.new(CORRIDOR, seed)
+	local s = Session.new(CORRIDOR, rng.session(seed))
 	Session.join(s, "p")
 	return s
 end

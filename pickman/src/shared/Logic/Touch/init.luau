@@ -18,6 +18,10 @@ export type Point = { x: number, y: number }
 export type Phase = "begin" | "move" | "end"
 -- t: the event's time in seconds on any one clock (Controls passes os.clock()); nil counts as 0
 export type Event = { id: number, phase: Phase, x: number, y: number, t: number? }
+export type SteerFold = {
+	start: () -> any,
+	step: (state: any, x: number, y: number) -> (any, Pad.Dir?),
+}
 export type Finger = {
 	zone: Zone,
 	x0: number,
@@ -27,7 +31,7 @@ export type Finger = {
 	y: number,
 	far: boolean, -- it has been TAP_SLOP or more from where it went down
 	looking: boolean, -- a look finger decided to be a pull (far, or held TAP_SECONDS): it points the view
-	steer: Pad.Steer, -- the steer circle's fold (a fresh one for every other zone)
+	steer: any, -- the steer circle's injected fold state (a fresh one for every other zone)
 }
 export type State = { fingers: { [number]: Finger } }
 export type Turn = "Left" | "Right" | "Back" | "Forward"
@@ -43,8 +47,6 @@ export type Buttons = { steer: Circle, look: Circle, fire: Rect, pick: Rect }
 export type Context = { steer: Circle?, look: Circle?, fire: Rect?, pick: Rect? }
 -- Where each circle's knob is drawn: the finger's point, held inside the circle; nil when no finger holds it.
 export type Knobs = { steer: Point?, look: Point? }
--- Min/Max, the shape of an inset area.
-export type Area = { Min: { X: number, Y: number }, Max: { X: number, Y: number } }
 -- The HUD's sizes and its safe rectangle, as Hud.layout reports them.
 export type Box = {
 	margin: number,
@@ -141,15 +143,23 @@ local function distance(ax: number, ay: number, bx: number, by: number): number
 end
 
 -- Folds one event into a fresh state and the effects it causes. The given state is never changed.
-function Touch.track(state: State, event: Event, ctx: Context): (State, { Effect })
+function Touch.track(state: State, event: Event, ctx: Context, steerFold: SteerFold): (State, { Effect })
+	if
+		type(steerFold) ~= "table"
+		or type(steerFold.start) ~= "function"
+		or type(steerFold.step) ~= "function"
+	then
+		error("touch: steerFold must be a table with start and step functions", 0)
+	end
 	local fingers: { [number]: Finger } = table.clone(state.fingers)
 	local effects: { Effect } = {}
 	local finger: Finger? = fingers[event.id]
 	local t = if event.t and finite(event.t) then event.t else 0
 
-	local function steerTo(f: Finger, c: Circle): Pad.Steer
+	local function steerTo(f: Finger, c: Circle): any
 		local px, py = Touch.pull(c, event.x, event.y)
-		local s, emitted = Pad.steer(f.steer, px, py)
+		local s, dir: Pad.Dir? = steerFold.step(f.steer, px, py)
+		local emitted = Pad.intent(dir)
 		if emitted then
 			table.insert(effects, { kind = "turn", intent = emitted :: Turn })
 		end
@@ -177,7 +187,7 @@ function Touch.track(state: State, event: Event, ctx: Context): (State, { Effect
 				y = event.y,
 				far = false,
 				looking = false,
-				steer = Pad.steerStart(),
+				steer = steerFold.start(),
 			}
 			if zone == "fire" then
 				table.insert(effects, { kind = "fire" })
@@ -286,17 +296,6 @@ function Touch.knobs(state: State, ctx: Context): Knobs
 	return out
 end
 
--- An input position (measured from the core-UI area's top-left) in screen pixels. A nil area is the
--- identity; a non-finite origin component counts as 0 on its axis.
-function Touch.toScreen(none: Area?, x: number, y: number): (number, number)
-	if none == nil then
-		return x, y
-	end
-	local ox = if finite(none.Min.X) then none.Min.X else 0
-	local oy = if finite(none.Min.Y) then none.Min.Y else 0
-	return x - ox, y - oy
-end
-
 -- The four HUD blocks in the margin bands of the safe rectangle: score top-left, level top-right, lives
 -- bottom-left, the power bar bottom-right.
 function Touch.blocks(box: Box): { score: Rect, level: Rect, lives: Rect, power: Rect }
@@ -340,18 +339,6 @@ function Touch.buttons(box: Box): Buttons
 		fire = fire,
 		pick = { x = fire.x - m - side, y = fire.y, w = side, h = side },
 	}
-end
-
--- The screen's size from the full-screen area, or the fallback while that area is empty or bad.
-function Touch.screenSize(none: Area?, fallbackW: number, fallbackH: number): (number, number)
-	if none then
-		local w = none.Max.X - none.Min.X
-		local h = none.Max.Y - none.Min.Y
-		if finite(w) and finite(h) and w > 0 and h > 0 then
-			return w, h
-		end
-	end
-	return fallbackW, fallbackH
 end
 
 return Touch

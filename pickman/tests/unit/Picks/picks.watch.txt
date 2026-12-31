@@ -1,8 +1,12 @@
 pickman/src/client/BlastView.luau
 pickman/src/client/Camera.luau
 pickman/src/client/Controls.luau
+pickman/src/client/GhostView.luau
 pickman/src/client/HudView.luau
 pickman/src/client/MazeView.luau
+pickman/src/client/Pads.luau
+pickman/src/client/Sticks.luau
+pickman/src/server/Sessions.luau
 pickman/src/shared/Logic/Blaster/init.luau
 pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Ghosts/init.luau
@@ -15,4 +19,6 @@ pickman/src/shared/Logic/Picks/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/Touch/init.luau
 pickman/src/shared/Logic/View/init.luau
+pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/rng.luau
 pickman/tests/lib/t.luau

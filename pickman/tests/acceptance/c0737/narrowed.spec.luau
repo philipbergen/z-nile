@@ -23,11 +23,11 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0202/arrival.spec.luau",
-		sha = "d9a012de497d2d526e729f45e73e3119f516040567c724851219a2eb48962058",
+		sha = "fa0b321395932adaa5aaf54217ed1bac12854db5b545aa8eb618d045afbd5d96",
 	},
 	{
 		path = "tests/acceptance/c0202/status.spec.luau",
-		sha = "ad29754aeb07ae04785102f1ef1c54b9207fff520cf07afc33e45003fb91d59a",
+		sha = "68f95682e6d0d1b44ae4705913b19afb33d9aafc8f8eeb9d9160b6027a1d7495",
 	},
 	{
 		path = "tests/acceptance/f0065/client.spec.luau",
@@ -47,7 +47,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0065/run.spec.luau",
-		sha = "656bab65ac1fd906d1befd0240987398c5324bbe5a37eea5a0d5850d2568c495",
+		sha = "de2dd94ae91a991aad1b9c15438c56e2d1b352b84286628c11b709a6caf7ec50",
 	},
 	{
 		path = "tests/acceptance/f0065/sessions.spec.luau",
@@ -79,19 +79,19 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0200/narrowed.spec.luau",
-		sha = "ad9e7ca1ba8739111cf806a14dc435ace915c6c93f59d33dd2ee765976d429bf",
+		sha = "bbbed57fc6330638be05d75fcbc0325e3fdb50056bb46318779552e4c0ae8b1a",
 	},
 	{
 		path = "tests/acceptance/c0649/narrowed.spec.luau",
-		sha = "f255a6c06f99229112828f0311b224f51409fbb83f56a5cb87a6415d1c410534",
+		sha = "ea912d074b50e055545120c545bdf8745f76a01f57df137984e6e4e649b9b385",
 	},
 	{
 		path = "tests/acceptance/c0650/pinned.spec.luau",
-		sha = "ba77a56ae48d3f199170c262853a3f39c573719834dff624f5e7b896985a442f",
+		sha = "9f8a4f066dc4d40cf5021c0b29c157fd2b51ebf1cc1b900045159ca40cb61d3b",
 	},
 	{
 		path = "tests/acceptance/c0198/narrowed.spec.luau",
-		sha = "c8fb1661e8c57ebec414a5163d09c34869b2ff9bb6f37f788e21bf78d8b5db3b",
+		sha = "de9c8197048342d8d25bf31ab0c934ac6e9754f7a06b419a1530ed43648ffb0a",
 	},
 }
 

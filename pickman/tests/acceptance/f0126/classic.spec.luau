@@ -7,13 +7,14 @@ local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 local CONFIG: Session.Config = { movement = Movement.DEFAULT_CONFIG, maxIntentsPerTick = 4, ghosts = true }
 
 local function new(seed: number): Session.Session
-	local s = Session.new(classic, seed, CONFIG)
+	local s = Session.new(classic, rng.session(seed), CONFIG)
 	Session.join(s, "p")
 	return s
 end

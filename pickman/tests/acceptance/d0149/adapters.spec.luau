@@ -75,6 +75,10 @@ end
 
 local function requirer(): (string) -> any
 	return function(spec: string): any
+		local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+		if arcade then
+			return (require :: any)("@arcade/Logic/" .. arcade)
+		end
 		local name = movedLib.logic(spec)
 		if name then
 			return (require :: any)("@logic/" .. name)

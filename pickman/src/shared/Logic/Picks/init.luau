@@ -6,16 +6,16 @@
 local Maze = require("./Maze")
 local Movement = require("./Movement")
 
+export type Draw = (n: number) -> number
 export type Boon = "jumps" | "fastpick" | "pill" | "longpill" | "shot" | "pellets"
 -- What a finished pick grants: a rolled boon, or the bonanza of a level's last pick (f0147), never rolled.
 export type Grant = Boon | "bonanza"
 export type Picks = {
 	marked: { Maze.Tile }, -- the walls that can be picked now, in the order they were marked
 	fast: number, -- faster picks banked (the "fastpick" boon): the next pick that finishes spends one
-	rng: number, -- the generator state (Park-Miller), in 1..MODULUS-1
+	draw: Draw, -- the injected roll generator
 }
 
-local MODULUS = 2147483647
 local BOONS: { Boon } = { "jumps", "fastpick", "pill", "longpill", "shot", "pellets" }
 
 local Picks = {}
@@ -30,18 +30,16 @@ function Picks.isIntent(raw: any): boolean
 	return raw == Picks.INTENT
 end
 
--- Its own stream from the session seed: not the ghosts' and not the blaster's.
-function Picks.new(seed: number): Picks
-	local s = math.floor(seed)
-	if s ~= s or math.abs(s) == math.huge then
-		s = 0
+-- Takes an injected draw function returning 1..n (owned by the server adapter's independent Arcade/Logic/Rng stream).
+function Picks.new(draw: Draw): Picks
+	if type(draw) ~= "function" then
+		error("picks: draw must be a function", 0)
 	end
-	return { marked = {}, fast = 0, rng = (s * 69621 + 7) % (MODULUS - 1) + 1 }
+	return { marked = {}, fast = 0, draw = draw }
 end
 
 local function roll(p: Picks, n: number): number
-	p.rng = (p.rng * 48271) % MODULUS
-	return p.rng % n + 1
+	return p.draw(n)
 end
 
 -- May this tile be marked? An interior wall (not on the outer edge), with no door or house tile among its eight

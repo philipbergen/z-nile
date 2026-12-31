@@ -10,6 +10,7 @@ local Movement = require("@logic/Movement")
 local Pellets = require("@logic/Pellets")
 local Session = require("@logic/Session")
 local plain = require("@tests/lib/plain")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 -- c0176: the shipped rules less f0147's ramp, so these cases keep the classic level 1 and the last pellet's clear
 local CLASSIC_GAME = table.clone(Session.GAME_CONFIG) :: any
@@ -18,7 +19,7 @@ CLASSIC_GAME.ramp = nil
 local classic = Maze.layout("classic")
 
 local function new(seed: number): Session.Session
-	local s = Session.new(classic, seed, CLASSIC_GAME)
+	local s = Session.new(classic, rng.session(seed), CLASSIC_GAME)
 	Session.join(s, "p")
 	return s
 end
@@ -45,7 +46,7 @@ end
 
 -- the first roll of a seed's own Blaster, as the oracle for what the session must do
 local function firstDrops(seed: number): boolean
-	return Blaster.drop(Blaster.new(seed))
+	return Blaster.drop(Blaster.new(rng.blaster(seed)))
 end
 
 local function seedWhere(drops: boolean): number
@@ -90,7 +91,7 @@ return t.spec("f0100 drops", function(it)
 
 	it("the session's drops are its seed's Blaster rolls, eat after eat", function()
 		for _, seed in { 3, 17, 99 } do
-			local oracle = Blaster.new(seed)
+			local oracle = Blaster.new(rng.blaster(seed))
 			local s = settled(new(seed))
 			local order: { Ghosts.Name } = { "blinky", "pinky", "inky", "clyde", "blinky", "pinky" }
 			for _, name: Ghosts.Name in order do

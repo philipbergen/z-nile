@@ -6,6 +6,7 @@ local Levels = require("@logic/Levels")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Picks = require("@logic/Picks")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -97,7 +98,7 @@ return t.spec("f0126 Picks", function(it)
 			t.expect(Picks.pickable(HOUSE, tile)).toBe(false)
 		end
 		-- on the classic maze: no pickable wall has a door or house tile among its eight neighbours
-		for _, tile in Picks.candidates(Picks.new(1), classic) do
+		for _, tile in Picks.candidates(Picks.new(rng.picks(1)), classic) do
 			for dy = -1, 1 do
 				for dx = -1, 1 do
 					local k = Maze.kind(classic, at(tile.x + dx, tile.y + dy))
@@ -110,21 +111,21 @@ return t.spec("f0126 Picks", function(it)
 	end)
 
 	it("the classic maze has 342 walls that can be picked", function()
-		t.expect(#Picks.candidates(Picks.new(1), classic)).toBe(342)
+		t.expect(#Picks.candidates(Picks.new(rng.picks(1)), classic)).toBe(342)
 	end)
 
 	it("the candidates are every pickable wall not yet marked, row-major", function()
-		local p = Picks.new(1)
+		local p = Picks.new(rng.picks(1))
 		t.expect(list(Picks.candidates(p, SMALL))).toBe("2,2 4,2")
 		p.marked = { at(4, 2) }
 		t.expect(list(Picks.candidates(p, SMALL))).toBe("2,2")
-		local c = Picks.candidates(Picks.new(1), CORRIDOR)
+		local c = Picks.candidates(Picks.new(rng.picks(1)), CORRIDOR)
 		t.expect(#c).toBe(14)
 		t.expect(list({ c[1], c[7], c[8], c[14] })).toBe("1,1 7,1 1,3 7,3")
 	end)
 
 	it("a new set of picks has no marks until it is reset on a maze, then exactly three", function()
-		local p = Picks.new(5)
+		local p = Picks.new(rng.picks(5))
 		t.expect(#p.marked).toBe(0)
 		t.expect(p.fast).toBe(0)
 		Picks.reset(p, CORRIDOR)
@@ -138,14 +139,14 @@ return t.spec("f0126 Picks", function(it)
 	end)
 
 	it("marks only as many as there are candidates", function()
-		local p = Picks.new(3)
+		local p = Picks.new(rng.picks(3))
 		Picks.reset(p, SMALL)
 		t.expect(#p.marked).toBe(2)
 		t.expect(#Picks.mark(p, SMALL)).toBe(0)
 	end)
 
 	it("mark tops the marks back up to three and returns what it added", function()
-		local p = Picks.new(9)
+		local p = Picks.new(rng.picks(9))
 		Picks.reset(p, CORRIDOR)
 		local gone = p.marked[2]
 		Picks.unmark(p, gone)
@@ -159,7 +160,7 @@ return t.spec("f0126 Picks", function(it)
 
 	it("a seed marks the same walls every time, and different seeds mark different ones", function()
 		local function marks(seed: number): string
-			local p = Picks.new(seed)
+			local p = Picks.new(rng.picks(seed))
 			Picks.reset(p, classic)
 			return list(p.marked)
 		end
@@ -179,7 +180,7 @@ return t.spec("f0126 Picks", function(it)
 	it("the marks spread over the whole maze, not one corner", function()
 		local rows: { [number]: boolean } = {}
 		for seed = 1, 60 do
-			local p = Picks.new(seed)
+			local p = Picks.new(rng.picks(seed))
 			Picks.reset(p, classic)
 			for _, tile in p.marked do
 				rows[tile.y // 8] = true
@@ -191,7 +192,7 @@ return t.spec("f0126 Picks", function(it)
 	end)
 
 	it("reset rolls new marks and keeps the banked fast picks", function()
-		local p = Picks.new(11)
+		local p = Picks.new(rng.picks(11))
 		Picks.reset(p, classic)
 		local first = list(p.marked)
 		p.fast = 2
@@ -206,7 +207,7 @@ return t.spec("f0126 Picks", function(it)
 	end)
 
 	it("the wall picked from a tile is the marked one beside it: ahead, then left, right, behind", function()
-		local p = Picks.new(1)
+		local p = Picks.new(rng.picks(1))
 		p.marked = { at(3, 1), at(3, 3) }
 		-- facing west on (3, 2): north is right, south is left
 		t.expect(list({ Picks.wallBeside(p, CORRIDOR, at(3, 2), "W") :: Maze.Tile })).toBe("3,3")
@@ -238,7 +239,7 @@ return t.spec("f0126 Picks", function(it)
 
 	it("every boon comes up, each about one time in six", function()
 		local counts: { [string]: number } = {}
-		local p = Picks.new(2024)
+		local p = Picks.new(rng.picks(2024))
 		for _ = 1, 6000 do
 			local b = Picks.roll(p)
 			counts[b] = (counts[b] or 0) + 1
@@ -255,7 +256,7 @@ return t.spec("f0126 Picks", function(it)
 
 	it("a seed rolls the same boons every time; another seed rolls others", function()
 		local function rolls(seed: number): string
-			local p = Picks.new(seed)
+			local p = Picks.new(rng.picks(seed))
 			local out = {}
 			for _ = 1, 12 do
 				table.insert(out, Picks.roll(p))

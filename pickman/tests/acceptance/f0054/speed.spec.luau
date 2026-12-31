@@ -3,10 +3,11 @@
 -- but the server steps 15 times per real second, so everything in game time takes twice as long: the
 -- level-1 player covers 3.75 tiles in one real second instead of 7.5, and the 24-tick turn buffer lasts
 -- 1.6 s instead of 0.8 s.
+local ArcadeLook = require("@arcade/Logic/Look")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
-local View = require("@logic/View")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 -- the spawn is at the east end (x = 13): a corridor long enough to walk for several real seconds
@@ -47,7 +48,7 @@ return t.spec("f0520 game speed", function(it)
 	)
 
 	it("the level-1 player covers 3.75 tiles in one real second, not 7.5", function()
-		local s = Session.new(CORRIDOR, 1)
+		local s = Session.new(CORRIDOR, rng.session(1))
 		Session.join(s, "p")
 		local clock = Session.newClock(Session.STEP_RATE)
 		local before = Session.snapshot(s, "p").player.x
@@ -67,13 +68,13 @@ return t.spec("f0520 game speed", function(it)
 	end)
 
 	it(
-		"the client's blend between snapshots advances over 1/15 s: View.alpha is elapsed times the step rate",
+		"the client's blend between snapshots advances over 1/15 s: ArcadeLook.alpha is elapsed times the step rate",
 		function()
-			t.expect(View.alpha(0)).toBe(0)
-			t.expect(View.alpha(1 / 30)).toBeNear(0.5, 1e-9)
-			t.expect(View.alpha(1 / 15)).toBeNear(1, 1e-9)
-			t.expect(View.alpha(2 / 15)).toBeNear(2, 1e-9) -- View.interpolate clamps it
-			t.expect(View.alpha(1)).toBeNear(Session.STEP_RATE, 1e-9)
+			t.expect(ArcadeLook.alpha(0, Session.STEP_RATE)).toBe(0)
+			t.expect(ArcadeLook.alpha(1 / 30, Session.STEP_RATE)).toBeNear(0.5, 1e-9)
+			t.expect(ArcadeLook.alpha(1 / 15, Session.STEP_RATE)).toBeNear(1, 1e-9)
+			t.expect(ArcadeLook.alpha(2 / 15, Session.STEP_RATE)).toBeNear(1, 1e-9) -- clamped to 0..1
+			t.expect(ArcadeLook.alpha(1, Session.STEP_RATE)).toBeNear(1, 1e-9)
 		end
 	)
 

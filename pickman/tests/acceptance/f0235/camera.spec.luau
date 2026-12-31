@@ -14,6 +14,7 @@ local View = require("@logic/View")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local V = View :: any
@@ -90,6 +91,10 @@ local function rig(push: boolean): Rig
 		Enum = enumProxy(),
 		CFrame = cframe,
 		require = function(spec: string): any
+			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+			if arcade then
+				return (require :: any)("@arcade/Logic/" .. arcade)
+			end
 			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
@@ -101,7 +106,7 @@ local function rig(push: boolean): Rig
 	}
 	local camera = luau.load(SOURCE, { environment = env, debugName = "Camera" })() :: any
 	camera.start()
-	local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG)
+	local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG)
 	Session.join(s, "p")
 	local snap = Session.snapshot(s, "p")
 	if push then

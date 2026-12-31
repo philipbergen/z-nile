@@ -23,13 +23,8 @@ export type Action =
 	| "LookLeft"
 	| "LookRight"
 	| "Snap"
--- The arrow keys held down.
--- `point` (d0149): where the touch look circle points, in arrowQuarters' quarter turns; held arrows win over it.
-export type Arrows = { up: boolean, down: boolean, left: boolean, right: boolean, point: number? }
--- The look and whether it is springing back to the heading (after the arrows were let go).
-export type Steer = { look: Look, spring: boolean }
+export type Dir = "up" | "down" | "left" | "right"
 export type Rgb = { r: number, g: number, b: number } -- 0..255
-export type Look = { yaw: number, pitch: number } -- radians, relative to the heading
 export type Pose = { x: number, y: number } -- tile coordinates
 export type PelletPart = { x: number, y: number, z: number, diameter: number } -- world studs; y is up
 -- A power pellet's beacon (f0235): a square pillar, its centre and size in world studs; y is up.
@@ -70,8 +65,6 @@ local KEYS: { [string]: Action } = {
 	Left = "LookLeft",
 	Right = "LookRight",
 }
-local ARROWS: { [string]: string } =
-	{ LookUp = "up", LookDown = "down", LookLeft = "left", LookRight = "right" }
 local GHOST_COLORS: { [string]: Rgb } = {
 	blinky = table.freeze({ r = 255, g = 0, b = 0 }),
 	pinky = table.freeze({ r = 255, g = 184, b = 255 }),
@@ -83,9 +76,6 @@ local YAWS: { [Maze.Heading]: number } = { N = 0, W = PI / 2, S = PI, E = -PI / 
 local View = {}
 View.SCALE = table.freeze(SCALE)
 View.TUNNEL_MARGIN = 12 -- classic row 14's first walls are 11 tiles in from each edge
-View.TURN_SECONDS = 0.12 -- per quarter turn
-View.MAX_PITCH = math.rad(80)
-View.MOUSE_RADIANS_PER_PIXEL = 0.004
 View.KEYS = table.freeze(KEYS)
 -- The wire string the pick key sends (f0126): Picks.INTENT, handed to Controls through View, which already binds the
 -- keys, so Controls needs no require of its own for it.
@@ -230,12 +220,6 @@ function View.frameMaze(frame: Session.Frame): Maze.Maze
 	return m
 end
 
--- How far between the previous and the latest snapshot we are, `elapsed` real seconds after the latest one
--- arrived: snapshots come one per step, Session.STEP_RATE steps per real second.
-function View.alpha(elapsed: number): number
-	return elapsed * Session.STEP_RATE
-end
-
 function View.interpolate(prev: Session.Snapshot?, latest: Session.Snapshot, alpha: number): Pose
 	local a = if alpha ~= alpha then 1 else math.clamp(alpha, 0, 1)
 	local to = latest.player
@@ -278,30 +262,6 @@ function View.interpolateGhosts(
 		table.insert(out, { x = x, y = y, heading = g.heading, look = g.look, flash = g.flash })
 	end
 	return out
-end
-
-function View.approachYaw(current: number, target: number, maxDelta: number): number
-	local diff = wrap(target - current)
-	if math.abs(diff) <= maxDelta then
-		return wrap(target)
-	end
-	return wrap(current + (if diff > 0 then maxDelta else -maxDelta))
-end
-
-function View.turnRate(): number
-	return (PI / 2) / View.TURN_SECONDS
-end
-
-function View.look(l: Look, dx: number, dy: number): Look
-	local k = View.MOUSE_RADIANS_PER_PIXEL
-	return {
-		yaw = wrap(l.yaw - dx * k),
-		pitch = math.clamp(l.pitch - dy * k, -View.MAX_PITCH, View.MAX_PITCH),
-	}
-end
-
-function View.snap(_l: Look): Look
-	return { yaw = 0, pitch = 0 }
 end
 
 -- Where a pellet is drawn: its tile's centre at View.PELLET.height, sized by its kind.
@@ -485,71 +445,46 @@ function View.readyEnd(last: number?, play: Session.PlayFrame, tick: number): nu
 	return last
 end
 
--- The arrows held after `action` went down (true) or up (false). Other actions leave them as they are.
-function View.press(a: Arrows, action: Action?, down: boolean): Arrows
-	local key = if action then ARROWS[action] else nil
-	return {
-		up = if key == "up" then down else a.up,
-		down = if key == "down" then down else a.down,
-		left = if key == "left" then down else a.left,
-		right = if key == "right" then down else a.right,
-	}
+-- Maps a look action to Arcade/Logic/Look's direction, or nil for non-look actions.
+function View.lookDir(action: Action?): Dir?
+	if action == "LookUp" then
+		return "up"
+	elseif action == "LookDown" then
+		return "down"
+	elseif action == "LookLeft" then
+		return "left"
+	elseif action == "LookRight" then
+		return "right"
+	end
+	return nil
 end
 
--- Where the held arrows look, in quarter turns from the heading, positive left: up 0, left 1, right -1, down 2;
--- two together give the half quarters between (up and left 0.5, down and left 1.5, down and right -1.5).
--- Opposite arrows cancel; if every arrow held cancels, it is 0. Nil when none is held.
---
--- With no arrow held, the touch look circle's `point` (d0149) is the answer when it is a finite number, so the look
--- turns toward it and aims by it as by the arrows, and springs back when it is let go (nil).
-function View.arrowQuarters(a: Arrows): number?
-	if not (a.up or a.down or a.left or a.right) then
-		local p = a.point
-		return if p ~= nil and finite(p) then p else nil
+-- Held arrows win over the touch look circle's point; non-finite point is ignored.
+function View.pointQuarters(arrowQuarters: number?, point: number?): number?
+	if arrowQuarters ~= nil then
+		return arrowQuarters
 	end
-	local side = (if a.left then 1 else 0) - (if a.right then 1 else 0)
-	local ahead = (if a.up then 1 else 0) - (if a.down then 1 else 0)
-	if side == 0 then
-		return if ahead < 0 then 2 else 0
-	end
-	if ahead == 0 then
-		return side
-	end
-	if ahead > 0 then
-		return side * 0.5
-	end
-	return side * 1.5
+	return if point ~= nil and finite(point) then point else nil
 end
 
--- One frame of the arrow look, after the mouse (and any other look input) has moved `look`. `prev` is what this
--- returned last frame. While an arrow is held the look turns from prev.look toward the arrows (pitch level) at
--- View.turnRate(), so any other look input is ignored; once they are all let go it springs back to the heading at
--- the same rate, until the look is moved by anything else (it differs from prev.look), which takes over from there.
-function View.steer(prev: Steer, look: Look, a: Arrows, dt: number): Steer
-	local step = View.turnRate() * (if finite(dt) and dt > 0 then dt else 0)
-	local function toward(from: Look, target: Look): Look
-		local dp = math.clamp(target.pitch - from.pitch, -step, step)
-		return { yaw = View.approachYaw(from.yaw, target.yaw, step), pitch = from.pitch + dp }
-	end
-	local q = View.arrowQuarters(a)
-	if q ~= nil then
-		return { look = toward(prev.look, { yaw = wrap(q * PI / 2), pitch = 0 }), spring = true }
-	end
-	if look.yaw ~= prev.look.yaw or look.pitch ~= prev.look.pitch then
-		return { look = { yaw = look.yaw, pitch = look.pitch }, spring = false }
-	end
-	if prev.spring then
-		local back = toward(look, { yaw = 0, pitch = 0 })
-		return { look = back, spring = not (back.yaw == 0 and back.pitch == 0) }
-	end
-	return { look = { yaw = look.yaw, pitch = look.pitch }, spring = false }
+-- Steps a look toward the touch look circle's quarter-turn target (pitch level) using the injected approach helper.
+function View.pointStep(
+	prev: { yaw: number, pitch: number },
+	point: number,
+	maxStep: number,
+	approach: (number, number, number) -> number
+): { yaw: number, pitch: number }
+	local dp = math.clamp(-prev.pitch, -maxStep, maxStep)
+	return { yaw = approach(prev.yaw, wrap(point * PI / 2), maxStep), pitch = prev.pitch + dp }
 end
 
--- The heading a shot goes when the player, heading `heading`, aims: the held arrows' direction, else the look's
--- yaw, rounded to the nearest quarter turn. A tie (exactly half way, as up and left is) goes ahead or behind, the
--- way the player is travelling, never to the side.
-function View.aim(heading: Maze.Heading, s: Steer, a: Arrows): Maze.Heading
-	local q = View.arrowQuarters(a) or (if finite(s.look.yaw) then wrap(s.look.yaw) / (PI / 2) else 0)
+-- The heading a shot goes when the player, heading `heading`, aims: `quarters` when non-nil (arrows or touch point),
+-- else `lookYaw`, rounded to the nearest quarter turn. A tie (exact half-way) goes ahead or behind, never to the side.
+function View.aim(heading: Maze.Heading, lookYaw: number, quarters: number?): Maze.Heading
+	local q = if quarters ~= nil and finite(quarters)
+		then quarters
+		elseif finite(lookYaw) then wrap(lookYaw) / (PI / 2)
+		else 0
 	local n = math.floor(q + 0.5)
 	if q + 0.5 == n and n % 2 ~= 0 then
 		n -= 1 -- exactly half way: the even quarter (ahead or behind)

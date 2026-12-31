@@ -15,7 +15,7 @@ local t = require("@tests/lib/t")
 -- item and its tests/acceptance folder and rewrites `tests/acceptance/<id>` paths in this file, but not a bare id.
 local PIN = {
 	path = "tests/acceptance/f0125/speeds.spec.luau",
-	sha = "827d236aeb64d618b0bcedd7fd1259d13c2d5f4db5722e07b1bdfafbcdf53402",
+	sha = "a768297866313e2dbf34e3998e4038be2a53b63c4aff60e2615508b0574b58d3",
 }
 local FILE = string.match(PIN.path, "[^/]+$") :: string
 local ITEM = string.match(PIN.path, "^tests/acceptance/([^/]+)/") :: string

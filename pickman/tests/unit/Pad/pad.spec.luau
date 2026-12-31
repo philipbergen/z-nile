@@ -1,27 +1,37 @@
 --!strict
-local Pad = require("@logic/Pad")
+local Pad: any = require("@logic/Pad")
 local t = require("@tests/lib/t")
 
 return t.spec("Pad", function(it)
-	it("a push of the left stick turns once", function()
-		local s, turn = Pad.steer(Pad.steerStart(), -1, 0)
-		t.expect(turn).toBe("Left")
-		s, turn = Pad.steer(s, -1, 0)
-		t.expect(turn).toBe(nil)
+	it("maps arcade directions to Pickman movement intents and nil to nil", function()
+		t.expect(Pad.intent("up")).toBe("Forward")
+		t.expect(Pad.intent("down")).toBe("Back")
+		t.expect(Pad.intent("left")).toBe("Left")
+		t.expect(Pad.intent("right")).toBe("Right")
+		t.expect(Pad.intent(nil)).toBe(nil)
+		t.expect(function()
+			Pad.DIRS.up = "Back"
+		end).toThrow()
 	end)
 
-	it("a resting right stick does not look", function()
-		local dx, dy = Pad.look(0.05, -0.05, 0.016)
-		t.expect(dx).toBe(0)
-		t.expect(dy).toBe(0)
-	end)
-
-	it(
-		"a non-finite magnitude never takes over (R0058 review 001 F4): +inf is the one the threshold would let through",
-		function()
-			t.expect(Pad.track("Gamepad1", "Gamepad2", math.huge)).toBe("Gamepad1")
-			t.expect(Pad.track("Gamepad1", "Gamepad2", 0 / 0)).toBe("Gamepad1")
-			t.expect(Pad.track("Gamepad1", "Gamepad2", 1)).toBe("Gamepad2")
+	it("deletes generic pad folds and constants moved to Arcade", function()
+		for _, removed in
+			{
+				"isPad",
+				"track",
+				"steerStart",
+				"steer",
+				"look",
+				"STEER_ON",
+				"STEER_OFF",
+				"STEER_MARGIN",
+				"LOOK_DEAD",
+				"LOOK_YAW",
+				"LOOK_PITCH",
+				"INVERT",
+			}
+		do
+			t.expect(Pad[removed]).toBe(nil)
 		end
-	)
+	end)
 end)

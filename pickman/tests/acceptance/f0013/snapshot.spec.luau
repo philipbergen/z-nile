@@ -4,6 +4,7 @@
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local plain = require("@tests/lib/plain")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local function keys(v: { [string]: any }): { string }
@@ -19,7 +20,7 @@ return t.spec("f0120 snapshot schema", function(it)
 	local classic = Maze.layout("classic")
 
 	it("has exactly the v1 fields", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, rng.session(1))
 		Session.join(s, "p")
 		local snap = Session.snapshot(s, "p")
 		t.expect(Session.SNAPSHOT_VERSION).toBe(1)
@@ -32,7 +33,7 @@ return t.spec("f0120 snapshot schema", function(it)
 	end)
 
 	it("round-trips through JSON unchanged", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, rng.session(1))
 		Session.join(s, "p")
 		for _ = 1, 7 do
 			Session.step(s)
@@ -43,7 +44,7 @@ return t.spec("f0120 snapshot schema", function(it)
 	end)
 
 	it("is a fresh table: changing it does not change the session", function()
-		local s = Session.new(classic, 1)
+		local s = Session.new(classic, rng.session(1))
 		Session.join(s, "p")
 		local snap = Session.snapshot(s, "p")
 		snap.player.x = 99
@@ -54,7 +55,7 @@ return t.spec("f0120 snapshot schema", function(it)
 
 	it("jumpTick is the tick of the latest position discontinuity (a2: tunnel jumps)", function()
 		-- Heading west from (2,1) on a 5-wide wrapping row: the position jumps at tick 12.
-		local s = Session.new(Maze.parse({ "#####", "  P  ", "#####" }, "loop"), 1)
+		local s = Session.new(Maze.parse({ "#####", "  P  ", "#####" }, "loop"), rng.session(1))
 		Session.join(s, "p")
 		local seen: { [number]: number } = {}
 		for tk = 1, 40 do

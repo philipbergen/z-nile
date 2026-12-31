@@ -5,6 +5,7 @@ local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local plain = require("@tests/lib/plain")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local CORRIDOR = Maze.parse({ "###############", "#            P#", "###############" }, "corridor")
@@ -26,7 +27,7 @@ end
 
 return t.spec("f0170 Session.frame", function(it)
 	it("carries every field of the snapshot unchanged, plus a play record", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		for _ = 1, 70 do
 			Session.step(s)
@@ -41,7 +42,7 @@ return t.spec("f0170 Session.frame", function(it)
 	end)
 
 	it("the play record has the phase, level, score, lives, timer and frightened time", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		local play = Session.frame(s, "p").play
 		t.expect(play.phase).toBe("ready")
@@ -59,7 +60,7 @@ return t.spec("f0170 Session.frame", function(it)
 	it("later issues may add fields: the contract is that these ones exist, with these types", function()
 		local frame: any = Session.frame(
 			(function()
-				local s = Session.new(CORRIDOR, 1)
+				local s = Session.new(CORRIDOR, rng.session(1))
 				Session.join(s, "p")
 				return s
 			end)(),
@@ -76,7 +77,7 @@ return t.spec("f0170 Session.frame", function(it)
 	end)
 
 	it("is plain data that round-trips through JSON", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		for _ = 1, 65 do
 			Session.step(s)
@@ -88,7 +89,7 @@ return t.spec("f0170 Session.frame", function(it)
 	end)
 
 	it("is a fresh table: changing it does not change the session", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		local frame = Session.frame(s, "p")
 		frame.play.score = 99999
@@ -101,14 +102,14 @@ return t.spec("f0170 Session.frame", function(it)
 	end)
 
 	it("an unknown player is an error, as for snapshot", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		t.expect(function()
 			Session.frame(s, "nobody")
 		end).toThrow("unknown player")
 	end)
 
 	it("the v1 snapshot is unchanged: exactly its four fields, version 1", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		local snap = Session.snapshot(s, "p")
 		t.expect(Session.SNAPSHOT_VERSION).toBe(1)
@@ -117,7 +118,7 @@ return t.spec("f0170 Session.frame", function(it)
 	end)
 
 	it("the play record follows the run: dying, then a new attempt", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		for _ = 1, 70 do
 			Session.step(s)

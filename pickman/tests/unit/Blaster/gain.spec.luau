@@ -5,7 +5,9 @@ local t = require("@tests/lib/t")
 
 return t.spec("Blaster gain", function(it)
 	it("gains one shot up to the most held, then gains nothing", function()
-		local b = Blaster.new(1)
+		local b = Blaster.new(function(_n: number): number
+			return 1
+		end)
 		for n = 1, Blaster.MAX_SHOTS do
 			t.expect(Blaster.gain(b)).toBe(true)
 			t.expect(b.shots).toBe(n)

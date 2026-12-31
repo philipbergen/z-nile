@@ -3,11 +3,12 @@
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ArcadeLook = require("@game/ReplicatedStorage/Arcade/Logic/Look")
+local ArcadePad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
 local Awareness = require("@game/ReplicatedStorage/Pickman/Logic/Awareness")
 local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
 local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
 local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
-local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
 local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
 local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
@@ -16,9 +17,10 @@ local Camera = {}
 local prev: Session.Snapshot? = nil
 local latest: Session.Snapshot? = nil
 local arrived = 0
-local look: View.Look = { yaw = 0, pitch = 0 }
-local steer: View.Steer = { look = { yaw = 0, pitch = 0 }, spring = false } -- the arrow look, as of the last frame
-local arrows: View.Arrows = { up = false, down = false, left = false, right = false }
+local look: ArcadeLook.Look = ArcadeLook.snap()
+local steer: ArcadeLook.Spring = ArcadeLook.rest() -- the arrow look, as of the last frame
+local arrows: ArcadeLook.Arrows = ArcadeLook.arrows()
+local point: number? = nil -- d0149: where the touch look circle points (quarter turns, nil when let go)
 local hopped: number? = nil -- the tick the latest hop started, from the server's frame (f0101)
 local hopTicks: number? = nil -- that hop's length, from the frame (f0126's longer jumps)
 local readyEnd: number? = nil -- the step the latest READY pause ends and play starts (f0234), nil before any
@@ -53,14 +55,13 @@ function Camera.eye(): number?
 end
 
 function Camera.snap()
-	look = View.snap(look)
+	look = ArcadeLook.snap()
 end
 
 -- Where the touch look circle points the view (d0149): quarter turns from the heading, positive left, the pitch
 -- level; nil when it is let go, and the view springs back as it does after the arrows.
 function Camera.point(quarters: number?)
-	arrows =
-		{ up = arrows.up, down = arrows.down, left = arrows.left, right = arrows.right, point = quarters }
+	point = quarters
 end
 
 -- Whether a touch finger is down; while it is, the mouse delta is not applied. The frame of the change is
@@ -71,8 +72,8 @@ function Camera.holdMouse(held: boolean)
 end
 
 -- The arrow keys held (f0104): they look, and the view springs back when they are let go.
-function Camera.arrows(a: View.Arrows)
-	arrows = { up = a.up, down = a.down, left = a.left, right = a.right, point = arrows.point }
+function Camera.arrows(a: ArcadeLook.Arrows)
+	arrows = { up = a.up, down = a.down, left = a.left, right = a.right }
 end
 
 -- The spy hop (f0101): the tick the latest hop started, as the server's frame says (nil: none yet). The server
@@ -104,7 +105,11 @@ function Camera.aim(): Maze.Heading?
 	if last == nil then
 		return nil
 	end
-	return View.aim(last.player.heading, steer, arrows)
+	return View.aim(
+		last.player.heading,
+		steer.look.yaw,
+		View.pointQuarters(ArcadeLook.quarters(arrows), point)
+	)
 end
 
 -- Frees the mouse and shows it (true), or locks it to the centre and hides it (false), from the next frame.
@@ -129,7 +134,7 @@ function Camera.start()
 		UserInputService.MouseIconEnabled = cursor
 		local delta = UserInputService:GetMouseDelta() -- read every frame: the read clears it
 		if not mouseHeld and not lookedThisFrame then
-			look = View.look(look, delta.X, delta.Y)
+			look = ArcadeLook.mouse(look, delta.X, delta.Y)
 		end
 		-- cleared here, after the guard read it: a touch that began and ended before this step still counts
 		lookedThisFrame = false
@@ -138,20 +143,29 @@ function Camera.start()
 		if read then
 			local x, y = read("Thumbstick2")
 			if x and y then
-				look = View.look(look, Pad.look(x, y, dt))
+				local dyaw, dpitch = ArcadePad.look(x, y, dt)
+				look = ArcadeLook.turn(look, dyaw, dpitch)
 			end
 		end
-		steer = View.steer(steer, look, arrows, dt)
+		local q = ArcadeLook.quarters(arrows)
+		if q == nil and point ~= nil and point == point and math.abs(point) ~= math.huge then
+			local s = ArcadeLook.rate()
+				* (if dt == dt and math.abs(dt) ~= math.huge and dt > 0 then dt else 0)
+			steer = { look = View.pointStep(steer.look, point, s, ArcadeLook.approach), spring = true }
+		else
+			steer = ArcadeLook.spring(steer, look, arrows, dt)
+		end
 		look = steer.look
 
 		local snap = latest
 		if snap == nil then
 			return
 		end
-		local pose = View.interpolate(prev, snap, View.alpha(os.clock() - arrived))
-		local shown = View.shownTick(prev, snap, View.alpha(os.clock() - arrived))
+		local alpha = ArcadeLook.alpha(os.clock() - arrived, Session.STEP_RATE)
+		local pose = View.interpolate(prev, snap, alpha)
+		local shown = View.shownTick(prev, snap, alpha)
 		local target = View.headingYaw(snap.player.heading)
-		local turned = View.approachYaw(yaw or target, target, View.turnRate() * dt)
+		local turned = ArcadeLook.ease(yaw, target, dt)
 		yaw = turned
 		camera.FieldOfView = View.SCALE.fieldOfView + Boost.fov(boosted, shown)
 

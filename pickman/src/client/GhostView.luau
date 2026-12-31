@@ -3,6 +3,7 @@
 -- It draws what the snapshots say; every decision about a ghost was made on the server.
 local RunService = game:GetService("RunService")
 
+local ArcadeLook = require("@game/ReplicatedStorage/Arcade/Logic/Look")
 local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
 local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
@@ -83,7 +84,8 @@ function GhostView.start()
 		if snap == nil or snap.ghosts == nil then
 			return
 		end
-		local poses = View.interpolateGhosts(prev, snap, View.alpha(os.clock() - arrived))
+		local poses =
+			View.interpolateGhosts(prev, snap, ArcadeLook.alpha(os.clock() - arrived, Session.STEP_RATE))
 		for i, pose in poses do
 			local g = (snap.ghosts :: { Session.GhostSnapshot })[i]
 			local model: Model = models[i] or build(g.name)

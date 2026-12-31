@@ -9,11 +9,11 @@ local t = require("@tests/lib/t")
 
 local SPEEDS = {
 	path = "tests/acceptance/f0125/speeds.spec.luau",
-	sha = "827d236aeb64d618b0bcedd7fd1259d13c2d5f4db5722e07b1bdfafbcdf53402",
+	sha = "a768297866313e2dbf34e3998e4038be2a53b63c4aff60e2615508b0574b58d3",
 }
 local NARROWED = {
 	path = "tests/acceptance/c0177/narrowed.spec.luau",
-	sha = "0971c31ba74efe8573bd2a440415fabeb0d45e5abac088006241909d986103a2",
+	sha = "fe3f5021ff61b4a3975c9bd3392ca41bfcab62003719df6975cb251e607a511a",
 }
 
 local function exact(text: string): string

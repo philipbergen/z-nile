@@ -6,7 +6,9 @@
 -- into every stored row and into the run's entry on the top-10 list.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+-- Narrowed by c0204: Sessions also requires Arcade/Logic/Rng; every check is unchanged.
 local Hiscores = require("@arcade/Logic/Hiscores")
+local Rng = require("@arcade/Logic/Rng")
 local Session = require("@logic/Session")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
@@ -100,6 +102,9 @@ local function run(): Run
 			end
 			if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
 				return Hiscores
+			end
+			if spec == "@game/ReplicatedStorage/Arcade/Logic/Rng" then
+				return Rng
 			end
 			return logic(spec)
 		end,

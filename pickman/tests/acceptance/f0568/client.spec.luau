@@ -8,6 +8,7 @@ local Session = require("@logic/Session")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local function signal(): any
@@ -387,7 +388,7 @@ return t.spec("f0568 client entry module", function(it)
 			end
 
 			-- Snapshot frame drives views
-			local s = Session.new(Maze.layout(Maze.DEFAULT), 1, Session.GAME_CONFIG)
+			local s = Session.new(Maze.layout(Maze.DEFAULT), rng.session(1), Session.GAME_CONFIG)
 			Session.join(s, "1")
 			local frame = Session.frame(s, "1")
 			w.snapshotSig:fire(frame)

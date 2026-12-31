@@ -4,6 +4,7 @@
 -- here: the house is f0210.
 local Ghosts = require("@logic/Ghosts")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -19,7 +20,7 @@ local function input(level: number?, player: Maze.Tile?): Ghosts.Input
 end
 
 local function newSet(seed: number?, level: number?): Ghosts.Set
-	return Ghosts.new(classic, seed or 1, { start = "active", level = level })
+	return Ghosts.new(classic, rng.ghosts(seed or 1), { start = "active", level = level })
 end
 
 local function run(set: Ghosts.Set, ticks: number, level: number?): { Ghosts.Event }

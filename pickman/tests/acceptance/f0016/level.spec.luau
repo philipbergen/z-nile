@@ -4,6 +4,7 @@
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -15,7 +16,7 @@ local function model(config: Session.Config): sim.Model<Session.Session>
 		name = "level",
 		tickRate = Session.TICK_RATE,
 		new = function(seed: number): Session.Session
-			local s = Session.new(SMALL, seed, config)
+			local s = Session.new(SMALL, rng.session(seed), config)
 			Session.join(s, "p")
 			return s
 		end,

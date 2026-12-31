@@ -6,9 +6,26 @@ local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
 
+local function stubDraw(seed: number): (n: number) -> number
+	local i = seed
+	return function(n: number): number
+		i += 1
+		return (i % n) + 1
+	end
+end
+
 return t.spec("Ghosts extras", function(it)
+	it("rejects missing or non-function draw", function()
+		t.expect(function()
+			(Ghosts.new :: any)(classic, nil)
+		end).toThrow()
+		t.expect(function()
+			(Ghosts.new :: any)(classic, 1)
+		end).toThrow()
+	end)
+
 	it("the classic maze has four ghosts in the documented order", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, stubDraw(1))
 		t.expect(#set.ghosts).toBe(4)
 		t.expect(Ghosts.NAMES).toEqual({ "blinky", "pinky", "inky", "clyde" })
 		t.expect(Ghosts.available(classic)).toBe(true)
@@ -35,7 +52,7 @@ return t.spec("Ghosts extras", function(it)
 	end)
 
 	it("the occupied tiles of a set are always inside the grid, also half way through a wrap", function()
-		local set = Ghosts.new(classic, 1, { start = "active" })
+		local set = Ghosts.new(classic, stubDraw(1), { start = "active" })
 		local clyde = Ghosts.ghost(set, "clyde")
 		clyde.tile, clyde.heading, clyde.progress = { x = 27, y = 14 }, "E", 70
 		for _, tile in Ghosts.occupiedTiles(set) do
@@ -46,14 +63,14 @@ return t.spec("Ghosts extras", function(it)
 	end)
 
 	it("a set that is not frightened looks normal and does not flash", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, stubDraw(1))
 		t.expect(Ghosts.look(set, Ghosts.ghost(set, "blinky"))).toBe("normal")
 		t.expect(Ghosts.flash(set)).toBe(false)
 	end)
 
-	it("the same seed gives the same wandering, a second set is independent of the first", function()
+	it("the same draw sequence gives the same wandering, a second set is independent of the first", function()
 		local function trail(seed: number): string
-			local set = Ghosts.new(classic, seed, { start = "active" })
+			local set = Ghosts.new(classic, stubDraw(seed), { start = "active" })
 			Ghosts.power(set, 300)
 			local out = {}
 			for _ = 1, 120 do
@@ -71,7 +88,7 @@ return t.spec("Ghosts extras", function(it)
 	end)
 
 	it("a ghost that leaves the house comes out heading west", function()
-		local set = Ghosts.new(classic, 1)
+		local set = Ghosts.new(classic, stubDraw(1))
 		local input = {
 			player = { x = 1, y = 29 },
 			heading = "E" :: Maze.Heading,

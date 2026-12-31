@@ -4,6 +4,7 @@
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local sim = require("@tests/lib/sim")
 local t = require("@tests/lib/t")
 
@@ -24,7 +25,7 @@ local function model(config: Session.Config): sim.Model<Session.Session>
 		name = "flow",
 		tickRate = Session.TICK_RATE,
 		new = function(seed: number): Session.Session
-			local s = Session.new(CORRIDOR, seed, config)
+			local s = Session.new(CORRIDOR, rng.session(seed), config)
 			Session.join(s, "p")
 			return s
 		end,
@@ -170,7 +171,7 @@ return t.spec("f0170 play flow through Session", function(it)
 	end)
 
 	it("Kill only works while the run is in play", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		t.expect(#Session.kill(s, "p")).toBe(0) -- ready
 		t.expect(Session.frame(s, "p").play.lives).toBe(3)
@@ -186,7 +187,7 @@ return t.spec("f0170 play flow through Session", function(it)
 	end)
 
 	it("a client cannot kill its own player: no intent string reaches Session.kill", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		for _ = 1, 61 do
 			Session.step(s)
@@ -202,7 +203,7 @@ return t.spec("f0170 play flow through Session", function(it)
 	end)
 
 	it("play again starts a fresh run, but only at gameover", function()
-		local s = Session.new(CORRIDOR, 1, RULES)
+		local s = Session.new(CORRIDOR, rng.session(1), RULES)
 		Session.join(s, "p")
 		local events, ok = Session.playAgain(s, "p")
 		t.expect(ok).toBe(false) -- still in the countdown
@@ -255,7 +256,7 @@ return t.spec("f0170 play flow through Session", function(it)
 	end)
 
 	it("with no pauses (the default config) the player plays from tick 0 and a death is instant", function()
-		local s = Session.new(CORRIDOR, 1)
+		local s = Session.new(CORRIDOR, rng.session(1))
 		Session.join(s, "p")
 		t.expect(Session.frame(s, "p").play.phase).toBe("playing")
 		Session.step(s)

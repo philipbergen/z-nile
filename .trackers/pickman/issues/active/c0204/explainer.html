@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="85bb048757c5df2a37298dad7b0b89958eec8dba3f2b8a6ef57a6a6ab43db8e7">
+<meta name="zn-contract" content="383ea0f157e017612a474787856e85a36c6fd6d86e63c47c81fd72697119d6ec">
 <title>c0204: Switch to arcade input cores</title>
 <style>
   :root {
@@ -270,7 +270,7 @@
       <span class="pill accent">c0204</span>
       <span class="pill ok">chore · normal</span>
       <span class="pill teal">pickman -> arcade</span>
-      <span class="pill">contract 85bb048757c5</span>
+      <span class="pill">contract 383ea0f157e0</span>
     </div>
     <h1>c0204: Switch to arcade input cores</h1>
     <p class="lead">Migrate Pickman's server and client adapters onto the shared <code>arcade/src/shared/Logic/{Rng,Pad,Touch,Look}</code> cores, delete Pickman's duplicate Park-Miller and generic input/look helpers, and keep zero player-visible behaviour change.</p>
@@ -360,7 +360,7 @@
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>Test helpers &amp; specs</span><span class="cnt">17</span></div>
+          <div class="mod-group-head"><span>Test helpers &amp; specs</span><span class="cnt">18</span></div>
           <ul class="mod-list">
             <li><code class="path">pickman/tests/lib/rng.luau</code><span class="desc">New test helper exporting Pickman's three arcade Rng streams for non-unit specs.</span></li>
             <li><code class="path">pickman/tests/lib/fakeengine.luau</code><span class="desc">Serves <code>Arcade/Logic/{Rng,Pad,Touch,Look}</code> to loaded adapters.</span></li>
@@ -370,14 +370,15 @@
             <li><code class="path">pickman/tests/unit/Session</code><span class="desc">Updated to pass stub <code>draws</code> tables.</span></li>
             <li><code class="path">pickman/tests/unit/Pad</code><span class="desc">Updated for slimmed Pickman <code>Pad</code> map + <code>Pad.intent</code>.</span></li>
             <li><code class="path">pickman/tests/unit/Touch</code><span class="desc">Updated to pass stub <code>steerFold</code> into <code>Touch.track</code>.</span></li>
-            <li><code class="path">pickman/tests/unit/View</code><span class="desc">Updated for slimmed <code>View</code> helpers (<code>lookDir</code>, <code>pointQuarters</code>, <code>pointStep</code>, <code>aim</code>).</span></li>
+            <li><code class="path">pickman/tests/unit/View</code><span class="desc">Updated for slimmed <code>View</code> helpers (<code>lookDir</code>, <code>pointQuarters</code>, <code>pointStep</code>, <code>aim</code>, including non-finite <code>quarters</code> fallback).</span></li>
             <li><code class="path">pickman/tests/scenario/session-walk.spec.luau</code><span class="desc">Updated to pass <code>rng.session(seed)</code>.</span></li>
             <li><code class="path">pickman/tests/place/camera-pad.spec.luau</code><span class="desc">Updated for Arcade Look/Pad and <code>rng.session</code>.</span></li>
             <li><code class="path">pickman/tests/place/decline-during-revive.spec.luau</code><span class="desc">Updated to pass <code>rng.session</code> and serve Arcade Rng.</span></li>
             <li><code class="path">pickman/tests/place/hud-shots.spec.luau</code><span class="desc">Updated loader to serve Arcade Touch.</span></li>
+            <li><code class="path">pickman/tests/place/sessions-rng.spec.luau</code><span class="desc">New place spec verifying <code>Sessions.luau</code> builds three independent <code>Arcade/Logic/Rng</code> streams from <code>player.UserId</code> (final review 001 F2).</span></li>
             <li><code class="path">pickman/tests/place/sticks-pads.spec.luau</code><span class="desc">Updated loader to serve Arcade Pad.</span></li>
             <li><code class="path">pickman/tests/place/touch-adapters.spec.luau</code><span class="desc">Updated loader to serve Arcade Pad/Touch/Look.</span></li>
-            <li><code class="path">pickman/tests/acceptance</code><span class="desc">101 overridden promoted specs (87 direct + 14 digest pins) updated in place.</span></li>
+            <li><code class="path">pickman/tests/acceptance</code><span class="desc">101 modified promoted specs (88 direct + 13 digest pins; 104 listed in <code>Overrides:</code>, 3 unmodified: <code>c0155/narrowed</code>, <code>f0186/gameover</code>, <code>f0235/pellets</code>).</span></li>
             <li><code class="path">.trackers/pickman/issues/c0204/acceptance</code><span class="desc">New sequestered acceptance specs pinning AC1, AC2, and AC3.</span></li>
           </ul>
         </div>
@@ -416,7 +417,7 @@
   <section id="choices" class="card">
     <div class="sec-head">
       <h2>Choices</h2>
-      <span class="sec-note">key trade-offs (owner-decided + design)</span>
+      <span class="sec-note">key trade-offs (owner-decided + design + build guess)</span>
     </div>
     <div class="choices-grid">
       <div class="choice">
@@ -452,10 +453,21 @@
           <li>Adds one small test helper under <code>pickman/tests/lib/</code>.</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Choice 4: Serve Arcade Rng in three missed Sessions stub-loader specs (G1)</h3>
+        <div class="tag-row">Build guess (2026-12-31, G1 / D3)</div>
+        <ul class="pros">
+          <li>Serves <code>Arcade/Logic/Rng</code> in <code>f0025/sessions.spec.luau</code>, <code>f0145/runs.spec.luau</code>, and <code>f0186/submit.spec.luau</code> while keeping <code>f0025</code>'s exact-requires check strict over <code>Maze</code>, <code>Session</code>, and <code>Arcade/Logic/Rng</code>.</li>
+          <li>Preserves AC1, AC3, and Q2 Option A (zero Park-Miller math in Pickman logic) with minimal fixture edits and refreshed digest pins (<code>c0198</code>, <code>c0649</code>, <code>c0650</code>, <code>c0737</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Widens <code>Overrides:</code> from 101 to 104 promoted specs (three missed during prep) and requires fresh owner visibility before landing.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">c0204 · zn-contract 85bb048757c5 · self-contained explainer · run zn explain c0204</footer>
+  <footer class="foot">c0204 · zn-contract 383ea0f157e0 · self-contained explainer · run zn explain c0204</footer>
 
 </div>
 </body>

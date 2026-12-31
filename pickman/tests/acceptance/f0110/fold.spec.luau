@@ -6,8 +6,11 @@
 -- does after. One finger per zone, as for every zone (f0027): a second finger on a held button is ignored, and a
 -- new tap after the first finger lifts emits again. The snap control wins over the fire button, which wins over
 -- the hop button, which win over both halves. Without the new rectangles the fold is f0027's.
+local ArcadePad = require("@arcade/Logic/Pad")
 local Touch = require("@logic/Touch")
 local t = require("@tests/lib/t")
+
+local STEER_FOLD = { start = ArcadePad.steerStart, step = ArcadePad.steer }
 
 type Event = { id: number, phase: Touch.Phase, x: number, y: number, t: number? }
 type Rect = { x: number, y: number, w: number, h: number }
@@ -23,7 +26,7 @@ local function run(events: { Event }, ctx: any?): ({ [number]: any }, { any })
 	local out = {}
 	for _, event in events do
 		local effects
-		state, effects = Touch.track(state, event, c)
+		state, effects = Touch.track(state, event, c, STEER_FOLD)
 		for _, effect in effects do
 			table.insert(out, effect)
 		end
@@ -51,7 +54,7 @@ return t.spec("f0110 touch fold", function(it)
 
 	it("the given state is never changed", function()
 		local before = Touch.empty()
-		local after = Touch.track(before, ev(1, "begin", 610, 310), { width = 800, fire = FIRE })
+		local after = Touch.track(before, ev(1, "begin", 610, 310), { width = 800, fire = FIRE }, STEER_FOLD)
 		t.expect((next(before.fingers))).toBe(nil)
 		t.expect(after.fingers[1] ~= nil).toBe(true)
 	end)

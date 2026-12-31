@@ -6,6 +6,7 @@
 -- travel) as nothing, so it never takes over.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+local ArcadePad = require("@arcade/Logic/Pad")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
@@ -125,6 +126,9 @@ local function world(): World
 		},
 		Enum = enum,
 		require = function(spec: string): any
+			if spec == "@game/ReplicatedStorage/Arcade/Logic/Pad" then
+				return ArcadePad
+			end
 			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,

@@ -9,6 +9,7 @@ local Ghosts = require("@logic/Ghosts")
 local Levels = require("@logic/Levels")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local UNITS = 120 -- Movement.UNITS: sub-tile units per tile
@@ -100,7 +101,7 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 	)
 
 	it("a shipped session's ghosts run at the speeds Session.speeds gives", function()
-		local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG)
+		local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG)
 		Session.join(s, "p")
 		local set = (s :: any).members.p.ghosts :: Ghosts.Set -- each member has its own ghosts
 		t.expect(set ~= nil).toBe(true)
@@ -170,7 +171,7 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 		"a shipped session's ghosts move exactly the units Session.speeds gives, on level 1 and level 5",
 		function()
 			for _, level in { 1, 5 } do
-				local s = Session.new(Maze.layout("classic"), 1, Session.GAME_CONFIG) :: any
+				local s = Session.new(Maze.layout("classic"), rng.session(1), Session.GAME_CONFIG) :: any
 				Session.join(s, "p")
 				s.members.p.play.level = level
 				local set = s.members.p.ghosts :: Ghosts.Set
@@ -217,23 +218,23 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 			fast.movement = { speed = 96, turnBufferTicks = 24 }
 			fast.ramp = nil -- c0177: the bound on the classic tables
 			fast.ghostTuning = 1.1 -- level 5's hunting ghost: round(96 * 0.95 / 0.8 * 1.1) = 125 > 120
-			t.expect((pcall(Session.new, classic, 1, fast))).toBe(false)
+			t.expect((pcall(Session.new, classic, rng.session(1), fast))).toBe(false)
 			local untuned = table.clone(fast) :: any
 			untuned.ghostTuning = nil -- base 96 untuned: level 5's ghost is 114
-			t.expect((pcall(Session.new, classic, 1, untuned))).toBe(true)
-			t.expect((pcall(Session.new, classic, 1, Session.GAME_CONFIG))).toBe(true)
+			t.expect((pcall(Session.new, classic, rng.session(1), untuned))).toBe(true)
+			t.expect((pcall(Session.new, classic, rng.session(1), Session.GAME_CONFIG))).toBe(true)
 			-- both sides of the bound at one base (design review 002 F1): level 5's hunting ghost is round(114 * k)
 			local at = table.clone(fast) :: any
 			at.ghostTuning = 120 / 114 -- exactly 120: allowed
-			t.expect((pcall(Session.new, classic, 1, at))).toBe(true)
+			t.expect((pcall(Session.new, classic, rng.session(1), at))).toBe(true)
 			local over = table.clone(fast) :: any
 			over.ghostTuning = 121 / 114 -- 121: refused
-			t.expect((pcall(Session.new, classic, 1, over))).toBe(false)
+			t.expect((pcall(Session.new, classic, rng.session(1), over))).toBe(false)
 			-- faster ghosts are allowed when they stay within a tile: GAME_CONFIG's base with twice the speed
 			local double = table.clone(Session.GAME_CONFIG) :: any
 			double.ramp = nil -- c0177: the bound on the classic tables
 			double.ghostTuning = 2 -- level 5's ghost: round(30 * 0.95 / 0.8 * 2) = 71
-			t.expect((pcall(Session.new, classic, 1, double))).toBe(true)
+			t.expect((pcall(Session.new, classic, rng.session(1), double))).toBe(true)
 			-- c0177: with a ramp (f0147) the bound runs to the ramp's top: a tuning whose ghost stays within a tile on
 			-- the classic table's last level and passes it on the ramp's last is refused, and one just under is not
 			local top = levelsOf(Session.GAME_CONFIG)
@@ -241,11 +242,11 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 			high.ghostTuning = 1.25
 			t.expect(Session.speeds(high, Levels.COUNT).ghost <= UNITS).toBe(true)
 			t.expect(Session.speeds(high, top).ghost > UNITS).toBe(true)
-			t.expect((pcall(Session.new, classic, 1, high))).toBe(false)
+			t.expect((pcall(Session.new, classic, rng.session(1), high))).toBe(false)
 			local under = table.clone(Session.GAME_CONFIG) :: any
 			under.ghostTuning = 1.2
 			t.expect(Session.speeds(under, top).ghost <= UNITS).toBe(true)
-			t.expect((pcall(Session.new, classic, 1, under))).toBe(true)
+			t.expect((pcall(Session.new, classic, rng.session(1), under))).toBe(true)
 		end
 	)
 
@@ -254,7 +255,7 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 		for _, bad in { 0, -1, 0 / 0, math.huge, "x" :: any } do
 			local c = table.clone(Session.GAME_CONFIG) :: any
 			c.ghostTuning = bad
-			t.expect((pcall(Session.new, classic, 1, c))).toBe(false)
+			t.expect((pcall(Session.new, classic, rng.session(1), c))).toBe(false)
 		end
 	end)
 end)

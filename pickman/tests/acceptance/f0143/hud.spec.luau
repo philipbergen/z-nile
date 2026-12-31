@@ -6,6 +6,7 @@
 -- before the first status.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+local ArcadeTouch = require("@arcade/Logic/Touch")
 local Hud = require("@logic/Hud")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
@@ -144,6 +145,10 @@ local function start(): World
 			end,
 		},
 		require = function(spec: string): any
+			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/([%w_]+)$")
+			if arcade then
+				return (require :: any)("@arcade/Logic/" .. arcade)
+			end
 			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
@@ -189,7 +194,7 @@ end
 local function want(lives: number, shots: number, w: number, h: number): { number }
 	local none = { Min = { X = 0, Y = 0 }, Max = { X = w, Y = h } }
 	local core = { Min = { X = 44, Y = 0 }, Max = { X = w - 20, Y = h } }
-	local sw, sh = Touch.screenSize(none, w, h)
+	local sw, sh = ArcadeTouch.screenSize(none, w, h)
 	local l = Hud.layout(sw, sh, Hud.safeInset(none, core))
 	local block = Touch.blocks(l).lives
 	local box = Hud.boostIcon(l, lives, shots)

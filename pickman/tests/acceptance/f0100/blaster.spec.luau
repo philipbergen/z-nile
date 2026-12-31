@@ -3,8 +3,10 @@
 -- the four fire intents, and the line a shot takes along the grid: the player's tile first, then every tile the
 -- player could walk to in that heading, stopped by a wall, a door or the house, carried round a wrapping row once.
 -- The first active target on that line is hit.
+local ArcadeRng = require("@arcade/Logic/Rng")
 local Blaster = require("@logic/Blaster")
 local Maze = require("@logic/Maze")
+local rng = require("@tests/lib/rng")
 local t = require("@tests/lib/t")
 
 local classic = Maze.layout("classic")
@@ -32,12 +34,12 @@ return t.spec("f0100 blaster", function(it)
 	it("holds at most three shots and drops one on half the eaten ghosts", function()
 		t.expect(Blaster.MAX_SHOTS).toBe(3)
 		t.expect(Blaster.DROP_PERCENT).toBe(50)
-		t.expect(Blaster.new(1).shots).toBe(0)
+		t.expect(Blaster.new(rng.blaster(1)).shots).toBe(0)
 	end)
 
 	it("a seed rolls the same drops every time, and different seeds roll differently", function()
 		local function rolls(seed: number): string
-			local b = Blaster.new(seed)
+			local b = Blaster.new(rng.blaster(seed))
 			local out = {}
 			for _ = 1, 40 do
 				local before = b.shots
@@ -54,7 +56,7 @@ return t.spec("f0100 blaster", function(it)
 
 	it("about half of the rolls drop, for every seed tried", function()
 		for _, seed in { 1, 2, 3, 42, 1234567, 987654321 } do
-			local b = Blaster.new(seed)
+			local b = Blaster.new(rng.blaster(seed))
 			local drops = 0
 			for _ = 1, 2000 do
 				if Blaster.drop(b) then
@@ -67,7 +69,7 @@ return t.spec("f0100 blaster", function(it)
 	end)
 
 	it("a drop says whether a shot was gained, and a drop while three are held is lost", function()
-		local b = Blaster.new(5)
+		local b = Blaster.new(rng.blaster(5))
 		local gained, rolled = 0, 0
 		while b.shots < 3 do
 			local before = b.shots
@@ -87,21 +89,24 @@ return t.spec("f0100 blaster", function(it)
 	end)
 
 	it("the roll is made even when full: what drops does not depend on what is held", function()
-		local full, empty = Blaster.new(11), Blaster.new(11)
+		local gFull, gEmpty = ArcadeRng.new(11, rng.BLASTER), ArcadeRng.new(11, rng.BLASTER)
+		local full, empty = Blaster.new(ArcadeRng.draw(gFull)), Blaster.new(ArcadeRng.draw(gEmpty))
 		full.shots = 3
 		for _ = 1, 30 do
 			Blaster.drop(full)
 			Blaster.drop(empty)
 			empty.shots = 0
 		end
-		-- both generators moved the same way, so they agree on the next roll
-		full.shots, empty.shots = 0, 0
-		t.expect(Blaster.drop(full)).toBe(Blaster.drop(empty))
-		t.expect(full.rng).toBe(empty.rng)
+		-- both generators moved the same way, so their states and next 10 rolls agree
+		t.expect(gFull.state).toBe(gEmpty.state)
+		for _ = 1, 10 do
+			full.shots, empty.shots = 0, 0
+			t.expect(Blaster.drop(full)).toBe(Blaster.drop(empty))
+		end
 	end)
 
 	it("spending takes one shot, and nothing when there is none", function()
-		local b = Blaster.new(1)
+		local b = Blaster.new(rng.blaster(1))
 		t.expect(Blaster.spend(b)).toBe(false)
 		t.expect(b.shots).toBe(0)
 		b.shots = 2
@@ -113,7 +118,7 @@ return t.spec("f0100 blaster", function(it)
 	end)
 
 	it("a reset empties the blaster", function()
-		local b = Blaster.new(1)
+		local b = Blaster.new(rng.blaster(1))
 		b.shots = 3
 		Blaster.reset(b)
 		t.expect(b.shots).toBe(0)
