@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 20:34	3 runs	0	0	other			3.361	1.412			tokens,ai
+2026-12-31 20:37	f0864: implement app-visual helper, gate stage, and skill updates	966	1	build							tokens,wall,cpu,ai
+2026-12-31 20:45	affected	0	0	test			392.218	59.853		392.218	tokens,ai
+2026-12-31 20:45	3 runs	0	0	other			61.798	34.371			tokens,ai
+2026-12-31 20:47	static	0	0	test			7.326	16.149		7.326	tokens,ai
+2026-12-31 20:51	static	0	0	test			156.963	15.387		156.963	tokens,ai
+2026-12-31 20:51	1 spec	0	0	test			5.548	4.117		5.548	tokens,ai
+2026-12-31 20:51	static	0	0	test			9.264	12.942		9.264	tokens,ai
+2026-12-31 20:54	affected	0	0	test			144.104	22.724		144.104	tokens,ai
+2026-12-31 20:57	static	0	0	test			128.630	14.379		128.630	tokens,ai
+2026-12-31 20:57	1 spec	0	0	test			3.835	3.065		3.835	tokens,ai
+2026-12-31 20:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:57	affected	0	0	test			4.134	4.975		4.134	tokens,ai
+2026-12-31 20:58	R0618: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 21:02	2 specs	0	0	test			47.683	6.457		47.683	tokens,ai
+2026-12-31 21:02	affected	0	0	test			34.116	11.642		34.116	tokens,ai
+2026-12-31 21:05	7 runs	0	0	other			26.924	39.943			tokens,ai
+2026-12-31 21:09	R0618: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 21:10	4 runs	0	0	other			4.652	0.776			tokens,ai
+2026-12-31 21:11	f0864: fix final-review-001 F1-F4	266	53	code-review							tokens,wall,cpu,ai
+2026-12-31 21:13	static	0	0	test			129.837	17.421		129.837	tokens,ai
+2026-12-31 21:14	1 spec	0	0	test			3.272	2.514		3.272	tokens,ai
+2026-12-31 21:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

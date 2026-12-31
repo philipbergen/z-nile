@@ -244,3 +244,53 @@ func TestLookPathInEnv(t *testing.T) {
 		t.Errorf("path separator: got (%q, %v), want (%q, true)", got, ok, execTool)
 	}
 }
+
+func TestGateKeyAppVisualWanted(t *testing.T) {
+	t.Parallel()
+	base := GateKeyInput{
+		PickedProjects: []string{"z-nile"},
+		BlastDigest:    strings.Repeat("a", 64),
+		TrackerLuauSHA: strings.Repeat("b", 64),
+		LuauScopeSHA:   strings.Repeat("e", 64),
+		BaseEngineSHA:  strings.Repeat("f", 64),
+		ToolPins:       sampleToolPins(),
+		GateState:      sampleGateState(),
+		AppPageWanted:  false,
+	}
+	kNoVisual, ok := GateKey(base)
+	if !ok {
+		t.Fatal("GateKey without AppVisualWanted returned ok=false")
+	}
+	withVisual := base
+	withVisual.AppVisualWanted = true
+	kVisual, ok := GateKey(withVisual)
+	if !ok {
+		t.Fatal("GateKey with AppVisualWanted returned ok=false")
+	}
+	if kVisual == kNoVisual {
+		t.Fatalf("GateKey must differ when AppVisualWanted toggles: both %s", kVisual)
+	}
+
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "z-nile", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "z-nile", "tests", "tooling"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "z-nile", "app", "index.html"), []byte("<html></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "z-nile", "tests", "tooling", "app-visual.node.js"), []byte("//"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !appVisualWantedAt(root, []string{"z-nile"}, []string{"z-nile/tests/tooling/app-visual.node.js"}) {
+		t.Error("expected appVisualWantedAt true for app-visual.node.js change")
+	}
+	if !appVisualWantedAt(root, []string{"z-nile"}, []string{"z-nile/tests/tooling/app-visual-unit.node.js"}) {
+		t.Error("expected appVisualWantedAt true for app-visual-unit.node.js change")
+	}
+	if appVisualWantedAt(root, []string{"z-nile"}, []string{"z-nile/skills/zz-test/SKILL.md"}) {
+		t.Error("expected appVisualWantedAt false for unrelated change")
+	}
+}

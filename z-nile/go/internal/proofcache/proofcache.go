@@ -68,16 +68,17 @@ type GateState struct {
 
 // GateKeyInput holds all canonical inputs hashed into a gate-affected receipt key.
 type GateKeyInput struct {
-	PickedProjects []string  `json:"pickedProjects"`
-	BlastDigest    string    `json:"blastDigest"`
-	TrackerLuauSHA string    `json:"trackerLuauSha"`
-	LuauScopeSHA   string    `json:"luauScopeSha"`
-	BaseEngineSHA  string    `json:"baseEngineSha"`
-	ToolPins       ToolPins  `json:"toolPins"`
-	GateState      GateState `json:"gateState"`
-	SelectedSpecs  []string  `json:"selectedSpecs"`
-	GoChecks       bool      `json:"goChecks"`
-	AppPageWanted  bool      `json:"appPageWanted"`
+	PickedProjects  []string  `json:"pickedProjects"`
+	BlastDigest     string    `json:"blastDigest"`
+	TrackerLuauSHA  string    `json:"trackerLuauSha"`
+	LuauScopeSHA    string    `json:"luauScopeSha"`
+	BaseEngineSHA   string    `json:"baseEngineSha"`
+	ToolPins        ToolPins  `json:"toolPins"`
+	GateState       GateState `json:"gateState"`
+	SelectedSpecs   []string  `json:"selectedSpecs"`
+	GoChecks        bool      `json:"goChecks"`
+	AppPageWanted   bool      `json:"appPageWanted"`
+	AppVisualWanted bool      `json:"appVisualWanted,omitempty"`
 	// GoInputs is the changed paths the Go stages' selection reads (cmd/goaffected: under z-nile/go or a watched row);
 	// with the tree in BlastDigest they decide which packages ran. Keyed only when GoChecks is set and it is not empty,
 	// so an input without it keeps its key.
@@ -332,6 +333,9 @@ func GateKey(input GateKeyInput) (string, bool) {
 		"goChecks="+boolStr(input.GoChecks),
 		"appPageWanted="+boolStr(input.AppPageWanted),
 	)
+	if input.AppVisualWanted {
+		parts = append(parts, "appVisualWanted=1")
+	}
 	appendToolPins(&parts, input.ToolPins)
 	appendGateState(&parts, input.GateState)
 	parts = append(parts, fmt.Sprintf("specCount=%d", len(specs)))
@@ -1389,6 +1393,32 @@ func appPageWantedAt(root string, picked, changedFiles []string) bool {
 		}
 	}
 	return hasNode && touchesAny(changedFiles, appTouchPaths)
+}
+
+var appVisualTouchPaths = []string{
+	"z-nile/app",
+	"z-nile/tests/tooling/app-visual.node.js",
+	"z-nile/tests/tooling/app-visual-unit.node.js",
+}
+
+func appVisualWantedAt(root string, picked, changedFiles []string) bool {
+	hasZn := false
+	for _, p := range picked {
+		if p == "z-nile" {
+			hasZn = true
+			break
+		}
+	}
+	if !hasZn {
+		return false
+	}
+	if st, err := os.Stat(filepath.Join(root, "z-nile", "app", "index.html")); err != nil || st.IsDir() {
+		return false
+	}
+	if st, err := os.Stat(filepath.Join(root, "z-nile", "tests", "tooling", "app-visual.node.js")); err != nil || st.IsDir() {
+		return false
+	}
+	return touchesAny(changedFiles, appVisualTouchPaths)
 }
 
 // ComputeGateInputAtRev builds GateKeyInput for rev and changedFiles, returning ok=false on any failure.
