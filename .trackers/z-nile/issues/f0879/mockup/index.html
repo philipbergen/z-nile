@@ -60,8 +60,19 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);m
 .bn-row a{color:var(--accent);font-family:var(--mono);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .ctrls,.views{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 select,input{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line-ui);border-radius:8px;padding:5px 9px}
-.chart{border:1px solid var(--line-ui);border-radius:10px;padding:10px;background:var(--bg);overflow-x:auto}
+.chart{border:1px solid var(--line-ui);border-radius:10px;padding:12px 14px;background:var(--bg);display:grid;gap:10px}
+.chart-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--text-2)}
+.leg-item{display:inline-flex;align-items:center;gap:5px}
+.leg-swatch{width:10px;height:10px;border-radius:2px;display:inline-block}
 .st-bar-fp{fill:var(--ok)}.st-bar-rf{fill:var(--back)}.st-bar-sb{fill:var(--risky)}.st-bar-df{fill:var(--land)}
+.sw-fp{background:var(--ok)}.sw-rf{background:var(--back)}.sw-sb{background:var(--risky)}.sw-df{background:var(--land)}
+.chart svg{width:100%;height:auto;display:block}
+.grid-line{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.axis-line{stroke:var(--line-ui);stroke-width:1}
+.axis-lbl{fill:var(--text-2);font-size:11px;font-family:var(--mono)}
+.row-lbl{fill:var(--text);font-size:12.5px;font-family:var(--mono)}
+.val-lbl{fill:var(--text);font-size:12px;font-weight:600;font-family:var(--mono)}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;display:none}
 </style>
 </head>
@@ -193,6 +204,30 @@ function fillSel(id, list, cur) {
   const s = document.getElementById(id);
   s.innerHTML = list.map(v => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + v + '</option>').join("");
 }
+function fmtUnit(v, m) {
+  if (m === "list_usd" || m === "cost_per_landed_line") return "$" + v.toFixed(2);
+  if (m.endsWith("_pct") || m.endsWith("_share")) return Math.round(v) + "%";
+  if (m.endsWith("_seconds")) return Math.round(v) + "s";
+  if (v >= 1000000) return (v / 1000000).toFixed(1) + "M";
+  if (v >= 1000) return Math.round(v / 1000) + "k";
+  return String(Math.round(v));
+}
+function unitLabel(m) {
+  if (m === "list_usd") return "USD (list price)";
+  if (m === "cost_per_landed_line") return "USD / landed line (list price)";
+  if (m.endsWith("_pct") || m.endsWith("_share")) return "percent (%)";
+  if (m.endsWith("_seconds")) return "seconds";
+  if (m.startsWith("tokens_")) return "tokens";
+  if (m.startsWith("lines_")) return "lines";
+  return "count";
+}
+function niceMax(v) {
+  if (v <= 0) return 10;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const norm = v / pow;
+  const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  return step * pow;
+}
 function renderExplorer() {
   fillSel("m-sel", MEASURES, state.measure);
   fillSel("d-sel", DIVIDE, state.divide_by);
@@ -201,20 +236,47 @@ function renderExplorer() {
   document.getElementById("v-bar").innerHTML = savedViews.map(v =>
     '<button type="button" class="btn" data-load="' + v.name + '">' + v.name + '</button>'
   ).join("") + '<input id="v-name" placeholder="Save view name"><button type="button" class="btn primary" id="v-save">Save view</button>';
+  const scale = state.measure.startsWith("tokens_") ? 1000 : (state.measure === "list_usd" ? 0.08 : (state.measure.endsWith("_pct") || state.measure.endsWith("_share") ? 0.25 : 1));
   const rows = [
-    { key: state.slice + ":design", fp: 140, rf: 30, sb: 10, df: 0 },
-    { key: state.slice + ":build", fp: 210, rf: 45, sb: 15, df: 20 },
-    { key: state.slice + ":review", fp: 95, rf: 25, sb: 0, df: 0 }
+    { key: state.slice + ":design", fp: 140 * scale, rf: 30 * scale, sb: 10 * scale, df: 0 },
+    { key: state.slice + ":build", fp: 210 * scale, rf: 45 * scale, sb: 15 * scale, df: 20 * scale },
+    { key: state.slice + ":review", fp: 95 * scale, rf: 25 * scale, sb: 0, df: 0 }
   ];
+  const rawMax = Math.max(1, ...rows.map(r => r.fp + r.rf + r.sb + r.df));
+  const maxV = niceMax(rawMax);
+  const W = 960, labelW = 150, valW = 86, barW = W - labelW - valW - 12;
+  const rowH = 34, topPad = 12, axisY = topPad + rows.length * rowH + 6, H = axisY + 26;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const grid = ticks.map(t => {
+    const x = Math.round(labelW + t * barW);
+    const anchor = t === 0 ? "start" : (t === 1 ? "end" : "middle");
+    return '<line class="grid-line" x1="' + x + '" y1="' + topPad + '" x2="' + x + '" y2="' + axisY + '"/>' +
+      '<text class="axis-lbl" x="' + x + '" y="' + (axisY + 18) + '" text-anchor="' + anchor + '">' + fmtUnit(maxV * t, state.measure) + '</text>';
+  }).join("") + '<line class="axis-line" x1="' + labelW + '" y1="' + axisY + '" x2="' + (labelW + barW) + '" y2="' + axisY + '"/>';
   const bars = rows.map((r, i) => {
-    const y = 10 + i * 28;
-    return '<text x="4" y="' + (y + 13) + '" font-size="11" fill="currentColor">' + r.key + '</text>' +
-      '<rect class="st-bar-fp" x="130" y="' + y + '" width="' + r.fp + '" height="16"/>' +
-      '<rect class="st-bar-rf" x="' + (130 + r.fp) + '" y="' + y + '" width="' + r.rf + '" height="16"/>' +
-      '<rect class="st-bar-sb" x="' + (130 + r.fp + r.rf) + '" y="' + y + '" width="' + r.sb + '" height="16"/>' +
-      '<rect class="st-bar-df" x="' + (130 + r.fp + r.rf + r.sb) + '" y="' + y + '" width="' + r.df + '" height="16"/>';
+    const y = topPad + i * rowH + 6;
+    const tot = r.fp + r.rf + r.sb + r.df;
+    const fpW = Math.round((r.fp / maxV) * barW);
+    const rfW = Math.round((r.rf / maxV) * barW);
+    const sbW = Math.round((r.sb / maxV) * barW);
+    const dfW = Math.round((r.df / maxV) * barW);
+    const endX = labelW + fpW + rfW + sbW + dfW + 10;
+    return '<text class="row-lbl" x="4" y="' + (y + 15) + '">' + r.key + '</text>' +
+      '<rect class="st-bar-fp" x="' + labelW + '" y="' + y + '" width="' + fpW + '" height="18" rx="2"/>' +
+      '<rect class="st-bar-rf" x="' + (labelW + fpW) + '" y="' + y + '" width="' + rfW + '" height="18"/>' +
+      '<rect class="st-bar-sb" x="' + (labelW + fpW + rfW) + '" y="' + y + '" width="' + sbW + '" height="18"/>' +
+      '<rect class="st-bar-df" x="' + (labelW + fpW + rfW + sbW) + '" y="' + y + '" width="' + dfW + '" height="18"/>' +
+      '<text class="val-lbl" x="' + endX + '" y="' + (y + 14) + '">' + fmtUnit(tot, state.measure) + '</text>';
   }).join("");
-  document.getElementById("chart").innerHTML = '<svg role="img" width="460" height="104" viewBox="0 0 460 104">' + bars + '</svg>';
+  const head = '<div class="chart-head">' +
+    '<span class="mono"><strong>' + state.measure + '</strong> · unit: ' + unitLabel(state.measure) + ' · scale 0 – ' + fmtUnit(maxV, state.measure) + '</span>' +
+    '<div class="legend">' +
+      '<span class="leg-item"><span class="leg-swatch sw-fp"></span>First-pass</span>' +
+      '<span class="leg-item"><span class="leg-swatch sw-rf"></span>Review finding</span>' +
+      '<span class="leg-item"><span class="leg-swatch sw-sb"></span>Send-back</span>' +
+      '<span class="leg-item"><span class="leg-swatch sw-df"></span>Defect</span>' +
+    '</div></div>';
+  document.getElementById("chart").innerHTML = head + '<svg role="img" viewBox="0 0 ' + W + ' ' + H + '">' + grid + bars + '</svg>';
 }
 document.addEventListener("click", e => {
   const tg = e.target.closest("[data-toggle]");
