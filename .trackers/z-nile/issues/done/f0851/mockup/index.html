@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0851 Mockup — UI index progress indicators</title>
+<style>
+/* philip-bergen.com "gold-e" palette and typography from z-nile/app/index.html.
+   Offline self-contained mockup using only the site's light and warm dark tokens. */
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc;
+  --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a;
+  --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --tint-line:#a97f26; --focus:#7a5a18;
+  --easy:#0b6b62; --easy-bg:#d5f5ef;
+  --normal:#7a4a00; --normal-bg:#fbefc6;
+  --risky:#b4123a; --risky-bg:#fde0e6;
+  --ok:#146c34; --ok-bg:#d9f6e2;
+  --land:#075985; --land-bg:#d9efff;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038;
+  --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba;
+  --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --tint-line:#d4a550; --focus:#f4d98e;
+  --easy:#5eead4; --easy-bg:#0f3438;
+  --normal:#fcd34d; --normal-bg:#372d10;
+  --risky:#fda4af; --risky-bg:#41202b;
+  --ok:#86efac; --ok-bg:#123824;
+  --land:#7dd3fc; --land-bg:#11314a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:.9em}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 48px;display:grid;gap:18px}
+header.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+header.head h1{font:400 32px/1.15 var(--display);margin:0}
+header.head p{margin:4px 0 0;color:var(--text-2);font-size:13.5px;max-width:72ch}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 12px/1.2 var(--mono);border:1px solid var(--line);background:var(--surface-2);color:var(--text-2)}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.chip.warn{background:var(--normal-bg);color:var(--normal);border-color:var(--normal)}
+.btn{border:1px solid var(--line-ui);background:var(--surface);color:var(--text);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600}
+.btn:hover{border-color:var(--accent);background:var(--surface-2)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn.ghost{background:transparent}
+.btn.active{background:var(--accent-strong);color:var(--on-accent);border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:12px}
+.card h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-2)}
+.ctl-row{display:grid;gap:8px}
+.ctl-label{font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.preview-frame{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.preview-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line-soft);font-size:13px;flex-wrap:wrap}
+.preview-main{padding:12px;display:grid;gap:10px;min-height:190px;align-content:start}
+.gv-banners{display:grid;gap:8px}
+.gv-banner{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;line-height:1.4;flex-wrap:wrap}
+.gv-banner-loading{background:var(--tint);border-color:var(--tint-line);color:var(--text)}
+.gv-banner-terminal{background:var(--risky-bg);border-color:var(--risky);color:var(--risky)}
+.gv-banner-copy{flex:1;min-width:200px}
+.gv-banner-title{font-weight:700}
+.gv-banner-meta{color:var(--text-2);font-family:var(--mono);font-size:12px}
+.gv-banner-msg{flex:1;min-width:220px;font-weight:500}
+.gv-banner-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-ui);border-top-color:var(--accent);flex:none;animation:gv-spin .9s linear infinite}
+.gv-banner-bar{position:relative;width:120px;height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden;flex:none}
+.gv-banner-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.gv-banner-bar.is-indeterminate i{width:40%;animation:gv-slide 1.2s ease-in-out infinite}
+@keyframes gv-spin{to{transform:rotate(360deg)}}
+@keyframes gv-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+.river-stub{border:1px dashed var(--line-ui);border-radius:10px;padding:18px;color:var(--text-2);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface)}
+.idx-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:600 12px/1.2 var(--mono);border:1px solid var(--line);background:var(--surface-2)}
+.idx-badge.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.idx-badge.active{background:var(--tint);color:var(--accent);border-color:var(--tint-line)}
+.idx-badge.term{background:var(--risky-bg);color:var(--risky);border-color:var(--risky)}
+.foot{color:var(--text-2);font-size:12.5px}
+.row-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select{border:1px solid var(--line-ui);border-radius:8px;padding:4px 8px;background:var(--surface);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>f0851 — UI index progress indicators</h1>
+      <p>Interactive mockup of the Grand Plan Units index and Themes facts banners. Switch either source across active and terminal states, or click <span class="mono">Retry</span> on a terminal banner to watch the live transition into refreshing/loading with elapsed ticking. Added post-build for <span class="mono">final-review-001 F2</span> (owner already approved <span class="mono">f0851</span> on <span class="mono">2026-12-31T19:52:12Z</span> after <span class="mono">explainer.html</span>).</p>
+    </div>
+    <div class="row-inline">
+      <button type="button" class="btn" id="theme-toggle">Dark theme</button>
+    </div>
+  </header>
+
+  <section class="card" aria-label="State controls">
+    <h2>Scenario controls (made-up data)</h2>
+    <div class="ctl-row">
+      <div class="ctl-label">
+        <span>Units index (<span class="mono">/api/units</span>)</span>
+        <span class="chip" id="units-chip">loading</span>
+      </div>
+      <div class="pills" id="units-pills"></div>
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label">
+        <span>Themes facts (<span class="mono">/api/themes</span>)</span>
+        <span class="chip" id="themes-chip">loading</span>
+      </div>
+      <div class="pills" id="themes-pills"></div>
+    </div>
+    <div class="ctl-row">
+      <div class="row-inline">
+        <label for="retry-outcome"><strong>When Retry finishes, simulate:</strong></label>
+        <select id="retry-outcome">
+          <option value="ok">Valid ok payload (clears banner)</option>
+          <option value="absent">Confirmed absent (exits refreshing)</option>
+          <option value="error">HTTP 503 error (returns to error)</option>
+          <option value="old">HTTP 404 older daemon (units returns to old)</option>
+        </select>
+        <button type="button" class="btn sm ghost" id="preset-boot">Preset: initial load</button>
+        <button type="button" class="btn sm ghost" id="preset-build">Preset: backend building</button>
+        <button type="button" class="btn sm ghost" id="preset-term">Preset: terminal errors</button>
+        <button type="button" class="btn sm ghost" id="preset-ok">Preset: both ok</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="preview-frame" aria-label="Grand Plan banner preview">
+    <div class="preview-top">
+      <span class="mono"><strong>z-nile</strong> / Grand Plan</span>
+      <span class="idx-badge active" id="toolbar-badge">units: loading</span>
+    </div>
+    <div class="preview-main">
+      <div class="gv-banners" id="banners"></div>
+      <div class="river-stub">
+        <span>Grand Plan river pane (unchanged; banners sit above the toolbar and clear independently once each source returns <span class="mono">ok</span>).</span>
+        <span class="mono" id="status-note">Active states show spinner, progress bar, phase, and elapsed seconds.</span>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">Palette and typography match <span class="mono">z-nile/app/index.html</span> (gold-e, light default + warm dark, gold/teal/amber/rose tokens only). Self-contained offline HTML; no external fonts or network calls.</p>
+</div>
+<script>
+(function () {
+  const UNIT_STATES = [
+    ["loading", "loading (null)"],
+    ["warming", "warming"],
+    ["refreshing", "refreshing"],
+    ["building", "building (42%)"],
+    ["absent", "absent"],
+    ["unavailable", "unavailable"],
+    ["unreadable", "unreadable"],
+    ["malformed-ok", "malformed ok"],
+    ["error", "error (over building)"],
+    ["old", "old (404)"],
+    ["ok", "ok (cleared)"],
+  ];
+  const THEME_STATES = [
+    ["loading", "loading (null)"],
+    ["warming", "warming"],
+    ["refreshing", "refreshing"],
+    ["building", "building (68%)"],
+    ["absent", "absent"],
+    ["unavailable", "unavailable"],
+    ["unreadable", "unreadable"],
+    ["malformed-ok", "malformed ok"],
+    ["error", "error (over warming)"],
+    ["ok", "ok (cleared)"],
+  ];
+  const ACTIVE = new Set(["loading", "warming", "refreshing", "building"]);
+
+  const state = {
+    units: { kind: "loading", phase: "fetching data", startedAt: Date.now() - 4000, attempts: 1, progress: null, retryIn: null, timer: null },
+    themes: { kind: "warming", phase: "warming cache", startedAt: Date.now() - 9000, attempts: 1, progress: null, retryIn: null, timer: null },
+  };
+
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return s + " s";
+    return Math.floor(s / 60) + " m " + (s % 60) + " s";
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function setKind(src, kind) {
+    const st = state[src];
+    if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+    st.kind = kind;
+    st.startedAt = Date.now() - (kind === "building" ? 12000 : 2000);
+    st.progress = kind === "building" ? (src === "units" ? 42 : 68) : null;
+    st.retryIn = kind === "building" && src === "units" ? 5 : null;
+    st.attempts = 1;
+    st.phase = kind === "loading" ? "fetching data"
+      : kind === "warming" ? "warming cache"
+      : kind === "refreshing" ? "checking for updates"
+      : kind === "building" ? (src === "units" ? "Scanning tracker" : "Hydrating themes")
+      : "";
+    render();
+  }
+  function triggerRetry(src) {
+    const st = state[src];
+    if (st.timer) clearTimeout(st.timer);
+    const wasOld = st.kind === "old";
+    st.kind = wasOld ? "loading" : "refreshing";
+    st.phase = wasOld ? "fetching data" : "checking for updates";
+    st.startedAt = Date.now();
+    st.progress = null;
+    st.retryIn = null;
+    st.attempts = Math.max(2, st.attempts + 1);
+    render();
+    const outcome = document.getElementById("retry-outcome").value;
+    st.timer = setTimeout(() => {
+      st.timer = null;
+      if (outcome === "ok") setKind(src, "ok");
+      else if (outcome === "absent") setKind(src, "absent");
+      else if (outcome === "old" && src === "units") setKind(src, "old");
+      else setKind(src, "error");
+    }, 1600);
+  }
+  function bannerFor(src) {
+    const isUnits = src === "units";
+    const label = isUnits ? "Units index" : "Themes facts";
+    const st = state[src];
+    if (st.kind === "ok") return "";
+    if (ACTIVE.has(st.kind)) {
+      const meta = [st.phase, '<span data-elapsed="' + src + '">' + esc(fmtDur(Date.now() - st.startedAt)) + "</span>"];
+      if (st.retryIn != null) meta.push("retrying in " + st.retryIn + " s");
+      else if (st.attempts > 1) meta.push("attempt " + st.attempts);
+      else meta.push("auto-updates when ready");
+      const bar = st.progress != null
+        ? '<span class="gv-banner-bar" role="progressbar" aria-label="' + esc(label) + ' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + st.progress + '"><i style="width:' + st.progress + '%"></i></span>'
+        : '<span class="gv-banner-bar is-indeterminate" role="progressbar" aria-label="' + esc(label) + ' progress"><i></i></span>';
+      return '<div class="gv-banner gv-banner-loading" role="status" aria-live="polite" aria-busy="true">' +
+        '<span class="gv-banner-spin" aria-hidden="true"></span>' +
+        '<span class="gv-banner-copy"><strong class="gv-banner-title">' + esc(label + " " + st.kind) + '</strong>' +
+        '<span class="gv-banner-meta"> · ' + meta.join(" · ") + "</span></span>" + bar + "</div>";
+    }
+    let msg = "";
+    if (isUnits) {
+      if (st.kind === "old") msg = "Units index is unavailable: This daemon is older than the page; restart with ./zn app.";
+      else if (st.kind === "error") msg = "Units index error: HTTP 503 (overriding previous building state).";
+      else if (st.kind === "unreadable" || st.kind === "malformed-ok") msg = "Units index is unreadable: Run ./zn board to rebuild it.";
+      else if (st.kind === "unavailable") msg = "Units index is unavailable: Run ./zn board or ./zn app.";
+      else msg = "Units index is absent: Run ./zn board or ./zn app.";
+    } else {
+      if (st.kind === "error") msg = "Themes facts error; showing units and approvals directly: HTTP 502 (overriding previous warming state).";
+      else if (st.kind === "unreadable" || st.kind === "malformed-ok") msg = "Themes facts unreadable; showing units and approvals directly: Run ./zn board to rebuild them.";
+      else if (st.kind === "unavailable") msg = "Themes facts unavailable; showing units and approvals directly: Themes off.";
+      else msg = "Themes facts are absent; showing units and approvals directly: No themes file.";
+    }
+    return '<div class="gv-banner gv-banner-terminal" role="status">' +
+      '<span class="gv-banner-msg">' + esc(msg) + '</span>' +
+      '<button type="button" class="btn sm ghost" data-retry="' + src + '">Retry</button></div>';
+  }
+  function renderPills(elId, list, src) {
+    const el = document.getElementById(elId);
+    el.innerHTML = list.map(([id, text]) =>
+      '<button type="button" class="btn sm' + (state[src].kind === id ? " active" : "") + '" data-set="' + src + ":" + id + '">' + esc(text) + "</button>"
+    ).join("");
+  }
+  function render() {
+    renderPills("units-pills", UNIT_STATES, "units");
+    renderPills("themes-pills", THEME_STATES, "themes");
+    for (const src of ["units", "themes"]) {
+      const chip = document.getElementById(src + "-chip");
+      const k = state[src].kind;
+      chip.textContent = k;
+      chip.className = "chip " + (k === "ok" ? "ok" : ACTIVE.has(k) ? "warn" : "");
+    }
+    const badge = document.getElementById("toolbar-badge");
+    const uk = state.units.kind;
+    badge.textContent = "units: " + (uk === "malformed-ok" ? "unreadable" : uk);
+    badge.className = "idx-badge " + (uk === "ok" ? "ok" : ACTIVE.has(uk) ? "active" : "term");
+    const html = [bannerFor("units"), bannerFor("themes")].filter(Boolean).join("");
+    document.getElementById("banners").innerHTML = html;
+    document.getElementById("status-note").textContent = html
+      ? "Terminal Retry buttons immediately enter active loading/refreshing until the request settles."
+      : "Both sources returned ok; zero banners rendered.";
+  }
+
+  document.addEventListener("click", ev => {
+    const setBtn = ev.target.closest("[data-set]");
+    if (setBtn) {
+      const [src, kind] = setBtn.getAttribute("data-set").split(":");
+      setKind(src, kind);
+      return;
+    }
+    const retryBtn = ev.target.closest("[data-retry]");
+    if (retryBtn) {
+      triggerRetry(retryBtn.getAttribute("data-retry"));
+    }
+  });
+  document.getElementById("preset-boot").addEventListener("click", () => { setKind("units", "loading"); setKind("themes", "loading"); });
+  document.getElementById("preset-build").addEventListener("click", () => { setKind("units", "building"); setKind("themes", "warming"); });
+  document.getElementById("preset-term").addEventListener("click", () => { setKind("units", "error"); setKind("themes", "malformed-ok"); });
+  document.getElementById("preset-ok").addEventListener("click", () => { setKind("units", "ok"); setKind("themes", "ok"); });
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    document.getElementById("theme-toggle").textContent = next === "dark" ? "Light theme" : "Dark theme";
+  });
+  setInterval(() => {
+    for (const src of ["units", "themes"]) {
+      const el = document.querySelector('[data-elapsed="' + src + '"]');
+      if (el && ACTIVE.has(state[src].kind)) el.textContent = fmtDur(Date.now() - state[src].startedAt);
+    }
+  }, 1000);
+  render();
+})();
+</script>
+</body>
+</html>

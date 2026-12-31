@@ -1919,6 +1919,51 @@
       if (typeof unlandedDepCountOf === "function" && unlandedDepCountOf(unit.id) > 0) return "blocking";
       return isPreparedUnit(unit) ? "future" : "backlog";
     }
+    const GV_ACTIVE_STATES = new Set(["loading", "warming", "refreshing", "building"]);
+    const isActiveSourceState = s => typeof s === "string" && GV_ACTIVE_STATES.has(s.trim().toLowerCase());
+    const isUnitsOk = resp => !!(resp && resp.state === "ok" && isObj(resp.facts) && Array.isArray(resp.facts.units));
+    const isThemesOk = resp => !!(resp && resp.state === "ok" && isObj(resp.facts) && Array.isArray(resp.facts.themes));
+    function normSourceInfo(resp, ok, meta, kindLabel) {
+      meta = isObj(meta) ? meta : {};
+      const busy = meta.busy === true;
+      const err = S(meta.err).trim();
+      const old = meta.old === true;
+      const why = resp ? S(resp.why).trim() : "";
+      const rawPhase = resp && typeof resp.phase === "string" ? resp.phase.trim() : "";
+      const respStarted = resp && Number.isFinite(resp.startedAt) && resp.startedAt > 0 ? resp.startedAt : (resp && Number.isFinite(resp.started_at) && resp.started_at > 0 ? resp.started_at : null);
+      const metaStarted = Number.isFinite(meta.startedAt) && meta.startedAt > 0 ? meta.startedAt : null;
+      const attempts = Number.isFinite(meta.attempts) && meta.attempts > 0 ? Math.floor(meta.attempts) : 0;
+      const retryRaw = resp ? (Number.isFinite(resp.retryIn) ? resp.retryIn : Number.isFinite(resp.retry_in) ? resp.retry_in : Number.isFinite(resp.retryAfter) ? resp.retryAfter : Number.isFinite(resp.retry_after) ? resp.retry_after : null) : null;
+      const retryAfter = retryRaw !== null && retryRaw > 0 ? retryRaw : null;
+      const progress = resp && Number.isFinite(resp.progress) && resp.progress >= 0 && resp.progress <= 100 ? Math.round(resp.progress) : null;
+      let status = "loading";
+      if (ok) {
+        status = "ok";
+      } else if (old) {
+        status = "old";
+      } else if (resp && typeof resp.state === "string") {
+        const rawSt = resp.state.trim().toLowerCase();
+        if (rawSt === "ok") status = busy ? "refreshing" : "unreadable";
+        else if (GV_ACTIVE_STATES.has(rawSt)) status = err ? (busy ? "refreshing" : "error") : rawSt;
+        else status = busy ? "refreshing" : (rawSt || "absent");
+      } else {
+        status = err && !busy ? "error" : "loading";
+      }
+      const active = GV_ACTIVE_STATES.has(status);
+      const retryingAfterErr = active && busy && !!err && status === "refreshing";
+      const defaultPhase = status === "loading" ? "fetching data" : status === "warming" ? "warming cache" : status === "refreshing" ? "checking for updates" : status === "building" ? (kindLabel === "Themes facts" ? "building theme facts" : "building index") : "";
+      return {
+        status,
+        active,
+        phase: active ? ((retryingAfterErr ? "" : rawPhase) || defaultPhase) : "",
+        why,
+        err,
+        startedAt: active ? (retryingAfterErr ? metaStarted : (respStarted != null ? respStarted : metaStarted)) : null,
+        attempts,
+        retryAfter,
+        progress,
+      };
+    }
     function buildModel(a) {
       a = a || {};
       const nowMs = a.nowMs == null ? env.now() : a.nowMs;
@@ -1935,9 +1980,11 @@
       const tierList = sixRungs ? GV_RUNGS : GV_TIERS;
       const tierLabels = sixRungs ? GV_RUNG_LABEL : GV_TIER_LABEL;
 
-      const unitsOk = !!(unitsResp && unitsResp.state === "ok" && isObj(unitsResp.facts) && Array.isArray(unitsResp.facts.units));
-      const unitsStatus = unitsOk ? "ok" : unitsResp && typeof unitsResp.state === "string" ? unitsResp.state : "absent";
-      const thOk = !!(themesResp && themesResp.state === "ok" && isObj(themesResp.facts) && Array.isArray(themesResp.facts.themes));
+      const unitsOk = isUnitsOk(unitsResp);
+      const thOk = isThemesOk(themesResp);
+      const unitsInfo = normSourceInfo(unitsResp, unitsOk, a.unitsMeta, "Units index");
+      const themesInfo = normSourceInfo(themesResp, thOk, a.themesMeta, "Themes facts");
+      const unitsStatus = unitsInfo.status;
       const apOk = !!(approvalsResp && approvalsResp.state === "ok" && isObj(approvalsResp.facts) && Array.isArray(approvalsResp.facts.themes));
 
       const indexById = new Map();
@@ -2820,14 +2867,18 @@
           query: S(flt.query || ""),
         },
         selectedId,
+        nowMs,
         unitsStatus,
+        unitsInfo,
         unitsCount: allUnits.length,
         unitsCommit: unitsOk && unitsResp.facts && typeof unitsResp.facts.commit === "string" ? unitsResp.facts.commit : "",
         unitsAt: unitsOk && unitsResp.facts && typeof unitsResp.facts.at === "number" ? unitsResp.facts.at : null,
-        unitsWhy: unitsResp ? S(unitsResp.why) : "",
+        unitsWhy: unitsInfo.why,
         approvalsState: approvalsResp ? S(approvalsResp.state) : "absent",
         approvalsWhy: approvalsResp ? S(approvalsResp.why) : "",
-        themesState: themesResp ? S(themesResp.state) : "absent",
+        themesState: themesInfo.status,
+        themesWhy: themesInfo.why,
+        themesInfo,
         indexById,
         raftOfMember,
         workerHandleOf,
@@ -4267,22 +4318,117 @@
       "</aside>";
     }
 
+    function sourceInfoFromModel(kind, model) {
+      model = model || {};
+      const info = kind === "units" ? model.unitsInfo : model.themesInfo;
+      if (isObj(info) && typeof info.status === "string") return info;
+      const status = S(kind === "units" ? model.unitsStatus : model.themesState).trim().toLowerCase() || "absent";
+      const why = S(kind === "units" ? model.unitsWhy : model.themesWhy).trim();
+      return {
+        status,
+        active: isActiveSourceState(status),
+        phase: "",
+        why,
+        err: "",
+        startedAt: null,
+        attempts: 0,
+        retryAfter: null,
+        progress: null,
+      };
+    }
+
+    function renderSourceBanner(kind, model) {
+      const isUnits = kind === "units";
+      const label = isUnits ? "Units index" : "Themes facts";
+      const info = sourceInfoFromModel(kind, model);
+      if (info.status === "ok") return "";
+      const nowMs = model && Number.isFinite(model.nowMs) ? model.nowMs : env.now();
+      if (info.active) {
+        const meta = [];
+        if (info.phase) meta.push(esc(info.phase));
+        if (info.startedAt != null && Number.isFinite(info.startedAt)) {
+          meta.push('<span class="gv-banner-elapsed" data-lsince="' + esc(String(info.startedAt)) + '">' + esc(fmtDur(nowMs - info.startedAt * 1000)) + "</span>");
+        }
+        if (info.retryAfter != null) meta.push("retrying in " + esc(String(Math.ceil(info.retryAfter))) + " s");
+        else if (info.attempts > 1) meta.push(esc((info.err ? "retrying (attempt " : "attempt ") + info.attempts + (info.err ? ")" : "")));
+        else meta.push("auto-updates when ready");
+        const bar = info.progress != null
+          ? '<span class="gv-banner-bar" role="progressbar" aria-label="' + esc(label) + ' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + info.progress + '"><i style="width:' + info.progress + '%"></i></span>'
+          : '<span class="gv-banner-bar is-indeterminate" role="progressbar" aria-label="' + esc(label) + ' progress"><i></i></span>';
+        return '<div class="gv-banner gv-banner-loading" data-banner-source="' + kind + '" data-banner-state="' + esc(info.status) + '" data-banner-kind="active" role="status" aria-live="polite" aria-busy="true">' +
+          '<span class="gv-banner-spin" aria-hidden="true"></span>' +
+          '<span class="gv-banner-copy"><strong class="gv-banner-title">' + esc(label + " " + info.status) + "</strong>" +
+          (meta.length ? '<span class="gv-banner-meta"> · ' + meta.join(" · ") + "</span>" : "") +
+          "</span>" + bar + "</div>";
+      }
+      let title = "";
+      let reason = "";
+      if (isUnits) {
+        if (info.status === "old") {
+          title = "Units index is unavailable";
+          reason = info.why || "This daemon is older than the page; restart with ./zn app.";
+        } else if (info.status === "error") {
+          title = "Units index error";
+          reason = info.err || info.why || "Could not load /api/units.";
+        } else if (info.status === "unreadable") {
+          title = "Units index is unreadable";
+          reason = info.why || "Run ./zn board to rebuild it.";
+        } else if (info.status === "unavailable") {
+          title = "Units index is unavailable";
+          reason = info.why || "Run ./zn board or ./zn app.";
+        } else if (info.status === "absent") {
+          title = "Units index is absent";
+          reason = info.why || "Run ./zn board or ./zn app.";
+        } else {
+          title = "Units index is " + info.status;
+          reason = info.why || info.err || "Run ./zn board or ./zn app.";
+        }
+      } else {
+        if (info.status === "error") {
+          title = "Themes facts error; showing units and approvals directly";
+          reason = info.err || info.why || "Could not load /api/themes.";
+        } else if (info.status === "unreadable") {
+          title = "Themes facts unreadable; showing units and approvals directly";
+          reason = info.why || "Run ./zn board to rebuild them.";
+        } else if (info.status === "unavailable") {
+          title = "Themes facts unavailable; showing units and approvals directly";
+          reason = info.why;
+        } else if (info.status === "absent") {
+          title = "Themes facts are absent; showing units and approvals directly";
+          reason = info.why;
+        } else {
+          title = "Themes facts " + info.status + "; showing units and approvals directly";
+          reason = info.why || info.err;
+        }
+      }
+      const retryAct = isUnits ? "refresh-units" : "refresh-themes";
+      const retryKey = isUnits ? "gv-retry-units" : "gv-retry-themes";
+      const msg = esc(title) + (reason ? ": " + esc(reason) : ".");
+      return '<div class="lv-err gv-banner gv-banner-terminal" data-banner-source="' + kind + '" data-banner-state="' + esc(info.status) + '" data-banner-kind="terminal" role="status">' +
+        '<span class="gv-banner-msg">' + msg + "</span>" +
+        '<button type="button" class="btn sm ghost gv-banner-retry" data-gv-act="' + retryAct + '" data-k="' + retryKey + '">Retry</button>' +
+        "</div>";
+    }
+
+    function renderBanners(model) {
+      const banners = [];
+      const uBan = renderSourceBanner("units", model);
+      if (uBan) banners.push(uBan);
+      const tBan = renderSourceBanner("themes", model);
+      if (tBan) banners.push(tBan);
+      return banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "";
+    }
+
     function renderShell(model, opts) {
       opts = opts || {};
-      const banners = [];
-      if (model.unitsStatus !== "ok") {
-        banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
-      }
-      if (model.themesState !== "ok") {
-        banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
-      }
+      const freshBanners = renderBanners(model);
       const actions = opts.actions || buildActions(model, opts.apFacts || null);
       const actionsOpen = opts.actionsOpen !== false;
       const linesMode = opts.linesMode === "bus" ? "bus" : "hover";
       return '<div class="gv-shell" data-actions-open="' + (actionsOpen ? "true" : "false") + '">' +
         renderActionsDrawer(actions, { open: actionsOpen, filter: opts.actionFilter, owner: opts.owner, hoverAction: opts.hoverAction }) +
         '<div class="gv-main">' +
-          (banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "") +
+          freshBanners +
           renderRiver(model, Object.assign({}, opts, { actions, actionsOpen, linesMode })) +
         "</div>" +
         renderOutbox(model, opts) +
@@ -4304,7 +4450,7 @@
       "</div>";
     }
 
-    const plan = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildActions, corner45Path, renderActionsDrawer, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const plan = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, AXIS_STATE: GV_AXIS_STATE, RISKS: GV_RISKS, CFD_LAYERS: GV_CFD_LAYERS, isActiveSourceState, isUnitsOk, isThemesOk, deadlineStatus, unitDecisionsSummary, buildWalkthroughSteps, walkthroughQueue, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildActions, corner45Path, renderActionsDrawer, buildTribDetail, reverseUnblocks, renderBanners, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -4708,6 +4854,10 @@
     { sel: ".gp-act-kind-landing", color: "--land", bg: "--land-bg", min: 4.5, css: "border:1px solid var(--land)", mark: "landing pill" },
     { sel: ".gp-act-kind-staged", color: "--ok", bg: "--ok-bg", min: 4.5, css: "border:1px solid var(--ok)", mark: "staged ready pill" },
     { sel: ".gp-ov-line", color: "--accent", bg: "--surface", min: 3, prop: "stroke", css: "fill:none;stroke-width:2", mark: "hover/bus connector line" },
+    { sel: ".gv-banner-loading", color: "--land", bg: "--land-bg", min: 4.5, css: "border:1px solid var(--land);border-radius:12px", mark: "spinner, progress bar, and live phase text" },
+    { sel: ".gv-banner-bar", color: "--land", bg: "--surface", min: 3, prop: "border-color", css: "border-width:1px;border-style:solid;border-radius:999px;overflow:hidden", mark: "progress bar track" },
+    { sel: ".gv-banner-bar>i", color: "--land", bg: "--surface", min: 3, prop: "background", css: "display:block;height:100%", mark: "progress bar fill" },
+    { sel: ".gv-banner-spin", color: "--land", bg: "--land-bg", min: 3, prop: "border-top-color", css: "border-right-color:var(--line);border-bottom-color:var(--line);border-left-color:var(--line);border-style:solid;border-width:2px;border-radius:50%", mark: "animated loading spinner" },
   ];
   const GV_CSS = GV_RULES.map(r => r.sel + "{" + (r.prop ? r.prop + ":var(" + r.color + ");" : "color:var(" + r.color + ");background:var(" + r.bg + ");") + r.css + "}").join("");
 
@@ -4972,7 +5122,15 @@
     ".su-inline{display:inline-flex;gap:8px;align-items:center}.su-cli{font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.su-chip{border:1px solid var(--line);border-radius:8px;padding:2px 7px;background:var(--surface-2)}" +
     ".su-new{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--wait-bg,var(--tint));color:var(--accent);border:1px solid var(--line)}" +
     ".su-warn{border:1px solid var(--wait);border-radius:12px;padding:10px 14px}.su-ok{color:var(--ok);font-weight:600;margin:0}.su-bind{display:grid;grid-template-columns:160px 100px 1fr;gap:8px;margin-top:6px;align-items:center}" +
-    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS + AP_CSS + GV_CSS + OWNER_CSS + STATS_CSS;
+    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" +
+    ".gv-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;margin:0;border-radius:12px;font-weight:600}" +
+    ".gv-banner-copy,.gv-banner-msg{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.gv-banner-meta{font-weight:500}.gv-banner-retry{flex:none}" +
+    ".gv-banner-spin{width:14px;height:14px;flex:none;animation:gv-spin .85s linear infinite}" +
+    ".gv-banner-bar{flex:0 0 120px;height:8px;display:block;position:relative;background:var(--surface)}" +
+    ".gv-banner-bar.is-indeterminate>i{width:38%;animation:gv-prog 1.3s ease-in-out infinite}" +
+    "@keyframes gv-spin{to{transform:rotate(360deg)}}@keyframes gv-prog{0%{transform:translateX(-100%)}100%{transform:translateX(265%)}}" +
+    "@media(prefers-reduced-motion:reduce){.gv-banner-spin,.gv-banner-bar.is-indeterminate>i{animation:none}}" +
+    MD_CSS + AP_CSS + GV_CSS + OWNER_CSS + STATS_CSS;
 
 
   function install(g) {
@@ -4981,8 +5139,8 @@
     const SU = { data: null, err: null, busy: false, saving: false, saveMsg: "", saveErr: "", draft: null };
     const LIVE = { on: !!g.location && (g.location.protocol === "http:" || g.location.protocol === "https:"), state: null, err: null, stream: false, why: "", build: "", reloading: false, busy: false, again: false };
     LIVE.ap = { resp: null, err: null, raw: null, note: null, appliedHash: null, idx: 0, stage: "design", msg: "", busy: false, again: false, theme: null, project: null };
-    LIVE.th = { resp: null, err: null, raw: null, busy: false, again: false };
-    LIVE.un = { resp: null, err: null, raw: null, etag: null, old: false, busy: false, again: false };
+    LIVE.th = { resp: null, err: null, raw: null, etag: null, busy: false, again: false, startedAt: null, attempts: 0 };
+    LIVE.un = { resp: null, err: null, raw: null, etag: null, old: false, busy: false, again: false, startedAt: null, attempts: 0 };
     g.LIVE = LIVE;
     function captureTokenFromHash() {
       if (!LIVE.on || !g.location) return false;
@@ -5459,7 +5617,9 @@
       const hasElk = typeof g.ELK === "function";
       return R.plan.buildModel({
         unitsResp: UN.resp,
+        unitsMeta: { busy: UN.busy, err: UN.err, old: UN.old, startedAt: UN.startedAt, attempts: UN.attempts },
         themesResp: TH.resp,
+        themesMeta: { busy: TH.busy, err: TH.err, startedAt: TH.startedAt, attempts: TH.attempts },
         approvalsResp: AP.resp,
         stateResp: LIVE.state,
         filter: { projects: GV.projects, tributaries: GV.tributaries, states: GV.states, waitingOnly: GV.waitingOnly, risks: GV.risks, assignees: GV.assignees, pocs: GV.pocs, workedBy: GV.workedBy, query: GV.query },
@@ -6130,15 +6290,12 @@
         const outEl = existingShell.querySelector(".gv-outbox");
         const spEl = existingShell.querySelector(".gv-sidepane");
         if (mainEl) {
-          const banners = [];
-          if (model.unitsStatus !== "ok") banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
-          if (model.themesState !== "ok") banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
           const riverEl = mainEl.querySelector(".gv-river");
           const freshRiverHtml = R.plan.renderRiver(model, {
             layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines, actions, actionsOpen: GV.actionsOpen, linesMode: GV.linesMode,
             ownerMode: !!ownerToken, talkAddr: OWN.talkAddr, talkNote: OWN.talkNote, talkErr: OWN.talkErr, talkMsg: OWN.talkMsg,
           });
-          const freshBanners = banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "";
+          const freshBanners = R.plan.renderBanners(model);
           const tmp = doc.createElement("div");
           tmp.innerHTML = freshRiverHtml;
           const oldTb = mainEl.querySelector(".gv-toolbar");
@@ -6211,8 +6368,9 @@
             riverEl.innerHTML = newRiver.innerHTML;
           }
           const oldBan = mainEl.querySelector(".gv-banners");
-          if (oldBan) oldBan.outerHTML = freshBanners;
-          else if (freshBanners && typeof mainEl.insertAdjacentHTML === "function") mainEl.insertAdjacentHTML("afterbegin", freshBanners);
+          if (oldBan) {
+            if (oldBan.outerHTML !== freshBanners) oldBan.outerHTML = freshBanners;
+          } else if (freshBanners && typeof mainEl.insertAdjacentHTML === "function") mainEl.insertAdjacentHTML("afterbegin", freshBanners);
         }
         if (outEl) {
           const tmp = doc.createElement("div");
@@ -6454,10 +6612,23 @@
     }
     function refreshThemes() {
       if (TH.busy) { TH.again = true; return; }
+      const wasNotOk = !R.plan.isThemesOk(TH.resp);
+      const prevActive = !TH.err && !!(TH.resp && typeof TH.resp.state === "string" && R.plan.isActiveSourceState(TH.resp.state));
+      const showedRefreshing = wasNotOk && !prevActive && (TH.resp !== null || TH.err !== null);
       TH.busy = true;
+      if (wasNotOk) {
+        if (TH.startedAt == null) TH.startedAt = Date.now() / 1000;
+        TH.attempts = (TH.attempts || 0) + 1;
+      }
+      if (showedRefreshing && isPlanPage() && typeof doc.querySelector === "function" && doc.querySelector(".gv-shell")) paintPlan(true);
       getFacts("/api/themes", TH).then(changed => {
         TH.busy = false;
-        if (changed) repaint();
+        const isOk = !TH.err && R.plan.isThemesOk(TH.resp);
+        const nowActive = !TH.err && !!(TH.resp && typeof TH.resp.state === "string" && R.plan.isActiveSourceState(TH.resp.state));
+        if (isOk) { TH.startedAt = null; TH.attempts = 0; }
+        else if (!nowActive) { TH.startedAt = null; }
+        else if (TH.startedAt == null) { TH.startedAt = Date.now() / 1000; }
+        if (changed || showedRefreshing) repaint();
         updateNotifications();
         updateBadge();
         if (TH.again) { TH.again = false; refreshThemes(); }
@@ -6465,10 +6636,18 @@
     }
     /* the units index: asked for on first need and again with the tag it holds, so an unchanged index costs a 304 and no repaint; a 404
        is an older daemon, said in words and not asked again */
-    function refreshUnits() {
+    function refreshUnits(forceRefreshing) {
       if (UN.old) return;
       if (UN.busy) { UN.again = true; return; }
+      const wasNotOk = !R.plan.isUnitsOk(UN.resp);
+      const prevActive = !UN.err && !UN.old && !!(UN.resp && typeof UN.resp.state === "string" && R.plan.isActiveSourceState(UN.resp.state));
+      const showedRefreshing = wasNotOk && !prevActive && (forceRefreshing === true || UN.resp !== null || UN.err !== null);
       UN.busy = true;
+      if (wasNotOk) {
+        if (UN.startedAt == null) UN.startedAt = Date.now() / 1000;
+        UN.attempts = (UN.attempts || 0) + 1;
+      }
+      if (showedRefreshing && isPlanPage() && typeof doc.querySelector === "function" && doc.querySelector(".gv-shell")) paintPlan(true);
       g.fetch("/api/units", { cache: "no-store", headers: UN.etag ? { "If-None-Match": UN.etag } : {} }).then(r => {
         if (r.status === 404) { const was = UN.old; UN.old = true; UN.resp = null; return !was; }
         if (r.status === 304) return false;
@@ -6491,7 +6670,12 @@
         });
       }).catch(e => { const msg = e && e.message ? e.message : String(e); const changed = UN.err !== msg; UN.err = msg; return changed; }).then(changed => {
         UN.busy = false;
-        if (changed) repaint();
+        const isOk = !UN.err && !UN.old && R.plan.isUnitsOk(UN.resp);
+        const nowActive = !UN.err && !UN.old && !!(UN.resp && typeof UN.resp.state === "string" && R.plan.isActiveSourceState(UN.resp.state));
+        if (isOk) { UN.startedAt = null; UN.attempts = 0; }
+        else if (!nowActive) { UN.startedAt = null; }
+        else if (UN.startedAt == null) { UN.startedAt = Date.now() / 1000; }
+        if (changed || showedRefreshing) repaint();
         updateBadge();
         if (UN.again) { UN.again = false; refreshUnits(); }
       });
@@ -7565,6 +7749,18 @@
               GV.zoom = 1;
             }
             paintPlan(true);
+            return;
+          }
+          if (act === "refresh-units") {
+            const wasOld = UN.old;
+            UN.old = false;
+            UN.etag = null;
+            refreshUnits(wasOld);
+            return;
+          }
+          if (act === "refresh-themes") {
+            TH.etag = null;
+            refreshThemes();
             return;
           }
           if (act === "refresh-plan") {

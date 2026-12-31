@@ -1,0 +1,40 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 19:04	1 spec	0	0	test			3.522	3.323		3.522	tokens,ai
+2026-12-31 19:04	f0851: add failing UI index progress indicators spec	323	0	build							tokens,wall,cpu,ai
+2026-12-31 19:05	1 spec	0	0	test			2.927	2.427		2.927	tokens,ai
+2026-12-31 19:05	1 spec	0	0	test			3.243	2.673		3.243	tokens,ai
+2026-12-31 19:05	1 spec	0	0	test			2.963	2.447		2.963	tokens,ai
+2026-12-31 19:06	3 runs	0	0	other			14.367	10.999			tokens,ai
+2026-12-31 19:06	f0851: add live progress indicators to index banners	222	34	build							tokens,wall,cpu,ai
+2026-12-31 19:06	1 spec	0	0	test			0.706	0.767		0.706	tokens,ai
+2026-12-31 19:06	1 spec	0	0	test			0.684	0.750		0.684	tokens,ai
+2026-12-31 19:06	static	0	0	test			11.080	36.003		11.080	tokens,ai
+2026-12-31 19:06	1 spec	0	0	test			3.307	2.602		3.307	tokens,ai
+2026-12-31 19:06	1 spec	0	0	test			3.393	2.664		3.393	tokens,ai
+2026-12-31 19:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 19:07	affected	0	0	test			14.302	22.612		14.302	tokens,ai
+2026-12-31 19:07	1 spec	0	0	test			0.640	0.690		0.640	tokens,ai
+2026-12-31 19:07	R0610: final verification logs	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:07	R0610: commit trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:09	f0851: add explainer page	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:58	6 runs	0	0	other			11.723	10.352			tokens,ai
+2026-12-31 20:01	R0610: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-31 20:03	1 spec	0	0	test			13.203	4.371		13.203	tokens,ai
+2026-12-31 20:09	1 spec	0	0	test			22.399	5.690		22.399	tokens,ai
+2026-12-31 20:08	11 runs	0	0	other			220.175	34.455			tokens,ai
+2026-12-31 20:09	f0851: fix Retry transitions and add post-build mockup	147	17	code-review							tokens,wall,cpu,ai
+2026-12-31 20:09	1 spec	0	0	test			1.106	1.267		1.106	tokens,ai
+2026-12-31 20:10	static	0	0	test			9.590	18.229		9.590	tokens,ai
+2026-12-31 20:10	R0610: address final-review-001 and hand off finish step	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 20:14	static	0	0	test			52.175	24.503		52.175	tokens,ai
+2026-12-31 20:15	1 spec	0	0	test			22.369	7.044		22.369	tokens,ai
+2026-12-31 20:15	1 spec	0	0	test			3.642	1.356		3.642	tokens,ai
+2026-12-31 20:18	static	0	0	test			60.075	22.869		60.075	tokens,ai
+2026-12-31 20:18	1 spec	0	0	test			2.143	1.689		2.143	tokens,ai
+2026-12-31 20:18	1 spec	0	0	test			1.846	1.429		1.846	tokens,ai
+2026-12-31 20:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:20	R0610: update trace-001 for finished commit 7d5c3a9a5c	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:22	affected	0	0	test			99.886	41.563		99.886	tokens,ai
+2026-12-31 20:25	affected	0	0	test			30.310	40.701		30.310	tokens,ai
+2026-12-31 20:29	affected	0	0	test			130.458	55.184		130.458	tokens,ai
+2026-12-31 20:31	R0610: bind f0851	668	26	deliver	32190504	gemini-4-neon-high					wall,cpu,ai
