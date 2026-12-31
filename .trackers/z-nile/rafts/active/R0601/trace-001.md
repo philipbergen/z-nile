@@ -1,6 +1,6 @@
 # Trace: R0601
 
-Commit: c8894b750368b3352527df6d3ec206c4815ade33
+Commit: 30fbab232c777eb2cf5ea0ba2bb0075980fd5e2b
 
 ## Claims
 
@@ -31,3 +31,4 @@ Commit: c8894b750368b3352527df6d3ec206c4815ade33
 | z-nile/go/internal/cmd/guardutil/batch.go | c0866:P1, c0866:AC1, c0866:AC6 |
 | z-nile/go/internal/cmd/who/who.go | c0866:P1, c0866:AC1, c0866:AC6 |
 | z-nile/go/internal/gitx/native.go | c0866:P1, c0866:AC2, c0866:AC6 |
+| z-nile/go/internal/gitx/packed_refs_cache_test.go | c0866:AC2, c0866:AC4 |
