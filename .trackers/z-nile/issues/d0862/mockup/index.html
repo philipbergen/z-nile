@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>d0862 mockup: Godview overlay line clip</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --line:#e3e0d6; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --risky:#b4123a; --risky-bg:#fde0e6; --back:#9a3705; --back-bg:#ffe6d3;
+  --ok:#146c34; --ok-bg:#d9f6e2; --land:#075985; --land-bg:#d9efff;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.top{position:relative;z-index:10;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.top h1{margin:0;font-size:15px;font-weight:700}
+.ctl{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:4px 10px;font-weight:650;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.shell{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr) 260px;gap:8px;padding:8px;overflow:hidden}
+.drawer{position:relative;z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.main{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.toolbar,.tribs{position:relative;z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--text-2)}
+.river{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:14px}
+.outbox{position:relative;z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12.5px;display:flex;flex-direction:column;gap:8px}
+.card{border:1px solid var(--line-ui);border-left:3px solid var(--risky);border-radius:8px;padding:8px;background:var(--bg);cursor:pointer}
+.card[data-kind="question"]{border-left-color:var(--back)}
+.card[data-active="true"]{border-color:var(--accent);background:var(--tint)}
+.trib{border:1.5px solid var(--line-ui);border-radius:10px;background:var(--surface);padding:10px;min-height:150px}
+.trib h3{margin:0 0 6px;font-size:13px}
+.spacer{height:240px;border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;color:var(--text-2);font-size:12px}
+.sidepane{position:fixed;top:48px;right:0;bottom:0;width:270px;z-index:65;background:var(--surface);border-left:2px solid var(--line-ui);padding:12px;display:flex;flex-direction:column;gap:8px}
+.sidepane[hidden]{display:none}
+.ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}
+.ov.buggy{z-index:20;overflow:visible}
+.ov-line{fill:none;stroke:var(--risky);stroke-width:2.5}
+.ov-line[data-kind="question"]{stroke:var(--back)}
+.mono{font-family:var(--mono);font-size:12px}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
+.badge.bug{background:var(--risky-bg);color:var(--risky);border-color:var(--risky)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>d0862 Mockup: Godview Overlay Line Clip</h1>
+  <div class="ctl">
+    <button type="button" class="btn" id="mode-after" aria-pressed="true">After (Fixed)</button>
+    <button type="button" class="btn" id="mode-before" aria-pressed="false">Before (Buggy)</button>
+  </div>
+  <div class="ctl">
+    <label for="sp-sel">Sidepane:</label>
+    <select id="sp-sel">
+      <option value="">Closed</option>
+      <option value="f0301">Open: f0301 (ui)</option>
+      <option value="f0302">Open: f0302 (gate)</option>
+    </select>
+  </div>
+  <span class="badge" id="status-badge">Clipped to .gv-river, z-index 2</span>
+</header>
+<div class="shell">
+  <aside class="drawer" id="drawer">
+    <strong>Actions Needed</strong>
+    <div class="card" data-item="f0301" data-trib="ui" data-kind="approval">
+      <div class="mono">f0301 · ui</div>
+      <div>UI approval item (hover me)</div>
+    </div>
+    <div class="card" data-item="f0302" data-trib="gate" data-kind="question">
+      <div class="mono">f0302 · gate</div>
+      <div>Gate question (scroll river to hide)</div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="toolbar">Toolbar &amp; Queue drawer (z-index: 5) — lines must never paint over this chrome</div>
+    <div class="tribs">TRIBS bar (z-index: 5): ui · gate · engine</div>
+    <div class="river" id="river">
+      <div class="trib" data-trib="ui"><h3>tributary: ui</h3><p>Scroll this river down to move <strong>ui</strong> off the top edge, then hover <code>f0301</code>.</p></div>
+      <div class="spacer">Intermediate tributaries (scroll area)</div>
+      <div class="trib" data-trib="gate"><h3>tributary: gate</h3><p>Initially scrolled below the fold. Hover <code>f0302</code> before and after scrolling down.</p></div>
+    </div>
+  </div>
+  <aside class="outbox">
+    <strong>Approval Outbox / Skipped</strong>
+    <p class="mono">z-index: 5 (above overlay)</p>
+    <p>Hover an Actions Needed card, scroll the river, or open a different item in the Sidepane to compare Before vs After.</p>
+  </aside>
+  <svg class="ov" id="ov" aria-hidden="true"></svg>
+</div>
+<aside class="sidepane" id="sidepane" hidden>
+  <strong id="sp-title">Item Sidepane</strong>
+  <p id="sp-desc">When another item is selected here, hovering a different action card suppresses its connector line in After mode.</p>
+</aside>
+<script>
+const ov = document.getElementById("ov");
+const river = document.getElementById("river");
+const spSel = document.getElementById("sp-sel");
+const spEl = document.getElementById("sidepane");
+const spTitle = document.getElementById("sp-title");
+const badge = document.getElementById("status-badge");
+const btnAfter = document.getElementById("mode-after");
+const btnBefore = document.getElementById("mode-before");
+let buggy = false;
+let hovered = null;
+
+function corner45(sx, sy, tx, ty) {
+  return `M${sx},${sy} L${tx - 18},${ty - 18} L${tx},${ty}`;
+}
+
+function redraw() {
+  ov.classList.toggle("buggy", buggy);
+  const selected = spSel.value;
+  spEl.hidden = !selected;
+  if (selected) spTitle.textContent = "Sidepane: " + selected;
+  if (!hovered) { ov.innerHTML = ""; return; }
+  const item = hovered.dataset.item;
+  const trib = hovered.dataset.trib;
+  const kind = hovered.dataset.kind;
+  const target = river.querySelector(`.trib[data-trib="${trib}"]`);
+  if (!target) { ov.innerHTML = ""; return; }
+  const vr = river.getBoundingClientRect();
+  const cr = hovered.getBoundingClientRect();
+  const tr = target.getBoundingClientRect();
+  if (!buggy && selected && item !== selected) {
+    badge.textContent = `Suppressed: hovering ${item} while ${selected} selected`;
+    ov.innerHTML = "";
+    return;
+  }
+  const sx = Math.round(cr.right), sy = Math.round((cr.top + cr.bottom) / 2);
+  const tx = Math.round(tr.left);
+  if (buggy) {
+    const ty = Math.round(Math.max(vr.top + 12, Math.min(vr.bottom - 12, tr.top)));
+    ov.innerHTML = `<path class="ov-line" data-kind="${kind}" d="${corner45(sx, sy, tx, ty)}"></path>`;
+    badge.className = "badge bug";
+    badge.textContent = `Buggy: z-index 20, clamped ty=${ty}`;
+    return;
+  }
+  if (!(tr.top >= vr.top + 4 && tr.top <= vr.bottom - 4)) {
+    ov.innerHTML = "";
+    badge.className = "badge";
+    badge.textContent = `Omitted: ${trib} scrolled outside .gv-river`;
+    return;
+  }
+  const ty = Math.round(tr.top);
+  const x = Math.round(vr.left), y = Math.round(vr.top), w = Math.max(0, Math.round(vr.right - vr.left)), h = Math.max(0, Math.round(vr.bottom - vr.top));
+  ov.innerHTML = `<defs><clipPath id="gp-river-clip"><rect x="${x}" y="${y}" width="${w}" height="${h}"></rect></clipPath></defs><g clip-path="url(#gp-river-clip)"><path class="ov-line" data-kind="${kind}" d="${corner45(sx, sy, tx, ty)}"></path></g>`;
+  badge.className = "badge";
+  badge.textContent = `Fixed: clipped to .gv-river, unclamped ty=${ty}`;
+}
+
+for (const c of document.querySelectorAll(".card")) {
+  c.addEventListener("mouseenter", () => { hovered = c; c.dataset.active = "true"; redraw(); });
+  c.addEventListener("mouseleave", () => { if (hovered === c) hovered = null; c.dataset.active = "false"; redraw(); });
+}
+river.addEventListener("scroll", redraw);
+window.addEventListener("resize", redraw);
+spSel.addEventListener("change", redraw);
+btnAfter.addEventListener("click", () => { buggy = false; btnAfter.setAttribute("aria-pressed", "true"); btnBefore.setAttribute("aria-pressed", "false"); redraw(); });
+btnBefore.addEventListener("click", () => { buggy = true; btnAfter.setAttribute("aria-pressed", "false"); btnBefore.setAttribute("aria-pressed", "true"); redraw(); });
+</script>
+</body>
+</html>
