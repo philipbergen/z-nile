@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b364913465061cc4471f2c10db6db2cbc1c6607a56477736006030c5069ada4a">
+<title>d0881: Trackerindex no optional locks</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0881</span>
+      <span class="pill ok">defect · normal · auto</span>
+      <span class="pill teal">reworks f0562</span>
+      <span class="pill">contract b36491346506</span>
+    </div>
+    <h1>d0881: Trackerindex no optional locks</h1>
+    <p class="lead">Stops background <code>trackerindex</code> scans and <code>zn worktree</code> cleanliness checks from taking optional <code>index.lock</code> writes on linked worktrees.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Read-only <code>git status --porcelain</code> calls in <code>trackerindex</code> (<code>evalWorktreeStaged</code>) and <code>zn worktree &lt;R-id|name&gt;</code> currently omit <code>--no-optional-locks</code>, and <code>trackerindex</code> leaves <code>GIT_OPTIONAL_LOCKS</code> unset. When a worktree file's timestamp is stale, git creates and renames <code>.git/worktrees/&lt;wt&gt;/index.lock</code> just to refresh its stat cache, causing lock contention and stale 0-byte locks if <code>znlive</code> cancels or restarts. This fix defaults <code>GIT_OPTIONAL_LOCKS=0</code> for all read-only git calls inside <code>trackerindex</code> and passes <code>--no-optional-locks</code> before <code>status</code> in both callers.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Background index scans and <code>zn worktree</code> cleanliness checks never touch <code>index.lock</code>, even when <code>GIT_OPTIONAL_LOCKS=1</code> is set, while still detecting dirty files accurately.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Leaves <code>d0880</code> (<code>zn approve</code> lock retry/rollback), <code>zn worktree-prune</code> (already uses <code>--no-optional-locks</code>), existing lock files, and mutating git commands untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">optional index refresh</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="180" height="54" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="110" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">evalWorktreeStaged</text>
+          <text x="110" y="75" text-anchor="middle" font-size="10.5" fill="var(--text-2)">git status --porcelain</text>
+          <rect x="20" y="106" width="180" height="54" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="110" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">zn worktree &lt;R-id&gt;</text>
+          <text x="110" y="147" text-anchor="middle" font-size="10.5" fill="var(--text-2)">git status --porcelain</text>
+          <line x1="200" y1="61" x2="262" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="200" y1="133" x2="262" y2="104" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="258,84 268,94 254,96" fill="var(--accent)"/>
+          <polygon points="254,98 268,100 258,110" fill="var(--accent)"/>
+          <rect x="270" y="56" width="170" height="82" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="355" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Creates index.lock</text>
+          <text x="355" y="103" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Refreshes stat cache</text>
+          <text x="355" y="120" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Stale lock on ctx cancel</text>
+        </svg>
+      </div>
+      <p class="caption">With no <code>--no-optional-locks</code> flag or <code>GIT_OPTIONAL_LOCKS=0</code> default, stale timestamps trigger <code>index.lock</code> creation and rename.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">4 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Production Go</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/trackerindex/index.go</code>
+              <span class="desc">Add <code>readOnlyGitEnv</code> / <code>idx.gitEnv()</code> defaulting <code>GIT_OPTIONAL_LOCKS=0</code> when unset, route read-only git calls through it, and pass <code>--no-optional-locks</code> before <code>status</code> in <code>evalWorktreeStaged</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/worktree/worktree.go</code>
+              <span class="desc">Pass <code>--no-optional-locks</code> before <code>status</code> in <code>runWorktree</code> (line 136), matching <code>prune.go:533</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Unit tests</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/trackerindex/optional_locks_test.go</code>
+              <span class="desc">Unit tests for <code>readOnlyGitEnv</code> edge cases (<code>nil</code>, omitted, explicit <code>1</code>/<code>0</code>/empty, non-mutation).</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/worktree/optional_locks_test.go</code>
+              <span class="desc">Focused unit coverage alongside the sequestered acceptance test for <code>worktree.Run</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">lock-free read-only checks</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="194" height="54" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="117" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">evalWorktreeStaged + gitEnv</text>
+          <text x="117" y="75" text-anchor="middle" font-size="10" fill="var(--text-2)">GIT_OPTIONAL_LOCKS=0 + flag</text>
+          <rect x="20" y="106" width="194" height="54" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="117" y="129" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">zn worktree &lt;R-id&gt;</text>
+          <text x="117" y="147" text-anchor="middle" font-size="10" fill="var(--text-2)">--no-optional-locks status</text>
+          <line x1="214" y1="61" x2="264" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+          <line x1="214" y1="133" x2="264" y2="104" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="260,84 270,94 256,96" fill="var(--ok-fg)"/>
+          <polygon points="256,98 270,100 260,110" fill="var(--ok-fg)"/>
+          <rect x="272" y="56" width="168" height="82" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="356" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">No index.lock</text>
+          <text x="356" y="103" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Index inode untouched</text>
+          <text x="356" y="120" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Dirty files still flagged</text>
+        </svg>
+      </div>
+      <p class="caption">Both callers read worktree cleanliness without creating <code>index.lock</code>, even when <code>GIT_OPTIONAL_LOCKS=1</code> is set.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>D1: Raise risk from easy to normal for Go acceptance tests</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Follows <code>c0720</code> and <code>taste.md</code> by using pure Go acceptance specs instead of a <code>.spec.luau</code> wrapper.</li>
+          <li>Keeps <code>approval: auto</code> and <code>0</code> design-review rounds (<code>type: defect</code>, <code>pre_code_approval = "off"</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Leaves the <code>easy</code> short-note path rather than waiting for a separate chore to update <code>deliveryutil.EasyNote</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D2: Put readOnlyGitEnv inside trackerindex and keep diff scoped</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Protects <code>znlive</code> (<code>Env: nil</code>), direct <code>&amp;Index{}</code> callers in tests, and explicit <code>GIT_OPTIONAL_LOCKS=1</code> callers.</li>
+          <li>Avoids touching <code>livecmd/serve.go</code>, <code>d0880</code>, or unrelated foreground CLI callers.</li>
+        </ul>
+        <ul class="cons">
+          <li>Other synchronous foreground <code>status --porcelain</code> callers outside <code>trackerindex</code> and <code>cmd/worktree</code> remain unchanged.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0881 · zn-contract b36491346506 · self-contained explainer · run zn explain d0881 after merge</footer>
+
+</div>
+</body>
+</html>
