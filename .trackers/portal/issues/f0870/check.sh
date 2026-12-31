@@ -9,6 +9,10 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Live.plan, Live.attributes, and Live.project set PaidPlay='live', Pickman product IDs, and 0 for other titles, fail closed without leaking the API key, and skip when unconfigured" lune run tests/run -- "$A/live-plan.spec.luau"
+check "AC2: Live.deploy builds all targets before publishing, cleans up tmp, writes GITHUB_OUTPUT, and Live.runtime runs tests/runtime/live for the requested place" lune run tests/run -- "$A/live-drivers.spec.luau"
+check "AC3: tests/runtime/live/paid-play.luau returns PASS on live-wired Portal and Games servers and fails on any broken live paid-play condition" lune run tests/run -- "$A/runtime.spec.luau"
+check "AC4: .github/workflows/deploy-live.yml is manual-only from portal/ with ROBLOX_LIVE_* vars and deploy.yml stays Beta-only" lune run tests/run -- "$A/workflow.spec.luau"
+check "AC5: existing Beta publish specs (c0210/plan, c0210/workflow, c0829/deploy-if) pass unchanged" lune run tests/run -- tests/acceptance/c0210/plan.spec.luau tests/acceptance/c0210/workflow.spec.luau tests/acceptance/c0829/deploy-if.spec.luau
 
 finish
