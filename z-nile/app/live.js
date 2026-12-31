@@ -3717,7 +3717,7 @@
     function renderSidepane(model, opts) {
       opts = opts || {};
       const expanded = !!opts.sidepaneExpanded;
-      const expandBtnHtml = '<button type="button" class="btn ghost sm" data-gv-act="toggle-sidepane-width" data-k="gv-sp-expand" aria-pressed="' + (expanded ? "true" : "false") + '" aria-label="' + (expanded ? "Collapse side pane to default width" : "Expand side pane to 60% width") + '">' + (expanded ? "Default width" : "Expand 60%") + "</button>";
+      const expandBtnHtml = '<button type="button" class="btn ghost sm" data-gv-act="toggle-sidepane-width" data-k="gv-sp-expand" aria-pressed="' + (expanded ? "true" : "false") + '" aria-label="' + (expanded ? "Switch side pane to normal view" : "Switch side pane to wide view") + '">' + (expanded ? "Normal view" : "Wide view") + "</button>";
       const headerActsHtml = '<div class="gv-pane-h-acts">' + expandBtnHtml + '<button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></div>';
       const spView = opts.sidepaneView === "trib" ? "trib" : (opts.sidepaneView === "walkthrough" ? "walkthrough" : "item");
       const selTrib = S(opts.selectedTrib);
