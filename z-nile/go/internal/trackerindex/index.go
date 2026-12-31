@@ -98,6 +98,7 @@ func (idx *Index) Close() {
 func (idx *Index) Invalidate() {
 	idx.mu.Lock()
 	idx.invalidated = true
+	idx.layerActiveSig = ""
 	idx.withdrawnMu.Lock()
 	idx.withdrawnFailedSHA = ""
 	idx.withdrawnMu.Unlock()
@@ -2113,6 +2114,134 @@ func (idx *Index) refreshBusCacheLocked(ctx context.Context, fast IndexKey) erro
 	return nil
 }
 
+func activeRaftIDsOf(items map[string]*IndexedItem) (map[string]bool, string) {
+	var ids []string
+	for id, it := range items {
+		if it != nil && it.Kind == "raft" && it.Where == "active" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, ""
+	}
+	sort.Strings(ids)
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set, strings.Join(ids, ",")
+}
+
+func (idx *Index) refreshLayerStateLocked(ctx context.Context, gdir string, base *Snapshot, fast IndexKey) error {
+	refsChanged := false
+	if fast.RefsSig != idx.layerRefsSig || idx.layerBranches == nil || idx.layerBranchRefs == nil {
+		byBranch, byID, byRaftIssue := collectLayerBranchRefsFast(gdir)
+		idx.layerBranchRefs = byBranch
+		idx.layerBranchByRaftIssue = byRaftIssue
+		idx.layerBranches = make(map[string]string, len(byID))
+		for id, ref := range byID {
+			idx.layerBranches[id] = ref.Branch
+		}
+		refsChanged = true
+	}
+	var items map[string]*IndexedItem
+	if base != nil {
+		items = base.Items
+	}
+	activeRafts, activeSig := activeRaftIDsOf(items)
+	if !refsChanged && idx.layerBuilt != nil && activeSig == idx.layerActiveSig {
+		return nil
+	}
+	layerBuilt := make(map[string]bool)
+	hadErr := false
+	if len(activeRafts) > 0 {
+		type layerEntry struct {
+			id   string
+			sha  string
+			raft string
+			pos  int
+		}
+		byRaft := make(map[string][]layerEntry)
+		for _, ref := range idx.layerBranchRefs {
+			if ref.Branch == "" {
+				continue
+			}
+			parts := strings.Split(ref.Branch, "/")
+			if len(parts) != 3 {
+				continue
+			}
+			if !activeRafts[parts[0]] {
+				continue
+			}
+			pos, perr := strconv.Atoi(parts[1])
+			if perr != nil {
+				continue
+			}
+			byRaft[parts[0]] = append(byRaft[parts[0]], layerEntry{
+				id:   parts[2],
+				sha:  ref.SHA,
+				raft: parts[0],
+				pos:  pos,
+			})
+		}
+		originMainSHA, _ := ReadRefFast(gdir, "refs/remotes/origin/main")
+		for _, entries := range byRaft {
+			slices.SortFunc(entries, func(a, b layerEntry) int {
+				if a.pos != b.pos {
+					return cmp.Compare(a.pos, b.pos)
+				}
+				return cmp.Compare(a.id, b.id)
+			})
+			prevSHA := originMainSHA
+			for _, ent := range entries {
+				if prevSHA == "" || ent.sha == "" {
+					prevSHA = ent.sha
+					continue
+				}
+				key := layerBuiltKey{prevSHA: prevSHA, brSHA: ent.sha}
+				if cached, ok := idx.layerBuiltCache[key]; ok {
+					layerBuilt[ent.id] = cached
+					prevSHA = ent.sha
+					continue
+				}
+				out, err := idx.runGit(ctx, "log", "--format=%s", prevSHA+".."+ent.sha)
+				if err != nil {
+					if ctx.Err() != nil {
+						return ctx.Err()
+					}
+					hadErr = true
+					prevSHA = ent.sha
+					continue
+				}
+				var subjects []string
+				for _, line := range strings.Split(out, "\n") {
+					if line = strings.TrimSpace(line); line != "" {
+						subjects = append(subjects, line)
+					}
+				}
+				onlyStart := len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
+					return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
+				})
+				built := trackerfmt.IsBuiltLayer(onlyStart, len(subjects))
+				if idx.layerBuiltCache == nil || len(idx.layerBuiltCache) >= maxLayerBuiltCache {
+					idx.layerBuiltCache = make(map[layerBuiltKey]bool)
+				}
+				idx.layerBuiltCache[key] = built
+				layerBuilt[ent.id] = built
+				prevSHA = ent.sha
+			}
+		}
+	}
+	idx.layerBuilt = layerBuilt
+	idx.layerRefsSig = fast.RefsSig
+	if hadErr {
+		idx.layerActiveSig = ""
+	} else {
+		idx.layerActiveSig = activeSig
+	}
+	return nil
+}
+
 func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast IndexKey) (*Snapshot, error) {
 	if err := idx.refreshBusCacheLocked(ctx, fast); err != nil {
 		return nil, err
@@ -2122,64 +2251,14 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 	evictAfterSec := (idx.cfg.LostAfter + idx.cfg.LostRemoveAfter).Seconds()
 
 	// Refresh layer branch mapping from local/origin refs when RefsSig changes (0 subprocesses).
-	// Compute layerBuilt in ascending layer position per raft (prior layer tip for pos > 1, origin/main for pos 1)
+	// Compute layerBuilt in ascending layer position per active raft (prior layer tip for pos > 1, origin/main for pos 1)
 	// before scanWorktreeWaiting so worktree waiting sees accurate Built state.
 	gdir := idx.cfg.GitCommonDir
 	if gdir == "" {
 		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
 	}
-	if fast.RefsSig != idx.layerRefsSig || idx.layerBranches == nil {
-		idx.layerBranches = ReadLayerBranchesFast(gdir)
-		idx.layerBuilt = make(map[string]bool, len(idx.layerBranches))
-		type layerEntry struct {
-			id   string
-			br   string
-			raft string
-			pos  int
-		}
-		byRaft := make(map[string][]layerEntry)
-		for id, br := range idx.layerBranches {
-			if br == "" {
-				continue
-			}
-			parts := strings.Split(br, "/")
-			if len(parts) != 3 {
-				continue
-			}
-			pos, perr := strconv.Atoi(parts[1])
-			if perr != nil {
-				continue
-			}
-			byRaft[parts[0]] = append(byRaft[parts[0]], layerEntry{id: id, br: br, raft: parts[0], pos: pos})
-		}
-		for _, entries := range byRaft {
-			slices.SortFunc(entries, func(a, b layerEntry) int {
-				if a.pos != b.pos {
-					return cmp.Compare(a.pos, b.pos)
-				}
-				return cmp.Compare(a.id, b.id)
-			})
-			prev := "origin/main"
-			for _, ent := range entries {
-				out, _, err := gitx.RunEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, nil, "log", "--format=%s", prev+".."+ent.br)
-				if err != nil {
-					prev = ent.br
-					continue
-				}
-				var subjects []string
-				for _, line := range strings.Split(string(out), "\n") {
-					if line = strings.TrimSpace(line); line != "" {
-						subjects = append(subjects, line)
-					}
-				}
-				onlyStart := len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
-					return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
-				})
-				idx.layerBuilt[ent.id] = trackerfmt.IsBuiltLayer(onlyStart, len(subjects))
-				prev = ent.br
-			}
-		}
-		idx.layerRefsSig = fast.RefsSig
+	if err := idx.refreshLayerStateLocked(ctx, gdir, base, fast); err != nil {
+		return nil, err
 	}
 
 	// Refresh worktree waiting designs whenever WorktreesSig, MainCommitSHA, or RefsSig changed.
@@ -2395,7 +2474,14 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 			}
 		}
 		links := orig.Links
-		if br := idx.layerBranches[id]; br != "" {
+		br := ""
+		if orig.Raft != "" {
+			br = idx.layerBranchByRaftIssue[[2]string{orig.Raft, id}]
+		}
+		if br == "" {
+			br = idx.layerBranches[id]
+		}
+		if br != "" {
 			links.Branch = br
 		}
 		nextWorkedBy := orig.WorkedBy

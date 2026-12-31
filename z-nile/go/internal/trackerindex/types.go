@@ -514,6 +514,13 @@ type WorkerView struct {
 	Holds     *ClaimView `json:"holds,omitempty"`
 }
 
+type layerBuiltKey struct {
+	prevSHA string
+	brSHA   string
+}
+
+const maxLayerBuiltCache = 4096
+
 // Index is a thread-safe hot in-memory tracker index manager invalidated by pure-Go ref checks and tree SHAs.
 type Index struct {
 	cfg Config
@@ -546,15 +553,19 @@ type Index struct {
 	wtWaiting []WorktreeWaiting
 
 	// Cached ready holders, done timestamps, templates, and layer branches.
-	holdersSHA    string
-	holders       map[string]ReadyHolder
-	doneAtSHA     string
-	doneAt        map[string]float64
-	templatesSHA  string
-	templates     map[string]bool
-	layerRefsSig  string
-	layerBranches map[string]string
-	layerBuilt    map[string]bool
+	holdersSHA             string
+	holders                map[string]ReadyHolder
+	doneAtSHA              string
+	doneAt                 map[string]float64
+	templatesSHA           string
+	templates              map[string]bool
+	layerRefsSig           string
+	layerActiveSig         string
+	layerBranches          map[string]string
+	layerBranchRefs        map[string]LayerBranchRef // keyed by short branch name Rxxxx/<pos>/<id>
+	layerBranchByRaftIssue map[[2]string]string
+	layerBuilt             map[string]bool
+	layerBuiltCache        map[layerBuiltKey]bool
 
 	// Strict lock order: idx.mu -> withdrawnMu (never reversed).
 	withdrawnMu        sync.Mutex
