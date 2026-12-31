@@ -1,0 +1,20 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 19:18	1 run	0	0	other			0.732	0.866			tokens,ai
+2026-12-31 19:19	f0853: add failing test for collapsed trail log panel	39	3	build							tokens,wall,cpu,ai
+2026-12-31 19:19	3 runs	0	0	other			23.653	3.711			tokens,ai
+2026-12-31 19:20	f0853: collapse trail log panel by default in sidepane	2	2	build							tokens,wall,cpu,ai
+2026-12-31 19:21	static	0	0	test			10.594	35.685		10.594	tokens,ai
+2026-12-31 19:21	1 spec	0	0	test			3.230	2.445		3.230	tokens,ai
+2026-12-31 19:21	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 19:22	affected	0	0	test			15.125	22.801		15.125	tokens,ai
+2026-12-31 19:22	R0611: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:22	R0611: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:23	f0853: add explainer page for owner approval	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 19:24	2 runs	0	0	other			0.902	1.068			tokens,ai
+2026-12-31 19:26	R0611: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-31 19:27	4 runs	0	0	other			2.347	2.805			tokens,ai
+2026-12-31 19:27	f0853: preserve trail panel open state across polls and repaints	71	4	code-review							tokens,wall,cpu,ai
+2026-12-31 19:28	f0853: update verification log and explainer for F1	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 19:29	static	0	0	test			29.631	21.878		29.631	tokens,ai
+2026-12-31 19:29	1 spec	0	0	test			5.123	3.837		5.123	tokens,ai
+2026-12-31 19:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

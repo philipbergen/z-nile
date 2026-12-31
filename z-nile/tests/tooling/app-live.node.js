@@ -1,13 +1,12 @@
 "use strict";
 // f0630: Grand Plan live layer checks (pure R.plan engine + mounted app-page-harness integration).
-// Usage: node app-live.node.js <app folder>
+// Usage: node app-live.node.js [app folder]
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const H = require("./app-page-harness.js");
 
-const dir = process.argv[2];
-if (!dir) { console.error("usage: node app-live.node.js <app folder>"); process.exit(2); }
+const dir = process.argv[2] || path.resolve(__dirname, "..", "..", "app");
 const { page, live } = H.readApp(dir);
 
 let failed = 0;
@@ -923,6 +922,84 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     check("f0850 final-review F4: repeated mismatched hello reloads once and closes EventSource",
       reloads === 1 && closes === 1,
       `reloads=${reloads} closes=${closes}`);
+  }
+
+  // 17. f0853: .gv-trail-panel in plan.sidepane-run collapses by default as <details> without open.
+  {
+    const runTrailCheck = async (label, running) => {
+      const fTr = sampleFacts({
+        "/api/trail/f0020": {
+          state: "ok",
+          id: "f0020",
+          running,
+          lines: ["read_file a.js", "run_command ls", "<img src=x onerror=alert(1)>"],
+          at: NOW_S - 2,
+        },
+        "/api/trail/f0021": {
+          state: "ok",
+          id: "f0021",
+          running: false,
+          lines: ["read_file b.js"],
+          at: NOW_S - 2,
+        },
+      });
+      const hTr = pinNow(H.loadPage({
+        dir, protocol: "http:", hash: "#/plan", live: true, now: NOW_MS, facts: fTr,
+      }));
+      for (let i = 0; i < 4; i++) await hTr.flush();
+      hTr.click('.gv-river [data-node-id="f0020"] a[data-gv-link="ticket"]');
+      for (let i = 0; i < 6; i++) await hTr.flush();
+      const spSlot = hTr.elOf('[data-slot="plan.sidepane-run"]');
+      const panel = spSlot.querySelector(".gv-trail-panel");
+      const summary = panel && panel.querySelector("summary");
+      const pre = panel && panel.querySelector("pre.gv-trail-pre");
+      const wantSummary = running ? "Trail log (running)" : "Trail log";
+      check("f0853 (" + label + "): .gv-trail-panel renders as collapsed <details> without open",
+        !!panel && panel.tagName === "DETAILS" && !panel.hasAttribute("open"),
+        panel ? "tag=" + panel.tagName + " open=" + panel.hasAttribute("open") : "missing .gv-trail-panel");
+      check("f0853 (" + label + "): summary reads '" + wantSummary + "'",
+        !!summary && summary.textContent.trim() === wantSummary,
+        summary ? JSON.stringify(summary.textContent) : "missing summary");
+      check("f0853 (" + label + "): pre.gv-trail-pre keeps escaped trail lines",
+        !!pre && pre.innerHTML.includes("read_file a.js") && pre.innerHTML.includes("run_command ls") && !spSlot.innerHTML.includes("<img src=x"),
+        pre ? pre.innerHTML : "missing pre.gv-trail-pre");
+      if (running) {
+        // Verify capture-phase toggle alone survives full renderView() sidepane repaint.
+        panel.setAttribute("open", "");
+        hTr.fire("toggle", panel);
+        hTr.run("renderView()");
+        for (let i = 0; i < 4; i++) await hTr.flush();
+        const afterFull = hTr.elOf('[data-slot="plan.sidepane-run"]').querySelector(".gv-trail-panel");
+        check("f0853 (running): expanded .gv-trail-panel stays open across full renderView repaint",
+          !!afterFull && afterFull.hasAttribute("open") && afterFull.getAttribute("data-trail-id") === "f0020",
+          afterFull ? "open=" + afterFull.hasAttribute("open") + " id=" + afterFull.getAttribute("data-trail-id") : "missing after renderView");
+        // Verify collapsing syncs from DOM and stays collapsed across 2s poll repaint.
+        afterFull.removeAttribute("open");
+        hTr.tick(1);
+        for (let i = 0; i < 6; i++) await hTr.flush();
+        const afterClose = hTr.elOf('[data-slot="plan.sidepane-run"]').querySelector(".gv-trail-panel");
+        check("f0853 (running): collapsed .gv-trail-panel stays collapsed across 2s poll repaint",
+          !!afterClose && !afterClose.hasAttribute("open") && afterClose.getAttribute("data-trail-id") === "f0020",
+          afterClose ? "open=" + afterClose.hasAttribute("open") + " id=" + afterClose.getAttribute("data-trail-id") : "missing after close poll");
+        // Verify expanding in DOM without firing toggle survives 2s poll repaint.
+        afterClose.setAttribute("open", "");
+        hTr.tick(1);
+        for (let i = 0; i < 6; i++) await hTr.flush();
+        const afterPoll = hTr.elOf('[data-slot="plan.sidepane-run"]').querySelector(".gv-trail-panel");
+        check("f0853 (running): expanded .gv-trail-panel stays open across 2s poll repaint",
+          !!afterPoll && afterPoll.tagName === "DETAILS" && afterPoll.hasAttribute("open") && afterPoll.getAttribute("data-trail-id") === "f0020",
+          afterPoll ? "open=" + afterPoll.hasAttribute("open") + " id=" + afterPoll.getAttribute("data-trail-id") : "missing after poll");
+        // Verify switching items resets expanded state to collapsed by default.
+        hTr.click('.gv-river [data-node-id="f0021"] a[data-gv-link="ticket"]');
+        for (let i = 0; i < 6; i++) await hTr.flush();
+        const switched = hTr.elOf('[data-slot="plan.sidepane-run"]').querySelector(".gv-trail-panel");
+        check("f0853 (running): switching to f0021 resets .gv-trail-panel to collapsed",
+          !!switched && !switched.hasAttribute("open") && switched.getAttribute("data-trail-id") === "f0021",
+          switched ? "open=" + switched.hasAttribute("open") + " id=" + switched.getAttribute("data-trail-id") : "missing f0021 panel");
+      }
+    };
+    await runTrailCheck("running", true);
+    await runTrailCheck("stopped", false);
   }
 
   process.exit(failed ? 1 : 0);
