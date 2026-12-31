@@ -56,10 +56,11 @@ function Camera.snap()
 	look = View.snap(look)
 end
 
--- A touch look of dx, dy pixels, at the mouse's rate and pitch limit.
-function Camera.lookBy(dx: number, dy: number)
-	lookedThisFrame = true
-	look = View.look(look, dx, dy)
+-- Where the touch look circle points the view (d0149): quarter turns from the heading, positive left, the pitch
+-- level; nil when it is let go, and the view springs back as it does after the arrows.
+function Camera.point(quarters: number?)
+	arrows =
+		{ up = arrows.up, down = arrows.down, left = arrows.left, right = arrows.right, point = quarters }
 end
 
 -- Whether a touch finger is down; while it is, the mouse delta is not applied. The frame of the change is
@@ -71,7 +72,7 @@ end
 
 -- The arrow keys held (f0104): they look, and the view springs back when they are let go.
 function Camera.arrows(a: View.Arrows)
-	arrows = { up = a.up, down = a.down, left = a.left, right = a.right }
+	arrows = { up = a.up, down = a.down, left = a.left, right = a.right, point = arrows.point }
 end
 
 -- The spy hop (f0101): the tick the latest hop started, as the server's frame says (nil: none yet). The server

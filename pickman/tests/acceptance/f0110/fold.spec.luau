@@ -9,7 +9,7 @@
 local Touch = require("@logic/Touch")
 local t = require("@tests/lib/t")
 
-type Event = { id: number, phase: Touch.Phase, x: number, y: number }
+type Event = { id: number, phase: Touch.Phase, x: number, y: number, t: number? }
 type Rect = { x: number, y: number, w: number, h: number }
 
 local FIRE: Rect = { x = 600, y = 300, w = 70, h = 70 }

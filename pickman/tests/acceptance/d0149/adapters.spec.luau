@@ -18,16 +18,14 @@ local Session = require("@logic/Session")
 local Touch: any = require("@logic/Touch")
 local View: any = require("@logic/View")
 local luau = require("@lune/luau")
+local movedLib = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = movedLib.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -77,7 +75,7 @@ end
 
 local function requirer(): (string) -> any
 	return function(spec: string): any
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = movedLib.logic(spec)
 		if name then
 			return (require :: any)("@logic/" .. name)
 		end
@@ -142,9 +140,7 @@ local function controls(aim: Maze.Heading?): World
 			end,
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _name: string): any
-				return remotes
-			end,
+			WaitForChild = movedLib.waitForRemotes(game, remotes),
 		},
 		UserInputService = {
 			InputBegan = began,

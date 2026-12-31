@@ -1,5 +1,5 @@
 --!strict
--- Touch: the PICK button (f0126).
+-- Touch: the PICK button beside FIRE and the look circle (f0126, d0149).
 local Touch = require("@logic/Touch")
 local t = require("@tests/lib/t")
 
@@ -17,18 +17,18 @@ return t.spec("Touch pick", function(it)
 	}
 
 	it("PICK is FIRE's size, one margin left of it, level with it", function()
-		local fire, pick = Touch.fireRect(box), Touch.pickRect(box)
+		local b = Touch.buttons(box)
+		local fire, pick = b.fire, b.pick
 		t.expect(pick.w).toBe(fire.w)
 		t.expect(pick.h).toBe(fire.h)
 		t.expect(pick.y).toBe(fire.y)
 		t.expect(pick.x + pick.w + box.margin).toBe(fire.x)
 	end)
 
-	it("a point on PICK is the pick zone, and without it the half of the screen", function()
-		local pick = Touch.pickRect(box)
+	it("a point on PICK is the pick zone, and without it nothing responds", function()
+		local pick = Touch.buttons(box).pick
 		local x, y = pick.x + 1, pick.y + 1
-		t.expect(Touch.zone(800, x, y, nil, nil, nil, pick)).toBe("pick")
-		t.expect(x).toBe(556) -- in the right half, so without PICK the place is the look half
-		t.expect(Touch.zone(800, x, y, nil, nil, nil, nil)).toBe("look")
+		t.expect(Touch.zone(x, y, { pick = pick })).toBe("pick")
+		t.expect(Touch.zone(x, y, {})).toBe(nil)
 	end)
 end)

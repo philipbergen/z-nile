@@ -207,7 +207,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/place/touch-adapters.spec.luau",
-		sha = "e2fe2f44a843dd6b985c82be6a6b3c6404eaaccb307e144c4139c67ac784ebb1",
+		sha = "39d716536efde89f32958c21f37fa0146373c1a9c8de791c299b3ec1c215ca69",
 	},
 	{
 		path = "tests/runtime/structure.luau",

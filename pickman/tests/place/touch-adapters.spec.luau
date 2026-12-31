@@ -1,13 +1,14 @@
 --!strict
--- R0012 code reviews 001 and 002: how the touch adapters call the Touch fold and act on what it returns. The
--- fold itself is pinned by the f0027-f0029 acceptance specs. Controls' real source runs here on its own small
--- stub engine (touch signals, one inset area, a recording Intent remote) with the real Touch and View, so its
--- wiring is pinned by what it does. Camera and HudView keep source pins for one line each.
+-- How the touch adapters call the Touch fold and act on what it returns (updated for d0149's touch circles).
+-- Controls' real source runs here on its own small stub engine (touch signals, one inset area, a fake task.delay,
+-- a recording Intent remote) with the real Touch and View, so its wiring is pinned by what it does. Camera and
+-- HudView keep source pins for their touch wiring.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
 local Blaster = require("@logic/Blaster")
 local Boost = require("@logic/Boost")
 local Hop = require("@logic/Hop")
+local Hud = require("@logic/Hud")
 local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Pad = require("@logic/Pad")
@@ -69,7 +70,8 @@ end
 type World = {
 	fired: { any },
 	snaps: number,
-	looks: { { number } },
+	points: { any },
+	knobs: { Touch.Knobs },
 	holds: { boolean },
 	began: Signal,
 	changed: Signal,
@@ -79,13 +81,16 @@ type World = {
 	enum: any,
 	bound: { handler: any, codes: { any } },
 	arrows: { View.Arrows },
+	timers: { () -> () },
 }
 
 type Keys = { aim: () -> Maze.Heading? }
 
--- Starts Controls on an 800 x 400 screen with the snap rectangle `rect` (nil: none passed). With `keys`,
--- Controls.keys is called first with that aim and a recording arrows hook.
-local function start(rect: Touch.Rect?, keys: Keys?): World
+local PLACED = Touch.buttons(Hud.layout(844, 390))
+
+-- Starts Controls on an 844 x 390 screen with the controls `buttons` (nil: none passed). With `keys`,
+-- Controls.keys is called first with that aim and recording arrows and point hooks.
+local function start(buttons: Touch.Buttons?, keys: Keys?): World
 	local enum = setmetatable({}, {
 		__index = function(self: any, group: string): any
 			local g = enumGroup(group)
@@ -108,7 +113,8 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 	local world: World = {
 		fired = fired,
 		snaps = 0,
-		looks = {},
+		points = {},
+		knobs = {},
 		holds = {},
 		began = signal(),
 		changed = signal(),
@@ -120,6 +126,7 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 		enum = enum,
 		bound = { handler = nil, codes = {} },
 		arrows = {},
+		timers = {},
 	}
 	local services: { [string]: any } = {
 		ContextActionService = {
@@ -137,7 +144,7 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 		},
 		GuiService = {
 			GetInsetArea = function(_: any, _which: any): any
-				return { Min = { X = 0, Y = 0 }, Max = { X = 800, Y = 400 } }
+				return { Min = { X = 0, Y = 0 }, Max = { X = 844, Y = 390 } }
 			end,
 		},
 		ReplicatedStorage = {
@@ -166,7 +173,7 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 				return assert(services[name], name)
 			end,
 		},
-		workspace = { CurrentCamera = { ViewportSize = { X = 800, Y = 400 } } },
+		workspace = { CurrentCamera = { ViewportSize = { X = 844, Y = 390 } } },
 		Enum = enum,
 		require = function(spec: string): any
 			return assert(modules[spec], spec)
@@ -174,6 +181,11 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 		os = {
 			clock = function(): number
 				return 0 -- Controls reads the client's clock on a forward press (f0143)
+			end,
+		},
+		task = {
+			delay = function(_seconds: number, fn: () -> ())
+				table.insert(world.timers, fn)
 			end,
 		},
 	}
@@ -184,22 +196,25 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 				table.insert(world.arrows, table.clone(a))
 			end,
 			aim = keys.aim,
+			point = function(q: number?)
+				table.insert(world.points, if q == nil then "nil" else q)
+			end,
 		})
 	end
 	Controls.start(
 		function()
 			world.snaps += 1
 		end,
-		function(dx: number, dy: number)
-			table.insert(world.looks, { dx, dy })
-		end,
-		if rect
-			then function(): Touch.Rect?
-				return rect
-			end
-			else nil,
 		function(held: boolean)
 			table.insert(world.holds, held)
+		end,
+		if buttons
+			then function(): Touch.Buttons?
+				return buttons
+			end
+			else nil,
+		function(k: Touch.Knobs)
+			table.insert(world.knobs, k)
 		end
 	)
 	return world
@@ -211,51 +226,56 @@ local function at(input: any, x: number, y: number): any
 end
 
 return t.spec("touch adapters", function(it)
-	it("Controls hit-tests the called snap rectangle, even on the look half", function()
-		local w = start({ x = 600, y = 300, w = 44, h = 44 })
-		local a = w.touch()
-		w.began.fire(at(a, 610, 310), false)
-		w.changed.fire(at(a, 640, 320), false)
-		w.ended.fire(at(a, 640, 320), false)
-		t.expect(w.snaps).toBe(1)
-		t.expect(w.looks).toEqual({})
-		t.expect(w.fired).toEqual({})
-	end)
-
-	it("Controls fires a swipe's intent and looks by dx then dy", function()
-		local w = start(nil)
-		local turn, look = w.touch(), w.touch()
-		w.began.fire(at(turn, 200, 200), false)
-		w.ended.fire(at(turn, 120, 200), false)
+	it("Controls sends a steer pull's intent and a look pull's point", function()
+		local w = start(PLACED, {
+			aim = function(): Maze.Heading?
+				return "N"
+			end,
+		})
+		local steer, look = w.touch(), w.touch()
+		local sc, lc = PLACED.steer, PLACED.look
+		w.began.fire(at(steer, sc.x, sc.y), false)
+		w.changed.fire(at(steer, sc.x - sc.r * 0.8, sc.y), false)
+		w.ended.fire(at(steer, sc.x - sc.r * 0.8, sc.y), false)
 		t.expect(w.fired).toEqual({ "Left" })
-		w.began.fire(at(look, 600, 100), false)
-		w.changed.fire(at(look, 630, 90), false)
-		t.expect(w.looks).toEqual({ { 30, -10 } })
+		w.began.fire(at(look, lc.x, lc.y), false)
+		w.changed.fire(at(look, lc.x - lc.r * 0.8, lc.y), false)
+		w.ended.fire(at(look, lc.x - lc.r * 0.8, lc.y), false)
+		t.expect(w.points).toEqual({ 1 :: any, "nil" })
 		t.expect(w.snaps).toBe(0)
 	end)
 
 	it("Controls reports held only on a change, while any physical touch is down", function()
-		local w = start(nil)
+		local w = start(PLACED)
 		local a, b = w.touch(), w.touch()
-		w.began.fire(at(a, 100, 200), false)
-		w.began.fire(at(b, 150, 200), false) -- ignored by the fold: the turn zone is taken
-		w.changed.fire(at(b, 160, 200), false)
-		w.ended.fire(at(a, 100, 200), false)
+		local sc = PLACED.steer
+		w.began.fire(at(a, sc.x, sc.y), false)
+		w.began.fire(at(b, sc.x + 5, sc.y), false) -- ignored by the fold: the steer circle is taken
+		w.changed.fire(at(b, sc.x - sc.r * 0.8, sc.y), false)
+		w.ended.fire(at(a, sc.x, sc.y), false)
 		t.expect(w.holds).toEqual({ true })
-		w.ended.fire(at(b, 160, 200), false)
+		w.ended.fire(at(b, sc.x - sc.r * 0.8, sc.y), false)
 		t.expect(w.holds).toEqual({ true, false })
 	end)
 
-	it("Controls drops every finger when the window loses focus, so the zone is free again", function()
-		local w = start(nil)
+	it("Controls drops every finger when the window loses focus, so the circle is free again", function()
+		local w = start(PLACED, {
+			aim = function(): Maze.Heading?
+				return "N"
+			end,
+		})
 		local lost, fresh = w.touch(), w.touch()
-		w.began.fire(at(lost, 200, 200), false)
+		local sc = PLACED.steer
+		w.began.fire(at(lost, sc.x, sc.y), false)
 		w.unfocused.fire()
 		t.expect(w.holds).toEqual({ true, false })
-		w.ended.fire(at(lost, 100, 200), false)
+		t.expect(w.points).toEqual({ "nil" })
+		w.changed.fire(at(lost, sc.x - sc.r * 0.8, sc.y), false)
+		w.ended.fire(at(lost, sc.x - sc.r * 0.8, sc.y), false)
 		t.expect(w.fired).toEqual({})
-		w.began.fire(at(fresh, 200, 200), false)
-		w.ended.fire(at(fresh, 280, 200), false)
+		w.began.fire(at(fresh, sc.x, sc.y), false)
+		w.changed.fire(at(fresh, sc.x + sc.r * 0.8, sc.y), false)
+		w.ended.fire(at(fresh, sc.x + sc.r * 0.8, sc.y), false)
 		t.expect(w.fired).toEqual({ "Right" })
 		t.expect(w.holds).toEqual({ true, false, true, false })
 	end)
@@ -269,10 +289,11 @@ return t.spec("touch adapters", function(it)
 		end
 	)
 
-	it("HudView shows the snap frame only on a touch screen", function()
+	it("HudView shows the touch circles only on a touch screen", function()
 		local src = source("HudView")
-		t.expect(string.find(src, "s.Visible = UserInputService.TouchEnabled", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(src, "f.Visible = UserInputService.TouchEnabled", 1, true) ~= nil).toBe(true)
 	end)
+
 	-- R0035 code review 001 F1: Controls' key handler runs here, so its branches are pinned by what it does.
 	local function press(w: World, key: string, state: string): any
 		return w.bound.handler("PickmanControls", w.enum.UserInputState[state], { KeyCode = { Name = key } })

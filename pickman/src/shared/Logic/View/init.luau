@@ -24,7 +24,8 @@ export type Action =
 	| "LookRight"
 	| "Snap"
 -- The arrow keys held down.
-export type Arrows = { up: boolean, down: boolean, left: boolean, right: boolean }
+-- `point` (d0149): where the touch look circle points, in arrowQuarters' quarter turns; held arrows win over it.
+export type Arrows = { up: boolean, down: boolean, left: boolean, right: boolean, point: number? }
 -- The look and whether it is springing back to the heading (after the arrows were let go).
 export type Steer = { look: Look, spring: boolean }
 export type Rgb = { r: number, g: number, b: number } -- 0..255
@@ -498,9 +499,13 @@ end
 -- Where the held arrows look, in quarter turns from the heading, positive left: up 0, left 1, right -1, down 2;
 -- two together give the half quarters between (up and left 0.5, down and left 1.5, down and right -1.5).
 -- Opposite arrows cancel; if every arrow held cancels, it is 0. Nil when none is held.
+--
+-- With no arrow held, the touch look circle's `point` (d0149) is the answer when it is a finite number, so the look
+-- turns toward it and aims by it as by the arrows, and springs back when it is let go (nil).
 function View.arrowQuarters(a: Arrows): number?
 	if not (a.up or a.down or a.left or a.right) then
-		return nil
+		local p = a.point
+		return if p ~= nil and finite(p) then p else nil
 	end
 	local side = (if a.left then 1 else 0) - (if a.right then 1 else 0)
 	local ahead = (if a.up then 1 else 0) - (if a.down then 1 else 0)

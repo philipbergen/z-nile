@@ -13,6 +13,7 @@ pickman/src/client/GhostView.luau
 pickman/src/client/HudView.luau
 pickman/src/client/MazeView.luau
 pickman/src/client/PelletView.luau
+pickman/src/client/init.luau
 pickman/src/server/Ranks.luau
 pickman/src/server/Returns.luau
 pickman/src/server/Sessions.luau

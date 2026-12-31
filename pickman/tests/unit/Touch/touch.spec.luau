@@ -1,103 +1,100 @@
 --!strict
--- Touch: cases beyond the acceptance specs.
+-- Touch: unit tests for the touch circle controls (d0149) beyond the acceptance specs.
 local Touch = require("@logic/Touch")
 local t = require("@tests/lib/t")
 
+local function layoutBox(w: number, h: number): Touch.Box
+	return {
+		textSize = 10,
+		margin = 5,
+		iconSize = 10,
+		barWidth = 40,
+		barHeight = 4,
+		safeX = 0,
+		safeY = 0,
+		safeW = w,
+		safeH = h,
+	}
+end
+
 return t.spec("Touch extras", function(it)
-	it("turns an axis swipe and drops a diagonal", function()
-		t.expect(Touch.swipe(-60, 0)).toBe("Left")
-		t.expect(Touch.swipe(60, 60)).toBe(nil)
+	it("places the circles at 30% of the safe short side, clamped to 96..160 px", function()
+		local small = Touch.buttons(layoutBox(200, 100))
+		t.expect(small.steer.r).toBe(48) -- 96 / 2
+		t.expect(small.look.r).toBe(48)
+		local mid = Touch.buttons(layoutBox(800, 400))
+		t.expect(mid.steer.r).toBe(60) -- 120 / 2
+		t.expect(mid.look.r).toBe(60)
+		local large = Touch.buttons(layoutBox(1920, 1080))
+		t.expect(large.steer.r).toBe(80) -- 160 / 2
+		t.expect(large.look.r).toBe(80)
 	end)
 
-	it("splits the screen in half", function()
-		t.expect(Touch.zone(100, 49, 0, nil)).toBe("turn")
-		t.expect(Touch.zone(100, 50, 0, nil)).toBe("look")
+	it("Touch.zone checks fire, then pick, then steer and look circles, and nil outside", function()
+		local r: Touch.Rect = { x = 10, y = 10, w = 20, h = 20 }
+		local c: Touch.Circle = { x = 20, y = 20, r = 15 }
+		t.expect(Touch.zone(15, 15, { fire = r, pick = r, steer = c, look = c })).toBe("fire")
+		t.expect(Touch.zone(15, 15, { pick = r, steer = c, look = c })).toBe("pick")
+		t.expect(Touch.zone(15, 15, { steer = c, look = c })).toBe("steer")
+		t.expect(Touch.zone(15, 15, { look = c })).toBe("look")
+		t.expect(Touch.zone(15, 15, {})).toBe(nil)
+		t.expect(Touch.zone(35, 20, { steer = c })).toBe(nil) -- rim is outside
+		t.expect(Touch.zone(30, 15, { fire = r })).toBe(nil) -- half-open: x + w is outside
 	end)
 
-	it("places the snap button left of the bar, on a wide and on a narrow safe width", function()
-		local box = {
-			textSize = 10,
-			margin = 5,
-			iconSize = 10,
-			barWidth = 40,
-			barHeight = 4,
-			safeX = 0,
-			safeY = 0,
-			safeW = 400,
-			safeH = 300,
-		}
-		t.expect(Touch.snapRect(box)).toEqual({ x = 306, y = 251, w = 44, h = 44 })
-		box.safeW = 100
-		t.expect(Touch.snapRect(box)).toEqual({ x = 6, y = 251, w = 44, h = 44 })
+	it("Touch.pull returns a normalized tilt and handles bad circles", function()
+		local c: Touch.Circle = { x = 100, y = 100, r = 50 }
+		local x, y = Touch.pull(c, 125, 75)
+		t.expect(x).toBeNear(0.5, 1e-9)
+		t.expect(y).toBeNear(0.5, 1e-9)
+		x, y = Touch.pull({ x = 0, y = 0, r = 0 }, 10, 10)
+		t.expect(x).toBe(0)
+		t.expect(y).toBe(0)
+	end)
+
+	it("Touch.quarters maps cardinal pulls and respects LOOK_DEAD", function()
+		t.expect(Touch.quarters(0, 1)).toBeNear(0, 1e-9)
+		t.expect(Touch.quarters(-1, 0)).toBeNear(1, 1e-9)
+		t.expect(Touch.quarters(1, 0)).toBeNear(-1, 1e-9)
+		t.expect(Touch.quarters(0, -1)).toBeNear(2, 1e-9)
+		t.expect(Touch.quarters(0.1, 0.1)).toBe(nil)
+		t.expect(Touch.quarters(0 / 0, 1)).toBe(nil)
 	end)
 
 	it("a begin leaves Touch.empty() as it was", function()
 		local empty = Touch.empty()
+		local steer: Touch.Circle = { x = 100, y = 100, r = 50 }
 		local next = Touch.track(
 			empty,
-			{ id = 1, phase = "begin", x = 10, y = 10 },
-			{ width = 100, snap = nil }
+			{ id = 1, phase = "begin", x = 100, y = 100, t = 0 },
+			{ steer = steer }
 		)
-		t.expect(next.fingers[1].zone).toBe("turn")
+		t.expect(next.fingers[1].zone).toBe("steer")
 		t.expect(empty.fingers[1]).toBe(nil)
 	end)
 
-	-- f0110: the fire and hop buttons, on one synthetic layout (the hop rectangle is Hud's jump row; its exact
-	-- place is buttons.spec's, so these cases check the formulas relative to it)
-	local function layoutBox(w: number, h: number): Touch.Box
-		return {
-			textSize = 10,
-			margin = 5,
-			iconSize = 10,
-			barWidth = 40,
-			barHeight = 4,
-			safeX = 0,
-			safeY = 0,
-			safeW = w,
-			safeH = h,
-		}
-	end
-
-	it("the fire button is the hop button's size, one margin to its left", function()
-		for _, size in { { 400, 300 }, { 844, 390 }, { 390, 844 } } do
-			local box = layoutBox(size[1], size[2])
-			local hop, fire = Touch.hopRect(box), Touch.fireRect(box)
-			t.expect(fire.w).toBe(hop.w)
-			t.expect(fire.h).toBe(hop.w)
-			t.expect(fire.x).toBe(hop.x - box.margin - hop.w)
-		end
+	it("Touch.same compares places by value and treats missing controls as distinct", function()
+		local a = Touch.buttons(layoutBox(844, 390))
+		local b = Touch.buttons(layoutBox(844, 390))
+		t.expect(Touch.same(a, b)).toBe(true)
+		t.expect(Touch.same(a, nil)).toBe(false)
+		t.expect(Touch.same(nil, nil)).toBe(true)
+		b.fire.x += 1
+		t.expect(Touch.same(a, b)).toBe(false)
+		t.expect(Touch.same({ steer = a.steer }, { steer = a.steer, look = a.look })).toBe(false)
 	end)
 
-	it(
-		"the fire button is level with the hop button where it clears the snap control, raised where it does not",
-		function()
-			-- a wide screen: room beside the snap control, so FIRE sits level with JUMP
-			local wide = layoutBox(1920, 1080)
-			t.expect(Touch.fireRect(wide).y).toBe(Touch.hopRect(wide).y)
-			-- a small screen: level would reach the snap control's band, so FIRE rises above it, one margin clear
-			local small = layoutBox(400, 300)
-			local fire, hop, snap = Touch.fireRect(small), Touch.hopRect(small), Touch.snapRect(small)
-			t.expect(fire.y < hop.y).toBe(true)
-			t.expect(fire.y + fire.h).toBe(snap.y - small.margin)
-		end
-	)
-
-	it("Touch.buttons is the snap, fire and hop rectangles, as fresh tables", function()
-		local box = layoutBox(844, 390)
-		local b = Touch.buttons(box)
-		t.expect(b.snap).toEqual(Touch.snapRect(box))
-		t.expect(b.fire).toEqual(Touch.fireRect(box))
-		t.expect(b.hop).toEqual(Touch.hopRect(box))
-		b.hop.x = -1
-		t.expect(Touch.hopRect(box).x ~= -1).toBe(true)
-	end)
-
-	it("Touch.zone checks snap, then fire, then hop, then the halves", function()
-		local r = { x = 10, y = 10, w = 20, h = 20 }
-		t.expect(Touch.zone(100, 15, 15, r, r, r)).toBe("snap")
-		t.expect(Touch.zone(100, 15, 15, nil, r, r)).toBe("fire")
-		t.expect(Touch.zone(100, 15, 15, nil, nil, r)).toBe("hop")
-		t.expect(Touch.zone(100, 15, 15, nil, nil, nil)).toBe("turn")
-		t.expect(Touch.zone(100, 30, 15, nil, r, nil)).toBe("turn") -- half-open: x + w is outside
+	it("Touch.hold promotes only an undecided look finger without mutating input state", function()
+		local look: Touch.Circle = { x = 500, y = 300, r = 50 }
+		local ctx: Touch.Context = { look = look }
+		local s0 = Touch.empty()
+		local s1 = Touch.track(s0, { id = 7, phase = "begin", x = 540, y = 300, t = 1 }, ctx)
+		local s2, eff = Touch.hold(s1, 7, ctx)
+		t.expect(s1.fingers[7].looking).toBe(false)
+		t.expect(s2.fingers[7].looking).toBe(true)
+		t.expect(#eff).toBe(1)
+		t.expect(eff[1].kind).toBe("point")
+		local _, effAgain = Touch.hold(s2, 7, ctx)
+		t.expect(#effAgain).toBe(0)
 	end)
 end)
