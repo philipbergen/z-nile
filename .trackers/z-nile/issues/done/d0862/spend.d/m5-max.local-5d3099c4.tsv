@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 20:34	8 runs	0	0	other			53.850	27.700			tokens,ai
+2026-12-31 20:35	d0862: clip #gp-overlay-svg to .gv-river, omit off-screen targets, suppress hover on different sidepane item	126	12	build							tokens,wall,cpu,ai
+2026-12-31 20:38	static	0	0	test			104.773	59.455		104.773	tokens,ai
+2026-12-31 20:41	static	0	0	test			138.285	23.608		138.285	tokens,ai
+2026-12-31 20:45	static	0	0	test			53.686	22.467		53.686	tokens,ai
+2026-12-31 20:45	1 spec	0	0	test			6.972	4.712		6.972	tokens,ai
+2026-12-31 20:43	1 run	0	0	other			115.935	55.954			tokens,ai
+2026-12-31 20:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:47	affected	0	0	test			62.869	24.162		62.869	tokens,ai
+2026-12-31 20:48	affected	0	0	test			47.471	26.535		47.471	tokens,ai
+2026-12-31 20:49	R0617: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:54	4 runs	0	0	other			49.834	15.622			tokens,ai
+2026-12-31 20:58	R0617: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 20:58	2 runs	0	0	other			0.918	1.067			tokens,ai
+2026-12-31 20:59	R0617: fix final-review-001 F1 and F2	95	69	code-review							tokens,wall,cpu,ai
+2026-12-31 20:59	R0617: final-refute-001, harvest, and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 21:00	static	0	0	test			27.410	13.577		27.410	tokens,ai
+2026-12-31 21:00	1 spec	0	0	test			3.519	2.845		3.519	tokens,ai
+2026-12-31 21:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 21:01	R0617: update trace-001 and final-refute-001 for re-finished layer	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 21:02	2 runs	0	0	other			3.637	1.610			tokens,ai
+2026-12-31 21:04	R0617: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 21:07	affected	0	0	test			39.872	25.383		39.872	tokens,ai
+2026-12-31 21:08	affected	0	0	test			27.779	28.020		27.779	tokens,ai
+2026-12-31 21:09	R0617: bind d0862	152	12	deliver	32280474	gemini-4-neon-high					wall,cpu,ai
