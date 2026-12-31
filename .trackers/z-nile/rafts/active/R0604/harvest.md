@@ -1,0 +1,3 @@
+- questions.md Q1 (erred host): one-off: dispatched macOS outer sandbox did not allow pickman_signal_jail and znlive daemon reported can_sandbox: false until restarted outside the sandbox
+- final-review-001 F1 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: OC1 verification log compared patched cold vs warm cache hit instead of origin/main cold baseline (lesson zz-test/no-vacuous-pass is filed under zz-test, not zz-execute or z-design)

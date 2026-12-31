@@ -1,0 +1,15 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 17:10	1 run	0	0	other			1.822	1.705			tokens,ai
+2026-12-31 17:12	c0868: stream spendutil history read (blocked on signal-jail)	461	45	build							tokens,wall,cpu,ai
+2026-12-31 17:16	static	0	0	test			137.183	11.253		137.183	tokens,ai
+2026-12-31 17:16	1 spec	0	0	test			3.497	2.679		3.497	tokens,ai
+2026-12-31 17:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 17:19	affected	0	0	test			140.870	19.247		140.870	tokens,ai
+2026-12-31 17:19	R0604: final verification log and Q1 harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 17:19	R0604: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 17:28	R0604: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 17:29	2 runs	0	0	other			1.346	0.271			tokens,ai
+2026-12-31 17:30	c0868: address final-review-001 F1 and F2	74	0	code-review							tokens,wall,cpu,ai
+2026-12-31 17:32	static	0	0	test			122.816	10.103		122.816	tokens,ai
+2026-12-31 17:32	1 spec	0	0	test			3.508	2.705		3.508	tokens,ai
+2026-12-31 17:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
