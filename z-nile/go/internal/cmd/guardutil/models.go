@@ -208,7 +208,7 @@ var (
 		},
 		"agent": {regexp.MustCompile(`^[A-Za-z0-9._-]+$`)},
 	}
-	oneSettingAct = map[string]bool{"idea": true, "idea-challenge": true, "approve": true}
+	oneSettingAct = map[string]bool{"approve": true}
 	reviewAct     = map[string]bool{"idea-challenge": true, "design-review": true, "raft-review": true, "final-review": true}
 	writerOfAct   = map[string]string{
 		"design-answer": "design",

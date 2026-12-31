@@ -55,6 +55,7 @@ type stage struct {
 	staged      bool
 	mature      bool
 	basisDigest string
+	level       string
 }
 
 // Run drafts ticket <id>'s idea, has it challenged for up to [rounds] idea rounds and writes the ticket and its review files,
@@ -156,6 +157,7 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	if given := opts["--cli"]; len(given) > 0 {
 		flag = given[0]
 	}
+	s.level = ideaRiskLevel(fm["risk"])
 	if err := s.models(flag); err != nil {
 		return err
 	}
@@ -273,18 +275,28 @@ func (s *stage) models(flag string) error {
 	return nil
 }
 
+func ideaRiskLevel(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "easy", "normal", "risky":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "normal"
+	}
+}
+
 func (s *stage) spec(activity, author string) (guardutil.Spec, error) {
 	// f0661: idea and idea-challenge take the idea's own number; the challenge steps past the idea's model
 	var authors []string
 	if author != "" {
 		authors = []string{author}
 	}
-	spec, why, err := guardutil.ResolveReviewWithConsent(s.layers, s.cli, activity, "normal", authors, "", guardutil.TurnOf(s.id, nil), s.consent)
+	level := ideaRiskLevel(s.level)
+	spec, why, err := guardutil.ResolveReviewWithConsent(s.layers, s.cli, activity, level, authors, "", guardutil.TurnOf(s.id, nil), s.consent)
 	if err != nil {
 		return guardutil.Spec{}, err
 	}
 	if spec == nil {
-		refusal, err := guardutil.Refusal(s.layers, s.cli, activity, "normal", why)
+		refusal, err := guardutil.Refusal(s.layers, s.cli, activity, level, why)
 		if err != nil {
 			return guardutil.Spec{}, err
 		}
