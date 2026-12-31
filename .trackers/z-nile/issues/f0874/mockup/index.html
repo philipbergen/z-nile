@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0874 Mockup · Outbox (PDIs &amp; Maturing Ideas)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* philip-bergen.com gold-e palette tokens (z-nile/app/index.html), zero purple, WCAG 2.1 AA */
+:root {
+  --bg: #f8f7f4; --surface: #ffffff; --surface-2: #f4f1e8; --surface-3: #ece8dc;
+  --line: #e3e0d6; --line-soft: #ece9e0; --line-ui: #8a7f70;
+  --text: #2c2723; --text-2: #6e655a;
+  --accent: #7a5a18; --accent-strong: #f4d98e; --on-accent: #2c2723;
+  --tint: #f8efd6; --tint-line: #a97f26; --focus: #7a5a18;
+  --easy: #0b6b62; --easy-bg: #d5f5ef;
+  --normal: #7a4a00; --normal-bg: #fbefc6;
+  --risky: #b4123a; --risky-bg: #fde0e6;
+  --wait: #4d6b00; --wait-bg: #eef5c8;
+  --ok: #146c34; --ok-bg: #d9f6e2;
+  --back: #9a3705; --back-bg: #ffe6d3;
+  --land: #075985; --land-bg: #d9efff;
+  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "Geist", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #241f1b; --surface: #2c2723; --surface-2: #3a332e; --surface-3: #4a4038;
+  --line: #55493f; --line-soft: #3a332e; --line-ui: #8a7c6c;
+  --text: #fdfcfa; --text-2: #cfc6ba;
+  --accent: #f4d98e; --accent-strong: #f4d98e; --on-accent: #2c2723;
+  --tint: #3a332e; --tint-line: #d4a550; --focus: #f4d98e;
+  --easy: #5eead4; --easy-bg: #0f3438;
+  --normal: #fcd34d; --normal-bg: #372d10;
+  --risky: #fda4af; --risky-bg: #41202b;
+  --wait: #bef264; --wait-bg: #2f3a0e;
+  --ok: #86efac; --ok-bg: #123824;
+  --back: #fdba74; --back-bg: #412912;
+  --land: #7dd3fc; --land-bg: #11314a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-family: var(--mono); font-weight: 700; font-size: 14px; }
+.nav { display: flex; gap: 6px; margin-left: 12px; }
+.nav a { text-decoration: none; color: var(--text-2); padding: 5px 10px; border-radius: 8px; font-weight: 600; font-size: 13.5px; }
+.nav a.active { background: var(--accent-strong); color: var(--on-accent); }
+.badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font: 700 11.5px var(--mono); background: var(--surface-3); color: var(--text); }
+.sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-ui); background: var(--surface-2); color: var(--text); border-radius: 9px; padding: 6px 12px; font: 600 13px var(--sans); cursor: pointer; }
+.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
+.btn.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.btn.warn { background: var(--back-bg); border-color: var(--back); color: var(--back); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.wrap { max-width: 1220px; margin: 0 auto; padding: 18px; display: grid; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.composer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.tabs { display: inline-flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 10px; border: 1px solid var(--line); }
+.tabs button { border: 0; background: transparent; color: var(--text-2); padding: 5px 12px; border-radius: 7px; font-weight: 650; font-size: 13px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent-strong); color: var(--on-accent); }
+.form-grid { display: grid; grid-template-columns: 1fr 180px 180px; gap: 10px; }
+.field { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.field input, .field select, .field textarea { border: 1px solid var(--line-ui); border-radius: 8px; padding: 7px 10px; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+.field.full { grid-column: 1 / -1; }
+.form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.lanes { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .lanes { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
+.lane-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.lane-head h2 { font-family: var(--display); font-size: 24px; font-weight: 400; margin: 0; }
+.item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); display: grid; gap: 8px; margin-bottom: 10px; }
+.item-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 650; border: 1px solid var(--line); }
+.c-open { color: var(--land); background: var(--land-bg); border-color: var(--land); }
+.c-reported { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.c-investigating { color: var(--easy); background: var(--easy-bg); border-color: var(--easy); }
+.c-closed { color: var(--text-2); background: var(--surface-2); border-color: var(--line-ui); }
+.c-check-ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.c-check-fail { color: var(--risky); background: var(--risky-bg); border-color: var(--risky); }
+.c-queued { color: var(--land); background: var(--land-bg); border-color: var(--land); }
+.c-ruling { color: var(--back); background: var(--back-bg); border-color: var(--back); }
+.c-challenged { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.report-box { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 10px 12px; font-size: 13.5px; }
+.report-box h4 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.report-box h4:first-child { margin-top: 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.close-box { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--back); border-radius: 9px; background: var(--surface); }
+.close-box[hidden] { display: none; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 13.5px; display: none; }
+.toast.show { display: block; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="brand">pickman · z-nile</span>
+  <nav class="nav" aria-label="Primary views">
+    <a href="#plan">Grand Plan</a>
+    <a href="#inbox">Inbox <span class="badge">2</span></a>
+    <a href="#outbox" class="active">Outbox <span class="badge" id="outbox-badge">4</span></a>
+    <a href="#stats">Stats</a>
+    <a href="#reports">Progress</a>
+  </nav>
+  <span class="sp"></span>
+  <button type="button" class="btn" id="theme-btn">Dark theme</button>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-label="Outbox Composer">
+    <div class="composer-head">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-pdi" aria-selected="true">New PDI</button>
+        <button type="button" role="tab" id="tab-idea" aria-selected="false">New Idea</button>
+      </div>
+      <span class="mono" style="color:var(--text-2)" id="composer-route">POST /api/pdis</span>
+    </div>
+    <form id="composer-form">
+      <div class="form-grid">
+        <label class="field">Title
+          <input id="c-title" required placeholder="Investigate cold-start trackerindex latency">
+        </label>
+        <label class="field">Project
+          <select id="c-project">
+            <option value="z-nile">z-nile</option>
+            <option value="pickman">pickman</option>
+          </select>
+        </label>
+        <label class="field" id="c-extra-wrap">
+          <span id="c-extra-label">Slug (optional)</span>
+          <input id="c-extra" placeholder="auto-derived">
+        </label>
+        <label class="field full">
+          <span id="c-body-label">Hunch / question to investigate read-only</span>
+          <textarea id="c-body" rows="2" required placeholder="Describe what to measure or verify before creating a backlog ticket..."></textarea>
+        </label>
+      </div>
+      <div class="form-foot">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px" id="c-investigate-wrap">
+          <input type="checkbox" id="c-investigate" checked> Start read-only <code>z-pdi</code> investigation immediately
+        </label>
+        <button type="submit" class="btn primary" id="c-submit">Create PDI</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="lanes">
+    <section class="card" aria-label="Live PDIs lane">
+      <div class="lane-head">
+        <h2>Pre-Design Investigations</h2>
+        <span class="mono" style="color:var(--text-2)">GET /api/pdis</span>
+      </div>
+      <div id="pdis-list"></div>
+    </section>
+
+    <section class="card" aria-label="Maturing Ideas lane">
+      <div class="lane-head">
+        <h2>Maturing Ideas</h2>
+        <span class="mono" style="color:var(--text-2)">GET /api/units · f0563</span>
+      </div>
+      <div id="ideas-list"></div>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const state = {
+  mode: "pdi",
+  pdis: [
+    {
+      id: "P0004", title: "Measure ETag cache hit ratio on warm snapshots", project: "z-nile",
+      status: "reported", checkOk: true, checkNote: "pdi check P0004: ok", worker: null,
+      report: {
+        scope: "Read-only benchmark of /api/units and /api/pdis conditional requests.",
+        measurements: "304 responses took 0.4 ms median vs 14.2 ms full gzip encode.",
+        recommendation: "promote — add pre-gzipped ETag response cache."
+      }
+    },
+    {
+      id: "P0005", title: "Check ghost scatter corner case in pickman maze", project: "pickman",
+      status: "open", checkOk: true, checkNote: "pdi check P0005: ok", worker: "w-claude-2",
+      report: null
+    }
+  ],
+  ideas: [
+    { id: "f0881", title: "Pre-gzipped PDI feed", project: "z-nile", tributary: "ui", stage: "queued", worker: "w-codex-1" },
+    { id: "f0882", title: "Shortcut legend overlay", project: "z-nile", tributary: "ui", stage: "needs-ruling", worker: null }
+  ]
+};
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function render() {
+  const activeCount = state.pdis.filter(p => p.status === "open" || p.status === "reported").length +
+    state.ideas.filter(i => i.stage === "queued" || i.stage === "needs-ruling").length;
+  const badge = document.getElementById("outbox-badge");
+  badge.textContent = String(activeCount);
+  badge.hidden = activeCount === 0;
+
+  const pList = document.getElementById("pdis-list");
+  pList.innerHTML = state.pdis.map(p => {
+    const stChip = p.worker
+      ? `<span class="chip c-investigating">Investigating · ${p.worker}</span>`
+      : `<span class="chip c-${p.status}">${p.status}</span>`;
+    const chkChip = p.checkOk
+      ? `<span class="chip c-check-ok">Write-isolated ✓</span>`
+      : `<span class="chip c-check-fail">Check failed</span>`;
+    const reportHtml = p.report ? `<div class="report-box">
+      <h4>Scope</h4><p>${p.report.scope}</p>
+      <h4>Measurements</h4><p>${p.report.measurements}</p>
+      <h4>Recommendation</h4><p>${p.report.recommendation}</p>
+    </div>` : `<p class="mono" style="color:var(--text-2);margin:0">No report.md yet — read-only investigation pending.</p>`;
+    const canPromote = p.status === "reported" && p.checkOk;
+    const isTerminal = p.status === "promoted" || p.status === "closed";
+    return `<article class="item" data-pdi="${p.id}">
+      <div class="item-top">
+        <strong class="mono">${p.id}</strong>
+        <span>${p.title}</span>
+        <span class="chip">${p.project}</span>
+        ${stChip}
+        ${chkChip}
+      </div>
+      ${reportHtml}
+      ${p.closeReason ? `<p class="mono" style="margin:0;color:var(--text-2)">Closed: ${p.closeReason}</p>` : ""}
+      ${p.promotedIssue ? `<p class="mono" style="margin:0;color:var(--ok)">Promoted to ${p.promotedIssue} (idea: queued)</p>` : ""}
+      <div class="actions">
+        ${!isTerminal && !p.worker ? `<button type="button" class="btn" data-act="investigate" data-id="${p.id}">Start investigation</button>` : ""}
+        <button type="button" class="btn ok" data-act="promote" data-id="${p.id}" ${canPromote ? "" : "disabled"}>Graduate to Idea</button>
+        ${!isTerminal ? `<button type="button" class="btn warn" data-act="toggle-close" data-id="${p.id}">Close outside backlog</button>` : ""}
+      </div>
+      <div class="close-box" id="close-${p.id}" hidden>
+        <label class="field">Reason for closing outside backlog (required)
+          <input type="text" id="reason-${p.id}" placeholder="e.g. Duplicate of existing metric; no code change needed">
+        </label>
+        <div class="actions">
+          <button type="button" class="btn warn" data-act="confirm-close" data-id="${p.id}">Confirm close</button>
+          <button type="button" class="btn" data-act="toggle-close" data-id="${p.id}">Cancel</button>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+
+  const iList = document.getElementById("ideas-list");
+  iList.innerHTML = state.ideas.map(it => {
+    const cls = it.stage === "queued" ? "c-queued" : it.stage === "needs-ruling" ? "c-ruling" : "c-challenged";
+    return `<article class="item">
+      <div class="item-top">
+        <strong class="mono">${it.id}</strong>
+        <span>${it.title}</span>
+        <span class="chip">${it.project}/${it.tributary}</span>
+        <span class="chip ${cls}">${it.stage}</span>
+        ${it.worker ? `<span class="chip c-investigating">Maturing now · ${it.worker}</span>` : ""}
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" data-act="edit-idea" data-id="${it.id}">Edit idea</button>
+        <button type="button" class="btn" data-act="challenge-idea" data-id="${it.id}">Re-challenge</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById("tab-pdi").setAttribute("aria-selected", String(mode === "pdi"));
+  document.getElementById("tab-idea").setAttribute("aria-selected", String(mode === "idea"));
+  document.getElementById("composer-route").textContent = mode === "pdi" ? "POST /api/pdis" : "POST /api/ideas";
+  document.getElementById("c-extra-label").textContent = mode === "pdi" ? "Slug (optional)" : "Tributary";
+  document.getElementById("c-body-label").textContent = mode === "pdi" ? "Hunch / question to investigate read-only" : "Idea description";
+  document.getElementById("c-investigate-wrap").style.display = mode === "pdi" ? "inline-flex" : "none";
+  document.getElementById("c-submit").textContent = mode === "pdi" ? "Create PDI" : "Submit Idea";
+}
+
+document.getElementById("tab-pdi").onclick = () => setMode("pdi");
+document.getElementById("tab-idea").onclick = () => setMode("idea");
+document.getElementById("theme-btn").onclick = (e) => {
+  const html = document.documentElement;
+  const dark = html.getAttribute("data-theme") === "dark";
+  html.setAttribute("data-theme", dark ? "light" : "dark");
+  e.target.textContent = dark ? "Dark theme" : "Light theme";
+};
+
+document.getElementById("composer-form").onsubmit = (e) => {
+  e.preventDefault();
+  const title = document.getElementById("c-title").value.trim();
+  const project = document.getElementById("c-project").value;
+  if (!title) return;
+  if (state.mode === "pdi") {
+    const id = "P000" + (state.pdis.length + 4);
+    const inv = document.getElementById("c-investigate").checked;
+    state.pdis.unshift({ id, title, project, status: "open", checkOk: true, checkNote: `pdi check ${id}: ok`, worker: inv ? "w-pdi-1" : null, report: null });
+    toast(`Created ${id}${inv ? " and started read-only investigation" : ""}`);
+  } else {
+    const id = "f08" + (83 + state.ideas.length);
+    state.ideas.unshift({ id, title, project, tributary: document.getElementById("c-extra").value.trim() || "ui", stage: "queued", worker: null });
+    toast(`Submitted ${id} via POST /api/ideas (idea: queued)`);
+  }
+  e.target.reset();
+  render();
+};
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const { act, id } = btn.dataset;
+  const p = state.pdis.find(x => x.id === id);
+  if (act === "investigate" && p) {
+    p.worker = "w-pdi-2";
+    toast(`POST /api/pdis/investigate → launched read-only z-pdi worker for ${id}`);
+    render();
+  } else if (act === "promote" && p) {
+    const newId = "f08" + (83 + state.ideas.length);
+    p.status = "promoted";
+    p.promotedIssue = newId;
+    state.ideas.unshift({ id: newId, title: p.title, project: p.project, tributary: "ui", stage: "queued", worker: null });
+    toast(`POST /api/pdis/promote → graduated ${id} to ${newId} (idea: queued)`);
+    render();
+  } else if (act === "toggle-close") {
+    const box = document.getElementById("close-" + id);
+    if (box) box.hidden = !box.hidden;
+  } else if (act === "confirm-close" && p) {
+    const inp = document.getElementById("reason-" + id);
+    const reason = inp ? inp.value.trim() : "";
+    if (!reason) { toast("Close reason is required"); return; }
+    p.status = "closed";
+    p.worker = null;
+    p.closeReason = reason;
+    toast(`POST /api/pdis/close → closed ${id} outside backlog`);
+    render();
+  } else if (act === "challenge-idea") {
+    const it = state.ideas.find(x => x.id === id);
+    if (it) { it.stage = "queued"; toast(`POST /api/ideas/challenge → re-queued ${id}`); render(); }
+  } else if (act === "edit-idea") {
+    toast(`Opened inline Edit idea form for ${id} (POST /api/ideas/edit)`);
+  }
+});
+
+render();
+</script>
+</body>
+</html>
