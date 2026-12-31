@@ -179,15 +179,19 @@ ultra = { model = "gemini-4-carbon-medium" }
 
 [activities.idea]
 max_tokens = 500000
-all = "xlight"
+easy = "xlight"
+normal = "light"
+risky = "light"
 [activities.idea-challenge]
 max_tokens = 500000
-all = "light"
+easy = "light"
+normal = "light"
+risky = "heavy"
 [activities.design]
 max_tokens = 3000000
-easy = "xlight"
+easy = "light"
 normal = "heavy"
-risky = "heavy"
+risky = "ultra"
 [activities.design-review]
 max_tokens = 3000000
 easy = "light"
@@ -205,8 +209,8 @@ normal = "heavy"
 risky = "ultra"
 [activities.code]
 max_tokens = 12000000
-easy = "xlight"
-normal = "light"
+easy = "light"
+normal = "heavy"
 risky = "heavy"
 [activities.final-review]
 max_tokens = 3000000
