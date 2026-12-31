@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0879 mockup — #/stats full-screen view</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc; --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#f8efd6; --tint-line:#a97f26;
+  --focus:#7a5a18; --ok:#146c34; --ok-bg:#d9f6e2; --back:#9a3705; --back-bg:#ffe6d3; --risky:#b4123a; --risky-bg:#fde0e6;
+  --land:#075985; --land-bg:#d9efff; --normal:#7a4a00; --normal-bg:#fbefc6; --wait:#4d6b00; --wait-bg:#eef5c8;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038; --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#3a332e; --tint-line:#d4a550;
+  --focus:#f4d98e; --ok:#86efac; --ok-bg:#123824; --back:#fdba74; --back-bg:#412912; --risky:#fda4af; --risky-bg:#41202b;
+  --land:#7dd3fc; --land-bg:#11314a; --normal:#fcd34d; --normal-bg:#372d10; --wait:#bef264; --wait-bg:#2f3a0e;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);min-height:100vh}
+.top{display:flex;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:wrap}
+.nav-pill{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;text-decoration:none}
+.nav-pill.active{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.sp{flex:1}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:9px;padding:6px 12px;font:600 13px var(--sans);cursor:pointer}
+.btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.wrap{max-width:1240px;margin:0 auto;padding:18px;display:grid;gap:18px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head h1{margin:0;font-family:var(--display);font-weight:400;font-size:32px}
+.muted{color:var(--text-2);font-size:13px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:650;border:1px solid var(--line)}
+.c-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.c-risky{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-land{color:var(--land);background:var(--land-bg);border-color:var(--land)}
+.c-trib{color:var(--text-2);background:var(--surface-2);border-color:var(--line)}
+.exec{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line-ui);border-radius:12px;padding:12px;display:grid;gap:4px}
+.kpi strong{font-size:20px;line-height:1.2}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.sec h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
+.bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.bn{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:8px}
+.bn-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:6px}
+.bn-list{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:6px}
+.bn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.bn-row a{color:var(--accent);font-family:var(--mono);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.ctrls,.views{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line-ui);border-radius:8px;padding:5px 9px}
+.chart{border:1px solid var(--line-ui);border-radius:10px;padding:10px;background:var(--bg);overflow-x:auto}
+.st-bar-fp{fill:var(--ok)}.st-bar-rf{fill:var(--back)}.st-bar-sb{fill:var(--risky)}.st-bar-df{fill:var(--land)}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;display:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mono"><strong>z-nile</strong></span>
+  <a class="nav-pill" href="#/plan">Grand Plan</a>
+  <a class="nav-pill" href="#/inbox">Inbox</a>
+  <a class="nav-pill" href="#/outbox">Outbox</a>
+  <a class="nav-pill active" href="#/stats">Stats</a>
+  <a class="nav-pill" href="#/reports">Progress Report</a>
+  <span class="sp"></span>
+  <span class="chip c-ok">Live · stats.json</span>
+  <button type="button" class="btn" id="theme-btn">Dark theme</button>
+</header>
+<main class="wrap" data-view-slot="stats">
+  <div class="head">
+    <div>
+      <h1>SDLC Stats &amp; Bottlenecks</h1>
+      <p class="muted">Unified metrics from <code>stats.json</code> (f0875) · click any bottleneck card to drill into offending tickets · Grand Plan slide-in Stats Pane stays untouched</p>
+    </div>
+    <span class="chip c-trib mono" id="route-echo">Route: #/stats</span>
+  </div>
+
+  <section class="exec" aria-label="Executive metric summary">
+    <div class="kpi"><span class="muted">14-day throughput</span><strong>18 tickets</strong><span class="chip c-ok">+4 vs prior 14d</span></div>
+    <div class="kpi"><span class="muted">Rework rate (target &le; 20%)</span><strong>23.4%</strong><span class="chip c-risky">Above 20% target</span></div>
+    <div class="kpi"><span class="muted">Median lead-time split</span><strong>4h 12m</strong><span class="muted">Active 42% · Human 38% · Worker 14% · Quota 6%</span></div>
+    <div class="kpi"><span class="muted">First-pass quality</span><strong>76.6%</strong><span class="muted">1st-round findings 81% · Unchanged guesses 92%</span></div>
+    <div class="kpi"><span class="muted">AI spend (list price)</span><strong>$48.20</strong><span class="chip c-normal">list price · CLI-reported</span></div>
+    <div class="kpi"><span class="muted">Escapes (target 0)</span><strong>1 after merge</strong><span class="chip c-risky">5 total (2 design · 2 impl · 1 merged)</span></div>
+    <div class="kpi"><span class="muted">Trust streaks</span><strong>14 normal</strong><span class="chip c-ok">easy: 12 ready · normal: 14 · risky: 4</span></div>
+  </section>
+
+  <section class="sec" aria-label="SDLC bottleneck drill-down">
+    <h2>Bottleneck Drill-Down (5 Categories)</h2>
+    <div class="bns" id="bns"></div>
+  </section>
+
+  <section class="sec" aria-label="Interactive 29x13 stats explorer">
+    <h2>Interactive Explorer (29 measures &times; 13 slices · zero rafts)</h2>
+    <div class="ctrls">
+      <label class="muted">Measure <select id="m-sel"></select></label>
+      <label class="muted">Divide by <select id="d-sel"></select></label>
+      <label class="muted">Slice <select id="s-sel"></select></label>
+      <label class="muted">Range <select id="r-sel"></select></label>
+    </div>
+    <div class="views" id="v-bar"></div>
+    <div class="chart" id="chart"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const BOTTLENECKS = [
+  {
+    category: "top_wait_stage",
+    title: "1. Top wait / stage bottleneck",
+    badge: "HumanWait · 38% of lead time",
+    severity: "c-risky",
+    tickets: [
+      { ticket_id: "f0872", route: "#/inbox", detail: "HumanWait 5h 20m (awaiting approval)" },
+      { ticket_id: "f0875", route: "#/inbox", detail: "HumanWait 3h 15m (awaiting approval)" }
+    ]
+  },
+  {
+    category: "high_rework_slices",
+    title: "2. High-rework slices (> 20%)",
+    badge: "tributary:ui · 28.5% rework",
+    severity: "c-risky",
+    tickets: [
+      { ticket_id: "f0843", route: "#/ticket/f0843", detail: "2 review-finding steps · 1 send-back" },
+      { ticket_id: "d0849", route: "#/ticket/d0849", detail: "defect rework charged" }
+    ]
+  },
+  {
+    category: "review_loop_friction",
+    title: "3. Review-loop friction",
+    badge: "2 tickets >= 3 rounds",
+    severity: "c-normal",
+    tickets: [
+      { ticket_id: "f0810", route: "#/ticket/f0810", detail: "3 rounds · 2 send-backs · 7 findings" },
+      { ticket_id: "c0821", route: "#/ticket/c0821", detail: "3 rounds · 0 send-backs · 5 findings" }
+    ]
+  },
+  {
+    category: "gate_slowness",
+    title: "4. Gate slowness",
+    badge: "1 ticket > 2x median",
+    severity: "c-normal",
+    tickets: [
+      { ticket_id: "f0755", route: "#/ticket/f0755", detail: "mean 412s / gate run (median 140s)" }
+    ]
+  },
+  {
+    category: "model_outliers",
+    title: "5. Model cost / quality outliers",
+    badge: "1 model > 2x median (list price)",
+    severity: "c-land",
+    tickets: [
+      { ticket_id: "f0712", route: "#/ticket/f0712", detail: "$9.80 (list price) · 6 findings" }
+    ]
+  }
+];
+const MEASURES = ["list_usd","tokens_in","tokens_out","tokens_cached","tokens_total","ai_seconds","wall_seconds","gate_seconds","lines_added","lines_removed","lines_changed","tickets_feature","tickets_chore","tickets_defect","review_rounds","findings","guesses","send_backs","gate_runs","landings","cache_hit_pct","rework_pct","cost_per_landed_line","first_round_finding_share","unchanged_guess_share","idea_to_landed_seconds","stage_seconds","owner_wait_seconds","worker_wait_seconds"];
+const DIVIDE = ["none","hour","day","week","month","year","ticket_feature","ticket_chore","ticket_defect","ticket_all","landed_line"];
+const SLICES = ["time","ticket_type","risk","tributary","project","stage","model","alias","cli","worker","pass_kind","skills_sha","work_profile"];
+const RANGES = ["24h","7d","30d","90d","1y","all","week","month","quarter","half","year","6mo","12mo","ytd","2year","3year","custom"];
+let openCats = new Set(["top_wait_stage", "high_rework_slices"]);
+let savedViews = [
+  { name: "cost-by-stage", measure: "list_usd", divide_by: "landed_line", slice: "stage", range: "30d" },
+  { name: "rework-by-trib", measure: "rework_pct", divide_by: "none", slice: "tributary", range: "14d" }
+];
+const state = { measure: "tokens_total", divide_by: "none", slice: "stage", range: "30d" };
+const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 2200); };
+function renderBns() {
+  const el = document.getElementById("bns");
+  el.innerHTML = BOTTLENECKS.map(b => {
+    const open = openCats.has(b.category);
+    return '<article class="bn" data-stv-card="' + b.category + '"><div class="bn-head">' +
+      '<button type="button" class="bn-btn" data-toggle="' + b.category + '" aria-expanded="' + open + '">' + (open ? "▾ " : "▸ ") + b.title + '</button>' +
+      '<span class="chip ' + b.severity + '">' + b.badge + '</span></div>' +
+      (open ? '<ul class="bn-list">' + b.tickets.map(tk =>
+        '<li class="bn-row"><a href="' + tk.route + '" data-route="' + tk.route + '">' + tk.ticket_id + '</a><span class="muted">' + tk.detail + '</span></li>'
+      ).join("") + '</ul>' : '') + '</article>';
+  }).join("");
+}
+function fillSel(id, list, cur) {
+  const s = document.getElementById(id);
+  s.innerHTML = list.map(v => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + v + '</option>').join("");
+}
+function renderExplorer() {
+  fillSel("m-sel", MEASURES, state.measure);
+  fillSel("d-sel", DIVIDE, state.divide_by);
+  fillSel("s-sel", SLICES, state.slice);
+  fillSel("r-sel", RANGES, state.range);
+  document.getElementById("v-bar").innerHTML = savedViews.map(v =>
+    '<button type="button" class="btn" data-load="' + v.name + '">' + v.name + '</button>'
+  ).join("") + '<input id="v-name" placeholder="Save view name"><button type="button" class="btn primary" id="v-save">Save view</button>';
+  const rows = [
+    { key: state.slice + ":design", fp: 140, rf: 30, sb: 10, df: 0 },
+    { key: state.slice + ":build", fp: 210, rf: 45, sb: 15, df: 20 },
+    { key: state.slice + ":review", fp: 95, rf: 25, sb: 0, df: 0 }
+  ];
+  const bars = rows.map((r, i) => {
+    const y = 10 + i * 28;
+    return '<text x="4" y="' + (y + 13) + '" font-size="11" fill="currentColor">' + r.key + '</text>' +
+      '<rect class="st-bar-fp" x="130" y="' + y + '" width="' + r.fp + '" height="16"/>' +
+      '<rect class="st-bar-rf" x="' + (130 + r.fp) + '" y="' + y + '" width="' + r.rf + '" height="16"/>' +
+      '<rect class="st-bar-sb" x="' + (130 + r.fp + r.rf) + '" y="' + y + '" width="' + r.sb + '" height="16"/>' +
+      '<rect class="st-bar-df" x="' + (130 + r.fp + r.rf + r.sb) + '" y="' + y + '" width="' + r.df + '" height="16"/>';
+  }).join("");
+  document.getElementById("chart").innerHTML = '<svg role="img" width="460" height="104" viewBox="0 0 460 104">' + bars + '</svg>';
+}
+document.addEventListener("click", e => {
+  const tg = e.target.closest("[data-toggle]");
+  if (tg) { const c = tg.dataset.toggle; openCats.has(c) ? openCats.delete(c) : openCats.add(c); renderBns(); return; }
+  const lk = e.target.closest("[data-route]");
+  if (lk) { e.preventDefault(); document.getElementById("route-echo").textContent = "Navigated -> " + lk.dataset.route; toast("Link target from f0875: " + lk.dataset.route); return; }
+  const ld = e.target.closest("[data-load]");
+  if (ld) { const v = savedViews.find(x => x.name === ld.dataset.load); if (v) { Object.assign(state, v); renderExplorer(); toast("Loaded saved view: " + v.name); } return; }
+  if (e.target.id === "v-save") { const n = document.getElementById("v-name").value.trim(); if (n) { savedViews.push(Object.assign({ name: n }, state)); renderExplorer(); toast("Saved view: " + n); } }
+  if (e.target.id === "theme-btn") {
+    const dark = document.documentElement.dataset.theme === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    e.target.textContent = dark ? "Dark theme" : "Light theme";
+  }
+});
+["m-sel","d-sel","s-sel","r-sel"].forEach(id => document.getElementById(id).addEventListener("change", e => {
+  const map = { "m-sel": "measure", "d-sel": "divide_by", "s-sel": "slice", "r-sel": "range" };
+  state[map[id]] = e.target.value;
+  renderExplorer();
+}));
+renderBns();
+renderExplorer();
+</script>
+</body>
+</html>
