@@ -166,16 +166,16 @@ heavy = { model = "kimi-code-k3.1-pro" }
 # c0671 (owner, 2026-12-18): writing uses Gemini Helium (low/medium/high/xhigh) and reviews use Gemini 4 Neon (low/medium/high).
 
 [clis.agy]
-offers = ["gemini-helium-", "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high"]
-xlight = { model = "gemini-helium-low" }
-light  = { model = "gemini-helium-medium" }
-heavy  = { model = "gemini-helium-high" }
-ultra  = { model = "gemini-helium-xhigh" }
+offers = ["gemini-helium-", "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-carbon-medium"]
+xlight = { model = "gemini-helium-high" }
+light  = { model = "gemini-helium-xhigh" }
+heavy  = { model = "gemini-4-neon-medium" }
+ultra  = { model = "gemini-4-neon-high" }
 
 [clis.agy.review]
-light = { model = "gemini-4-neon-low" }
-heavy = { model = "gemini-4-neon-medium" }
-ultra = { model = "gemini-4-neon-high" }
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-medium" }
 
 [activities.idea]
 max_tokens = 500000
