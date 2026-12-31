@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0872 Mockup — Five-View SPA Shell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc; --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#f8efd6; --tint-line:#a97f26;
+  --focus:#7a5a18; --shadow:0 10px 30px rgba(44,39,35,.16);
+  --easy:#0b6b62; --easy-bg:#d5f5ef; --normal:#7a4a00; --normal-bg:#fbefc6; --risky:#b4123a; --risky-bg:#fde0e6;
+  --wait:#4d6b00; --wait-bg:#eef5c8; --ok:#146c34; --ok-bg:#d9f6e2; --back:#9a3705; --back-bg:#ffe6d3; --land:#075985; --land-bg:#d9efff;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038; --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#3a332e; --tint-line:#d4a550;
+  --focus:#f4d98e; --shadow:0 10px 30px rgba(0,0,0,.45);
+  --easy:#5eead4; --easy-bg:#0f3438; --normal:#fcd34d; --normal-bg:#372d10; --risky:#fda4af; --risky-bg:#41202b;
+  --wait:#bef264; --wait-bg:#2f3a0e; --ok:#86efac; --ok-bg:#123824; --back:#fdba74; --back-bg:#412912; --land:#7dd3fc; --land-bg:#11314a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);overflow:hidden}
+h1,h2,h3,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:.9em}
+.muted{color:var(--text-2)}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh}
+.top{display:flex;align-items:center;gap:6px 8px;padding:6px 12px;border-bottom:1px solid var(--line-soft);background:var(--surface);flex-wrap:wrap}
+.shell-nav{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto}
+.shell-tab{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);text-decoration:none;font-size:13px;font-weight:650;white-space:nowrap}
+.shell-tab:hover{border-color:var(--accent)}
+.shell-tab[data-active="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.shell-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;padding:0 5px;border-radius:999px;border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);font-family:var(--mono);font-size:11px;font-weight:700}
+.shell-badge[hidden]{display:none}
+.top-sp{flex:1;min-width:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:10px;padding:5px 10px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.live{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.gv-filters{order:10;flex:1 0 100%;display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line-soft);font-size:12.5px}
+.gv-filters[hidden]{display:none}
+.gv-search{border:1px solid var(--line-ui);border-radius:999px;padding:3px 10px;background:var(--surface);width:220px;font-size:12.5px}
+.view{min-height:0;overflow:auto;padding:16px}
+.shell-views{height:100%}
+.shell-panel[hidden]{display:none}
+.card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.card{border:1px solid var(--line-ui);border-radius:12px;background:var(--surface);padding:12px;display:grid;gap:6px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:650}
+.c-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-risky{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.slot-box{border:1px dashed var(--line-ui);border-radius:14px;background:var(--surface);padding:20px;max-width:640px;display:grid;gap:8px}
+.telemetry{position:fixed;right:12px;bottom:10px;border:1px solid var(--line-ui);border-radius:999px;background:var(--surface);padding:4px 12px;font-family:var(--mono);font-size:11.5px;color:var(--text-2);box-shadow:var(--shadow)}
+.kbd{display:inline-block;padding:0 5px;border:1px solid var(--line-ui);border-radius:5px;background:var(--surface-2);font-family:var(--mono);font-size:11px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top" id="top">
+    <nav class="shell-nav" aria-label="Primary views">
+      <a class="shell-tab" href="#/plan" data-shell-view="plan" data-active="true" aria-current="page">Grand Plan <span class="kbd">1</span></a>
+      <a class="shell-tab" href="#/inbox" data-shell-view="inbox" data-active="false">Inbox <span class="shell-badge" data-shell-badge="inbox">3</span> <span class="kbd">2</span></a>
+      <a class="shell-tab" href="#/outbox" data-shell-view="outbox" data-active="false">Outbox <span class="shell-badge" data-shell-badge="outbox" hidden></span> <span class="kbd">3</span></a>
+      <a class="shell-tab" href="#/stats" data-shell-view="stats" data-active="false">Stats <span class="kbd">4</span></a>
+      <a class="shell-tab" href="#/reports" data-shell-view="reports" data-active="false">Progress Report <span class="kbd">5</span></a>
+    </nav>
+    <div class="top-sp"></div>
+    <button type="button" class="btn ghost" id="btn-refresh">Refresh</button>
+    <button type="button" class="live" id="btn-live"><span class="live-dot" aria-hidden="true"></span><span>2 workers working</span></button>
+    <button type="button" class="btn ghost" id="btn-theme">Theme</button>
+    <div class="gv-filters" id="gv-filters">
+      <span class="muted">Grand Plan filter (preserved when switching views):</span>
+      <input type="search" class="gv-search" id="plan-search" placeholder="Type here (shortcuts ignored)…">
+      <span class="mono muted" id="plan-mount-id"></span>
+    </div>
+  </header>
+  <main class="view" id="view">
+    <div class="shell-views" data-active-view="plan">
+      <section class="shell-panel" data-shell-panel="plan" data-view-slot="plan">
+        <h1>Grand Plan</h1>
+        <p class="muted">Press <span class="kbd">1</span>–<span class="kbd">5</span> or <span class="kbd">g</span> + <span class="kbd">p/i/o/s/r</span> to switch views without destroying this DOM or refetching.</p>
+        <div class="card-grid">
+          <article class="card"><div class="mono">f0872</div><strong>Five-view SPA shell</strong><span class="chip c-normal">normal</span></article>
+          <article class="card"><div class="mono">f0873</div><strong>Single-item Inbox</strong><span class="chip c-risky">3 waiting</span></article>
+          <article class="card"><div class="mono">f0876</div><strong>AI Progress Reports</strong><span class="chip c-ok">planned</span></article>
+        </div>
+      </section>
+      <section class="shell-panel" data-shell-panel="inbox" data-view-slot="inbox" hidden>
+        <div class="slot-box">
+          <h2>Inbox</h2>
+          <p class="muted">Empty mount slot (<span class="mono">data-view-slot="inbox"</span>). Populated by <span class="mono">f0873</span>.</p>
+        </div>
+      </section>
+      <section class="shell-panel" data-shell-panel="outbox" data-view-slot="outbox" hidden>
+        <div class="slot-box">
+          <h2>Outbox</h2>
+          <p class="muted">Empty mount slot (<span class="mono">data-view-slot="outbox"</span>). Populated by <span class="mono">f0874</span>.</p>
+        </div>
+      </section>
+      <section class="shell-panel" data-shell-panel="stats" data-view-slot="stats" hidden>
+        <div class="slot-box">
+          <h2>Stats</h2>
+          <p class="muted">Empty mount slot (<span class="mono">data-view-slot="stats"</span>). Populated by <span class="mono">f0875</span>.</p>
+        </div>
+      </section>
+      <section class="shell-panel" data-shell-panel="reports" data-view-slot="reports" hidden>
+        <div class="slot-box">
+          <h2>Progress Report</h2>
+          <p class="muted">Empty mount slot (<span class="mono">data-view-slot="reports"</span>). Populated by <span class="mono">f0876</span>.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="telemetry" id="telemetry">Mockup · 0 fetches on switch · last switch: 0.0 ms</div>
+<script>
+"use strict";
+const VIEWS = ["plan", "inbox", "outbox", "stats", "reports"];
+const CHORDS = { p: "plan", i: "inbox", o: "outbox", s: "stats", r: "reports" };
+const DIGITS = { "1": "plan", "2": "inbox", "3": "outbox", "4": "stats", "5": "reports" };
+const mountStamp = "DOM instance #" + Math.floor(1000 + Math.random() * 9000);
+document.getElementById("plan-mount-id").textContent = mountStamp;
+let pendingG = 0;
+
+function routeView() {
+  const h = (location.hash || "#/plan").replace(/^#\/?/, "").split("/")[0];
+  if (h === "god" || !h) return "plan";
+  return VIEWS.includes(h) ? h : "plan";
+}
+
+function showView(v) {
+  const t0 = performance.now();
+  document.querySelector(".shell-views").setAttribute("data-active-view", v);
+  for (const p of document.querySelectorAll("[data-shell-panel]")) {
+    p.hidden = p.getAttribute("data-shell-panel") !== v;
+  }
+  for (const a of document.querySelectorAll(".shell-tab")) {
+    const active = a.getAttribute("data-shell-view") === v;
+    a.setAttribute("data-active", active ? "true" : "false");
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  document.getElementById("gv-filters").hidden = v !== "plan";
+  requestAnimationFrame(() => {
+    const dt = (performance.now() - t0).toFixed(2);
+    document.getElementById("telemetry").textContent = "Mockup · 0 fetches on switch · last switch: " + dt + " ms";
+  });
+}
+
+function go(v) {
+  if (location.hash !== "#/" + v) location.hash = "#/" + v;
+  showView(v);
+}
+
+window.addEventListener("hashchange", () => showView(routeView()));
+document.getElementById("btn-theme").addEventListener("click", () => {
+  const d = document.documentElement;
+  d.dataset.theme = d.dataset.theme === "dark" ? "light" : "dark";
+});
+document.getElementById("btn-refresh").addEventListener("click", () => {
+  document.getElementById("telemetry").textContent = "Mockup · manual refresh triggered";
+});
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  const tag = t && t.tagName ? t.tagName.toUpperCase() : "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+  const now = performance.now();
+  if (pendingG && now - pendingG <= 1000 && CHORDS[e.key]) {
+    pendingG = 0;
+    e.preventDefault();
+    go(CHORDS[e.key]);
+    return;
+  }
+  if (e.key === "g") { pendingG = now; return; }
+  pendingG = 0;
+  if (DIGITS[e.key]) { e.preventDefault(); go(DIGITS[e.key]); }
+});
+showView(routeView());
+</script>
+</body>
+</html>
