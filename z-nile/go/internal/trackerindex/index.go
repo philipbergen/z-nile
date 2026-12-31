@@ -334,11 +334,31 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 	return next, false, nil
 }
 
+// readOnlyGitEnv returns a copy of env (or os.Environ when nil) with GIT_OPTIONAL_LOCKS=0 appended when unset.
+func readOnlyGitEnv(env []string) []string {
+	base := env
+	if base == nil {
+		base = os.Environ()
+	}
+	out := make([]string, len(base), len(base)+1)
+	copy(out, base)
+	for _, kv := range out {
+		if strings.HasPrefix(kv, "GIT_OPTIONAL_LOCKS=") {
+			return out
+		}
+	}
+	return append(out, "GIT_OPTIONAL_LOCKS=0")
+}
+
+func (idx *Index) gitEnv() []string {
+	return readOnlyGitEnv(idx.cfg.Env)
+}
+
 func (idx *Index) runGit(ctx context.Context, args ...string) (string, error) {
 	if idx.cfg.Loader.OnGitExec != nil {
 		idx.cfg.Loader.OnGitExec(args)
 	}
-	out, stderr, err := gitx.RunEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, nil, args...)
+	out, stderr, err := gitx.RunEnv(ctx, idx.cfg.RepoRoot, idx.gitEnv(), nil, args...)
 	if err != nil {
 		return "", fmt.Errorf("git %s: %s (%w)", strings.Join(args, " "), strings.TrimSpace(stderr), err)
 	}
@@ -353,11 +373,8 @@ func (idx *Index) batchCatFile(ctx context.Context, specs []string) (map[string]
 	if idx.cfg.Loader.OnGitExec != nil {
 		idx.cfg.Loader.OnGitExec([]string{"cat-file", "--batch"})
 	}
-	lookupEnv := idx.cfg.Env
-	if lookupEnv == nil {
-		lookupEnv = os.Environ()
-	}
-	gitPath, err := gitx.LookGitInEnv(idx.cfg.RepoRoot, lookupEnv)
+	gitEnv := idx.gitEnv()
+	gitPath, err := gitx.LookGitInEnv(idx.cfg.RepoRoot, gitEnv)
 	if err != nil {
 		return nil, err
 	}
@@ -366,9 +383,7 @@ func (idx *Index) batchCatFile(ctx context.Context, specs []string) (map[string]
 		cmd.Args[0] = "git"
 	}
 	cmd.Dir = idx.cfg.RepoRoot
-	if idx.cfg.Env != nil {
-		cmd.Env = idx.cfg.Env
-	}
+	cmd.Env = gitEnv
 	var inBuf bytes.Buffer
 	for _, s := range specs {
 		inBuf.WriteString(s)
@@ -1713,7 +1728,7 @@ func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapsh
 	var reg projects.Registry
 	var err error
 	if fast.MainCommitSHA != "" {
-		reg, err = projects.AtEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, fast.MainCommitSHA)
+		reg, err = projects.AtEnv(ctx, idx.cfg.RepoRoot, idx.gitEnv(), fast.MainCommitSHA)
 	}
 	if err != nil || fast.MainCommitSHA == "" {
 		reg, err = projects.Load(idx.cfg.RepoRoot)
@@ -3142,9 +3157,10 @@ func (idx *Index) evalWorktreeStaged(wtPath, raftDir, projRoot, raftID, mainSHA 
 	if err != nil {
 		return stageproof.EvaluateStatus("", false, raftID, "", mainSHA, requiredGate, false, "")
 	}
+	gitEnv := idx.gitEnv()
 	curTree := ""
 	var memberDirs []string
-	if lsOut, _, gErr := gitx.RunEnv(ctx, wtPath, idx.cfg.Env, nil, "ls-tree", "-r", "-z", "--full-tree", "HEAD"); gErr == nil && lsOut != "" {
+	if lsOut, _, gErr := gitx.RunEnv(ctx, wtPath, gitEnv, nil, "ls-tree", "-r", "-z", "--full-tree", "HEAD"); gErr == nil && lsOut != "" {
 		cands := stageproof.CandidateDocPaths(lsOut, projRoot)
 		docsByPath := make(map[string]string, len(cands))
 		for _, p := range cands {
@@ -3157,10 +3173,10 @@ func (idx *Index) evalWorktreeStaged(wtPath, raftDir, projRoot, raftID, mainSHA 
 			curTree = h
 		}
 	}
-	cleanOut, _, cErr := gitx.RunEnv(ctx, wtPath, idx.cfg.Env, nil, "status", "--porcelain")
+	cleanOut, _, cErr := gitx.RunEnv(ctx, wtPath, gitEnv, nil, "--no-optional-locks", "status", "--porcelain")
 	clean := cErr == nil && cleanOut == ""
 	raftAbsDir := filepath.Join(wtPath, filepath.FromSlash(raftDir))
-	onTop, frontBlocked := raftLandingLayerState(ctx, wtPath, idx.cfg.Env, raftDir, projRoot, raftID, mainSHA)
+	onTop, frontBlocked := raftLandingLayerState(ctx, wtPath, gitEnv, raftDir, projRoot, raftID, mainSHA)
 	traceOK, traceWhy := hasLandingTrace(raftAbsDir)
 	nonApprovalReady := true
 	notReadyWhy := ""

@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/worktree/optional_locks_test.go
+z-nile/go/internal/cmd/worktree/worktree.go
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/optional_locks_test.go
