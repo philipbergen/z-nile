@@ -227,7 +227,9 @@ z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/staticcache/staticcache_test.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/testpool/pool.go
+z-nile/go/internal/testpool/pool_test.go
 z-nile/go/internal/testpool/profile.go
+z-nile/go/internal/testpool/types.go
 z-nile/go/internal/tmp/jail.go
 z-nile/go/internal/tmp/leftovers.go
 z-nile/go/internal/tmp/rules.go

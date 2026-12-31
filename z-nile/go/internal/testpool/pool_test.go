@@ -226,6 +226,39 @@ func TestSanitizeSpecEnvAndToolPin(t *testing.T) {
 	if m["PICKMAN_TEST_JAIL"] != "sandbox-exec" || m["ZN_LIVE"] != "off" || m["ZN_TEST_POOL"] != "off" || m["GIT_CONFIG_COUNT"] != "5" {
 		t.Errorf("SanitizeSpecEnv missing required fence vars: %v", m)
 	}
+	if _, ok := m["PICKMAN_TEST_SCRATCH_BASE"]; ok {
+		t.Errorf("SanitizeSpecEnv emitted PICKMAN_TEST_SCRATCH_BASE when ScratchBase is empty: %q", m["PICKMAN_TEST_SCRATCH_BASE"])
+	}
+
+	spoofed := append(append([]string{}, caller...), "PICKMAN_TEST_SCRATCH_BASE=/spoofed/tmp")
+	envSpoofed := testpool.SanitizeSpecEnv(spoofed, testpool.SpecEnvOpts{
+		Here:     "/repo/pickman",
+		WorkerID: "w-1",
+		ReqDir:   "/scratch/w-1/pickman-run.r1",
+	})
+	for _, kv := range envSpoofed {
+		if strings.HasPrefix(kv, "PICKMAN_TEST_SCRATCH_BASE=") {
+			t.Errorf("SanitizeSpecEnv leaked caller-supplied %s", kv)
+		}
+	}
+
+	envExt := testpool.SanitizeSpecEnv(spoofed, testpool.SpecEnvOpts{
+		Here:        "/repo/pickman",
+		WorkerID:    "w-1",
+		ReqDir:      "/Volumes/ext/tmp/zp-0123456789ab/w-1/pickman-run.r1",
+		ScratchBase: "/Volumes/ext/tmp",
+	})
+	gotScratch := ""
+	scratchCount := 0
+	for _, kv := range envExt {
+		if v, ok := strings.CutPrefix(kv, "PICKMAN_TEST_SCRATCH_BASE="); ok {
+			scratchCount++
+			gotScratch = v
+		}
+	}
+	if scratchCount != 1 || gotScratch != "/Volumes/ext/tmp" {
+		t.Errorf("SanitizeSpecEnv PICKMAN_TEST_SCRATCH_BASE count=%d got=%q want 1, /Volumes/ext/tmp", scratchCount, gotScratch)
+	}
 }
 
 func TestProfileAndGuardLog(t *testing.T) {

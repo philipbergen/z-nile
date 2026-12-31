@@ -151,6 +151,22 @@ function fence.stepPath(path: string): string
 	return table.concat(out, ":")
 end
 
+-- Returns the validated external scratch base (<phys>/tmp) when ZN_SCRATCH_DIR is non-empty, else "".
+function fence.scratchBaseFor(rawScratch: string?, tmpBase: string): string
+	if rawScratch ~= nil and rawScratch ~= "" then
+		return tmpBase
+	end
+	return ""
+end
+
+-- Reports whether main's pooled znlive binary propagates PICKMAN_TEST_SCRATCH_BASE when ZN_SCRATCH_DIR is set.
+function fence.poolSupportsScratch(rawScratch: string?, typesText: string?): boolean
+	if rawScratch == nil or rawScratch == "" then
+		return true
+	end
+	return typesText ~= nil and string.find(typesText, "PICKMAN_TEST_SCRATCH_BASE", 1, true) ~= nil
+end
+
 local function trim(s: string): string
 	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
 end
@@ -1477,6 +1493,17 @@ function fence.enter()
 					pcall(fs.readFile, `{mainRoot}/z-nile/go/internal/testpool/profile.go`)
 				if not okProf or string.find(profText, "/.tmp", 1, true) == nil then
 					bin = nil
+				elseif (envMap.ZN_SCRATCH_DIR or "") ~= "" then
+					local okTypes, typesText =
+						pcall(fs.readFile, `{mainRoot}/z-nile/go/internal/testpool/types.go`)
+					if
+						not fence.poolSupportsScratch(
+							envMap.ZN_SCRATCH_DIR,
+							if okTypes then typesText else nil
+						)
+					then
+						bin = nil
+					end
 				end
 			end
 		end
@@ -1594,11 +1621,11 @@ function fence.enter()
 	local before = snapshot(cache)
 	local argv = {
 		"-c",
-		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE PICKMAN_REAP_TOP ZN_SCRATCH_DIR "
+		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE PICKMAN_REAP_TOP ZN_SCRATCH_DIR PICKMAN_TEST_SCRATCH_BASE "
 			.. table.concat(fence.STEP_VARS, " ")
 			.. " "
 			.. table.concat(fence.CLI_VARS, " ")
-			.. '; PATH="$7"; { [ ! -f "$4/z-nile/lib/cpu.sh" ] || { . "$4/z-nile/lib/cpu.sh" && zn_lower_cpu "$6"; }; } && . "$4/z-nile/lib/fence.sh" && { old=$IFS; IFS=:; for d in $5; do pickman_fence_ceiling "$d" || exit 1; done; IFS=$old; } && pickman_fence "$1" specs "$2" && export PICKMAN_TEST_FENCE="$1" PICKMAN_TEST_JAIL="$2" TMPDIR="$3" PATH="$3/bin:$PATH" && shift 7 && runner=tests/run; [ -f tests/run.luau ] || runner=z-nile/tests/run; exec lune run "$runner" -- "$@"',
+			.. '; PATH="$7"; { [ ! -f "$4/z-nile/lib/cpu.sh" ] || { . "$4/z-nile/lib/cpu.sh" && zn_lower_cpu "$6"; }; } && . "$4/z-nile/lib/fence.sh" && { old=$IFS; IFS=:; for d in $5; do pickman_fence_ceiling "$d" || exit 1; done; IFS=$old; } && pickman_fence "$1" specs "$2" && export PICKMAN_TEST_FENCE="$1" PICKMAN_TEST_JAIL="$2" TMPDIR="$3" PATH="$3/bin:$PATH" && { [ -z "$8" ] || export PICKMAN_TEST_SCRATCH_BASE="$8"; } && shift 8 && runner=tests/run; [ -f tests/run.luau ] || runner=z-nile/tests/run; exec lune run "$runner" -- "$@"',
 		"_",
 		here,
 		jailed,
@@ -1607,6 +1634,7 @@ function fence.enter()
 		ceilings,
 		tostring(cpuLimit),
 		fence.stepPath(process.env.PATH or ""),
+		fence.scratchBaseFor(process.env.ZN_SCRATCH_DIR, tmpBase),
 	}
 	for _, a in process.args do
 		if a ~= "--" then
