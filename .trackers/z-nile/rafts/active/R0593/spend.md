@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0860 | defect |  | 1166 | 155 | 0.0 | 408635 |
 
-**Total:** +1166 / -155 lines, 0.0 agent-minutes, 408635 tokens over 22 records
-<!-- totals: added=1166 removed=155 minutes=0.0 records=22 tokens=408635 -->
+**Total:** +1166 / -155 lines, 0.0 agent-minutes, 408635 tokens over 23 records
+<!-- totals: added=1166 removed=155 minutes=0.0 records=23 tokens=408635 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
