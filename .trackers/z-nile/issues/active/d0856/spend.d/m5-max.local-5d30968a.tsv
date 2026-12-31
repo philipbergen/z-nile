@@ -10,3 +10,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-30 19:18	R0596: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
 2026-12-30 19:26	affected	0	0	test			357.755	19.153		357.755	tokens,ai
 2026-12-30 19:26	R0596: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-30 19:39	affected	0	0	test			617.461	22.044		617.461	tokens,ai
+2026-12-30 19:51	affected	0	0	test			616.699	17.052		616.699	tokens,ai
+2026-12-30 19:56	affected	0	0	test			289.460	20.092		289.460	tokens,ai
+2026-12-31 00:24	affected	0	0	test			221.913	39.453		221.913	tokens,ai
+2026-12-31 00:25	R0596: update trace-001 commit after restack	0	0	deliver							tokens,wall,cpu,ai
