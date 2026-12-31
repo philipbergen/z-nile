@@ -1,19 +1,25 @@
 package spendutil
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -48,7 +54,38 @@ var (
 	histTSRe          = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(.*)$`)
 	histFracOffsetRe  = regexp.MustCompile(`^(\.\d*)([+-])(\d{2}):(\d{2})$`)
 	histPlainOffsetRe = regexp.MustCompile(`^([+-])(\d{2}):(\d{2})$`)
+
+	histPrefixCommit     = []byte("@@C")
+	histPrefixDiffGit    = []byte("diff --git a/")
+	histPrefixNewFile    = []byte("new file mode")
+	histPrefixDelFile    = []byte("deleted file mode")
+	histLineDevNullOld   = []byte("--- /dev/null")
+	histLineDevNullNew   = []byte("+++ /dev/null")
+	histPrefixPlusHdr    = []byte("+++ ")
+	histPrefixMinusHdr   = []byte("--- ")
+	histPrefixPlusStatus = []byte("+status:")
 )
+
+const (
+	historyGitTimeout = 30 * time.Second
+	historyStderrMax  = 64 * 1024
+)
+
+type limitedWriter struct {
+	buf bytes.Buffer
+	max int
+}
+
+func (w *limitedWriter) Write(p []byte) (int, error) {
+	if rem := w.max - w.buf.Len(); rem > 0 {
+		if len(p) <= rem {
+			_, _ = w.buf.Write(p)
+		} else {
+			_, _ = w.buf.Write(p[:rem])
+		}
+	}
+	return len(p), nil
+}
 
 // HistoryLogArgs builds the git log arguments reading item documents and compaction maps under roots.
 func HistoryLogArgs(roots []string, mainLine string) []string {
@@ -151,6 +188,12 @@ func classifyHistoryPath(p string, roots []string) (id, area string) {
 
 // ParseHistory parses git log patch output produced by HistoryLogArgs into ParsedHistory matching history.luau:parse.
 func ParseHistory(logText string, roots []string, readMap func(sha, path string) (string, bool)) ParsedHistory {
+	parsed, _ := ParseHistoryReader(strings.NewReader(logText), roots, readMap)
+	return parsed
+}
+
+// ParseHistoryReader streams git log patch output from r into ParsedHistory without buffering the full log in memory.
+func ParseHistoryReader(r io.Reader, roots []string, readMap func(sha, path string) (string, bool)) (ParsedHistory, error) {
 	within := roots
 	if len(within) == 0 {
 		within = []string{projects.Legacy}
@@ -441,46 +484,76 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 		maps = nil
 	}
 
-	for _, line := range strings.Split(logText, "\n") {
-		if m := histCommitRe.FindStringSubmatch(line); m != nil {
-			flushCommit()
-			when = m[1]
-			sha = m[2]
-			if len(when) >= 10 {
-				day = when[:10]
-			} else {
-				day = when
-			}
-			today = day
-		} else if when != "" {
-			if pm := histDiffGitRe.FindStringSubmatch(line); pm != nil {
-				flushFile()
-				p := pm[1]
-				cur = &fileDiff{path: p}
-				if isMap[p] {
-					curMap = &mapDiff{path: p}
-				} else {
-					curMap = nil
-				}
-			} else if cur != nil {
-				if strings.HasPrefix(line, "new file mode") || line == "--- /dev/null" {
-					cur.added = true
-				} else if strings.HasPrefix(line, "deleted file mode") || line == "+++ /dev/null" {
-					cur.deleted = true
-				} else if curMap != nil {
-					if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
-						curMap.plus = append(curMap.plus, line[1:])
-					} else if strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "--- ") {
-						curMap.minus = append(curMap.minus, line[1:])
+	br := bufio.NewReaderSize(r, 64*1024)
+	var scratch []byte
+	for {
+		frag, rerr := br.ReadSlice('\n')
+		if rerr == bufio.ErrBufferFull {
+			scratch = append(scratch, frag...)
+			continue
+		}
+		if rerr != nil && rerr != io.EOF {
+			return ParsedHistory{}, rerr
+		}
+		var line []byte
+		if len(scratch) > 0 {
+			scratch = append(scratch, frag...)
+			line = scratch
+			scratch = scratch[:0]
+		} else {
+			line = frag
+		}
+		if len(line) > 0 && line[len(line)-1] == '\n' {
+			line = line[:len(line)-1]
+		}
+		if len(line) > 0 {
+			if bytes.HasPrefix(line, histPrefixCommit) {
+				if m := histCommitRe.FindSubmatch(line); m != nil {
+					flushCommit()
+					when = string(m[1])
+					sha = string(m[2])
+					if len(when) >= 10 {
+						day = when[:10]
+					} else {
+						day = when
 					}
-				} else if cur.plus == "" {
-					if sm := histPlusStatusRe.FindStringSubmatch(line); sm != nil {
-						if wm := histStateWordRe.FindStringSubmatch(sm[1]); wm != nil {
-							cur.plus = wm[1]
+					today = day
+				}
+			} else if when != "" {
+				if bytes.HasPrefix(line, histPrefixDiffGit) {
+					if pm := histDiffGitRe.FindSubmatch(line); pm != nil {
+						flushFile()
+						p := string(pm[1])
+						cur = &fileDiff{path: p}
+						if isMap[p] {
+							curMap = &mapDiff{path: p}
+						} else {
+							curMap = nil
+						}
+					}
+				} else if cur != nil {
+					if bytes.HasPrefix(line, histPrefixNewFile) || bytes.Equal(line, histLineDevNullOld) {
+						cur.added = true
+					} else if bytes.HasPrefix(line, histPrefixDelFile) || bytes.Equal(line, histLineDevNullNew) {
+						cur.deleted = true
+					} else if curMap != nil {
+						if line[0] == '+' && !bytes.HasPrefix(line, histPrefixPlusHdr) {
+							curMap.plus = append(curMap.plus, string(line[1:]))
+						} else if line[0] == '-' && !bytes.HasPrefix(line, histPrefixMinusHdr) {
+							curMap.minus = append(curMap.minus, string(line[1:]))
+						}
+					} else if cur.plus == "" && bytes.HasPrefix(line, histPrefixPlusStatus) {
+						if sm := histPlusStatusRe.FindSubmatch(line); sm != nil {
+							if wm := histStateWordRe.FindSubmatch(sm[1]); wm != nil {
+								cur.plus = string(wm[1])
+							}
 						}
 					}
 				}
 			}
+		}
+		if rerr == io.EOF {
+			break
 		}
 	}
 	flushCommit()
@@ -516,7 +589,60 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 		}
 		res.Spells[id] = it.spells
 	}
-	return res
+	return res, nil
+}
+
+func streamHistory(ctx context.Context, dir string, env []string, args []string, roots []string, readMap func(sha, path string) (string, bool)) (ParsedHistory, bool) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, historyGitTimeout)
+		defer cancel()
+	}
+	if ctx.Err() != nil {
+		return ParsedHistory{}, false
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	lookupEnv := env
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(dir, lookupEnv)
+	if err != nil {
+		return ParsedHistory{}, false
+	}
+	cmd := exec.CommandContext(runCtx, gitPath, args...)
+	if len(cmd.Args) > 0 {
+		cmd.Args[0] = "git"
+	}
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	if env != nil {
+		cmd.Env = env
+	}
+	cmd.Stderr = &limitedWriter{max: historyStderrMax}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return ParsedHistory{}, false
+	}
+	if err := cmd.Start(); err != nil {
+		return ParsedHistory{}, false
+	}
+	parsed, perr := ParseHistoryReader(stdout, roots, readMap)
+	if perr != nil {
+		cancel()
+		_, _ = io.Copy(io.Discard, stdout)
+		_ = cmd.Wait()
+		return ParsedHistory{}, false
+	}
+	if err := cmd.Wait(); err != nil {
+		return ParsedHistory{}, false
+	}
+	return parsed, true
 }
 
 // AtTop reports whether dir is the physical top level of its own git repository.
@@ -578,10 +704,6 @@ func HistoryDoneDays(ctx context.Context, root string, env []string) map[string]
 			}
 		}
 	}
-	logOut, _, lCode, lErr := cli.GitRun(ctx, dir, env, HistoryLogArgs(roots, mainRef)...)
-	if lErr != nil || lCode != 0 {
-		return nil
-	}
 	mapReader := func(commitSHA, mapPath string) (string, bool) {
 		out, _, code, err := cli.GitRun(ctx, dir, env, "show", commitSHA+":"+mapPath)
 		if err != nil || code != 0 {
@@ -589,7 +711,11 @@ func HistoryDoneDays(ctx context.Context, root string, env []string) map[string]
 		}
 		return out, true
 	}
-	days := ParseHistory(strings.TrimSpace(logOut), roots, mapReader).DoneDay
+	parsed, ok := streamHistory(ctx, dir, env, HistoryLogArgs(roots, mainRef), roots, mapReader)
+	if !ok {
+		return nil
+	}
+	days := parsed.DoneDay
 	if days == nil {
 		days = make(map[string]string)
 	}
@@ -722,14 +848,13 @@ func HistoryRead(ctx context.Context, dir string, env []string) *ParsedHistory {
 			return hit
 		}
 	}
-	logOut, _, code, err := cli.GitRun(ctx, dir, env, HistoryLogArgs(roots, "")...)
-	if err != nil || code != 0 {
-		return nil
-	}
-	parsed := ParseHistory(strings.TrimSpace(logOut), roots, func(sha, path string) (string, bool) {
+	parsed, ok := streamHistory(ctx, dir, env, HistoryLogArgs(roots, ""), roots, func(sha, path string) (string, bool) {
 		out, _, code, err := cli.GitRun(ctx, dir, env, "show", sha+":"+path)
 		return out, err == nil && code == 0
 	})
+	if !ok {
+		return nil
+	}
 	parsed.DoneDay = nil
 	if cachePath != "" {
 		// a cache that cannot be written costs the next read its time and nothing else
