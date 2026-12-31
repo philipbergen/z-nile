@@ -1,17 +1,17 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 12606,
-  "updated_at": 1798744248.935,
+  "seq": 12639,
+  "updated_at": 1798745151.225,
   "workers": [
     {
       "id": "agy-31643@M5-Max.local",
       "cli": "agy",
       "model": "gemini-4-neon-high",
       "mode": "session",
-      "state": "idle",
+      "state": "lost",
       "started": 1798744248.909,
-      "heard": 1798744248.909,
+      "heard": 1798744248.955,
       "can": [
         "idea-challenge/risky",
         "design/easy",
