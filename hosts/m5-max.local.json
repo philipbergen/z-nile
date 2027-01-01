@@ -1,8 +1,8 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 13052,
-  "updated_at": 1798784539.116,
+  "seq": 13064,
+  "updated_at": 1798786048.181,
   "workers": [
     {
       "id": "agy-31643@M5-Max.local",
@@ -11,7 +11,7 @@
       "mode": "session",
       "state": "lost",
       "started": 1798744248.909,
-      "heard": 1798784515.224,
+      "heard": 1798786024.228,
       "can": [
         "idea-challenge/risky",
         "design/easy",
@@ -41,7 +41,7 @@
       "mode": "session",
       "state": "lost",
       "started": 1798672393.773,
-      "heard": 1798784515.224,
+      "heard": 1798786024.228,
       "can": [
         "idea/easy",
         "design/easy",
