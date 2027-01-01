@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="601104398bfece5bc30a1686fe7a99c31ae32d97972d1fb8cfa97e4213ca078d">
+<title>d0882: Design round cap deadlock</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "-"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0882</span>
+      <span class="pill ok">defect · reworks d0855</span>
+      <span class="pill teal">approval: pre-code</span>
+      <span class="pill">contract 601104398bfe</span>
+    </div>
+    <h1>d0882: Design round cap deadlock</h1>
+    <p class="lead">Unblock two design-review deadlocks in <code>z-nile</code> without weakening <code>Design record:</code> verification or allowing unmerged edits to reset round caps.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">When a ticket hits its design-review round cap with <code>Verdict: changes</code> and fixes every finding, or sits on <code>origin/main</code> as <code>design: ready</code> with only legacy pre-<code>Design record:</code> reviews, the reviewer dispatcher refuses another round while <code>status prepared</code> refuses to accept the old review. This fix rebases <code>minRound</code> once for legacy unquoted <code>design: ready</code> tickets on <code>mainRef</code> and allows one bounded <code>N+1</code> verification round at the cap when all findings are <code>fixed</code> and design checks pass.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Staged and legacy-ready tickets can run one clean hash-quoted verification review and reach <code>prepared</code> without manual <code>zn rework</code>, while round <code>N+2</code> stays strictly refused.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>validateLatestRound</code> stays strict, <code>DesignMinRound</code> reads only immutable <code>mainRef</code>, and <code>.models.toml</code> round caps are unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">cap deadlock on main</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="24" width="190" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="113" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Cap N + all-fixed refute</text>
+          <text x="113" y="68" text-anchor="middle" font-size="11" fill="var(--text-2)">or legacy ready (no hash)</text>
+          <line x1="208" y1="55" x2="254" y2="55" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,49 264,55 252,61" fill="var(--accent)"/>
+          <rect x="266" y="24" width="176" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="354" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">dispatch refuses N+1</text>
+          <text x="354" y="68" text-anchor="middle" font-size="11" fill="var(--text-2)">"no further round"</text>
+          <rect x="110" y="114" width="240" height="56" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="230" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">status prepared refuses</text>
+          <text x="230" y="156" text-anchor="middle" font-size="11" fill="var(--text-2)">Verdict: changes / no Design record</text>
+        </svg>
+      </div>
+      <p class="caption">Neither <code>zn dispatch zz-review</code> nor <code>zn status prepared</code> can advance the ticket without manual <code>zn rework</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">11 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Pure rules &amp; query</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerfmt/rounds.go</code><span class="desc">Add pure <code>EligibleCapVerification</code> predicate for exact-cap fixed-only refutes.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerfmt/rounds_test.go</code><span class="desc">Unit tests covering every eligibility and rejection branch.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/options.go</code><span class="desc">Add optional <code>VerifyDesignReady</code> and <code>ResolveStaged</code> callbacks on <code>Options</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/rounds.go</code><span class="desc">Rebase legacy unquoted <code>design: ready</code> once in <code>DesignMinRound</code>; add <code>StepForSinceWith</code>; wire <code>RunRounds</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/rounds_test.go</code><span class="desc">Test unquoted vs quoted ready rebase and <code>StepForSinceWith</code> cap verification.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Readiness adapter, dispatch &amp; acceptance</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/capverify.go</code><span class="desc">Shared <code>DesignCapVerificationReady</code> checking <code>check-design</code>, optional <code>explain</code>, and optional <code>decision check</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/capverify_test.go</code><span class="desc">Unit tests for readiness pass and fail-closed branches.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code><span class="desc">Wire <code>StepForSinceWith</code> and <code>DesignCapVerificationReady</code> in <code>modelRun.roundStep</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/reopen_test.go</code><span class="desc">Dispatch unit tests for round <code>N+1</code> allowance and round <code>N+2</code> refusal.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/main.go</code><span class="desc">Inject <code>DesignCapVerificationReady</code> and <code>checkdesign.StagedItem</code> into <code>rounds</code>.</span></li>
+            <li><code class="path">.trackers/z-nile/issues/d0882/acceptance/cap_deadlock_test.go</code><span class="desc">Black-box Go acceptance tests AC1..AC5.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">bounded verification &amp; legacy rebase</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="20" width="184" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="110" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Cap N all-fixed + checks</text>
+          <text x="110" y="64" text-anchor="middle" font-size="11" fill="var(--text-2)">or unquoted ready on main</text>
+          <line x1="202" y1="51" x2="250" y2="51" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="248,45 260,51 248,57" fill="var(--ok-fg)"/>
+          <rect x="262" y="20" width="180" height="62" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="352" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Single round N+1</text>
+          <text x="352" y="64" text-anchor="middle" font-size="11" fill="var(--text-2)">approve + Design record</text>
+          <rect x="100" y="114" width="260" height="56" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="230" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Epoch closed after N+1</text>
+          <text x="230" y="156" text-anchor="middle" font-size="11" fill="var(--text-2)">N+2 refused; mainRef stays immutable</text>
+        </svg>
+      </div>
+      <p class="caption">One clean verification round unblocks <code>prepared</code>; if round <code>N+1</code> still asks for changes, round <code>N+2</code> is refused.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Single bounded N+1 round vs raising caps</h3>
+        <div class="tag-row">Decision D1 · G1</div>
+        <ul class="pros">
+          <li>Unblocks fixed-only cap deadlocks without weakening <code>validateLatestRound</code> or letting unmerged edits reset <code>minRound</code>.</li>
+          <li>Closes the epoch immediately after <code>N+1</code> so <code>N+2</code> is always refused.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires pre-code owner approval (<code>approval: pre-code</code>) before editing z-nile guard code.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Callback injection + override chore c0886</h3>
+        <div class="tag-row">Decision D2 · G2</div>
+        <ul class="pros">
+          <li>Avoids Go import cycles between <code>query</code> and <code>checkdesign</code>/<code>explain</code> while sharing one readiness helper across <code>rounds</code> and <code>dispatch</code>.</li>
+          <li>Chore <code>c0886</code> narrows <code>d0855/reopen_epoch_test.go</code> cleanly so <code>main</code> stays green.</li>
+        </ul>
+        <ul class="cons">
+          <li><code>d0882</code> waits on <code>c0886</code> (<code>depends_on: [c0886]</code>) before being readied.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0882 · zn-contract 601104398bfe · self-contained explainer · run zn explain d0882</footer>
+
+</div>
+</body>
+</html>
