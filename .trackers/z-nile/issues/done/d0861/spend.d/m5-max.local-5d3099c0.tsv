@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-31 20:21	1 run	0	0	other			0.615	0.159			tokens,ai
+2026-12-31 20:23	d0861: close queue drawer by default and bound height with scroll	4	1	build							tokens,wall,cpu,ai
+2026-12-31 20:26	static	0	0	test			8.881	13.158		8.881	tokens,ai
+2026-12-31 20:26	1 spec	0	0	test			10.544	4.522		10.544	tokens,ai
+2026-12-31 20:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-31 20:29	affected	0	0	test			47.597	30.696		47.597	tokens,ai
+2026-12-31 20:29	R0613: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:31	d0861: update explainer contract hash	0	0	deliver							tokens,wall,cpu,ai
+2026-12-31 20:39	5 runs	0	0	other			121.717	6.657			tokens,ai
+2026-12-31 20:42	R0613: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 20:47	static	0	0	test			8.485	13.054		8.485	tokens,ai
+2026-12-31 20:47	1 spec	0	0	test			10.979	3.288		10.979	tokens,ai
+2026-12-31 20:48	d0861: fix F1 (explainer placeholders and min(180px, 22vh) height)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 20:49	R0613: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-31 20:52	R0613: final-review-002 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-31 20:55	affected	0	0	test			33.022	54.392		33.022	tokens,ai
+2027-01-01 04:58	4 runs	0	0	other			28800.050	1623.079			tokens,ai
+2027-01-01 06:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-01 06:25	affected	0	0	test			10.435	35.254		10.435	tokens,ai
+2027-01-01 06:46	1 run	0	0	other			1217.412	73.153			tokens,ai
+2027-01-01 06:46	R0613: bind d0861	4	1	deliver							tokens,wall,cpu,ai

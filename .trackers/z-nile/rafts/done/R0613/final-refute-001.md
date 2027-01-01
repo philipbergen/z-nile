@@ -1,0 +1,5 @@
+# Refute 001: R0613 (final mode)
+
+- F1: fixed 2f3dcd40c4: updated `.trackers/z-nile/issues/active/d0861/explainer.html` (`<title>`, `min(180px, 22vh)`, `Grand Plan app` group heading, and `Collapsed on load` diagram text); consequences: none — `zn explain d0861` prints `ok` with unchanged contract hash `645a1aba4e349c3b84776bf2494d5efec047d124e19ed776bcd6344ce41e2eb4` and `zn trace R0613 --check` prints `ok: R0613`.
+- F2: refuted: low finding explicitly marked optional in `final-review-001.md` because editing `z-nile/app/live.js` requires re-finishing the layer (`zn finish d0861` cannot run in this nested macOS sandbox due to `preflight c0193-tree` jail check) and refreshing `trace-001.md`; AC1–AC4 and `f0566` regressions pass as-is, and empty-drawer copy is outside `d0861`'s stale-claim overflow scope.
+- F3: refuted: `.trackers/z-nile/issues/active/d0861/acceptance/queue_drawer_overflow_test.go` is sequestered and `final-review-001.md` explicitly recommends not editing it in `R0613`; `d0861/check.sh` runs it under `pickman_signal_jail`, which bounds the process group on exit, and AC3 passed cleanly (4/4 PASS).
