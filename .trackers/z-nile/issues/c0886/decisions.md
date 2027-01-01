@@ -7,3 +7,11 @@
 - Pros: Cleanly transfers fixed-only cap-refute ownership to d0882 without weakening epoch pinning or c0161
 - Cons: Requires pre-code approval before landing
 - Ref: G1
+
+## D2 | design | 2027-01-01 | Use refuted refutes with ruled Open to the human cap bullets
+- Trigger: choice
+- Choice: Keep [high] severity in legacyReview, emit - F1: refuted: via nonFixedRefute(n), and append a ruled ## Open to the human bullet via issueDocWithRuledCap on cap rounds (AC2 round 3, AC3/AC4 round 6 and AC4 prepared check)
+- Alternatives: Downgrade legacyReview findings from [high] to [medium] with deferred refutes; rewrite legacyRefute globally affecting AC1
+- Pros: Preserves [high] severity and leaves AC1/seedThreeLegacyReviews completely untouched while passing both d0855 on main and d0882 cap refusal
+- Cons: Adds a small issueDocWithRuledCap helper alongside nonFixedRefute in reopen_epoch_test.go
+- Ref: none
