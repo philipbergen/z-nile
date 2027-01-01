@@ -7255,7 +7255,7 @@
         controls = '<p class="muted">Read-only mode: run <code>zn app --owner</code> to enable Start/Stop/Pause/Resume and claim recovery.</p>';
       }
       let queueList = "";
-      if (QF.open || stale.length > 0) {
+      if (QF.open) {
         const pickRows = picks.slice(0, 5).map(p => '<li><span class="mono">#' + p.rank + " " + esc(p.unit) + "</span> " + esc(p.activity) + (p.why ? " — " + esc(p.why) : "") + "</li>").join("");
         const staleRows = stale.map(c => {
           const btn = ownerToken && c.releasable

@@ -1,0 +1,5 @@
+raft: R0613
+main: 0ddc7f53048406d95e26606b7c4f5179a87675a4
+tree: 0f765a6cda5f67abb05d4e5841baaaaf1bc7a2c0fa2de9f5612d43781d1f4f72
+gate: affected
+when: 2026-12-31T20:55:26Z

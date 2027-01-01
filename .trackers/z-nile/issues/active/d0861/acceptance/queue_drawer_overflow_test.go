@@ -94,7 +94,7 @@ const fetcher = async (url) => {
 
   h.click(btn());
   await h.flush();
-  assert.equal(!!h.elOf('[data-slot="plan.run-controls"] .gv-queue-drawer'), false, "clicking Hide queue must close .gv-queue-drawer");
+  assert.equal(!!h.doc.querySelector('[data-slot="plan.run-controls"] .gv-queue-drawer'), false, "clicking Hide queue must close .gv-queue-drawer");
   assert.equal(btn().getAttribute("aria-expanded"), "false");
 })().catch((e) => { console.error(e && e.message ? e.message : String(e)); process.exit(1); });
 `
@@ -127,6 +127,14 @@ assert.match(rm[1], /flex\s*:\s*none\b/, ".gv-run-controls must set flex:none");
 func findHeadlessBrowser() string {
 	for _, name := range []string{"google-chrome-stable", "chromium", "chromium-browser"} {
 		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+	}
+	for _, p := range []string{
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+		"/Applications/Chromium.app/Contents/MacOS/Chromium",
+	} {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p
 		}
 	}
