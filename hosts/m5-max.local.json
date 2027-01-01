@@ -1,8 +1,8 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 13214,
-  "updated_at": 1798796379.471,
+  "seq": 13215,
+  "updated_at": 1798837587.992,
   "workers": [
     {
       "id": "agy-31643@M5-Max.local",
@@ -14,36 +14,6 @@
       "heard": 1798795478.28,
       "can": [
         "idea-challenge/risky",
-        "design/easy",
-        "design/normal",
-        "design/risky",
-        "design-review/easy",
-        "design-review/normal",
-        "design-review/risky",
-        "raft/easy",
-        "raft/normal",
-        "raft/risky",
-        "raft-review/easy",
-        "raft-review/normal",
-        "raft-review/risky",
-        "code/easy",
-        "code/normal",
-        "code/risky",
-        "final-review/easy",
-        "final-review/normal",
-        "final-review/risky"
-      ]
-    },
-    {
-      "id": "agy-44260@M5-Max.local",
-      "cli": "agy",
-      "model": "gemini-helium-high",
-      "mode": "session",
-      "state": "lost",
-      "started": 1798672393.773,
-      "heard": 1798789865.276,
-      "can": [
-        "idea/easy",
         "design/easy",
         "design/normal",
         "design/risky",
