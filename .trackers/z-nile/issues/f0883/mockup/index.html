@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0883 mockup — SDLC Wait Targets, Stage Mix &amp; Report Charts</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc; --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#f8efd6; --tint-line:#a97f26;
+  --focus:#7a5a18; --ok:#146c34; --ok-bg:#d9f6e2; --back:#9a3705; --back-bg:#ffe6d3; --risky:#b4123a; --risky-bg:#fde0e6;
+  --land:#075985; --land-bg:#d9efff; --normal:#7a4a00; --normal-bg:#fbefc6; --wait:#4d6b00; --wait-bg:#eef5c8;
+  --s1:#2c4fd1; --s2:#0a7d70; --s3:#a16207;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038; --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723; --tint:#3a332e; --tint-line:#d4a550;
+  --focus:#f4d98e; --ok:#86efac; --ok-bg:#123824; --back:#fdba74; --back-bg:#412912; --risky:#fda4af; --risky-bg:#41202b;
+  --land:#7dd3fc; --land-bg:#11314a; --normal:#fcd34d; --normal-bg:#372d10; --wait:#bef264; --wait-bg:#2f3a0e;
+  --s1:#8fa8ff; --s2:#5eead4; --s3:#fcd34d;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);min-height:100vh}
+.top{display:flex;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:wrap}
+.nav-pill{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.nav-pill.active{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.sp{flex:1}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:9px;padding:6px 12px;font:600 13px var(--sans);cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:18px;display:grid;gap:18px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head h1{margin:0;font-family:var(--display);font-weight:400;font-size:32px}
+.muted{color:var(--text-2);font-size:13px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.exec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:900px){.exec{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.exec{grid-template-columns:1fr}}
+.kpi{background:var(--surface);border:1px solid var(--line-ui);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}
+.kpi strong{font-size:20px;line-height:1.2}
+.kpi-sub{border-radius:8px;padding:6px 9px;font-size:12px;font-weight:600;border:1px solid var(--line);line-height:1.4;display:grid;gap:4px}
+.kpi-list{margin:0;padding-left:16px;font-size:12.5px;color:var(--text-2);display:grid;gap:2px}
+.kpi-sub .kpi-list{color:inherit;font-size:12px;font-weight:500}
+.c-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.c-risky{color:var(--risky);background:var(--risky-bg);border-color:var(--risky)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-trib{color:var(--text-2);background:var(--surface-2);border-color:var(--line)}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.sec h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
+.bns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start}
+.bn{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:8px;align-content:start}
+.bn-btn{background:transparent;border:0;color:var(--text);font:700 14px var(--sans);text-align:left;cursor:pointer;padding:0;display:flex;align-items:center;gap:8px;width:100%}
+.bn-panel{border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;border:1px solid var(--line);line-height:1.35}
+.bn-body{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.bn-body[hidden]{display:none}
+.lk{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:960px){.charts{grid-template-columns:1fr}}
+.chart-card{border:1px solid var(--line-ui);border-radius:12px;background:var(--bg);padding:10px;display:grid;gap:6px}
+.chart-card h3{margin:0;font-size:13px;font-weight:700}
+svg.rpt-svg{width:100%;height:auto;display:block}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mono">z-nile</span>
+  <button type="button" class="nav-pill active" data-tab="stats">#/stats</button>
+  <button type="button" class="nav-pill" data-tab="reports">#/reports (Rolling 14d)</button>
+  <span class="sp"></span>
+  <span class="muted mono">[targets] in z-nile/settings.toml</span>
+  <button type="button" class="btn" id="theme-btn">Toggle Dark Theme</button>
+</header>
+
+<main class="wrap">
+  <section id="view-stats">
+    <div class="head">
+      <h1>Stats — Wait Targets, Stage Mix &amp; Bottlenecks</h1>
+      <span class="muted">Targets: AI &lt; 10% · Blocked &lt; 10% · Human &lt; 10% · Mix 33/33/33 · Rework &lt;= 20%</span>
+    </div>
+
+    <div class="exec" style="margin-top:14px">
+      <article class="kpi">
+        <span class="muted">Wait ratios vs active time</span>
+        <strong>Active: 12.0h</strong>
+        <div class="kpi-sub c-risky">
+          AI wait: 14.2% (target &lt; 10%)
+          <ul class="kpi-list">
+            <li>AI fan-out idle: 1.2h · Quota wait: 0.5h</li>
+          </ul>
+        </div>
+        <div class="kpi-sub c-risky">
+          Blocked wait: 11.7% (target &lt; 10%)
+          <ul class="kpi-list">
+            <li>Unmet depends_on: 1.4h</li>
+          </ul>
+        </div>
+        <div class="kpi-sub c-ok">
+          Human wait: 6.7% (target &lt; 10%)
+          <ul class="kpi-list">
+            <li>Approvals &amp; questions: 0.8h</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="kpi">
+        <span class="muted">Active-time stage distribution</span>
+        <strong>30% / 44% / 26%</strong>
+        <div class="kpi-sub c-normal">
+          Target: 33% / 33% / 33%
+          <ul class="kpi-list">
+            <li>Idea + Design: 30.0% (3.6h, -3.0pp vs 33%)</li>
+            <li>Code: 44.0% (5.3h, +11.0pp vs 33%)</li>
+            <li>Review: 26.0% (3.1h, -7.0pp vs 33%)</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="kpi">
+        <span class="muted">Quality targets (from [targets])</span>
+        <strong>Rework 16.4% · Escapes 0</strong>
+        <div class="kpi-sub c-ok">
+          Within configured thresholds
+          <ul class="kpi-list">
+            <li>Rework rate: 16.4% (target &lt;= 20%)</li>
+            <li>Post-merge escapes: 0 (target &lt;= 0)</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+
+    <div class="sec" style="margin-top:16px">
+      <h2>SDLC Bottlenecks (Test/Gate, Blocked &amp; AI Fan-out)</h2>
+      <div class="bns">
+        <article class="bn">
+          <button type="button" class="bn-btn" aria-expanded="true" data-bn="gate"><span>▸</span><span>Gate slowness (test/gate time)</span></button>
+          <div class="bn-panel c-risky">2 tickets &gt; 2x median gate_seconds (mean 412s)</div>
+          <div class="bn-body" data-bn-body="gate">
+            <div><a class="lk mono" href="#/ticket/f0871">f0871</a> — 480s mean gate_seconds (4 runs)</div>
+            <div><a class="lk mono" href="#/ticket/f0876">f0876</a> — 344s mean gate_seconds (3 runs)</div>
+          </div>
+        </article>
+        <article class="bn">
+          <button type="button" class="bn-btn" aria-expanded="true" data-bn="blocked"><span>▸</span><span>Blocked wait (depends_on)</span></button>
+          <div class="bn-panel c-risky">11.7% of active time (target &lt; 10%)</div>
+          <div class="bn-body" data-bn-body="blocked">
+            <div><a class="lk mono" href="#/ticket/f0879">f0879</a> — 54m waiting on f0875</div>
+            <div><a class="lk mono" href="#/ticket/f0883">f0883</a> — 30m waiting on f0876</div>
+          </div>
+        </article>
+        <article class="bn">
+          <button type="button" class="bn-btn" aria-expanded="true" data-bn="fanout"><span>▸</span><span>AI fan-out wait (unblocked ready)</span></button>
+          <div class="bn-panel c-risky">14.2% AI wait of active time (target &lt; 10%)</div>
+          <div class="bn-body" data-bn-body="fanout">
+            <div><a class="lk mono" href="#/ticket/f0875">f0875</a> — 45m unblocked ready before pickup</div>
+            <div><a class="lk mono" href="#/ticket/f0873">f0873</a> — 27m unblocked ready before pickup</div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-reports" class="hidden">
+    <div class="head">
+      <h1>Progress Report — Rolling 14 Days</h1>
+      <span class="muted">Targets from [targets] · Y-axis scales on all charts</span>
+    </div>
+
+    <div class="exec" style="margin-top:14px">
+      <article class="kpi">
+        <span class="muted">Wait ratios vs active time</span>
+        <strong>14.2% / 11.7% / 6.7%</strong>
+        <div class="kpi-sub c-risky">
+          2 wait groups above &lt; 10% target
+          <ul class="kpi-list">
+            <li>AI wait: 14.2% (&lt; 10% target)</li>
+            <li>Blocked wait: 11.7% (&lt; 10% target)</li>
+            <li>Human wait: 6.7% (&lt; 10% target)</li>
+          </ul>
+        </div>
+      </article>
+      <article class="kpi">
+        <span class="muted">Stage distribution vs 33/33/33</span>
+        <strong>30% / 44% / 26%</strong>
+        <div class="kpi-sub c-normal">
+          Code heavy (+11pp)
+          <ul class="kpi-list">
+            <li>Idea + Design: 30% vs 33%</li>
+            <li>Code: 44% vs 33%</li>
+            <li>Review: 26% vs 33%</li>
+          </ul>
+        </div>
+      </article>
+      <article class="kpi">
+        <span class="muted">Actionable SDLC blockers</span>
+        <strong>3 active blockers</strong>
+        <div class="kpi-sub c-risky">
+          Test/Gate · Blocked · AI Fan-out
+          <ul class="kpi-list">
+            <li><a class="lk mono" href="#/plan">f0871</a> (gate_slowness): parallelize Go tests</li>
+            <li><a class="lk mono" href="#/plan">f0879</a> (blocked_wait): land f0875 first</li>
+            <li><a class="lk mono" href="#/plan">f0875</a> (ai_fanout_wait): increase worker fan-out</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+
+    <div class="sec" style="margin-top:16px">
+      <h2>Telemetry Charts (with Y-axis Scales &amp; Unit Labels)</h2>
+      <div class="charts">
+        <div class="chart-card">
+          <h3>Velocity (landings/day)</h3>
+          <svg class="rpt-svg" viewBox="0 0 320 150" role="img" aria-label="Velocity chart">
+            <text class="rpt-ylabel" x="8" y="14" font-size="10" fill="var(--text-2)">landings</text>
+            <line class="rpt-yaxis" x1="38" y1="20" x2="38" y2="122" stroke="var(--line-ui)" stroke-width="1"/>
+            <line x1="38" y1="20" x2="306" y2="20" stroke="var(--line)" stroke-dasharray="2 2"/>
+            <text class="rpt-ytick" x="34" y="24" text-anchor="end" font-size="10" fill="var(--text-2)">4</text>
+            <line x1="38" y1="71" x2="306" y2="71" stroke="var(--line)" stroke-dasharray="2 2"/>
+            <text class="rpt-ytick" x="34" y="75" text-anchor="end" font-size="10" fill="var(--text-2)">2</text>
+            <line x1="38" y1="122" x2="306" y2="122" stroke="var(--line-ui)"/>
+            <text class="rpt-ytick" x="34" y="126" text-anchor="end" font-size="10" fill="var(--text-2)">0</text>
+            <rect x="52" y="71" width="28" height="51" rx="3" fill="var(--s1)"/>
+            <rect x="104" y="46" width="28" height="76" rx="3" fill="var(--s1)"/>
+            <rect x="156" y="20" width="28" height="102" rx="3" fill="var(--s1)"/>
+            <rect x="208" y="71" width="28" height="51" rx="3" fill="var(--s1)"/>
+            <rect x="260" y="46" width="28" height="76" rx="3" fill="var(--s1)"/>
+          </svg>
+        </div>
+        <div class="chart-card">
+          <h3>Rework Rate (%)</h3>
+          <svg class="rpt-svg" viewBox="0 0 320 150" role="img" aria-label="Rework rate chart">
+            <text class="rpt-ylabel" x="8" y="14" font-size="10" fill="var(--text-2)">%</text>
+            <line class="rpt-yaxis" x1="38" y1="20" x2="38" y2="122" stroke="var(--line-ui)" stroke-width="1"/>
+            <text class="rpt-ytick" x="34" y="24" text-anchor="end" font-size="10" fill="var(--text-2)">40%</text>
+            <line x1="38" y1="71" x2="306" y2="71" stroke="var(--risky)" stroke-dasharray="4 3" stroke-width="1.5"/>
+            <text class="rpt-ytick" x="34" y="75" text-anchor="end" font-size="10" fill="var(--risky)">20%</text>
+            <line x1="38" y1="122" x2="306" y2="122" stroke="var(--line-ui)"/>
+            <text class="rpt-ytick" x="34" y="126" text-anchor="end" font-size="10" fill="var(--text-2)">0%</text>
+            <polyline fill="none" stroke="var(--s2)" stroke-width="2.5" points="60,82 118,90 176,66 234,84 292,80"/>
+          </svg>
+        </div>
+        <div class="chart-card">
+          <h3>Median Lead Time (h)</h3>
+          <svg class="rpt-svg" viewBox="0 0 320 150" role="img" aria-label="Median lead time chart">
+            <text class="rpt-ylabel" x="8" y="14" font-size="10" fill="var(--text-2)">hours</text>
+            <line class="rpt-yaxis" x1="38" y1="20" x2="38" y2="122" stroke="var(--line-ui)" stroke-width="1"/>
+            <text class="rpt-ytick" x="34" y="24" text-anchor="end" font-size="10" fill="var(--text-2)">12h</text>
+            <line x1="38" y1="71" x2="306" y2="71" stroke="var(--line)" stroke-dasharray="2 2"/>
+            <text class="rpt-ytick" x="34" y="75" text-anchor="end" font-size="10" fill="var(--text-2)">6h</text>
+            <line x1="38" y1="122" x2="306" y2="122" stroke="var(--line-ui)"/>
+            <text class="rpt-ytick" x="34" y="126" text-anchor="end" font-size="10" fill="var(--text-2)">0h</text>
+            <polyline fill="none" stroke="var(--s3)" stroke-width="2.5" points="60,64 118,52 176,78 234,70 292,84"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+document.querySelectorAll("[data-tab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.getAttribute("data-tab");
+    document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("view-stats").classList.toggle("hidden", tab !== "stats");
+    document.getElementById("view-reports").classList.toggle("hidden", tab !== "reports");
+  });
+});
+document.querySelectorAll("[data-bn]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-bn");
+    const open = btn.getAttribute("aria-expanded") === "true";
+    btn.setAttribute("aria-expanded", String(!open));
+    const body = document.querySelector('[data-bn-body="' + id + '"]');
+    if (body) body.hidden = open;
+  });
+});
+document.getElementById("theme-btn").addEventListener("click", () => {
+  const html = document.documentElement;
+  const dark = html.getAttribute("data-theme") === "dark";
+  html.setAttribute("data-theme", dark ? "light" : "dark");
+});
+</script>
+</body>
+</html>
