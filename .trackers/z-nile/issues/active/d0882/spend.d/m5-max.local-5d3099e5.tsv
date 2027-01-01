@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 08:22	d0882: legacy ready rebase and fixed-only cap verification round	559	23	build							tokens,wall,cpu,ai
+2027-01-01 08:42	static	0	0	test			765.095	31.864		765.095	tokens,ai
+2027-01-01 08:42	d0882: watch capverify.go in live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2027-01-01 08:56	static	0	0	test			668.550	18.551		668.550	tokens,ai
+2027-01-01 09:06	static	0	0	test			533.722	17.935		533.722	tokens,ai
+2027-01-01 09:12	static	0	0	test			364.624	19.737		364.624	tokens,ai
+2027-01-01 09:12	1 spec	0	0	test			13.378	6.682		13.378	tokens,ai
+2027-01-01 09:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

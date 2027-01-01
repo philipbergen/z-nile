@@ -15,3 +15,11 @@
 - Pros: Zero import cycles, single shared readiness implementation for both zn rounds and zn dispatch zz-review, works identically for plumbing stages and worktrees, keeps main green
 - Cons: Requires c0886 to land before d0882 can be readied
 - Ref: G2
+
+## D3 | implementation | 2027-01-01 | Adapt validExplainerHTML fixture for real explainer.Check
+- Trigger: guess
+- Choice: Add class=choice with pros and cons lists inside section#choices in acceptance/cap_deadlock_test.go
+- Alternatives: Skip explainer.html check in DesignCapVerificationReady (breaks AC4); leave AC2 red and escalate
+- Pros: Satisfies real explainer.Check without altering any acceptance invariant or Overrides entry and strengthens AC4(d) stale-hash test
+- Cons: Requires final reviewer Acceptance audit line and owner review of G3
+- Ref: G3

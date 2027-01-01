@@ -18,7 +18,9 @@ import (
 
 	"znile/internal/agentenv"
 	"znile/internal/assets"
+	cmdcheckdesign "znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
 	cmdgocache "znile/internal/cmd/gocache"
 	"znile/internal/cmd/guardutil"
 	cmdhook "znile/internal/cmd/hook"
@@ -35,6 +37,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/livecmd"
+	"znile/internal/store"
 	"znile/internal/termstyle"
 	"znile/internal/workprofile"
 )
@@ -582,14 +585,28 @@ func runLocal(args []string, d deps) int {
 		if rc := checkConflicts(d.context(), name, args[1:], dir, env, d.stderr); rc != 0 {
 			return rc
 		}
-		code, _ := cmdquery.Run(d.context(), name, args[1:], cmdquery.Options{
+		qOpts := cmdquery.Options{
 			Dir:         dir,
 			Env:         env,
 			Stdout:      d.stdout,
 			Stderr:      d.stderr,
 			StdoutIsTTY: d.stdoutIsTTY,
 			ColorMode:   d.colorMode,
-		})
+		}
+		if name == "rounds" {
+			qOpts.VerifyDesignReady = func(ctx context.Context, itemRoot string, tracker *store.Tracker, item *store.Item) bool {
+				return deliveryutil.DesignCapVerificationReady(ctx, guardutil.Env{
+					RepoRoot: dir,
+					Environ:  env,
+					Stdout:   d.stdout,
+					Stderr:   d.stderr,
+				}, itemRoot, tracker, item)
+			}
+			qOpts.ResolveStaged = func(ctx context.Context, id string, tracker *store.Tracker) (string, *store.Item, error) {
+				return cmdcheckdesign.StagedItem(ctx, dir, env, id, tracker)
+			}
+		}
+		code, _ := cmdquery.Run(d.context(), name, args[1:], qOpts)
 		return code
 	case isWaveA3Cmd(name):
 		lowerEngineCPU(d)
@@ -1128,13 +1145,27 @@ func runNativeInTracker(args []string, d deps, tracker *host.Tracker) int {
 		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	code, _ := cmdquery.Run(d.context(), args[0], args[1:], cmdquery.Options{
+	qOpts := cmdquery.Options{
 		Dir:       tracker.Work,
 		Env:       env,
 		Stdout:    out,
 		Stderr:    errOut,
 		ColorMode: string(termstyle.ColorNever),
-	})
+	}
+	if args[0] == "rounds" {
+		qOpts.VerifyDesignReady = func(ctx context.Context, itemRoot string, tr *store.Tracker, item *store.Item) bool {
+			return deliveryutil.DesignCapVerificationReady(ctx, guardutil.Env{
+				RepoRoot: tracker.Work,
+				Environ:  env,
+				Stdout:   out,
+				Stderr:   errOut,
+			}, itemRoot, tr, item)
+		}
+		qOpts.ResolveStaged = func(ctx context.Context, id string, tr *store.Tracker) (string, *store.Item, error) {
+			return cmdcheckdesign.StagedItem(ctx, tracker.Work, env, id, tr)
+		}
+	}
+	code, _ := cmdquery.Run(d.context(), args[0], args[1:], qOpts)
 	out.Flush()
 	errOut.Flush()
 	refreshTracker(d, tracker)

@@ -220,16 +220,33 @@ func AnswerChecksFor(dir string, tracker *store.Tracker, item *store.Item) Answe
 }
 
 // DesignMinRound returns the first design-review round number of item's current reopen epoch on mainRef.
-// It returns 1 when item has no design reviews on mainRef, is design: ready on mainRef, or has no reopen event.
+// It returns 1 when item has no design reviews on mainRef or has no reopen event.
+// When mainRef has design: ready with committed reviews that quote no Design record: line, it rebases once past mainRef's reviews.
 func DesignMinRound(ctx context.Context, dir string, env []string, mainRef string, item *store.Item) int {
 	if item == nil || item.Kind != store.KindIssue || mainRef == "" {
 		return 1
 	}
-	if len(guardutil.Rounds(ctx, dir, env, mainRef, item.Dir, "design-review-")) == 0 {
+	mainRounds := guardutil.Rounds(ctx, dir, env, mainRef, item.Dir, "design-review-")
+	if len(mainRounds) == 0 {
 		return 1
 	}
 	originDoc, _, code, err := cli.GitRun(ctx, dir, env, "show", mainRef+":"+item.Doc)
-	if err != nil || code != 0 || cli.LenientFront(originDoc)["design"] == "ready" {
+	if err != nil || code != 0 {
+		return 1
+	}
+	if cli.LenientFront(originDoc)["design"] == "ready" {
+		mainReviews := make(map[string]string, len(mainRounds))
+		for _, n := range mainRounds {
+			name := fmt.Sprintf("design-review-%03d.md", n)
+			text, _, rcode, rerr := cli.GitRun(ctx, dir, env, "show", mainRef+":"+item.Dir+"/"+name)
+			if rerr != nil || rcode != 0 {
+				return 1
+			}
+			mainReviews[name] = text
+		}
+		if !trackerfmt.HasAnyDesignRecordQuote(mainReviews) {
+			return completion.NextRound(mainRounds, nil)
+		}
 		return 1
 	}
 
@@ -284,6 +301,12 @@ func StepFor(dir string, tracker *store.Tracker, item *store.Item, kind string, 
 
 // StepForSince evaluates StepFor considering only rounds >= minRound and rebasing the round cap to start at minRound (F2).
 func StepForSince(dir string, tracker *store.Tracker, item *store.Item, kind string, minRound int, limitsOf func(itemDir string) (RoundLimits, error)) (RoundStep, *RoundInfo, error) {
+	return StepForSinceWith(dir, tracker, item, kind, minRound, limitsOf, nil)
+}
+
+// StepForSinceWith evaluates StepForSince and, for a settled design round at exact cap N,
+// grants one bounded verification round N+1 when all findings are fixed and verifyReady returns true.
+func StepForSinceWith(dir string, tracker *store.Tracker, item *store.Item, kind string, minRound int, limitsOf func(itemDir string) (RoundLimits, error), verifyReady func() bool) (RoundStep, *RoundInfo, error) {
 	if minRound < 1 {
 		minRound = 1
 	}
@@ -318,9 +341,17 @@ func StepForSince(dir string, tracker *store.Tracker, item *store.Item, kind str
 	}
 	checks := AnswerChecksFor(dir, tracker, item)
 	latest := LatestRoundWith(files, kind, doc, item.ID, checks)
-	step := NextRoundStep(latest, most+(minRound-1))
+	cap := most + (minRound - 1)
+	step := NextRoundStep(latest, cap)
 	if latest == nil && step.Number < minRound {
 		step.Number = minRound
+	}
+	if kind == "design" && step.Kind == "settled" && latest != nil && verifyReady != nil {
+		reviewText := files[latest.File]
+		refuteText := files[fmt.Sprintf("design-refute-%03d.md", latest.Number)]
+		if trackerfmt.EligibleCapVerification(latest, cap, reviewText, refuteText, doc) && verifyReady() {
+			step = RoundStep{Kind: "file", Number: cap + 1, Max: cap + 1}
+		}
 	}
 	return step, latest, nil
 }
@@ -375,11 +406,28 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 	} else {
 		prof = p
 	}
+	itemRoot := opts.Dir
+	itemTracker := tracker
+	if kind == "design" && item.Kind == store.KindIssue && opts.ResolveStaged != nil {
+		if stageDir, stagedItem, serr := opts.ResolveStaged(ctx, id, tracker); serr != nil {
+			return engineErr(serr)
+		} else if stageDir != "" && stagedItem != nil {
+			itemRoot = stageDir
+			itemTracker = store.NewTracker(stageDir, tracker.Registry)
+			item = stagedItem
+		}
+	}
 	minRound := 1
 	if kind == "design" && item.Kind == store.KindIssue {
 		minRound = DesignMinRound(ctx, opts.Dir, opts.Env, "origin/main", item)
 	}
-	step, latest, err := StepForSince(opts.Dir, tracker, item, kind, minRound, func(itemDir string) (RoundLimits, error) {
+	var verifyReady func() bool
+	if kind == "design" && item.Kind == store.KindIssue && opts.VerifyDesignReady != nil {
+		verifyReady = func() bool {
+			return opts.VerifyDesignReady(ctx, itemRoot, itemTracker, item)
+		}
+	}
+	step, latest, err := StepForSinceWith(itemRoot, itemTracker, item, kind, minRound, func(itemDir string) (RoundLimits, error) {
 		limits, lerr := WalkModelsRoundsAt(itemDir, func(rel string) (string, bool) {
 			out, _, code, rerr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+rel)
 			return out, rerr == nil && code == 0
@@ -393,7 +441,7 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 			Design: map[string]int{"easy": n, "normal": n, "risky": n},
 			Code:   map[string]int{"easy": n, "normal": n, "risky": n},
 		}, nil
-	})
+	}, verifyReady)
 	if err != nil {
 		return engineErr(err)
 	}
