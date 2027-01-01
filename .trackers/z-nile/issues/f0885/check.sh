@@ -6,9 +6,99 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 # sequestered specs: here before `zn done`, promoted to its project's tests/acceptance/f0885 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0885"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+WORK=""
+SUITE_ERR=""
+trap '[[ -n $WORK ]] && rm -rf -- "${WORK:?}"' EXIT
+
+run_suite_once() {
+  local unformatted luau_files
+  if ! unformatted=$(gofmt -l "$A/f0885_test.go" 2>&1); then
+    SUITE_ERR="gofmt failed: $unformatted"
+    return 0
+  fi
+  if [[ -n $unformatted ]]; then
+    SUITE_ERR="gofmt: $unformatted"
+    return 0
+  fi
+  if luau_files=$(find "$A" -name '*.luau') && [[ -n $luau_files ]]; then
+    SUITE_ERR="f0885 acceptance must hold no .luau files: $luau_files"
+    return 0
+  fi
+  if ! mkdir -p "$PWD/.cache"; then
+    SUITE_ERR="failed to create $PWD/.cache"
+    return 0
+  fi
+  if ! WORK=$(mktemp -d "$PWD/.cache/f0885-check.XXXXXX"); then
+    SUITE_ERR="failed to create scratch directory under $PWD/.cache"
+    return 0
+  fi
+  if ! mkdir -p "$WORK/accept" "$WORK/tmp"; then
+    SUITE_ERR="failed to create scratch subdirectories"
+    return 0
+  fi
+  printf 'module znile\n\ngo 1.24\n' >"$WORK/accept/go.mod"
+  if ! ln -s "$ZN_ROOT/z-nile/go/internal" "$WORK/accept/internal"; then
+    SUITE_ERR="failed to link internal package tree"
+    return 0
+  fi
+  if ! cp "$A/f0885_test.go" "$WORK/accept/f0885_test.go"; then
+    SUITE_ERR="failed to copy acceptance test"
+    return 0
+  fi
+  (
+    source "$FENCE" &&
+      cd "$WORK/accept" &&
+      TMPDIR="$WORK/tmp" \
+        GOTELEMETRY=off GOTOOLCHAIN=local \
+        pickman_signal_jail -- go test -race -count=1 -v -timeout 120s -run '^TestF0885AC' .
+  ) >"$WORK/test.log" 2>&1 || true
+}
+
+if [[ -z ${AC_LIST:-} ]]; then
+  run_suite_once
+fi
+
+check_ac() {
+  local test_name=$1
+  if [[ -n $SUITE_ERR ]]; then
+    echo "$SUITE_ERR"
+    return 1
+  fi
+  if [[ -z $WORK || ! -f $WORK/test.log ]]; then
+    echo "f0885 check.sh: test log missing"
+    return 1
+  fi
+  if grep -qE -- "^--- PASS: ${test_name}( |$)" "$WORK/test.log" && ! grep -qE -- "^--- (FAIL|SKIP): ${test_name}( |$)" "$WORK/test.log"; then
+    return 0
+  fi
+  awk -v t="$test_name" '
+    $0 ~ ("^=== (RUN|CONT) +" t "$") { show=1 }
+    show { print }
+    $0 ~ ("^--- (PASS|FAIL|SKIP): +" t " ") { show=0 }
+  ' "$WORK/test.log"
+  if ! grep -q -- "$test_name" "$WORK/test.log"; then
+    cat "$WORK/test.log"
+  fi
+  return 1
+}
+
+check_go_hygiene() {
+  local unformatted
+  unformatted=$(gofmt -l "$PWD/go/internal/trackerindex" "$PWD/go/internal/web" "$PWD/go/internal/livecmd") || return 1
+  [[ -z $unformatted ]] || { echo "gofmt: $unformatted"; return 1; }
+  (
+    source "$FENCE" &&
+      cd "$PWD/go" &&
+      GOTELEMETRY=off GOTOOLCHAIN=local go vet ./internal/trackerindex ./internal/web ./internal/livecmd &&
+      GOTELEMETRY=off GOTOOLCHAIN=local pickman_signal_jail -- go test -race -count=1 -timeout 120s ./internal/trackerindex ./internal/web ./internal/livecmd
+  )
+}
+
+check "AC1: all six UI GET endpoints negotiate Accept-Encoding: gzip vs plain with Vary: Accept-Encoding and distinct weak ETags" check_ac TestF0885AC1_GzipNegotiationAndVaryHeaders
+check "AC2: all six UI GET endpoints return 304 on matching If-None-Match, 200 on cross-encoding ETag, and invalidate /api/stats ETags on POST /api/stats/views" check_ac TestF0885AC2_DistinctWeakETagsAnd304WithoutBody
+check "AC3: cache hits across all six UI GET endpoints incur zero per-request view encodes or gzip compressions and re-gzip once on snapshot refresh" check_ac TestF0885AC3_ZeroPerRequestEncodeOrGzipOnCacheHits
+check "AC4: gofmt, go vet, and go test -race pass on internal/trackerindex, internal/web, and internal/livecmd" check_go_hygiene
 
 finish
