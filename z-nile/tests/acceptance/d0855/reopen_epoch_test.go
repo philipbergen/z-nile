@@ -440,6 +440,17 @@ func legacyRefute(n int) string {
 	return fmt.Sprintf("- F1: fixed in round %d; consequences: none\n", n)
 }
 
+func nonFixedRefute(n int) string {
+	return fmt.Sprintf("- F1: refuted: round %d cap fixture\n", n)
+}
+
+func issueDocWithRuledCap(id, design, status string, round int) string {
+	return issueDoc(id, design, status) + fmt.Sprintf(
+		"\n## Open to the human\n- design-review-%03d F1: Legacy finding %d. Answer: refuted. Decision: cap fixture.\n  Ruled (user, 2026-12-28): keep cap fixture\n",
+		round, round,
+	)
+}
+
 func seedThreeLegacyReviews(f *fixture, id, design, status string) {
 	dir := f.issueDir(id)
 	f.write(filepath.Join(dir, id+".md"), issueDoc(id, design, status), 0o644)
@@ -517,6 +528,8 @@ func TestD0855AC2_UnreopenedTicketStopsAtRoundThree(t *testing.T) {
 	f := newFixture(t)
 	const id = "f0020"
 	seedThreeLegacyReviews(f, id, "draft", "new-alpha-beta-gamma")
+	f.write(filepath.Join(f.issueDir(id), id+".md"), issueDocWithRuledCap(id, "draft", "new-alpha-beta-gamma", 3), 0o644)
+	f.write(filepath.Join(f.issueDir(id), "design-refute-003.md"), nonFixedRefute(3), 0o644)
 	f.pushMain("tracker: draft " + id + " with 3 reviews never ready")
 
 	out, errOut, code := f.runZn(f.repo, "rounds", id, "--kind", "design")
@@ -548,7 +561,10 @@ func TestD0855AC3_EpochPinnedAndSecondReopenRebases(t *testing.T) {
 	// Commit rounds 4, 5, 6 as changes+answered with design: draft (no new reopen).
 	for n := 4; n <= 6; n++ {
 		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-review-%03d.md", n)), legacyReview(n, "changes"), 0o644)
-		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-refute-%03d.md", n)), legacyRefute(n), 0o644)
+		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-refute-%03d.md", n)), nonFixedRefute(n), 0o644)
+		if n == 6 {
+			f.write(filepath.Join(f.issueDir(id), id+".md"), issueDocWithRuledCap(id, "draft", "new-god-view-rework", 6), 0o644)
+		}
 		f.pushMain(fmt.Sprintf("tracker: %s round %d", id, n))
 		if n == 4 {
 			out, errOut, code := f.runZn(f.repo, "rounds", id, "--kind", "design")
@@ -594,7 +610,10 @@ func TestD0855AC4_ReworkEpochPinnedAndC0161Strict(t *testing.T) {
 	// Commit rounds 4, 5, 6 with design: draft and no W2 -> epoch stays pinned, caps at 6 of 6.
 	for n := 4; n <= 6; n++ {
 		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-review-%03d.md", n)), legacyReview(n, "changes"), 0o644)
-		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-refute-%03d.md", n)), legacyRefute(n), 0o644)
+		f.write(filepath.Join(f.issueDir(id), fmt.Sprintf("design-refute-%03d.md", n)), nonFixedRefute(n), 0o644)
+		if n == 6 {
+			f.write(filepath.Join(f.issueDir(id), id+".md"), issueDocWithRuledCap(id, "draft", "new-alpha-beta-gamma", 6), 0o644)
+		}
 		f.pushMain(fmt.Sprintf("tracker: %s rework round %d", id, n))
 	}
 
@@ -608,7 +627,7 @@ func TestD0855AC4_ReworkEpochPinnedAndC0161Strict(t *testing.T) {
 	if out, errOut, code := f.runZn(f.wt, "status", id, "preparing"); code != 0 {
 		t.Fatalf("status %s preparing failed (%d): %s\n%s", id, code, out, errOut)
 	}
-	f.write(filepath.Join(f.wtIssueDir(id), id+".md"), issueDoc(id, "ready", "preparing-alpha-beta-gamma"), 0o644)
+	f.write(filepath.Join(f.wtIssueDir(id), id+".md"), issueDocWithRuledCap(id, "ready", "preparing-alpha-beta-gamma", 6), 0o644)
 	f.write(filepath.Join(f.wtIssueDir(id), "design-review-006.md"), legacyReview(6, "approve"), 0o644)
 	if out, errOut, code := f.runZn(f.wt, "status", id, "prepared"); code == 0 || !strings.Contains(out+errOut, "Design record:") {
 		t.Fatalf("expected c0161 to refuse prepared %s without Design record, got (%d, %q, %q)", id, code, out, errOut)
