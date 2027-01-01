@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/batch.go
+z-nile/go/internal/cmd/approve/index_lock.go
+z-nile/go/internal/cmd/approve/index_lock_test.go

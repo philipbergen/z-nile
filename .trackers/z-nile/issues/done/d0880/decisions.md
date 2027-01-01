@@ -7,3 +7,11 @@
 - Pros: Covers ~200 ms transient contention without slow hangs on stale locks; keeps blast radius strictly inside internal/cmd/approve; prevents silent rollback failure when git reset also hits index.lock.
 - Cons: Commands outside internal/cmd/approve do not inherit retry; a stale lock appearing between git add and git commit incurs one extra 1.55 s retry window during rollback.
 - Ref: none
+
+## D2 | implementation | 2026-12-31 | Deterministic git shim for AC1 transient index.lock acceptance test
+- Trigger: guess
+- Choice: Replace the 200 ms goroutine sleep in acceptance/index_lock_test.go with a per-test git wrapper shim in t.TempDir() that injects index.lock on the first git add and first git commit
+- Alternatives: Keep the 200 ms sleep; lengthen the sleep to 500-1000 ms; escalate and re-design d0880
+- Pros: Eliminates wall-clock race under host load, proves both git add and git commit retry against real git, preserves AC1 invariant and Overrides: none
+- Cons: Modifies an existing sequestered acceptance file (requiring Round 2 Acceptance audit and owner approval of G1)
+- Ref: G1

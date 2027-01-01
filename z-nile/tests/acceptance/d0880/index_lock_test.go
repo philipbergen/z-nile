@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"znile/internal/cmd/approve"
 	"znile/internal/cmd/guardutil"
@@ -158,27 +158,105 @@ func (f *d0880Fixture) approve(ids ...string) (int, string, string) {
 	return code, stdout.String(), stderr.String()
 }
 
+func d0880InstallTransientLockShim(t *testing.T, f *d0880Fixture) (addHitsPath, commitHitsPath string) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("LookPath(git): %v", err)
+	}
+	shimDir := t.TempDir()
+	addHitsPath = filepath.Join(shimDir, "add.hits")
+	commitHitsPath = filepath.Join(shimDir, "commit.hits")
+	lockPath := filepath.Join(f.wtGit, "index.lock")
+
+	script := `#!/bin/sh
+real_git="` + realGit + `"
+lock_path="` + lockPath + `"
+add_hits="` + addHitsPath + `"
+commit_hits="` + commitHitsPath + `"
+
+subcmd=""
+skip_next=0
+for arg in "$@"; do
+  if [ "$skip_next" -eq 1 ]; then
+    skip_next=0
+    continue
+  fi
+  case "$arg" in
+    -C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env)
+      skip_next=1
+      ;;
+    -*)
+      ;;
+    *)
+      subcmd="$arg"
+      break
+      ;;
+  esac
+done
+
+inject_once() {
+  hit_file="$1"
+  shift
+  if [ ! -f "$hit_file" ]; then
+    printf '1\n' > "$hit_file"
+    : > "$lock_path"
+    "$real_git" "$@"
+    rc=$?
+    rm -f "$lock_path"
+    exit "$rc"
+  fi
+}
+
+case "$subcmd" in
+  add)
+    inject_once "$add_hits" "$@"
+    ;;
+  commit)
+    inject_once "$commit_hits" "$@"
+    ;;
+esac
+
+exec "$real_git" "$@"
+`
+	shimPath := filepath.Join(shimDir, "git")
+	if err := os.WriteFile(shimPath, []byte(script), 0o755); err != nil {
+		t.Fatalf("write git shim: %v", err)
+	}
+	updated := make([]string, 0, len(f.env)+1)
+	foundPath := false
+	for _, kv := range f.env {
+		if strings.HasPrefix(kv, "PATH=") {
+			updated = append(updated, "PATH="+shimDir+string(os.PathListSeparator)+strings.TrimPrefix(kv, "PATH="))
+			foundPath = true
+		} else {
+			updated = append(updated, kv)
+		}
+	}
+	if !foundPath {
+		updated = append(updated, "PATH="+shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	f.env = updated
+	return addHitsPath, commitHitsPath
+}
+
 func TestD0880AC1_TransientIndexLockRetry(t *testing.T) {
 	t.Parallel()
 
 	t.Run("single issue retries transient index.lock in work.record", func(t *testing.T) {
 		t.Parallel()
 		f := d0880SeedWorktree(t, false)
-		lock := filepath.Join(f.wtGit, "index.lock")
-		if err := os.WriteFile(lock, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			time.Sleep(200 * time.Millisecond)
-			_ = os.Remove(lock)
-		}()
-		defer func() { <-done }()
+		addHits, commitHits := d0880InstallTransientLockShim(t, f)
 
 		code, out, errOut := f.approve("c0001")
 		if code != 0 {
 			t.Fatalf("expected exit 0 after transient index.lock clears, got %d\nstdout:\n%s\nstderr:\n%s", code, out, errOut)
+		}
+		if _, err := os.Stat(addHits); err != nil {
+			t.Fatalf("expected git add to hit injected index.lock at least once, stat err=%v", err)
+		}
+		if _, err := os.Stat(commitHits); err != nil {
+			t.Fatalf("expected git commit to hit injected index.lock at least once, stat err=%v", err)
 		}
 		if st := f.git("status", "--porcelain"); st != "" {
 			t.Fatalf("expected clean worktree after approval, got:\n%s", st)
@@ -191,21 +269,17 @@ func TestD0880AC1_TransientIndexLockRetry(t *testing.T) {
 	t.Run("batch approves retry transient index.lock in commitWorktreeBatch", func(t *testing.T) {
 		t.Parallel()
 		f := d0880SeedWorktree(t, false)
-		lock := filepath.Join(f.wtGit, "index.lock")
-		if err := os.WriteFile(lock, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			time.Sleep(200 * time.Millisecond)
-			_ = os.Remove(lock)
-		}()
-		defer func() { <-done }()
+		addHits, commitHits := d0880InstallTransientLockShim(t, f)
 
 		code, out, errOut := f.approve("c0001", "c0002")
 		if code != 0 {
 			t.Fatalf("expected exit 0 after transient index.lock clears in batch, got %d\nstdout:\n%s\nstderr:\n%s", code, out, errOut)
+		}
+		if _, err := os.Stat(addHits); err != nil {
+			t.Fatalf("expected batch git add to hit injected index.lock at least once, stat err=%v", err)
+		}
+		if _, err := os.Stat(commitHits); err != nil {
+			t.Fatalf("expected batch git commit to hit injected index.lock at least once, stat err=%v", err)
 		}
 		if st := f.git("status", "--porcelain"); st != "" {
 			t.Fatalf("expected clean worktree after batch approval, got:\n%s", st)
