@@ -1,0 +1,6 @@
+z-nile/check.sh
+z-nile/go/internal/proofcache/cli_support.go
+z-nile/go/internal/proofcache/proofcache.go
+z-nile/go/internal/proofcache/proofcache_test.go
+z-nile/tests/tooling/app-visual-unit.node.js
+z-nile/tests/tooling/app-visual.node.js

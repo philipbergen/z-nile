@@ -256,6 +256,25 @@ app_page_wanted() {
     ${base_args[@]+"${base_args[@]}"}) || return 0
   [[ $touched == yes ]]
 }
+# f0864: headless browser visual check for z-nile/app/, decoupled from f0578's APP_NODE / app_page_wanted.
+app_visual() {
+  local rc=0
+  if [[ -f z-nile/tests/tooling/app-visual-unit.node.js ]]; then
+    node z-nile/tests/tooling/app-visual-unit.node.js || rc=1
+  fi
+  node z-nile/tests/tooling/app-visual.node.js z-nile/app || rc=1
+  return "$rc"
+}
+app_visual_wanted() {
+  [[ -f z-nile/app/index.html && -f z-nile/tests/tooling/app-visual.node.js ]] || return 1
+  [[ ${mode:-affected} == full ]] && return 0
+  local touched
+  touched=$(./zn affected --touches z-nile/app \
+    --touches z-nile/tests/tooling/app-visual.node.js \
+    --touches z-nile/tests/tooling/app-visual-unit.node.js \
+    ${base_args[@]+"${base_args[@]}"}) || return 0
+  [[ $touched == yes ]]
+}
 gate_start=$(par_now)
 
 stage() { printf '\n== %s\n' "$1"; }
@@ -475,6 +494,7 @@ if [[ -n $plan ]]; then
   [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && printf 'hooks: reference-transaction in the git directory (./zn hooks --check)\n'
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
+  { [[ $mode == full ]] || picked z-nile; } && app_visual_wanted && printf 'app visual (browser): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
@@ -723,6 +743,9 @@ if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
 fi
 if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
   par_start "app page (node)" app_page
+fi
+if { [[ $mode == full ]] || picked z-nile; } && app_visual_wanted; then
+  par_start "app visual (browser)" app_visual
 fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
 [[ -z $go_note ]] || echo "$go_note"

@@ -78,8 +78,9 @@ func computeGateInputAtRevWhy(ctx context.Context, root string, environ []string
 	} else {
 		appWanted = appPageWantedAt(root, pickedUniq, changedFiles)
 	}
+	appVisualWanted := appVisualWantedAt(root, pickedUniq, changedFiles)
 	needRoblox := hasRobloxSrc(root, reg, pickedUniq)
-	tp, ok := readToolPins(ctx, root, environ, rev, needRoblox, goChecks, appWanted, defsPath)
+	tp, ok := readToolPins(ctx, root, environ, rev, needRoblox, goChecks, appWanted || appVisualWanted, defsPath)
 	if !ok {
 		return GateKeyInput{}, "could not read tool version pins or globalTypes"
 	}
@@ -88,16 +89,17 @@ func computeGateInputAtRevWhy(ctx context.Context, root string, environ []string
 		return GateKeyInput{}, "could not read origin/main settings.toml"
 	}
 	return GateKeyInput{
-		PickedProjects: pickedUniq,
-		BlastDigest:    blastDigest,
-		TrackerLuauSHA: trackerLuauSHA,
-		LuauScopeSHA:   luauScopeSHA,
-		BaseEngineSHA:  baseEngineSHA,
-		ToolPins:       tp,
-		GateState:      gs,
-		SelectedSpecs:  selectedSpecs,
-		GoChecks:       goChecks,
-		AppPageWanted:  appWanted,
-		GoInputs:       goInputs,
+		PickedProjects:  pickedUniq,
+		BlastDigest:     blastDigest,
+		TrackerLuauSHA:  trackerLuauSHA,
+		LuauScopeSHA:    luauScopeSHA,
+		BaseEngineSHA:   baseEngineSHA,
+		ToolPins:        tp,
+		GateState:       gs,
+		SelectedSpecs:   selectedSpecs,
+		GoChecks:        goChecks,
+		AppPageWanted:   appWanted,
+		AppVisualWanted: appVisualWanted,
+		GoInputs:        goInputs,
 	}, ""
 }
