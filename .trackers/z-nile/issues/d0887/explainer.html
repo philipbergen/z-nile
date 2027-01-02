@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="596a71fd3c731671cba41aa49c86cafc59a5fe044674cd6f047658efe5f3100d">
+<title>d0887: Go test cache physical tmpdir</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">d0887</span>
+      <span class="pill ok">defect · normal</span>
+      <span class="pill teal">tributary: gate</span>
+      <span class="pill">contract 596a71fd3c73</span>
+    </div>
+    <h1>d0887: Go test cache physical tmpdir</h1>
+    <p class="lead">Make <code>[gate] go_test_cache = "on"</code> safe from Go 1.27.4's <code># test log</code> bloat and <code>computeTestInputsID</code> stalls by always passing <code>-count=1</code> to <code>go test</code> and caching unchanged package pass results in a content-addressed z-nile cache.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">reworks d0760 · salvages c0832</span>
+    </div>
+    <p style="margin:0">Go 1.27.4 unconditionally records every <code>t.TempDir()</code> stat/open into <code># test log</code> files even when <code>TMPDIR</code>/<code>GOTMPDIR</code> are already physical paths, causing 12–116 MB test logs and 30–52+ minute <code>computeTestInputsID</code> stalls whenever <code>go test</code> runs without <code>-count=1</code>. Instead of dropping <code>-count=1</code>, <code>go_test_guarded</code> now keeps <code>-count=1</code> on every <code>go test</code> invocation (0 <code># test log</code> bytes, <code>.a</code> build cache preserved) and reuses pass results for unchanged packages via <code>zn gocache test-plan</code> and <code>zn gocache test-record</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>When <code>go_test_cache = "on"</code> is active, unchanged packages hit z-nile's per-package test-result cache without running the test binary, and cache misses run <code>go test -count=1</code> writing 0 <code># test log</code> files and 0 bytes into <code>GOCACHE</code>.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>z-nile/settings.toml</code> stays unchanged (<code>go_test_cache</code> remains an owner-only Tier 3 toggle defaulting to <code>"off"</code>); <code>go_test_flags()</code>, <code>testpool</code>, and non-gate Go invocations are untouched with zero promoted-spec overrides.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">go_test_cache = "on" drops -count=1</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="24" width="175" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="105" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">go_test_guarded()</text>
+          <text x="105" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">go test -timeout 300s (no -count=1)</text>
+          <line x1="193" y1="55" x2="255" y2="55" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="253,49 265,55 253,61" fill="var(--accent)"/>
+          <rect x="268" y="24" width="174" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="355" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Go # test log bloat</text>
+          <text x="355" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Logs every t.TempDir() stat</text>
+          <line x1="355" y1="86" x2="355" y2="118" stroke="var(--warn-fg)" stroke-width="2"/>
+          <polygon points="349,116 355,128 361,116" fill="var(--warn-fg)"/>
+          <rect x="140" y="130" width="302" height="44" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="291" y="157" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warn-fg)">computeTestInputsID lstat() storm (30–52+ min stalls)</text>
+        </svg>
+      </div>
+      <p class="caption">Omitting <code>-count=1</code> triggers Go's built-in <code># test log</code> recording of temp-dir stats, bloating <code>GOCACHE</code> even with physical <code>TMPDIR</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">8 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Go cache core &amp; CLI</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/gocache/testcache.go</code>
+              <span class="desc">Pure key/receipt logic, <code>go list -json</code> + <code>goaffected</code> input hashing, and symlink-safe atomic receipt I/O under <code>go-test-pass</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/gocache/testcache_test.go</code>
+              <span class="desc">Parallel unit tests for cache dir resolution, env filtering, key invalidation, symlink refusal, and strict JSON parsing.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/gocache/gocache.go</code>
+              <span class="desc">Adds <code>zn gocache test-plan</code> and <code>zn gocache test-record</code> subcommands alongside <code>prune</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/gocache/gocache_test.go</code>
+              <span class="desc">CLI unit tests covering <code>test-plan</code>, <code>test-record</code>, usage text, and exit-code-2 flag/stdin validation.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/cmd/zn/main.go</code>
+              <span class="desc">Updates the one-line <code>gocache</code> usage text to include <code>test-plan</code> and <code>test-record</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Gate &amp; guard allowlists</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/check.sh</code>
+              <span class="desc">Updates <code>go_test_guarded()</code> to always pass <code>-count=1</code> to <code>go test</code>, skip <code>HIT</code> packages via <code>test-plan</code>, record passes via <code>test-record</code>, and fall back fail-closed on planner errors.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/lib/cachepaths.luau</code>
+              <span class="desc">Allowlists the <code>.cache/zn/go-test-pass</code> path line in <code>testcache.go</code> for <code>TestZnGuardsTwin/cache-paths</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/tooling/live-cli.watch.txt</code>
+              <span class="desc">Watches <code>z-nile/go/internal/gocache/testcache.go</code> alongside <code>gocache.go</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">always -count=1 + z-nile per-package cache</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="20" width="180" height="58" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="108" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">zn gocache test-plan</text>
+          <text x="108" y="63" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Hashes pkg, deps, watched, env</text>
+          <line x1="198" y1="49" x2="255" y2="49" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="253,43 265,49 253,55" fill="var(--ok-fg)"/>
+          <rect x="268" y="20" width="174" height="58" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="355" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">HIT: skip go test</text>
+          <text x="355" y="63" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Prints ok &lt;pkg&gt; (cached)</text>
+          <line x1="108" y1="78" x2="108" y2="112" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="102,110 108,122 114,110" fill="var(--accent)"/>
+          <rect x="18" y="124" width="424" height="50" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="230" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">MISS: pickman_signal_jail -- go test -count=1 &lt;miss_pkgs&gt;</text>
+          <text x="230" y="164" text-anchor="middle" font-size="10.5" fill="var(--text-2)">0 # test log bytes · .a build cache active · test-record on pass</text>
+        </svg>
+      </div>
+      <p class="caption">Every <code>go test</code> invocation keeps <code>-count=1</code> (both direct and <code>testpool</code> <code>KindSignal</code>), while unchanged packages hit z-nile's content-addressed pass receipts.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Keep go_test_flags() unchanged; intercept in go_test_guarded()</h3>
+        <div class="tag-row">Compatibility</div>
+        <ul class="pros">
+          <li>Preserves <code>c0609/gate-app-gocache.spec.luau</code>, <code>d0760/gocache_test.go</code>, and <code>d0761/bind_env_test.go</code> with zero promoted-spec overrides.</li>
+          <li>When <code>go_test_flags</code> omits <code>-count=1</code>, <code>go_test_guarded</code> prepends <code>-count=1</code> and delegates hit/miss planning to <code>zn gocache test-plan</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li><code>go_test_flags</code> omitting <code>-count=1</code> acts as the signal that caching is requested rather than the literal flag list passed to <code>go test</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Extend zn gocache instead of adding a new top-level command</h3>
+        <div class="tag-row">Maintainability</div>
+        <ul class="pros">
+          <li>Reuses existing <code>internal/gocache</code> and <code>internal/cmd/gocache</code> wiring with no command-count churn in <code>cmd/zn</code> or <code>gostatus</code>.</li>
+          <li>Reuses <code>goaffected.WatchedScripts()</code> and <code>RuntimeEdges()</code> as the single source of truth for external test inputs.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds a <code>go list -json</code> call (~4.5s across all of <code>z-nile/go</code>) when <code>go_test_cache = "on"</code> is active.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">d0887 · zn-contract 596a71fd3c73 · self-contained explainer · run zn explain d0887</footer>
+
+</div>
+</body>
+</html>
