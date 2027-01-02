@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="c5553e4af141c7833acc4aacd06f969293efe3834b0dec6327f3f622842379a0">
+<title>f0891: Model guard allow higher</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page { grid-template-areas: "hero hero" "idea idea" "before before" "after after" "choices choices" "changes changes" "foot foot"; }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0891</span>
+      <span class="pill ok">feature · normal · pre-code</span>
+      <span class="pill teal">depends on c0894</span>
+      <span class="pill">contract c5553e4af141</span>
+    </div>
+    <h1>f0891: Model guard allow higher</h1>
+    <p class="lead">Let higher-tier or equal-tier live sessions satisfy lower-tier activity guards across <code>zn model</code>, <code>zn commit</code>, <code>zn finish</code>, <code>zn status</code>, and <code>zn work fanout</code> using <code>[catalog]</code> tier order <code>xlight &lt; light &lt; heavy &lt; ultra</code>, while still refusing strictly lower or unrankable sessions and recording the actual session model.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, multi-model CLIs (<code>agy</code>, <code>agent</code>, <code>grok</code>) enforce exact string equality between the live session model and the activity's resolved model. A stronger session (for example <code>gemini-4-neon-high</code> at <code>ultra</code>, or <code>gemini-helium-high</code> at <code>[catalog].heavy</code>) gets refused or forced into dispatch handoff on a lower-tier activity. This feature replaces exact-only checks with a pure tier comparison (<code>ModelTierRank</code> and <code>SessionSatisfies</code>) that accepts any session ranked greater than or equal to the resolved model under <code>[catalog]</code> (falling back to the lowest matching alias in <code>[clis.&lt;cli&gt;]</code> only when <code>[catalog]</code> is absent), refuses strictly lower or unrankable models, and records the actual live session model in guard output and spend rows.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Stronger sessions work directly without spurious refusals or handoffs across <code>zn model</code>, <code>zn commit</code>, <code>zn finish</code>, <code>zn status</code>, and <code>zn work fanout</code>, with accurate actual-model attribution in spend rows and <code>session=&lt;actual&gt;</code> output.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>.models.toml</code> is untouched. Human-terminal approval/rework guards, legacy <code>[roles.*].rank</code>, consent checks, preflight validation, and cross-family review preferences remain unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">exact string match</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="36" width="164" height="108" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="102" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Live session (ultra)</text>
+          <text x="102" y="90" text-anchor="middle" font-size="11" fill="var(--text-2)">gemini-4-neon-high</text>
+          <text x="102" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">Activity needs heavy</text>
+          <text x="102" y="130" text-anchor="middle" font-size="11" fill="var(--text-2)">(gemini-4-neon-medium)</text>
+          <line x1="184" y1="90" x2="254" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,84 264,90 252,96" fill="var(--accent)"/>
+          <rect x="268" y="36" width="172" height="108" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="354" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Refused / Handoff</text>
+          <text x="354" y="96" text-anchor="middle" font-size="11" fill="var(--text-2)">session != expected</text>
+          <text x="354" y="116" text-anchor="middle" font-size="11" fill="var(--text-2)">blocks commit, finish,</text>
+          <text x="354" y="132" text-anchor="middle" font-size="11" fill="var(--text-2)">status, model, fanout</text>
+        </svg>
+      </div>
+      <p class="caption">Any difference between session and resolved model ID triggers refusal or dispatch handoff, even when the session ranks higher in <code>[catalog]</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">9 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Core tier ranking (guardutil)</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/models.go</code>
+              <span class="desc">Add pure <code>ModelTierRank</code> and <code>SessionSatisfies</code>; wire into <code>resolveAtConsentPrefer</code> (keeping exact match when <code>prefer != ""</code>) and <code>CanListWithConsent</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/tier_rank_test.go</code>
+              <span class="desc">Unit tests for catalog tiers, CLI fallback lowest-alias ranking, catalog vs CLI mismatch, unrankable models, and review/prefer preservation.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Model CLI &amp; lifecycle guards</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/model/model.go</code>
+              <span class="desc">Use <code>SessionSatisfies</code> for alias and delegated activity checks; omit <code>run=dispatch</code> and append <code>session=&lt;actual&gt;</code> when allowed on a different model.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/model/modelguard.go</code>
+              <span class="desc">Add <code>SessionRank</code>, <code>ExpectedRank</code>, and <code>AlsoRank</code> to <code>GuardFacts</code>, populate via <code>ModelTierRank</code>, and accept <code>&gt;=</code> in <code>CheckGuard</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/model/model_test.go</code>
+              <span class="desc">Unit tests for higher/equal/lower-tier <code>zn model</code> outputs and <code>session=&lt;actual&gt;</code> attribution.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/model/modelguard_test.go</code>
+              <span class="desc">Unit tests for <code>CheckGuard</code> and <code>Guard</code> across <code>status</code>, <code>commit</code>, and <code>finish</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Spend attribution &amp; fanout tests</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/commit/commit.go</code>
+              <span class="desc">Fall back to the live session model for <code>RecordCommitInput.Model</code> on interactive non-review commits when <code>--model</code> is omitted.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/commit/commit_test.go</code>
+              <span class="desc">Unit test verifying higher-tier <code>zn commit</code> succeeds and records actual session model in <code>spend.d</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/fanout_test.go</code>
+              <span class="desc">Unit tests for <code>PlanFanout</code> with <code>CapabilityOf</code> across higher, equal (catalog vs CLI mismatch), lower, and unrankable sessions.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">catalog tier &gt;= check</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="32" width="174" height="116" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="107" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">ModelTierRank &gt;=</text>
+          <text x="107" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">[catalog] xlight&lt;light&lt;heavy&lt;ultra</text>
+          <text x="107" y="108" text-anchor="middle" font-size="11" fill="var(--text-2)">fallback: lowest [clis.&lt;cli&gt;]</text>
+          <text x="107" y="128" text-anchor="middle" font-size="11" fill="var(--text-2)">ultra(4) &gt;= heavy(3) -&gt; allow</text>
+          <line x1="194" y1="90" x2="252" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="250,84 262,90 250,96" fill="var(--ok-fg)"/>
+          <rect x="266" y="32" width="174" height="116" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="353" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Allowed + Attributed</text>
+          <text x="353" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">model=&lt;resolved&gt; session=&lt;actual&gt;</text>
+          <text x="353" y="108" text-anchor="middle" font-size="11" fill="var(--text-2)">spend.d records actual model</text>
+          <text x="353" y="128" text-anchor="middle" font-size="11" fill="var(--text-2)">lower / unrankable still refused</text>
+        </svg>
+      </div>
+      <p class="caption">Higher or equal tiers proceed directly across all five commands with actual session model attribution; strictly lower or unrankable sessions fail closed.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs (G1, G2)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1 (G1): Prerequisite chore c0894 for promoted spec overrides</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Keeps <code>main</code> and <code>watch-net</code> green by narrowing <code>f0661/rotation_test.go</code>, <code>c0494/lineup-invariants.spec.luau</code>, and <code>c0500/lineup.luau</code> before <code>f0891</code> lands.</li>
+          <li>Respects promoted-spec sequestration without editing promoted specs inside a feature raft.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one small prerequisite chore (<code>c0894</code>) in <code>depends_on</code> before <code>f0891</code> can be readied.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2 (G2): Preserve explicit --prefer exact matching</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Honors <code>f0802</code>'s explicit <code>--prefer &lt;model&gt;</code> opt-in so same-tier preference mismatches still wait as tested.</li>
+          <li>Applies tier-rank <code>&gt;=</code> comparison everywhere <code>--prefer</code> is unset (<code>zn work fanout</code>, <code>zn model</code>, <code>zn commit</code>, <code>zn finish</code>, <code>zn status</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Users who explicitly pass <code>--prefer</code> for a same-tier model will still wait if their session runs a different model of that tier.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0891 · zn-contract c5553e4af141 · self-contained explainer · run zn explain f0891</footer>
+
+</div>
+</body>
+</html>
