@@ -79,3 +79,56 @@ func TestReadyToDraftCommit(t *testing.T) {
 		})
 	}
 }
+
+func TestEligibleCapVerification(t *testing.T) {
+	t.Parallel()
+	rev := "# Review 002\n\n### F1 [high] Fix me\n### F2 [medium] Fix me too\n\nVerdict: changes\n"
+	refAllFixed := "- F1: fixed abc; consequences: none\n- F2: fixed def; consequences: none\n"
+	docClean := "## Open to the human\nnone\n"
+	base := &RoundInfo{
+		Number:    2,
+		File:      "design-review-002.md",
+		Verdict:   "changes",
+		Responded: true,
+		Answered:  true,
+		Serious:   true,
+	}
+
+	cases := []struct {
+		name   string
+		latest *RoundInfo
+		cap    int
+		review string
+		refute string
+		doc    string
+		want   bool
+	}{
+		{"eligible exact cap all fixed", base, 2, rev, refAllFixed, docClean, true},
+		{"nil latest", nil, 2, rev, refAllFixed, docClean, false},
+		{"cap zero", &RoundInfo{Number: 0, Verdict: "changes", Responded: true, Answered: true}, 0, rev, refAllFixed, docClean, false},
+		{"below cap", &RoundInfo{Number: 1, Verdict: "changes", Responded: true, Answered: true}, 2, rev, refAllFixed, docClean, false},
+		{"above cap N+1 rejected", &RoundInfo{Number: 3, Verdict: "changes", Responded: true, Answered: true}, 2, rev, refAllFixed, docClean, false},
+		{"malformed", &RoundInfo{Number: 2, Verdict: "changes", Responded: true, Answered: true, Malformed: "bad"}, 2, rev, refAllFixed, docClean, false},
+		{"approve verdict", &RoundInfo{Number: 2, Verdict: "approve", Responded: true, Answered: true}, 2, rev, refAllFixed, docClean, false},
+		{"revise verdict", &RoundInfo{Number: 2, Verdict: "revise", Responded: true, Answered: true}, 2, rev, refAllFixed, docClean, false},
+		{"not responded", &RoundInfo{Number: 2, Verdict: "changes", Responded: false, Answered: true}, 2, rev, refAllFixed, docClean, false},
+		{"not answered", &RoundInfo{Number: 2, Verdict: "changes", Responded: true, Answered: false}, 2, rev, refAllFixed, docClean, false},
+		{"zero findings", base, 2, "# Review 002\n\nVerdict: changes\n", refAllFixed, docClean, false},
+		{"refuted finding", base, 2, rev, "- F1: fixed abc; consequences: none\n- F2: refuted: no\n", docClean, false},
+		{"deferred finding", base, 2, rev, "- F1: fixed abc; consequences: none\n- F2: deferred c0099: later\n", docClean, false},
+		{"dropped finding", base, 2, rev, "- F1: fixed abc; consequences: none\n- F2: dropped l0001: nwd\n", docClean, false},
+		{"added finding", base, 2, rev, "- F1: fixed abc; consequences: none\n- F2: added c0099: later\n", docClean, false},
+		{"other finding", base, 2, rev, "- F1: fixed abc; consequences: none\n- F2: something else\n", docClean, false},
+		{"unanswered finding", base, 2, rev, "- F1: fixed abc; consequences: none\n", docClean, false},
+		{"judged fail", base, 2, rev + "\n- JC1: fail\n", refAllFixed, docClean, false},
+		{"open human bullet", base, 2, rev, refAllFixed, "## Open to the human\n- F9: unruled\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := EligibleCapVerification(tc.latest, tc.cap, tc.review, tc.refute, tc.doc); got != tc.want {
+				t.Errorf("EligibleCapVerification() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

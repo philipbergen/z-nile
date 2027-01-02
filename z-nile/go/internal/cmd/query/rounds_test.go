@@ -319,7 +319,71 @@ func TestDesignMinRoundAndFormatRoundLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// f0020 has design: ready with only an unquoted review on origin/main -> rebases once past mainRef's reviews (to 2).
+	if got := query.DesignMinRound(context.Background(), repo, nil, "origin/main", f20); got != 2 {
+		t.Fatalf("legacy ready unquoted DesignMinRound = %d, want 2", got)
+	}
+
+	// Once a Design record:-quoted review lands on origin/main with design: ready, minRound stays at 1.
+	writeFileQ(t, filepath.Join(f20Dir, "design-review-002.md"), "Design record: 0123456789ab\nVerdict: approve\n")
+	runGitQ(t, repo, "add", "-A")
+	runGitQ(t, repo, "commit", "-qm", "f20 quoted review")
+	runGitQ(t, repo, "push", "-q", "origin", "main")
+	runGitQ(t, repo, "fetch", "-q", "origin", "main")
 	if got := query.DesignMinRound(context.Background(), repo, nil, "origin/main", f20); got != 1 {
-		t.Fatalf("currently ready DesignMinRound = %d, want 1", got)
+		t.Fatalf("quoted ready DesignMinRound = %d, want 1", got)
+	}
+}
+
+func TestStepForSinceWithCapVerification(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	physBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFileQ(t, filepath.Join(physBase, "z-nile", "projects.toml"),
+		"retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	issueDir := filepath.Join(physBase, ".trackers", "z-nile", "issues", "f0030")
+	writeFileQ(t, filepath.Join(issueDir, "f0030.md"),
+		"---\nid: f0030\ntype: feature\ntitle: Cap\nslug: cap\nrisk: normal\ndesign: draft\n---\n\n## Open to the human\nnone\n")
+	for _, n := range []string{"001", "002"} {
+		writeFileQ(t, filepath.Join(issueDir, "design-review-"+n+".md"), "### F1 [high] Bad\nVerdict: changes\n")
+		writeFileQ(t, filepath.Join(issueDir, "design-refute-"+n+".md"), "- F1: fixed abc; consequences: none\n")
+	}
+
+	tracker, err := store.OpenTracker(physBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := tracker.Get("f0030")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limitsOf := func(string) (query.RoundLimits, error) {
+		return query.RoundLimits{
+			Design: map[string]int{"easy": 1, "normal": 2, "risky": 3},
+			Code:   map[string]int{"easy": 1, "normal": 2, "risky": 3},
+		}, nil
+	}
+
+	// Ready callback true grants round 3 of 3.
+	step, _, err := query.StepForSinceWith(physBase, tracker, item, "design", 1, limitsOf, func() bool { return true })
+	if err != nil || step.Kind != "file" || step.Number != 3 || step.Max != 3 {
+		t.Fatalf("verifyReady=true: got (%+v, %v), want (file, 3, 3)", step, err)
+	}
+
+	// Ready callback false keeps settled at round 2.
+	stepFalse, _, err := query.StepForSinceWith(physBase, tracker, item, "design", 1, limitsOf, func() bool { return false })
+	if err != nil || stepFalse.Kind != "settled" || stepFalse.Number != 2 {
+		t.Fatalf("verifyReady=false: got (%+v, %v), want (settled, 2)", stepFalse, err)
+	}
+
+	// After round 3 (N+1) returns Verdict: changes and is fixed, epoch closes (round 4 refused).
+	writeFileQ(t, filepath.Join(issueDir, "design-review-003.md"), "### F1 [high] Still bad\nVerdict: changes\n")
+	writeFileQ(t, filepath.Join(issueDir, "design-refute-003.md"), "- F1: fixed def; consequences: none\n")
+	stepAfter, _, err := query.StepForSinceWith(physBase, tracker, item, "design", 1, limitsOf, func() bool { return true })
+	if err != nil || stepAfter.Kind != "settled" || stepAfter.Number != 3 {
+		t.Fatalf("after N+1: got (%+v, %v), want (settled, 3)", stepAfter, err)
 	}
 }

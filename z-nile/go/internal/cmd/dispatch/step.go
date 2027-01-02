@@ -549,7 +549,13 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 		minRound = query.DesignMinRound(r.ctx, r.cwd, r.env.Environ, mainRef, r.item)
 	}
 	r.minRound = minRound
-	step, _, err := query.StepForSince(r.itemRoot(), tracker, r.item, kind, minRound, func(itemDir string) (query.RoundLimits, error) {
+	var verifyReady func() bool
+	if kind == "design" && r.item != nil && r.item.Kind == store.KindIssue {
+		verifyReady = func() bool {
+			return deliveryutil.DesignCapVerificationReady(r.ctx, r.env, r.itemRoot(), tracker, r.item)
+		}
+	}
+	step, _, err := query.StepForSinceWith(r.itemRoot(), tracker, r.item, kind, minRound, func(itemDir string) (query.RoundLimits, error) {
 		layers, lerr := r.layers(itemDir)
 		if lerr != nil {
 			return query.RoundLimits{}, lerr
@@ -566,7 +572,7 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 			}, nil
 		}
 		return limits, nil
-	})
+	}, verifyReady)
 	if err != nil {
 		return nil, err
 	}

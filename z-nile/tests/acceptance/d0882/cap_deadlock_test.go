@@ -482,7 +482,7 @@ func validExplainerHTML(id, hash string) string {
 <section id="before"><h2>Before</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect x="10" y="10" width="80" height="40"/><text x="20" y="35">Before</text></svg></section>
 <section id="changes"><h2>What changes where</h2><code class="path">z-nile/go/internal/cmd/query/rounds.go</code></section>
 <section id="after"><h2>After</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect x="10" y="10" width="80" height="40"/><text x="20" y="35">After</text></svg></section>
-<section id="choices"><h2>Choices</h2><p>Single choice.</p></section>
+<section id="choices"><h2>Choices</h2><div class="choice"><ul class="pros"><li>Bounded</li></ul><ul class="cons"><li>Extra check</li></ul></div></section>
 </body></html>
 `, hash, id)
 }

@@ -765,6 +765,30 @@ func NextRoundStep(latest *RoundInfo, max int) RoundStep {
 	}
 }
 
+// EligibleCapVerification reports whether a settled design-review round at exact cap N qualifies
+// for the single bounded verification round N+1 (all findings fixed, no judged fails, no open human questions).
+func EligibleCapVerification(latest *RoundInfo, cap int, review, refute, doc string) bool {
+	if latest == nil || cap < 1 || latest.Number != cap {
+		return false
+	}
+	if latest.Malformed != "" || latest.Verdict != "changes" || !latest.Responded || !latest.Answered {
+		return false
+	}
+	findings := ParseFindings(review)
+	if len(findings) == 0 {
+		return false
+	}
+	for _, f := range findings {
+		if AnswerKind(refute, f.ID) != "fixed" {
+			return false
+		}
+	}
+	if len(ParseJudgedFails(review)) > 0 {
+		return false
+	}
+	return len(OpenPending(doc)) == 0
+}
+
 // IdeaDesignRefusal returns a refusal message when an issue's idea challenge or open human questions block design.
 func IdeaDesignRefusal(doc, review string, hasReview bool, id string) string {
 	key := ""

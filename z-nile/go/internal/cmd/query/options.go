@@ -10,21 +10,24 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/gitx"
+	"znile/internal/store"
 	"znile/internal/termstyle"
 )
 
 // Options configures working directory, environment, and output streams for query commands.
 type Options struct {
-	Dir          string
-	Env          []string
-	Stdin        io.Reader
-	Stdout       io.Writer
-	Stderr       io.Writer
-	StdinIsTTY   func() bool
-	StdoutIsTTY  func() bool
-	ReadTerminal func() string
-	ColorMode    string
-	ApplyRunner  func(ctx context.Context, args []string) error
+	Dir               string
+	Env               []string
+	Stdin             io.Reader
+	Stdout            io.Writer
+	Stderr            io.Writer
+	StdinIsTTY        func() bool
+	StdoutIsTTY       func() bool
+	ReadTerminal      func() string
+	ColorMode         string
+	ApplyRunner       func(ctx context.Context, args []string) error
+	VerifyDesignReady func(ctx context.Context, itemRoot string, tracker *store.Tracker, item *store.Item) bool
+	ResolveStaged     func(ctx context.Context, id string, tracker *store.Tracker) (string, *store.Item, error)
 }
 
 // TermProfile returns the detected terminal styling profile for o's stdout and environment.

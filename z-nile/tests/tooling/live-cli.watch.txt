@@ -197,6 +197,7 @@ z-nile/go/internal/cmd/decision/decision_test.go
 z-nile/go/internal/cmd/deliverytest/deliverytest.go
 z-nile/go/internal/cmd/deliveryutil/blast_mounts_test.go
 z-nile/go/internal/cmd/deliveryutil/bound.go
+z-nile/go/internal/cmd/deliveryutil/capverify.go
 z-nile/go/internal/cmd/deliveryutil/checkpaths.go
 z-nile/go/internal/cmd/deliveryutil/checks.go
 z-nile/go/internal/cmd/deliveryutil/closing.go
