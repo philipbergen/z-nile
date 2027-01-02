@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "c0896",
+  "state": "preparing",
+  "stamp": "preparing-amber-falcon-jolly",
+  "base_doc_blob": "7225314ceee2e7e457e222d5169acf58c5abbb88",
+  "updated_at": 1798880612.592,
+  "actor": "agent:gemini-4-neon-medium effort unknown",
+  "via": ""
+}
