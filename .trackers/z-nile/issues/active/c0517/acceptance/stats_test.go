@@ -159,7 +159,7 @@ func initFixtureRepo(t *testing.T, files map[string]string, commitDate string) (
 	env := fixtureEnv(tmp)
 	runGit(t, repo, env, "init", "-q", "-b", "main")
 	writeFixtureFile(t, repo, "z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n")
-	writeFixtureFile(t, repo, "z-nile/projects.toml", "[projects.z-nile]\nroot = \".trackers/z-nile\"\n")
+	writeFixtureFile(t, repo, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeFixtureFile(t, repo, "z-nile/go/cmd/zn/main.go", "package main\n")
 	writeFixtureFile(t, repo, ".trackers/next", "issue 1000 a-b-c\nraft 1000 d-e-f\n")
 	writeFixtureFile(t, repo, "z-nile/skills/zz-arch/SKILL.md", "---\nname: zz-arch\ndescription: arch\n---\n\n# zz-arch\n")

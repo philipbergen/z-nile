@@ -15,3 +15,11 @@
 - Pros: Directly reuses Parse, Sources, distinctItemsOf, PathMatches, Day, and GraduateItems with zero duplicate parsers or circular imports
 - Cons: Adds one file (~230 lines) to internal/cmd/lessons
 - Ref: none
+
+## D3 | implementation | 2027-01-01 | Fix projects.toml fixture syntax in acceptance/stats_test.go
+- Trigger: guess
+- Choice: Changed initFixtureRepo in acceptance/stats_test.go from [projects.z-nile] to [[project]] with name and root
+- Alternatives: Block and escalate to owner; weaken projects.AtEnv to accept single-bracket tables
+- Pros: Unblocks real zn execution against the sequestered acceptance tests without changing any assertion, invariant, or production parser rule
+- Cons: Modifies one fixture setup line under acceptance/ requiring a final-review Acceptance audit line
+- Ref: G3
