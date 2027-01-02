@@ -15,3 +15,11 @@
 - Pros: Zero tuning knobs, deterministic tie-breaking, --limit 0 cleanly tests core-only behavior
 - Cons: Callers cannot tune k1/b via CLI flags
 - Ref: G2
+
+## D3 | implementation | 2027-01-01 | Minimal fixture tag adaptation in acceptance/bm25_test.go
+- Trigger: guess
+- Choice: Rename the fixture area/tag from 'lessons' to 'area-match' in acceptance/bm25_test.go so nongoal-trap and filler-01..18 truly have zero query overlap with c0010.md's Design path
+- Alternatives: Alter BM25 IDF to return 0 when df==N or drop Tags from BM25Doc, or block with questions.md
+- Pros: Preserves exact Okapi BM25 formula and all AC1 assertions unchanged
+- Cons: Modifies an existing sequestered acceptance file, requiring G3 and final-review Acceptance audit
+- Ref: G3
