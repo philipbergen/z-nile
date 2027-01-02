@@ -19,3 +19,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 09:49	c0321: refute-001	0	0	code-review							tokens,wall,cpu,ai
 2027-01-02 09:50	R0639: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2027-01-02 09:50	R0639: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 09:59	19 specs	0	0	test			105.533	2.620		105.533	tokens,ai
+2027-01-02 10:03	affected	0	0	test			187.764	24.467		187.764	tokens,ai
+2027-01-02 10:04	affected	0	0	test			3.248	5.098		3.248	tokens,ai
+2027-01-02 10:07	7 specs	0	0	test			11.861	2.778		11.861	tokens,ai
+2027-01-02 10:06	2 runs	0	0	other			13.783	1.015			tokens,ai
+2027-01-02 10:12	R0639: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
