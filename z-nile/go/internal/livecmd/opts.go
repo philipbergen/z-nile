@@ -40,7 +40,7 @@ type optsState struct {
 	bindSHA, tip, forkBase, slot, result, sha  string
 	why, trainLandTimeout, trainVerifyTimeout  string
 	gen                                        int64
-	trainMaxQueue                              int
+	trainMaxQueue, trainMaxVerifying           int
 }
 
 func (o *optsState) bind(fs *flag.FlagSet) {
@@ -64,6 +64,7 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 	fs.IntVar(&o.pid, "pid", 0, "pid")
 	fs.Int64Var(&o.gen, "gen", 0, "train-report: the generation of the line answered")
 	fs.IntVar(&o.trainMaxQueue, "train-max-queue", 0, "serve: the merge train's queue bound in slots (named --dir only)")
+	fs.IntVar(&o.trainMaxVerifying, "train-max-verifying", 0, "serve: the merge train's concurrent verification bound (named --dir only)")
 	fs.IntVar(&o.doneCount, "done-count", 0, "steps done")
 	fs.IntVar(&o.total, "total", 0, "steps in all")
 	fs.IntVar(&o.round, "round", 0, "round")

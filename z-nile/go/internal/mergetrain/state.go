@@ -2,6 +2,7 @@ package mergetrain
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -18,6 +19,8 @@ type slot struct {
 	verifyAt     time.Time // when its verify line was sent
 	pushAt       time.Time // when its push line was sent
 	landTimedOut bool      // ended by T11's timeout; a later landed report is tested again
+	lastWaitGen  int64     // generation of the last waiting line sent
+	lastWaitHeld string    // held_by string of the last waiting line sent
 	onEnd        func()    // called once when the slot leaves the queue
 }
 
@@ -150,6 +153,7 @@ func (q *queue) requeueFrom(i int) {
 		s.Base, s.Spec = "", ""
 		s.State = StateQueued
 		s.waitRebuild = false
+		s.lastWaitGen, s.lastWaitHeld = 0, ""
 	}
 }
 
@@ -207,6 +211,51 @@ func (q *queue) settle(now time.Time) {
 			s.Base = ahead.Spec
 		}
 	}
+	maxV := q.cfg.MaxVerifying
+	if maxV <= 0 {
+		maxV = DefaultMaxVerifying
+	}
+	verifying := 0
+	for _, s := range q.slots {
+		if s.State == StateVerifying {
+			verifying++
+		}
+	}
+	for _, s := range q.slots {
+		if s.State != StateQueued || s.Spec == "" || s.waitRebuild || s.building {
+			continue
+		}
+		if verifying < maxV {
+			s.State, s.verifyAt = StateVerifying, now
+			s.lastWaitGen, s.lastWaitHeld = 0, ""
+			verifying++
+			q.send(s, Line{Gen: s.Gen, Action: ActionVerify, Spec: s.Spec, Base: s.Base})
+		}
+	}
+	var heldBy string
+	if verifying >= maxV {
+		seen := make(map[string]bool, verifying)
+		names := make([]string, 0, verifying)
+		for _, s := range q.slots {
+			if s.State == StateVerifying && !seen[s.Raft] {
+				seen[s.Raft] = true
+				names = append(names, s.Raft)
+			}
+		}
+		sort.Strings(names)
+		heldBy = strings.Join(names, ", ")
+	}
+	if heldBy != "" {
+		for _, s := range q.slots {
+			if s.State != StateQueued || s.Spec == "" || s.waitRebuild || s.building {
+				continue
+			}
+			if s.lastWaitGen != s.Gen || s.lastWaitHeld != heldBy {
+				s.lastWaitGen, s.lastWaitHeld = s.Gen, heldBy
+				q.send(s, Line{Gen: s.Gen, Action: ActionWaiting, Spec: s.Spec, Base: s.Base, HeldBy: heldBy})
+			}
+		}
+	}
 	if len(q.slots) > 0 {
 		s := q.slots[0]
 		if s.State == StateGreen && s.Base == q.originMain && q.originHeld {
@@ -258,8 +307,7 @@ func (q *queue) built(b build, res ReplayResult, err error, now time.Time) {
 			s.waitRebuild = true
 			q.send(s, Line{Gen: s.Gen, Action: ActionRebuild, Base: s.Base, Why: s.Raft + ": " + res.Rebuild})
 		default:
-			s.Spec, s.State, s.verifyAt = res.Spec, StateVerifying, now
-			q.send(s, Line{Gen: s.Gen, Action: ActionVerify, Spec: s.Spec, Base: s.Base})
+			s.Spec = res.Spec
 		}
 	} else {
 		s.building = false

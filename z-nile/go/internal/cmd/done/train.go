@@ -196,6 +196,12 @@ func landOnTrain(ctx context.Context, e guardutil.Env, bin string, ask trainAsk,
 			return trainOutcome{kind: trainFailed, why: fmt.Sprintf("train: %s %s: %s", ask.Raft, l.End, firstNonEmpty(l.Why, "no reason given"))}
 		case l.Action == mergetrain.ActionQueued:
 			fmt.Fprintf(e.Stdout, "train: queued (position %d)\n", l.Position)
+		case l.Action == mergetrain.ActionWaiting:
+			held := strings.TrimSpace(l.HeldBy)
+			if held == "" {
+				held = "another raft"
+			}
+			fmt.Fprintf(e.Stdout, "waiting for local test slot (held by %s)\n", held)
 		case l.Action == mergetrain.ActionVerify:
 			fmt.Fprintf(e.Stdout, "train: verifying %s\n", l.Spec)
 			if verr := h.verify(l.Spec, l.Base); verr != nil {

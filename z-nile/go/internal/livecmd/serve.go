@@ -22,6 +22,7 @@ import (
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/testpool"
+	"znile/internal/testsem"
 	"znile/internal/trackerindex"
 	"znile/internal/web"
 	"znile/internal/where"
@@ -70,6 +71,17 @@ func resolveServeMaxWorkers(o *optsState, envVal string) (int, error) {
 	return testpool.ResolveMaxWorkers(envVal)
 }
 
+// resolveServeMaxVerifying determines the effective merge-train concurrent verification bound for znlive serve.
+func resolveServeMaxVerifying(o *optsState, envVal string) (int, error) {
+	if o.visited["train-max-verifying"] {
+		if o.trainMaxVerifying <= 0 {
+			return 0, fmt.Errorf("--train-max-verifying must be a positive integer (got %d)", o.trainMaxVerifying)
+		}
+		return o.trainMaxVerifying, nil
+	}
+	return testsem.ResolveLimit(envVal)
+}
+
 // serve runs the daemon until SIGTERM, shutdown, idle exit or a replaced binary, and writes the snapshot on the way out.
 func serve(o *optsState, opts Options) int {
 	stderr := opts.err()
@@ -93,13 +105,17 @@ func serve(o *optsState, opts Options) int {
 	if mwErr != nil {
 		return fail(ExitUsage, "%v", mwErr)
 	}
+	trainMaxVerifying, mvErr := resolveServeMaxVerifying(o, os.Getenv(testsem.EnvLimit))
+	if mvErr != nil {
+		return fail(ExitUsage, "%v", mvErr)
+	}
 	checkEvery = min(checkEvery, maxCheck)
 	dir, named, err := resolveDir(o)
 	if err != nil {
 		return fail(ExitUnavailable, "cannot find the state directory (%v). Run it inside the repository, or pass --dir", err)
 	}
 	if !named {
-		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "pool-max", "pool-per-key", "pool-idle", "pool-scratch", "bus-sync-every", "repo-root", "train-max-queue", "train-land-timeout", "train-verify-timeout"} {
+		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "pool-max", "pool-per-key", "pool-idle", "pool-scratch", "bus-sync-every", "repo-root", "train-max-queue", "train-max-verifying", "train-land-timeout", "train-verify-timeout"} {
 			if o.visited[f] {
 				return fail(ExitUsage, "--%s configures the shared daemon and is for tests: use it only with a throwaway --dir", f)
 			}
@@ -285,7 +301,7 @@ func serve(o *optsState, opts Options) int {
 	}
 	var train *mergetrain.Train
 	if trainRoot != "" {
-		train, err = mergetrain.New(mergetrain.Config{Root: trainRoot, MaxQueue: o.trainMaxQueue, LandTimeout: trainLand,
+		train, err = mergetrain.New(mergetrain.Config{Root: trainRoot, MaxQueue: o.trainMaxQueue, MaxVerifying: trainMaxVerifying, LandTimeout: trainLand,
 			VerifyTimeout: trainVerify, Ops: mergetrain.GitOps{Dir: trainRoot}})
 		if err != nil {
 			fmt.Fprintf(stderr, "znlive serve: no merge train: %v\n", err)

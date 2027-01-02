@@ -28,6 +28,7 @@ const (
 // The actions of a Line.
 const (
 	ActionQueued  = "queued"
+	ActionWaiting = "waiting"
 	ActionVerify  = "verify"
 	ActionPush    = "push"
 	ActionRebuild = "rebuild"
@@ -88,9 +89,10 @@ type Slot struct {
 type Line struct {
 	Slot     string `json:"slot"`
 	Gen      int64  `json:"gen,omitempty"`
-	Action   string `json:"action,omitempty"` // queued, verify, push or rebuild
+	Action   string `json:"action,omitempty"` // queued, waiting, verify, push or rebuild
 	Spec     string `json:"spec,omitempty"`
 	Base     string `json:"base,omitempty"`
+	HeldBy   string `json:"held_by,omitempty"`
 	Position int    `json:"position,omitempty"`
 	End      string `json:"end,omitempty"` // landed, failed, canceled or timeout
 	Landed   string `json:"landed,omitempty"`
@@ -133,6 +135,7 @@ type Ops interface {
 type Config struct {
 	Root          string        // the repository the train serves (physical path)
 	MaxQueue      int           // 16, clamped 1..64
+	MaxVerifying  int           // 1: concurrent slots allowed in StateVerifying
 	LandTimeout   time.Duration // 60 s: a push line's owner reports within it
 	VerifyTimeout time.Duration // 30 m: a verify line's owner reports within it
 	SlotLifetime  time.Duration // 2 h
@@ -146,6 +149,7 @@ type Config struct {
 // The defaults of Config.
 const (
 	DefaultMaxQueue      = 16
+	DefaultMaxVerifying  = 1
 	DefaultLandTimeout   = 60 * time.Second
 	DefaultVerifyTimeout = 30 * time.Minute
 	DefaultSlotLifetime  = 2 * time.Hour
@@ -159,6 +163,9 @@ func (cfg Config) withDefaults() Config {
 		cfg.MaxQueue = DefaultMaxQueue
 	}
 	cfg.MaxQueue = min(max(cfg.MaxQueue, 1), 64)
+	if cfg.MaxVerifying <= 0 {
+		cfg.MaxVerifying = DefaultMaxVerifying
+	}
 	if cfg.LandTimeout <= 0 {
 		cfg.LandTimeout = DefaultLandTimeout
 	}
