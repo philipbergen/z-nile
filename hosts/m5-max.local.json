@@ -1,8 +1,8 @@
 {
   "version": 1,
   "host": "m5-max.local",
-  "seq": 13323,
-  "updated_at": 1798854478.208,
+  "seq": 13340,
+  "updated_at": 1798856142.18,
   "workers": [
     {
       "id": "agy-31643@M5-Max.local",
@@ -11,7 +11,7 @@
       "mode": "session",
       "state": "lost",
       "started": 1798744248.909,
-      "heard": 1798854451.902,
+      "heard": 1798856117.556,
       "can": [
         "idea-challenge/risky",
         "design/easy",
