@@ -944,6 +944,8 @@ z-nile/go/internal/proofcache/cli_support_test.go
 z-nile/go/internal/proofcache/donevalidate.go
 z-nile/go/internal/proofcache/donevalidate_test.go
 z-nile/go/internal/proofcache/gokey_test.go
+z-nile/go/internal/proofcache/lease.go
+z-nile/go/internal/proofcache/lease_test.go
 z-nile/go/internal/proofcache/proofcache.go
 z-nile/go/internal/proofcache/proofcache_test.go
 z-nile/go/internal/proofcache/stages.go

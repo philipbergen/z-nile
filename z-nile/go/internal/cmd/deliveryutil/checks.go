@@ -94,19 +94,36 @@ func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members [
 		}
 		if inp, okIn := proofcache.ComputeItemInput(ctx, e.RepoRoot, e.Environ, item.ID, string(item.Kind), item.Dir, mDirs, mIDs); okIn {
 			if key, okK := proofcache.ItemCheckKey(inp); okK {
-				if _, hit := proofcache.ReadReceipt(pDir, key, proofcache.KindItemCheck); hit {
-					msg := fmt.Sprintf("proof-cache: hit item-check %s (%s)", item.ID, key[:12])
-					if tp := e.TermProfile(); tp.Layout {
-						fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
-					} else {
-						fmt.Fprintln(e.Stdout, msg)
+				res, acqErr := proofcache.AcquireOrWait(ctx, pDir, key, proofcache.KindItemCheck, proofcache.LeaseOptions{
+					OnWait: func(owner proofcache.LeaseRecord) {
+						msg := fmt.Sprintf("proof-cache: waiting on in-flight item-check %s (%s, pid %d)", item.ID, key[:12], owner.PID)
+						if tp := e.TermProfile(); tp.Layout {
+							fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
+						} else {
+							fmt.Fprintln(e.Stdout, msg)
+						}
+					},
+				})
+				if acqErr == nil {
+					if res.Hit {
+						msg := fmt.Sprintf("proof-cache: hit item-check %s (%s)", item.ID, key[:12])
+						if tp := e.TermProfile(); tp.Layout {
+							fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
+						} else {
+							fmt.Fprintln(e.Stdout, msg)
+						}
+						return true, nil
 					}
-					return true, nil
-				}
-				if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
-					recKey = key
-					recHead = strings.TrimSpace(hOut)
-					recBlast = inp.BlastDigest
+					if res.Lease != nil {
+						defer res.Lease.Release()
+					}
+					if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
+						recKey = key
+						recHead = strings.TrimSpace(hOut)
+						recBlast = inp.BlastDigest
+					}
+				} else if ctx.Err() != nil {
+					return false, ctx.Err()
 				}
 			}
 		}
