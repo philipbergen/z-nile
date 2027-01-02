@@ -1,0 +1,3 @@
+# Refute 003: c0083 (answers to design review 003)
+
+- F1: fixed: changed line 1 of `acceptance/ac5_watchmap_test.go` from `package c0083_test` to `package watchmap_test`, added `run_go_overlay_ac` in `check.sh` using `go test -overlay` mapping `$go_dir/internal/watchmap/c0083_ac5_watchmap_test.go` to `$A/ac5_watchmap_test.go` (cleaned up on all paths under `.cache/c0083-go-$$-$RANDOM`), verified `zn check c0083` now fails AC5 on `undefined: watchmap.SuiteOf` and `undefined: watchmap.ChangedSuites` (not `use of internal package`), updated `c0083.md` E3–E4, and refreshed `explainer.html`'s `zn-contract` hash; consequences: none (works identically in stage, active worktree, and post-promotion `done/` runs).

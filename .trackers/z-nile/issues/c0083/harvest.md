@@ -5,3 +5,10 @@
 - design-review-001 F5 (erred z-design): one-off: a judgement call (shared paths against the captured map) was made without the guess z-design's guess mode asks for; the skill already says so, the author skipped it
 - design-review-001 F6 (erred z-design): z-design/every-stated-flag-value-and-mode-pair-has-a-case
 - design-review-001 F7 (erred z-design): one-off: the open-list bullet left out a consequence its own guess carries (no gate step changes under G1); a wording omission
+- design-review-002 F1 (erred zz-test, upstream z-design): one-off: Go rewrite delegated AC5 to an executor-editable test and added a stub env bypass instead of importing internal/watchmap directly in a dedicated sequestered Go test file
+- design-review-002 F2 (erred z-design): one-off: Go rewrite dropped the real-tree watch-list invariant and six root/hook paths from TestAC1 that Round 1 F1/F5 already required
+- design-review-002 F3 (erred z-design): one-off: shell condition rewrite in c0083.md omitted the clean-tree bare-gate fast-exit branch, two-branch spec loop filter, and tracker-only go_checks gating
+- design-review-002 F4 (erred zz-test, upstream z-design): one-off: Go rewrite of TestAC2 omitted --affected/--static --suite game|harness, tracker-only --full --suite changed, bare clean-tree --affected, and proof_cache_active bypass cases
+- design-review-002 F5 (erred zz-test, upstream z-design): one-off: znBin helper preferred pre-existing .cache/bin/zn over building ./cmd/zn from the worktree via sync.Once
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: ac5_watchmap_test.go ran via file path outside z-nile/go/ instead of package watchmap_test with go test -overlay, hitting Go internal/ visibility
+- note max design rounds (3), design prompt unclear (erred z-design): one-off: z-design skill did not note the go test -overlay pattern for Go acceptance specs importing znile/internal/*
