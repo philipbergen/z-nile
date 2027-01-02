@@ -64,24 +64,24 @@ func EntriesOf(s Setting) []Setting {
 }
 
 // pickEntry picks the entry of all that activity resolves under strict preference order (starting at PickIndex, 0);
-// a review (scan) steps forward past every entry whose model is an author's, and keeps entry 0 when every entry is.
-func pickEntry(all []Setting, activity string, turn int, scan bool, authors []string) int {
+// a review (scan) steps forward past every entry whose model is in an author's family, and keeps entry 0 when every entry is.
+func pickEntry(all []Setting, activity string, turn int, scan bool, authors []string, families map[string][]string) int {
 	i := PickIndex(activity, turn, len(all))
-	if !scan || len(authors) == 0 || !anySame(all[i].Model, authors) {
+	if !scan || len(authors) == 0 || !anySame(entryID(all[i]), authors, families) {
 		return i
 	}
 	for k := 1; k < len(all); k++ {
 		c := (i + k) % len(all)
-		if !anySame(all[c].Model, authors) {
+		if !anySame(entryID(all[c]), authors, families) {
 			return c
 		}
 	}
 	return i
 }
 
-func anySame(model string, authors []string) bool {
+func anySame(model string, authors []string, families map[string][]string) bool {
 	for _, a := range authors {
-		if a != "" && SameModel(model, a) {
+		if a != "" && (SameFamily(model, a, families) || SameModel(model, a)) {
 			return true
 		}
 	}

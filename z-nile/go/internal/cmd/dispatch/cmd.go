@@ -36,7 +36,7 @@ import (
 )
 
 const (
-	usage    = `usage: zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]`
+	usage    = `usage: zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--frontier] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]`
 	usageNew = `usage: zn dispatch new "<description>" [--project <name>]`
 	vetGone  = "dispatch vet is gone: a run accepts main as it is when it starts; zn dispatch retry <id> continues an item a tripwire stopped"
 )
@@ -85,6 +85,7 @@ type options struct {
 	cliGiven       bool
 	project        string
 	mode           string
+	frontier       bool
 	through        string
 	description    string
 	forIssue       string   // a raft step: the issue whose worktree it works in
@@ -131,9 +132,19 @@ func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
 }
 
 func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int, error) {
-	pos, given := cli.ParseFlags(args, map[string]bool{"--forget-exchange": false})
+	pos, given := cli.ParseFlags(args, map[string]bool{"--forget-exchange": false, "--frontier": false})
 	if len(pos) == 0 {
 		return 0, stateutil.CLIFail(usage)
+	}
+	first := func(name string) string {
+		if values := given[name]; len(values) > 0 {
+			return values[0]
+		}
+		return ""
+	}
+	_, frontier := given["--frontier"]
+	if frontier && (dispatch.StepKey(pos[0]) != reviewStep || first("--mode") != "final") {
+		return 0, stateutil.CLIFail("--frontier is only valid with zz-review --mode final")
 	}
 	main, err := cli.MainRoot(ctx, env.RepoRoot, env.Environ)
 	if err != nil {
@@ -151,12 +162,6 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 	}
 	d := &dispatcher{ctx: ctx, env: env, deps: deps, root: root, main: main, home: spendutil.DispatchHomeAt(main), locks: map[string]*os.File{}}
 	defer d.end()
-	first := func(name string) string {
-		if values := given[name]; len(values) > 0 {
-			return values[0]
-		}
-		return ""
-	}
 	_, dry := given["--dry-run"]
 	_, cliGiven := given["--cli"]
 	_, forget := given["--forget-exchange"]
@@ -204,6 +209,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 		cliGiven:       cliGiven,
 		project:        first("--project"),
 		mode:           first("--mode"),
+		frontier:       frontier,
 		through:        first("--through"),
 		answer:         ansText,
 		answerSet:      ansRaw || ansFile,
@@ -681,6 +687,9 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 			return dispatch.ExitUser, nil
 		}
 		if outcome != dispatch.OutcomeOK {
+			if opts.frontier && outcome == "quota" {
+				return dispatch.ExitQuota, nil
+			}
 			return dispatch.ExitFailure, nil
 		}
 		if step == "z-run" && store.IsRaftID(id) {
@@ -741,12 +750,35 @@ func (d *dispatcher) planStep(def dispatch.Step, step, id string, opts options, 
 		}
 		return err
 	}
-	p, err := d.resolve(step, id, "", opts.mode)
+	p, err := d.resolveWithFrontier(step, id, "", opts.mode, opts.frontier)
 	if err != nil {
 		return err
 	}
 	for _, line := range p.describe() {
 		d.say("%s", line)
+	}
+	if len(p.pool) > 0 {
+		authStr := "none"
+		if len(p.authors) > 0 {
+			authStr = strings.Join(p.authors, ",")
+		}
+		priorStr := "none"
+		if len(p.priors) > 0 {
+			priorStr = strings.Join(p.priors, ",")
+		}
+		d.say("pool: author=%s previous=%s", authStr, priorStr)
+		for _, cand := range p.pool {
+			same := "no"
+			if cand.Spec.SameAsAuthor {
+				same = "yes"
+			}
+			fam := cand.Family
+			if fam == "" {
+				fam = "unknown"
+			}
+			d.say("try: cli=%s model=%s tier=%d family=%s same-model=%s", cand.Spec.CLI, guardutil.SpecID(cand.Spec), cand.Tier, fam, same)
+		}
+		d.say("pick: %s %s", p.pool[0].Spec.CLI, guardutil.SpecID(p.pool[0].Spec))
 	}
 	if p.note != "" {
 		d.say("note: %s", p.note)

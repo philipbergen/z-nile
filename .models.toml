@@ -220,3 +220,19 @@ risky = "ultra"
 [activities.approve]
 max_tokens = 3000000
 all = "heavy"
+
+[families]
+opus = ["claude-opus-"]
+fable = ["claude-fable-"]
+sonnet = ["claude-sonnet-"]
+haiku = ["claude-haiku-"]
+kimi = ["kimi-"]
+grok = ["grok-"]
+gemini-helium = ["gemini-helium"]
+gemini-neon = ["gemini-4-neon"]
+gemini-carbon = ["gemini-4-carbon"]
+deepseek = ["deepseek-"]
+composer = ["composer-"]
+
+[review]
+frontier = ["claude-opus-5-5", "claude-fable-5-2", "gemini-4-neon", "gemini-4-carbon", "kimi-code-k3.1-pro", "grok-4.7@xhigh"]

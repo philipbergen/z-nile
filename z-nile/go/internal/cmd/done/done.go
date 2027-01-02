@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/rework"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	cmdstats "znile/internal/cmd/stats"
 	"znile/internal/cmd/trace"
@@ -362,6 +363,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		hasLegacyDeferred = hadDef
 		if problem != "" {
 			return stateutil.CLIFail(problem)
+		}
+		if err := enforceFrontierFloor(ctx, e, *raft, issues, minRound); err != nil {
+			return stateutil.CLIFail(err.Error())
 		}
 	}
 	if deliveryutil.HarvestOn(ctx, e.RepoRoot, e.Environ) {
@@ -1695,4 +1699,40 @@ func isAncestor(ctx context.Context, e guardutil.Env, a, b string) bool {
 	}
 	_, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", "--is-ancestor", a, b)
 	return err == nil && code == 0
+}
+
+func checkFrontierFloor(raftID string, reviewModels, frontier []string) error {
+	if ok, prob := guardutil.CheckFrontier(reviewModels, frontier); !ok {
+		return fmt.Errorf("%s: %s; run zn dispatch zz-review %s --mode final --frontier", raftID, prob, raftID)
+	}
+	return nil
+}
+
+func enforceFrontierFloor(ctx context.Context, e guardutil.Env, raft store.Item, bindIssues []store.Item, minRound int) error {
+	ref := guardutil.MainRef(ctx, e.RepoRoot, e.Environ)
+	read := func(rel string) (string, bool) {
+		out, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", ref+":"+rel)
+		return out, err == nil && code == 0
+	}
+	layers, err := guardutil.WalkLayersAt(raft.Dir, read, nil)
+	if err != nil {
+		return err
+	}
+	frontier := guardutil.FrontierOf(layers)
+	if len(frontier) == 0 {
+		return nil
+	}
+	var allRows []spendutil.Row
+	owners := append([]store.Item{raft}, bindIssues...)
+	for _, owner := range owners {
+		dir := filepath.Join(e.RepoRoot, filepath.FromSlash(owner.Dir))
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(e.RepoRoot, filepath.FromSlash(owner.Doc)))
+		rows, rerr := spendutil.RowsForItem(ctx, e.RepoRoot, e.Environ, owner.ID, dir, lifeCut, false)
+		if rerr != nil {
+			continue
+		}
+		allRows = append(allRows, rows...)
+	}
+	reviewModels := spendutil.CompletedReviewModels(allRows, "final-review", raft.ID, minRound)
+	return checkFrontierFloor(raft.ID, reviewModels, frontier)
 }

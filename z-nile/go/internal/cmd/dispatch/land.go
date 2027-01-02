@@ -3,6 +3,7 @@ package dispatch
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -118,6 +119,10 @@ func (d *dispatcher) worktreeAt(layer, head string) string {
 // the person's credential and ZN_DISPATCH cleared so the landing joins the merge train. zn done can fail after its push, so its exit code is
 // never the answer: after a failure the dispatcher reads main, and a raft bound there is finished, not reported refused.
 func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) (int, error) {
+	return d.landRunWithState(nil, id, action, pr)
+}
+
+func (d *dispatcher) landRunWithState(st *State, id string, action dispatch.Action, pr dispatch.PR) (int, error) {
 	layer := pr.Branch
 	wt := d.worktreeAt(layer, action.Head)
 	if wt == "" {
@@ -126,7 +131,7 @@ func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) 
 	}
 	pinned := fmt.Sprintf("zn done %s --match-head %s", id, action.Head)
 	d.say("landing: %s in %s", pinned, wt)
-	code, timedOut, last := d.done(wt, "done", id, "--match-head", action.Head)
+	code, timedOut, last, full := d.done(wt, "done", id, "--match-head", action.Head)
 	if code == 0 && !timedOut {
 		d.landed()
 		return dispatch.ExitDone, nil
@@ -141,11 +146,14 @@ func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) 
 	}
 	if bound != "" {
 		d.say("%s is bound on main as %s although zn done exited %d (%s): finishing it", id, bound, code, last)
-		if again, _, said := d.done(wt, "done", id); again != 0 {
+		if again, _, said, _ := d.done(wt, "done", id); again != 0 {
 			d.warn("note: zn done %s exited %d (%s); %s is on main as %s", id, again, said, id, bound)
 		}
 		d.landed()
 		return dispatch.ExitDone, nil
+	}
+	if !timedOut && strings.Contains(full, "no-frontier-review") {
+		return d.frontierRetry(st, id, wt)
 	}
 	why := fmt.Sprintf("stop: %s did not land: %s; main unchanged", pinned, last)
 	if timedOut {
@@ -155,9 +163,106 @@ func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) 
 	return dispatch.ExitGate, nil
 }
 
+// frontierRetry runs an extra frontier final-review round in wt after zn done refused with no-frontier-review.
+func (d *dispatcher) frontierRetry(st *State, id, wt string) (int, error) {
+	d.say("landing: %s needs a frontier review; running zz-review %s --mode final --frontier in %s", id, id, wt)
+	parentDir := d.dirOf(id)
+	if st != nil && st.Dir != "" {
+		parentDir = st.Dir
+	}
+	if err := os.MkdirAll(parentDir, 0o755); err != nil {
+		return 0, err
+	}
+	sub := &dispatcher{
+		ctx:   d.ctx,
+		env:   d.env,
+		deps:  d.deps,
+		root:  wt,
+		main:  d.main,
+		home:  d.home,
+		cli:   d.cli,
+		locks: map[string]*os.File{},
+	}
+	defer sub.end()
+	if err := sub.claimNested(parentDir, reviewStep, "final", id); err != nil {
+		return 0, err
+	}
+	nestedSt := loadAt(id, sub.nested)
+	opts := options{mode: "final", frontier: true, cli: d.cli, cliGiven: d.cli != ""}
+	fCode, err := sub.oneStep(reviewStep, id, opts, nestedSt, nil)
+	if err != nil {
+		return 0, err
+	}
+	finalNested := loadAt(id, sub.nested)
+	if fCode != dispatch.ExitDone {
+		if st != nil {
+			st.Mode = modeChain
+			if finalNested.Outcome != "" {
+				st.Outcome = finalNested.Outcome
+				st.Detail = finalNested.Detail
+			}
+			_ = save(st)
+		}
+		return fCode, nil
+	}
+	winningModel := finalNested.Model
+	revPath, stem := latestFinalReviewFile(wt, id)
+	if stem != "" && winningModel != "" {
+		commitEnv := modelstep.WithEnv(d.env.Environ, map[string]string{"ZN_DISPATCH": "1"})
+		commitCode := d.runZn(wt, commitEnv, d.env.Stdout, d.env.Stderr, "commit", "-m", fmt.Sprintf("%s: %s", id, stem), "--phase", "code-review", "--model", winningModel)
+		if commitCode != 0 {
+			d.say("stop: frontier review %s could not be committed in %s (exit %d)", stem, wt, commitCode)
+			return dispatch.ExitFailure, nil
+		}
+	}
+	approved := false
+	if revPath != "" {
+		if raw, rerr := os.ReadFile(revPath); rerr == nil {
+			approved = query.VerdictApproves(query.VerdictOf(string(raw)))
+		}
+	}
+	if approved {
+		if st != nil {
+			st.Mode = modeChain
+			st.Step = "z-run"
+			st.Outcome = dispatch.OutcomeOK
+			st.Detail = fmt.Sprintf("frontier review %s approved; re-judge new head", stem)
+			_ = save(st)
+		}
+		d.say("stop: %s received frontier review %s (approve) and pushed a new head; re-judge before landing", id, stem)
+		return dispatch.ExitGate, nil
+	}
+	if st != nil {
+		st.Mode = modeChain
+		st.Step = ""
+		st.Outcome = ""
+		st.Detail = ""
+		_ = save(st)
+	}
+	d.say("stop: %s frontier review %s requested changes; hand back to z-code", id, stem)
+	return dispatch.ExitGate, nil
+}
+
+func latestFinalReviewFile(wt, id string) (string, string) {
+	tr, err := store.OpenTracker(wt)
+	if err != nil {
+		return "", ""
+	}
+	item, err := tr.Find(id)
+	if err != nil || item == nil {
+		return "", ""
+	}
+	revPrefix, _, latest := deliveryutil.LatestReview(wt, *item)
+	if latest <= 0 {
+		return "", ""
+	}
+	stem := fmt.Sprintf("%s-%03d", revPrefix, latest)
+	return filepath.Join(wt, filepath.FromSlash(item.Dir), stem+".md"), stem
+}
+
 // done runs ./zn with args in the worktree under the landing's own limit, its output the person's, and returns its exit code, whether the
-// limit stopped it and its last line.
-func (d *dispatcher) done(wt string, args ...string) (code int, timedOut bool, last string) {
+// limit stopped it, its last line, and its full combined output.
+func (d *dispatcher) done(wt string, args ...string) (code int, timedOut bool, last, full string) {
 	var said strings.Builder
 	env := modelstep.WithEnv(d.env.Environ, map[string]string{"ZN_DISPATCH": ""})
 	// no ZN_BOUNDED_DEADLINE: it marks a check or a probe, and znlive refuses those the repository's own state folder, so the
@@ -168,8 +273,9 @@ func (d *dispatcher) done(wt string, args ...string) (code int, timedOut bool, l
 	if err != nil && code == 0 {
 		code = 1
 	}
-	lines := strings.Split(strings.TrimSpace(said.String()), "\n")
-	return code, res.TimedOut, strings.TrimSpace(lines[len(lines)-1])
+	full = said.String()
+	lines := strings.Split(strings.TrimSpace(full), "\n")
+	return code, res.TimedOut, strings.TrimSpace(lines[len(lines)-1]), full
 }
 
 // landed is what follows a run's landing: the guard's mark moves to the fetched main, so the dispatcher's own landing is not taken for a

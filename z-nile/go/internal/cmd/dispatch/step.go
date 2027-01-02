@@ -53,6 +53,8 @@ type pick struct {
 	settings guardutil.Settings
 	author   string // the model that wrote the text, "" when it could not be read
 	authors  []string
+	priors   []string
+	pool     []guardutil.ReviewPick
 	same     *bool // a review on a model that wrote the text, which is allowed and not preferred; nil when no writer is known
 	note     string
 	layers   []guardutil.ModelsLayer
@@ -110,8 +112,23 @@ func (d *dispatcher) writers(tracker *store.Tracker, item store.Item, activity s
 	return nil, fmt.Sprintf("%s has no %s spend row with a model", item.ID, phase)
 }
 
+func frontierLevelsFrom(level string) []string {
+	switch level {
+	case "easy":
+		return []string{"easy", "normal", "risky"}
+	case "normal":
+		return []string{"normal", "risky"}
+	default:
+		return []string{level}
+	}
+}
+
 // resolve settles the one CLI that runs a step and what it runs on. The risk level is the item's own.
 func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
+	return d.resolveWithFrontier(step, id, project, mode, false)
+}
+
+func (d *dispatcher) resolveWithFrontier(step, id, project, mode string, frontier bool) (pick, error) {
 	activity := guardutil.ActivityFor(step, mode)
 	if activity == "" {
 		return pick{}, fmt.Errorf("%s is not a model step", step)
@@ -180,6 +197,80 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 	spec, why, err := guardutil.ResolveReviewWithConsent(p.layers, name, activity, p.level, authors, "", p.turn, consent)
 	if err != nil {
 		return pick{}, err
+	}
+	if step == reviewStep {
+		if item != nil {
+			p.priors = spendutil.PriorReviewers(tracker, *item, activity, d.root)
+		}
+		candidates := make([]guardutil.Spec, 0, 4)
+		seen := make(map[string]bool)
+		addCand := func(sp guardutil.Spec) {
+			key := sp.CLI + "\x00" + sp.Model + "\x00" + sp.Effort
+			if !seen[key] {
+				seen[key] = true
+				candidates = append(candidates, sp)
+			}
+		}
+		if frontier {
+			frontierList := guardutil.FrontierOf(p.layers)
+			levels := frontierLevelsFrom(p.level)
+			resolveFrontierCLI := func(cliName string) (*guardutil.Spec, error) {
+				for _, lvl := range levels {
+					sp, _, rerr := guardutil.ResolveReviewWithConsent(p.layers, cliName, activity, lvl, authors, "", p.turn, consent)
+					if rerr != nil {
+						return nil, rerr
+					}
+					if sp != nil && guardutil.IsFrontier(sp.Model, sp.Effort, frontierList) {
+						return sp, nil
+					}
+				}
+				return nil, nil
+			}
+			if sp, ferr := resolveFrontierCLI(name); ferr != nil {
+				return pick{}, ferr
+			} else if sp != nil {
+				addCand(*sp)
+			}
+			for _, lvl := range levels {
+				siblings, serr := guardutil.FallbackSpecsFrontier(p.layers, name, activity, lvl, authors, p.turn)
+				if serr != nil {
+					return pick{}, serr
+				}
+				for _, sb := range siblings {
+					if guardutil.IsFrontier(sb.Model, sb.Effort, frontierList) {
+						addCand(sb)
+					}
+				}
+			}
+		} else {
+			if spec != nil {
+				addCand(*spec)
+			}
+			if p.settings.Fallthrough {
+				siblings, serr := guardutil.FallbackSpecsAt(p.layers, name, activity, p.level, authors, p.turn)
+				if serr != nil {
+					return pick{}, serr
+				}
+				for _, sb := range siblings {
+					addCand(sb)
+				}
+			}
+		}
+		p.pool = guardutil.OrderReviewPool(candidates, guardutil.FamiliesOf(p.layers), authors, p.priors)
+		if len(p.pool) > 0 {
+			best := p.pool[0].Spec
+			p.spec = &best
+			p.cli = best.CLI
+			if len(authors) > 0 {
+				same := best.SameAsAuthor
+				p.same = &same
+			}
+			return p, nil
+		}
+		if frontier {
+			p.refusal = fmt.Sprintf("no configured CLI delivers a frontier model for %s/%s", activity, p.level)
+			return p, nil
+		}
 	}
 	if p.spec = spec; spec == nil {
 		p.refusal, err = guardutil.Refusal(p.layers, name, activity, p.level, why)
@@ -309,7 +400,7 @@ func (r *modelRun) reviewPrefix() string {
 
 // modelStep runs a model step on its primary CLI; on verified quota only, the delivering siblings are tried in order.
 func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string, error) {
-	p, err := d.resolve(step, id, opts.project, opts.mode)
+	p, err := d.resolveWithFrontier(step, id, opts.project, opts.mode, opts.frontier)
 	if err != nil {
 		return "", err
 	}
@@ -1088,8 +1179,62 @@ func (r *modelRun) start(prompt string) error {
 			appendLine(filepath.Join(r.stateDir, trailFile), msg)
 		}
 	}
-	primary := *r.pick.spec
 	pushesBefore := len(r.st.Pushes)
+	if len(r.pick.pool) > 0 && (r.pick.settings.Fallthrough || r.opts.frontier) {
+		anyQuota := false
+		lastSkipWhy := ""
+		for i, cand := range r.pick.pool {
+			hasMore := i+1 < len(r.pick.pool)
+			outcome, detail, err := runWithSchemaRetry(cand.Spec, true)
+			if err != nil {
+				return err
+			}
+			if outcome == dispatch.OutcomeOK {
+				r.outcome = dispatch.OutcomeOK
+				break
+			}
+			if outcome == "skip" {
+				lastSkipWhy = detail
+				continue
+			}
+			if outcome == "quota" {
+				anyQuota = true
+				if r.primaryQuotaDetail == "" {
+					r.primaryQuotaDetail = detail
+				}
+				r.outcome = "quota"
+				if r.pushedThisAttempt || len(r.st.Pushes) > pushesBefore || pathExists(filepath.Join(r.stateDir, questionsFile)) {
+					r.say("dispatch: %s hit quota after pushing or writing questions.md; not falling back", cand.Spec.CLI)
+					break
+				}
+				if hasMore {
+					next := r.pick.pool[i+1].Spec
+					msg := fmt.Sprintf("dispatch: %s hit quota; falling back to %s (%s, %s)", cand.Spec.CLI, next.CLI, next.Runtime, guardutil.SpecID(next))
+					r.say("%s", msg)
+					appendLine(filepath.Join(r.stateDir, trailFile), msg)
+					continue
+				}
+				break
+			}
+			break
+		}
+		if r.outcome != dispatch.OutcomeOK {
+			if anyQuota {
+				r.outcome = "quota"
+			} else if lastSkipWhy != "" {
+				r.outcome = outcomeFailed
+				r.warn("dispatch: %s", lastSkipWhy)
+				if len(r.attempts) > 0 && r.attempts[len(r.attempts)-1].Detail == "" {
+					r.attempts[len(r.attempts)-1].Detail = lastSkipWhy
+				}
+			}
+		}
+		if r.outcome == "quota" {
+			r.warn("dispatch: %s is out of quota; rerun with --cli <name> to run it on another CLI", r.pick.cli)
+		}
+		return nil
+	}
+	primary := *r.pick.spec
 	primaryOutcome, primaryDetail, err := runWithSchemaRetry(primary, false)
 	if err != nil {
 		return err
@@ -1349,6 +1494,7 @@ func (r *modelRun) filing() (dispatch.Filing, error) {
 	}
 	if r.opts.mode == "final" {
 		in.OnMain = guardutil.Rounds(r.ctx, r.cwd, r.env.Environ, "origin/main", r.item.Dir, "final-review-")
+		in.Frontier = r.opts.frontier
 	}
 	tracker, _, err := r.dispatcher.item(r.id)
 	if err != nil {
@@ -1472,6 +1618,10 @@ func (r *modelRun) notesFor(target, filed string) (string, []string) {
 	}
 	perAttempt := make([]string, len(r.attempts))
 	for i := range r.attempts {
+		if r.isReview() && r.attempts[i].Outcome != dispatch.OutcomeOK {
+			perAttempt[i] = fmt.Sprintf("dispatch zz-review (%s)", r.attempts[i].Outcome)
+			continue
+		}
 		var sp *guardutil.Spec
 		if i < len(r.attemptSpecs) {
 			sp = r.attemptSpecs[i]

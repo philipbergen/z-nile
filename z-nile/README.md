@@ -140,9 +140,9 @@ Unless something blocks, once a person has approved its design, an item is readi
 - Metrics show the cost per model, from the real model on each spend row. *captured* (c0307)
 
 ### Reviews by different models
-- A reviewer should run on a different model family than the author, and successive rounds rotate. `.models.toml` names a review pool; the dispatcher takes the first member whose family differs from the author's and the previous reviewer's. *captured* (c0251); today `idea-challenge` names an `author`, which puts that model last in its list (owner, 2026-11-24). *exists*
+- A reviewer should run on a different model family than the author, and successive rounds rotate. `.models.toml` names `[families]` prefixes and a review pool; the dispatcher orders candidates in priority order (different from author and prior round, then different from author, then same-family fallback). *exists* (c0251); `idea-challenge` names an `author`, which puts that model last in its list (owner, 2026-11-24). *exists*
 - Same-family review (Opus reviewing Opus) is fine, but it is the fallback and never the only choice: it runs only when no different-family CLI can (out of tokens or quota, CLI missing). It never blocks the chain.
-- Every review records its model and whether it was a fallback. The board flags fallback reviews so you can ask for a cross-model re-review when tokens return. Every finding is still harvested into its item's `harvest.md`; `one-off: <reason>` is the default entry, and a lesson file is written only for a mistake that shipped as a defect, that recurs in a later item, or that two items cite.
+- Every review records its model and `same-model` status in spend rows, and `[review] frontier` enforces a landing quality floor in `./zn done` (`zn dispatch zz-review <R-id> --mode final --frontier` runs an extra frontier round when needed). Every finding is still harvested into its item's `harvest.md`; `one-off: <reason>` is the default entry, and a lesson file is written only for a mistake that shipped as a defect, that recurs in a later item, or that two items cite.
 
 ### The full-force review
 Once per raft, on the finished stack, a final review checks that each ticket's design covers its idea and that the implementation delivers the design. It is every raft's one adversarial review (c0458): there is no per-layer code review, so it also applies every check of zz-review's Code mode to `git diff origin/main...HEAD`, judges the design of each ticket with no passing design review (a design review is required only for a `risk: risky` ticket), and may raise a ticket (`Level: <ticket> <level>` in a raft of several), which stops the raft: `./zn stop` empties it, the raised ticket goes back to design and its other members are readied again, each alone (`./zn ready <id>`). Its model and its round cap come from the raft's highest `risk:` (`light`, `heavy`, `ultra`; 1, 2 or 3 rounds). `./zn trace <R-id>` prints a table with one row per claim of the Problem, Solution and acceptance criteria; the reviewer on the `final-review` role cites the design section, the test and the code for each, `./zn trace <R-id> --check` verifies it, `final-review-NNN.md` ends in a verdict, `approve` or `changes`, and `./zn done` refuses a stack without it. *exists*
@@ -203,7 +203,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | a raft delivered as a stacked PR set, one layer per issue, each finished before the next | c0248 | exists |
 | `rank`, `./zn rank`, `./zn next`, lost first | c0249 | captured |
 | `blocked`, `escalation.md`, `./zn resolve` | c0250 | designed |
-| cross-model review pool, same-family fallback | c0251 | captured |
+| cross-model review pool, same-family fallback | c0251 | exists |
 | the dispatcher lands a green stack | c0252 | captured |
 | `./zn work` pull loop (the interactive session worker exists; the headless loop does not) | c0253 | captured |
 | workers on several hosts, worker identity in spend | c0254 | captured |
