@@ -251,7 +251,7 @@ func TestC0516AC1_BM25RankingAndCap(t *testing.T) {
 		"skill zz-arch: z-nile/go/internal/cmd/lessons",
 		"process: @skill",
 		"review: @skill",
-		"lessons: z-nile/go/internal/cmd/lessons",
+		"area-match: z-nile/go/internal/cmd/lessons",
 	}, "\n") + "\n"
 
 	seed := map[string]string{
@@ -274,19 +274,19 @@ func TestC0516AC1_BM25RankingAndCap(t *testing.T) {
 		),
 		"z-nile/skills/zz-arch/lessons/top-bm25-hit.md": lessonDoc(
 			"Quartz checksum verifier",
-			"lessons",
+			"area-match",
 			"Does the quartz checksum verifier reject corrupted digest frames?",
 			"Quartz checksum digest verification prevents corrupted frames in streams.",
 		),
 		"z-nile/skills/zz-arch/lessons/second-bm25-hit.md": lessonDoc(
 			"Checksum frame parser",
-			"lessons",
+			"area-match",
 			"Does the frame parser validate header lengths cleanly?",
 			"Checksum parsing for frame headers.",
 		),
 		"z-nile/skills/zz-arch/lessons/nongoal-trap.md": lessonDoc(
 			"Unrelated zebra telemetry",
-			"lessons",
+			"area-match",
 			"Does zebra telemetry flush metrics before shutdown?",
 			"Zebra telemetry unicorn widgets.",
 		),
@@ -303,7 +303,7 @@ func TestC0516AC1_BM25RankingAndCap(t *testing.T) {
 		slug := fmt.Sprintf("filler-%02d", i)
 		seed["z-nile/skills/zz-arch/lessons/"+slug+".md"] = lessonDoc(
 			"Generic filler "+slug,
-			"lessons",
+			"area-match",
 			fmt.Sprintf("Does generic module %s follow style rules?", slug),
 			"Ordinary boilerplate advice with no special tokens.",
 		)

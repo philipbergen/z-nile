@@ -1,0 +1,62 @@
+# Review 001: R0622 (final mode)
+Inputs: 4d28f24061ce4a48fbfabc252d1e8c9621b632a4 (top layer finish), ba02e041b392e659d7c9eb0da64bf8adfb78ef7b (HEAD); `git diff origin/main...HEAD`; `.trackers/z-nile/rafts/active/R0622/{R0622.md,check.sh,trace-001.md,handoff.md}`; `.trackers/z-nile/issues/active/c0516/{c0516.md,check.sh,guesses.md,decisions.md,explainer.html,approval.md,acceptance/bm25_test.go}`; `z-nile/go/internal/cmd/lessons/{bm25.go,bm25_test.go,lessons.go,relevance.go}`; `z-nile/go/cmd/zn/main.go`; `z-nile/skills/zz-rules/SKILL.md`; `z-nile/tests/tooling/live-cli.watch.txt`; `taste.md`; `z-nile/README.md`
+
+### F1 [medium] `ExtractTicketQuery` truncates `## Problem` and `## Design` at `## ` headings inside fenced code blocks
+Where: `z-nile/go/internal/cmd/lessons/bm25.go:68-84`
+Evidence: `ExtractTicketQuery` switches `inSection` whenever `strings.HasPrefix(line, "## ")` without tracking Markdown code fences (`` ``` `` / `~~~`). A scan of `.trackers/**/issues/**/*.md` finds 21 real tickets containing `## ` headings inside fenced code blocks under `## Problem` or `## Design`—for example `.trackers/z-nile/issues/done/f0533/f0533.md:67-107` opens a ```` ```text ```` block inside `## Design` and has `## Lesson candidates` on line 73, causing `ExtractTicketQuery` to set `inSection = false` at line 73 and drop lines 73–150+ (over half of `f0533`'s `## Design`, including its Go adapter architecture and touched modules). The same package already defines `fenceOf` and `fenceCloseRe` in `z-nile/go/internal/cmd/lessons/lessons.go:408-431` for fence-aware Markdown scanning.
+Critique: Silently truncating `## Design` at the first fenced example heading strips the most specific implementation terms from complex tickets and degrades BM25 ranking for exactly the tickets that need relevance filtering most. The tempted quick fix is toggling `inFence = !inFence` on `strings.HasPrefix(trimmed, "```")`.
+Consequences: A naive backtick toggle fails on tilde fences (`~~~`), nested fences of different lengths (e.g., 4-backtick outer fence enclosing a 3-backtick block), and info-string lines inside an open fence. Reusing `fenceOf` and `fenceCloseRe` handles backtick/tilde fences and fence lengths cleanly; an unclosed fence at EOF stays local to the single document being parsed, while any `## Non-goals` or other `## ` heading outside a closed fence continues to terminate collection.
+Recommendation: Reuse `fenceOf` and `fenceCloseRe` from `z-nile/go/internal/cmd/lessons/lessons.go` in `ExtractTicketQuery` (matching `scanSteps` in `lessons.go:433-460`: track `fence byte` and `fenceLen int`, open when `fence == 0 && c != 0`, close when `fence != 0 && c == fence && n >= fenceLen && fenceCloseRe.MatchString(line)`, and skip `## ` heading transitions while `fence != 0`). Add parallel unit test cases in `z-nile/go/internal/cmd/lessons/bm25_test.go` (`TestExtractTicketQuery`) covering (a) a fenced block inside `## Design` containing `## InsideFence` followed by post-fence design text that must still be collected, (b) a 4-backtick fence wrapping a 3-backtick block, and (c) a real `## Non-goals` heading after the closed fence that remains excluded.
+Erred: z-design
+Upstream: none
+
+### F2 [medium] `ScoreBM25` sort comparator violates strict weak ordering within the `1e-12` epsilon band
+Where: `z-nile/go/internal/cmd/lessons/bm25.go:145-150`
+Evidence: `ScoreBM25` sorts with:
+```go
+if math.Abs(scored[i].Score-scored[j].Score) < 1e-12 {
+    return scored[i].ID < scored[j].ID
+}
+return scored[i].Score > scored[j].Score
+```
+For three items with scores `s_a = 1.0` (`ID: "a"`), `s_b = 1.0 + 6e-13` (`ID: "b"`), and `s_c = 1.0 + 1.2e-12` (`ID: "c"`), `less(a, b)` is `true` (`|s_a - s_b| < 1e-12`, `"a" < "b"`), `less(b, c)` is `true` (`|s_b - s_c| < 1e-12`, `"b" < "c"`), and `less(c, a)` is `true` (`|s_c - s_a| >= 1e-12`, `s_c > s_a`), forming a cycle `a < b < c < a`. This violates `sort.Slice`'s strict weak ordering contract and makes sort output depend on input slice permutation when scores fall near the tolerance threshold.
+Critique: AC1 requires deterministic tie-breaking by lesson ID, and `c0516.md:62` prescribed pairwise `math.Abs(a.Score-b.Score) < 1e-12` inside the sort comparator. The tempted quick fix is shrinking the epsilon (e.g., `1e-15`), which narrows the window without fixing non-transitivity.
+Consequences: Comparing a single quantized sort key per document (while preserving the unrounded `float64` in `BM25Scored.Score`) defines a true total preorder (strict weak ordering), guarantees permutation-invariant output for all inputs, and using `math.Round(score * 1e12)` in `float64` avoids `int64` overflow for any finite BM25 score.
+Recommendation: Replace the pairwise `math.Abs` check in `ScoreBM25` with a quantized key comparison: `qa, qb := math.Round(scored[i].Score*1e12), math.Round(scored[j].Score*1e12); if qa == qb { return scored[i].ID < scored[j].ID }; return qa > qb` (keeping `BM25Scored.Score` unrounded). Add a parallel subtest in `z-nile/go/internal/cmd/lessons/bm25_test.go` (`TestScoreBM25`) verifying that `ScoreBM25` returns the exact same ID order across reversed and permuted input slices of docs with equal and closely spaced scores.
+Erred: z-design
+Upstream: none
+
+### F3 [medium] Tests do not distinguish IDF weighting or length normalization from flat term-count scoring
+Where: `z-nile/go/internal/cmd/lessons/bm25_test.go:90-151` (and `.trackers/z-nile/issues/active/c0516/acceptance/bm25_test.go:275-295`)
+Evidence: In `bm25_test.go:94-102`, `TestScoreBM25`'s subtest `"rare term IDF and deterministic tie-break"` gives `skill/rare-hit` three matching query terms (`common`, `quartz`, `checksum`) versus one (`common`) for `skill/common-only-a/b`. In `acceptance/bm25_test.go:275-286`, `top-bm25-hit` matches four query terms (`quartz`, `checksum`, `digest`, `frames`) versus two (`checksum`, `frames`) for `second-bm25-hit`. Mutating `bm25.go:127` to constant `idf[tok] = 1.0` (eliminating IDF) or `BM25B = 0` (eliminating length normalization) still passes every test in both `bm25_test.go` and `acceptance/bm25_test.go`.
+Critique: Even though `[gate] mutants = "suspended"` in `origin/main:z-nile/settings.toml` exempted `mutants.md`, `TestScoreBM25` explicitly claims to test rare-term IDF weighting while allowing a constant-IDF scorer to pass. The tempted quick fix is modifying sequestered `acceptance/bm25_test.go` (which must not be edited for new assertions).
+Consequences: Adding focused equal-length single-term IDF and equal-TF length-normalization subtests to editable `z-nile/go/internal/cmd/lessons/bm25_test.go` kills both mutants cleanly without touching sequestered `acceptance/bm25_test.go` or `Overrides: none`.
+Recommendation: Leave sequestered `acceptance/bm25_test.go` untouched. Add two parallel subtests to `TestScoreBM25` in `z-nile/go/internal/cmd/lessons/bm25_test.go`: (1) an IDF isolation case where two equal-length documents each match exactly one query term with `tf = 1`—one matching a rare term (`df = 1`) and the other a common term (`df = N - 1` across filler docs)—asserting the rare-term doc strictly outscores the common-term doc; and (2) a length-normalization case where a shorter doc and a longer doc match the same single query term with `tf = 1`, asserting the shorter doc strictly outscores the longer doc.
+Lesson: zz-test/no-vacuous-pass
+Erred: zz-test
+Upstream: z-design
+
+## Code & design checks summary
+- **Correctness**: Verified via `gofmt -l` (empty), `go vet ./internal/cmd/lessons ./cmd/zn` (clean), `go run ./cmd/sigguard` (clean), `pickman_signal_jail -- go test -count=1 ./internal/cmd/lessons ./internal/modtest` (`ok` 0.077s / 0.516s), `z-nile/tests/acceptance/c0166/relevant_lessons_test.go` (`ok` 3.770s), `ZN_LUAU_SPECS=run lune run tests/run -- tests/acceptance/c0455/docs.spec.luau` (5/5 passed), `ZN_PROOF_CACHE=off zn check c0516` (2/2 criteria passed), `zn watch-check`, `zn reach-check`, `zn promote-check R0622`, `zn explain c0516`, and live `./zn lessons --for c0516 --when design` (`lessons: 70 for c0516 (55 core)`) / `./zn lessons --for R0622 --diff --mode final --when build` (`lessons: 37 for R0622 (22 core)`). Flag parsing (`--limit` standalone, negative, decimal, non-integer, overflow, missing value, repeated, exclusive modes) exits 2 with clear rules. Defects found: F1 (`ExtractTicketQuery` fence truncation) and F2 (`ScoreBM25` non-transitive comparator). Note: per `d0426` kernel-zone guidance (`data.kalloc.1024` at 6.64M > 5M warning), ran targeted Go/Luau specs and uncached `zn check c0516` rather than a full gate.
+- **Sequestration**: Checked `git diff --find-renames=100% --name-status origin/main...HEAD -- ...`: only `M .trackers/z-nile/issues/active/c0516/acceptance/bm25_test.go` and finish-generated `A .trackers/z-nile/issues/active/c0516/acceptance/watch.txt` (`check.sh` untouched, `Overrides: none` unchanged). Audited all 5 hunks (10 lines) of `acceptance/bm25_test.go` against `origin/main` and verified `G3` (`guesses.md`), `D3` (`decisions.md`), and refreshed `explainer.html` (`contract bd068e8eca4d`):
+Acceptance audit: c0516 pass — acceptance/bm25_test.go: minimal fixture area/tag rename ("lessons" -> "area-match", G3) resolves incidental query-token collision with c0010.md's Design path while preserving every AC1/AC2 assertion, BM25 invariant, and Overrides: none
+- **Weak tests**: See F3 (IDF and length-normalization mutants not killed by current tests).
+- **Design adherence**: Implementation matches `c0516.md` interfaces, constants, stopwords, CLI usage, and zero-extra-I/O `resolveForTarget` reuse. Both deviations (`z-nile/tests/tooling/live-cli.watch.txt` for `TestLiveSpecsWatchEveryGoSource`, and `G3`/`D3` fixture adaptation) are recorded in `Verification log`.
+- **Architecture rules (`zz-arch`)**: Pure stdlib Go (`bm25.go` zero I/O, one-line doc comments on every exported symbol, `gofmt`/`go vet` clean), reads at the edge in `relevance.go`/`lessons.go`, refusals name the violated rule, `internal/modtest` passes.
+- **Performance**: Zero additional disk reads, git calls, or subprocesses; in-memory O(N * T) BM25 completes in <1 ms.
+- **Repository safety**: No guard files touched (`fence.sh`, `fence.luau`, `sigguard`, `proc`, `ac.sh`); zero signal/kill calls added; `acceptance/bm25_test.go` isolates all git state under `t.TempDir()` with `@example.invalid` and `GIT_CEILING_DIRECTORIES`.
+- **Lessons & escapes**: `[gate] lessons_harvest = "suspended"` on `origin/main`; no `harvest.md` yet (round 1); no unattributed escapes or missing `reworks:` (builds on `c0166` via `depends_on`).
+- **Ruling line**: No `shipped:` or `Ruled (user, ...)` lines added in diff.
+- **Bounded commands**: No unbounded processes in diff; `acceptance/bm25_test.go` bounds every subprocess with a 60s `context.WithTimeout`; E2 ran via `zn run --time 60`.
+- **Regressions & Overrides**: `Overrides: none`; zero promoted acceptance specs modified; `c0166/relevant_lessons_test.go` and `c0455/docs.spec.luau` verified green unchanged.
+- **Mutants**: Exempt (`origin/main:z-nile/settings.toml` sets `[gate] mutants = "suspended"`).
+- **Comprehension goldfish**: Capture (`zn capture c0516`), `c0516.md`, and the finished stack agree end-to-end; `ba02e041b3` only refreshed `explainer.html` and spend for `G3`/`D3` without altering code or weakening scope.
+- **Evidence verification**: `Verification log` claims match observed outputs; `trace.md` verified via `zn trace R0622 --check` (note: pre-existing `trace.go:IsSourcePath` filters paths containing `/lessons/`, so `ChangedSources` lists only `z-nile/go/cmd/zn/main.go`, and `DeriveClaims` emits `c0516:AC3: none` / `c0516:AC4: none` from `### Judged` / `### Observed`).
+- **Code simplification**: Clean and concise; no dead code or speculative abstractions.
+- **Avoid list & Taste**: Checked `z-nile/README.md` (`## Avoid / Tried & rejected`) and `taste.md` (Go-only tooling, offline and fast, zero purple in `explainer.html`): no violations.
+- **Unreviewed `normal` design audit (`c0516`)**: Audited against Design mode checks (scope fidelity vs `zn capture c0516`, Steelman, Producer/Consumer/Lifecycle Matrix, E1/E2 unknowns, over-pinning/1-test-per-AC, `explainer.html` passing `zn explain c0516`). `risk: normal` is appropriate; no `Level:` raise needed.
+
+## Judged criteria (final mode)
+- none (no `### Judged` criteria defined in `c0516.md`).
+
+Verdict: changes

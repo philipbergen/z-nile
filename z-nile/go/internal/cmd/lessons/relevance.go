@@ -305,20 +305,20 @@ type ioWriter interface {
 	Write(p []byte) (int, error)
 }
 
-func resolveForTarget(dir string, id string, reg *projects.Registry, areas *lessonareas.Table, stderr ioWriter) (paths []string, project string, ok bool) {
+func resolveForTarget(dir string, id string, reg *projects.Registry, areas *lessonareas.Table, stderr ioWriter) (paths []string, project string, docs []string, ok bool) {
 	tr, err := store.OpenTracker(dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "lessons: %s\n", err.Error())
-		return nil, "", false
+		return nil, "", nil, false
 	}
 	item, err := tr.Find(id)
 	if err != nil {
 		fmt.Fprintf(stderr, "lessons: %s\n", err.Error())
-		return nil, "", false
+		return nil, "", nil, false
 	}
 	if item == nil {
 		fmt.Fprintf(stderr, "lessons: no item %s\n", id)
-		return nil, "", false
+		return nil, "", nil, false
 	}
 	for _, p := range tr.Registry.Projects {
 		if p.Root == item.Root {
@@ -326,7 +326,6 @@ func resolveForTarget(dir string, id string, reg *projects.Registry, areas *less
 			break
 		}
 	}
-	var docs []string
 	itemFolders := []string{item.Dir}
 	if item.Kind == store.KindRaft {
 		if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(item.Doc))); rerr == nil {
@@ -351,7 +350,7 @@ func resolveForTarget(dir string, id string, reg *projects.Registry, areas *less
 		for _, p := range query.TouchedModules(doc + "\n##\n") {
 			if !isRepoRelativeTouched(p, reg, areas) {
 				fmt.Fprintf(stderr, "warning: %s Touched path %s is not repository-relative; no path filter\n", id, p)
-				return nil, project, true
+				return nil, project, docs, true
 			}
 			if !slices.Contains(collected, p) {
 				collected = append(collected, p)
@@ -360,14 +359,14 @@ func resolveForTarget(dir string, id string, reg *projects.Registry, areas *less
 	}
 	if len(collected) == 0 {
 		fmt.Fprintf(stderr, "warning: %s has no Touched modules; no path filter\n", id)
-		return nil, project, true
+		return nil, project, docs, true
 	}
 	for _, f := range itemFolders {
 		if f != "" && !slices.Contains(collected, f) {
 			collected = append(collected, f)
 		}
 	}
-	return collected, project, true
+	return collected, project, docs, true
 }
 
 func checkStaleSources(ctx context.Context, dir string, tree Tree, stderr ioWriter) []string {

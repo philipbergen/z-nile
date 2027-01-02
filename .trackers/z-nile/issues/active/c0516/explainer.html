@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="1ef0ef8146fd3b13a9e63cb5912347101073cce33a0528be3e70cd7911201bc0">
+<meta name="zn-contract" content="bd068e8eca4d077b09c0db9c9de6cb337d784fde306ec6c76a2a0a7f9e266417">
 <title>c0516: Lesson bm25 and effectiveness</title>
 <style>
   :root {
@@ -365,7 +365,7 @@
       <span class="pill accent">c0516</span>
       <span class="pill ok">chore · normal risk</span>
       <span class="pill teal">z-nile · Go tooling</span>
-      <span class="pill">contract 1ef0ef8146fd</span>
+      <span class="pill">contract bd068e8eca4d</span>
     </div>
     <h1>c0516: Lesson BM25 ranking and top-K cap</h1>
     <p class="lead">Rank path-matched non-core lessons in <code>zn lessons --for &lt;id&gt;</code> with deterministic Okapi BM25 over each ticket's Problem and Design text, keeping every core lesson and capping non-core matches to 15 by default (or <code>--limit &lt;K&gt;</code>).</p>
@@ -487,7 +487,7 @@
   <section id="choices" class="card">
     <div class="sec-head">
       <h2>Choices</h2>
-      <span class="sec-note">key trade-offs (D1, D2 / G1, G2)</span>
+      <span class="sec-note">key trade-offs (D1–D3 / G1–G3)</span>
     </div>
     <div class="choices-grid">
       <div class="choice">
@@ -512,10 +512,21 @@
           <li>Callers cannot override BM25 <code>k1</code> or <code>b</code> parameters from the command line.</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Minimal fixture tag adaptation in acceptance/bm25_test.go</h3>
+        <div class="tag-row">Build Adaptation (D3 / G3)</div>
+        <ul class="pros">
+          <li>Renamed seeded non-core fixture area/tag from <code>lessons</code> to <code>area-match</code> so <code>nongoal-trap</code> and <code>filler-01..18</code> truly have zero query overlap with <code>c0010.md</code>'s Design path.</li>
+          <li>Preserves the exact Okapi BM25 formula, every AC1 invariant, and unchanged <code>Overrides: none</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Touches a sequestered acceptance fixture file, requiring <code>G3</code>, final-review <code>Acceptance audit</code>, and owner re-approval.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">c0516 · zn-contract 1ef0ef8146fd · self-contained explainer · run zn explain c0516</footer>
+  <footer class="foot">c0516 · zn-contract bd068e8eca4d · self-contained explainer · run zn explain c0516</footer>
 
 </div>
 </body>

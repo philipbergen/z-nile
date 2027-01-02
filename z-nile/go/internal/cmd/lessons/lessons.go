@@ -216,7 +216,7 @@ type Split struct {
 	Mean   float64
 }
 
-const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
+const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> [--limit <K>] | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
 	"       zn lessons --tags | --check | --graduate | --stats | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]\n" +
 	"       zn lessons --approval [<issue-id>|<word>...] [--limit <n>]"
 
@@ -2127,9 +2127,9 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		"--skill": true, "--when": true, "--tag": true, "--full": true,
 		"--tags": true, "--check": true, "--graduate": true, "--stats": true,
 		"--uncovered": true, "--escapes": true, "--unattributed": true, "--check-review": true,
-		"--for": true, "--diff": true, "--paths": true, "--mode": true,
+		"--for": true, "--diff": true, "--paths": true, "--mode": true, "--limit": true,
 		"--stale": true, "--rounds": true,
-		"--approval": true, "--limit": true,
+		"--approval": true,
 	}
 	optCount := 0
 	for _, k := range guardutil.SortedKeys(flagOpts) {
@@ -2142,9 +2142,6 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			}
 		}
 		optCount++
-	}
-	if len(flagOpts["--limit"]) > 0 && len(flagOpts["--approval"]) == 0 {
-		return usage("--limit requires --approval")
 	}
 	if len(flagOpts["--approval"]) > 0 {
 		for k := range flagOpts {
@@ -2176,6 +2173,31 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		if len(vals) > 1 || (reviewMode != "design" && reviewMode != "raft" && reviewMode != "final") {
 			return usage("--mode is design, raft or final")
 		}
+	}
+	limitValue := DefaultBM25Limit
+	if vals := flagOpts["--limit"]; len(vals) > 0 {
+		if len(flagOpts["--for"]) == 0 {
+			return usage("--limit requires --for <id> or --approval")
+		}
+		if len(vals) > 1 {
+			return usage("--limit may be specified at most once")
+		}
+		rawLimit := vals[0]
+		allDigits := len(rawLimit) > 0
+		for i := 0; i < len(rawLimit); i++ {
+			if rawLimit[i] < '0' || rawLimit[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if !allDigits {
+			return usage("--limit must be a non-negative integer")
+		}
+		parsed, perr := strconv.Atoi(rawLimit)
+		if perr != nil || parsed < 0 {
+			return usage("--limit must be a non-negative integer")
+		}
+		limitValue = parsed
 	}
 
 	harvestFlag := ""
@@ -2484,6 +2506,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 
 	var qPaths []string
+	var forDocs []string
 	forID := ""
 	forProject := ""
 	if vals := flagOpts["--for"]; len(vals) > 0 {
@@ -2492,11 +2515,12 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 		forID = vals[0]
 		reg, _ := projects.Load(dir)
-		paths, proj, ok := resolveForTarget(dir, forID, &reg, effAreas, stderr)
+		paths, proj, docs, ok := resolveForTarget(dir, forID, &reg, effAreas, stderr)
 		if !ok {
 			return 1
 		}
 		forProject = proj
+		forDocs = docs
 		for _, p := range paths {
 			if !slices.Contains(qPaths, p) {
 				qPaths = append(qPaths, p)
@@ -2545,6 +2569,16 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		Paths:     qPaths,
 		Exercised: exercised,
 	}, tree.Folders, effAreas)
+	if forID != "" {
+		queryParts := make([]string, 0, len(forDocs))
+		for _, doc := range forDocs {
+			if part := strings.TrimSpace(ExtractTicketQuery(doc)); part != "" {
+				queryParts = append(queryParts, part)
+			}
+		}
+		queryText := strings.Join(queryParts, "\n")
+		chosen = RankAndCap(chosen, func(l Lesson) bool { return IsCore(l, effAreas) }, queryText, limitValue)
+	}
 	if len(flagOpts["--for"]) > 0 || len(flagOpts["--diff"]) > 0 || len(flagOpts["--paths"]) > 0 {
 		coreCount := 0
 		for _, l := range chosen {

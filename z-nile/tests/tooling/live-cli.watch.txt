@@ -365,6 +365,7 @@ z-nile/go/internal/cmd/land/watchkick.go
 z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
 z-nile/go/internal/cmd/lessons/approval.go
+z-nile/go/internal/cmd/lessons/bm25.go
 z-nile/go/internal/cmd/lessons/escapes.go
 z-nile/go/internal/cmd/lessons/lessons.go
 z-nile/go/internal/cmd/lessons/relevance.go

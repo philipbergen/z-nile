@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:32	3 runs	0	0	other			60.803	60.733			tokens,ai
+2027-01-01 07:32	c0516: implement BM25 lesson ranking and --limit cap	466	13	build							tokens,wall,cpu,ai
+2027-01-01 07:43	affected	0	0	test			619.863	24.496		619.863	tokens,ai
+2027-01-01 07:45	1 run	0	0	other			85.250	398.435			tokens,ai
+2027-01-01 07:51	static	0	0	test			314.163	18.647		314.163	tokens,ai
+2027-01-01 07:53	static	0	0	test			81.833	18.735		81.833	tokens,ai
+2027-01-01 08:05	static	0	0	test			684.268	19.753		684.268	tokens,ai
+2027-01-01 08:22	static	0	0	test			994.085	18.205		994.085	tokens,ai
+2027-01-01 08:29	static	0	0	test			386.586	19.936		386.586	tokens,ai
+2027-01-01 08:41	static	0	0	test			697.965	19.088		697.965	tokens,ai
+2027-01-01 08:54	static	0	0	test			608.411	16.985		608.411	tokens,ai
+2027-01-01 09:05	static	0	0	test			538.142	18.077		538.142	tokens,ai
+2027-01-02 00:42	static	0	0	test			1147.556	43.322		1147.556	tokens,ai
+2027-01-02 02:24	static	0	0	test			121.801	11.599		121.801	tokens,ai
+2027-01-02 02:24	1 spec	0	0	test			3.858	2.586		3.858	tokens,ai
+2027-01-02 02:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 02:27	affected	0	0	test			138.905	18.517		138.905	tokens,ai
+2027-01-02 02:28	R0622: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 02:29	c0516: update explainer for G3/D3 contract	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 02:32	1 spec	0	0	test			3.646	2.576		3.646	tokens,ai
+2027-01-02 02:36	R0622: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 02:37	c0516: address final-review-001 F1, F2, F3	148	2	code-review							tokens,wall,cpu,ai
+2027-01-02 02:40	static	0	0	test			147.536	15.085		147.536	tokens,ai
+2027-01-02 02:40	1 spec	0	0	test			3.527	2.646		3.527	tokens,ai
+2027-01-02 02:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
