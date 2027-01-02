@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"znile/internal/trackerfmt"
@@ -75,30 +76,31 @@ type Map struct {
 }
 
 var (
-	qHeadingRe      = regexp.MustCompile(`^##[ \t]+(Q[0-9]+)(?:[ \t]*[:.—-][ \t]*|[ \t]+)?(.*)$`)
-	anyHeadingRe    = regexp.MustCompile(`^#+[ \t]+(.*)$`)
-	optSectionRe    = regexp.MustCompile(`(?i)^(?:#+[ \t]+(?:options|alternatives)\b|\*\*(?:options|alternatives)[:.]?\*\*[:.]?|options[:.])`)
-	recSectionRe    = regexp.MustCompile(`(?i)^#+[ \t]+recommendation\b`)
-	recInlineRe     = regexp.MustCompile(`(?i)^\*\*recommendation[:.]?\*\*[:.]?[ \t]*(.*)$`)
-	boldSectionRe   = regexp.MustCompile(`(?i)^\*\*(?:next steps|context|mechanism|notes|background|evidence|problem|summary)[:.]?\*\*[:.]?`)
-	boldOnlyLineRe  = regexp.MustCompile(`^\*\*[^*]+\*\*[:.]?$`)
-	optParenRe      = regexp.MustCompile(`^-[ \t]+\(([A-Za-z0-9]+)\)[ \t]+(.+)$`)
-	optBoldOptionRe = regexp.MustCompile(`(?i)^-[ \t]+\*\*option[ \t]+([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
-	optPlainOptRe   = regexp.MustCompile(`(?i)^-[ \t]+option[ \t]+([A-Za-z0-9]+)[.):][ \t]*(.+)$`)
-	optBoldLabelRe  = regexp.MustCompile(`^-[ \t]+\*\*([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
-	optBoldWholeRe  = regexp.MustCompile(`(?i)^(?:option[ \t]+)?([A-Za-z0-9]+)[:.)][ \t]+(.+)$`)
-	optLetterRe     = regexp.MustCompile(`^-[ \t]+([A-Za-z])[.)][ \t]+(.+)$`)
-	optNumberedRe   = regexp.MustCompile(`^([0-9]+)[.)][ \t]+(.+)$`)
-	detailBulletRe  = regexp.MustCompile(`^[ \t]{2,}-[ \t]+(.+)$`)
-	tabDetailRe     = regexp.MustCompile(`^\t+-[ \t]+(.+)$`)
-	recommendedRe   = regexp.MustCompile(`(?i)\(recommended\)`)
-	ruledBulletRe   = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):|(?i)\bRULED\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b`)
-	guessedBulletRe = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
-	noneSectionRe   = regexp.MustCompile(`(?i)^none\.?$`)
-	decisionSplitRe = regexp.MustCompile(`(?i)\bDecision:[ \t]*`)
-	inlineChoiceRe  = regexp.MustCompile(`\(([A-Za-z0-9]{1,2})\)[ \t]*`)
-	refPrefixRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z0-9_-]+)?[0-9]$`)
-	closeIntentRe   = regexp.MustCompile(`(?i)\b((?:close|drop|retire)\s+(?:(?:this|the)\s+(?:issue|ticket|item|defect|chore|feature|raft)|it|[fdcR][0-9]{4})|won'?t[- ]do)\b`)
+	qHeadingRe         = regexp.MustCompile(`^##[ \t]+(Q[0-9]+)(?:[ \t]*[:.—-][ \t]*|[ \t]+)?(.*)$`)
+	anyHeadingRe       = regexp.MustCompile(`^#+[ \t]+(.*)$`)
+	optSectionRe       = regexp.MustCompile(`(?i)^(?:#+[ \t]+(?:options|alternatives)\b|\*\*(?:options|alternatives)[:.]?\*\*[:.]?|options[:.])`)
+	recSectionRe       = regexp.MustCompile(`(?i)^#+[ \t]+recommendation\b`)
+	recInlineRe        = regexp.MustCompile(`(?i)^\*\*recommendation[:.]?\*\*[:.]?[ \t]*(.*)$`)
+	boldSectionRe      = regexp.MustCompile(`(?i)^\*\*(?:next steps|context|mechanism|notes|background|evidence|problem|summary)[:.]?\*\*[:.]?`)
+	boldOnlyLineRe     = regexp.MustCompile(`^\*\*[^*]+\*\*[:.]?$`)
+	optParenRe         = regexp.MustCompile(`^-[ \t]+\(([A-Za-z0-9]+)\)[ \t]+(.+)$`)
+	optBoldOptionRe    = regexp.MustCompile(`(?i)^-[ \t]+\*\*option[ \t]+([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
+	optPlainOptRe      = regexp.MustCompile(`(?i)^-[ \t]+option[ \t]+([A-Za-z0-9]+)[.):][ \t]*(.+)$`)
+	optBoldLabelRe     = regexp.MustCompile(`^-[ \t]+\*\*([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
+	optBoldWholeRe     = regexp.MustCompile(`(?i)^(?:option[ \t]+)?([A-Za-z0-9]+)[:.)][ \t]+(.+)$`)
+	optLetterRe        = regexp.MustCompile(`^-[ \t]+([A-Za-z])[.)][ \t]+(.+)$`)
+	optNumberedRe      = regexp.MustCompile(`^([0-9]+)[.)][ \t]+(.+)$`)
+	detailBulletRe     = regexp.MustCompile(`^[ \t]{2,}-[ \t]+(.+)$`)
+	tabDetailRe        = regexp.MustCompile(`^\t+-[ \t]+(.+)$`)
+	recommendedRe      = regexp.MustCompile(`(?i)\(recommended\)`)
+	ruledBulletRe      = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):|(?i)\bRULED\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b`)
+	rulingCommitLineRe = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):|(?i)\bRULED\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b|Scope decision \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\)|Decided with the user \([0-9]{4}-[0-9]{2}-[0-9]{2}\)|Approval decision \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\)|Avoid override \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\)`)
+	guessedBulletRe    = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
+	noneSectionRe      = regexp.MustCompile(`(?i)^none\.?$`)
+	decisionSplitRe    = regexp.MustCompile(`(?i)\bDecision:[ \t]*`)
+	inlineChoiceRe     = regexp.MustCompile(`\(([A-Za-z0-9]{1,2})\)[ \t]*`)
+	refPrefixRe        = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z0-9_-]+)?[0-9]$`)
+	closeIntentRe      = regexp.MustCompile(`(?i)\b((?:close|drop|retire)\s+(?:(?:this|the)\s+(?:issue|ticket|item|defect|chore|feature|raft)|it|[fdcR][0-9]{4})|won'?t[- ]do)\b`)
 )
 
 // ParseDispatchQuestions parses one dispatch questions.md file into unnumbered entries.
@@ -578,4 +580,94 @@ func RenderMarkdown(m Map) string {
 		fmt.Fprintf(&b, "- Reply: %s\n", e.ReplyHint)
 	}
 	return b.String()
+}
+
+// IsInlineRuled reports whether raw questions.md text is empty or every section is answered or carries an inline ruled marker.
+func IsInlineRuled(raw string) bool {
+	if strings.TrimSpace(raw) == "" {
+		return true
+	}
+	doc := Parse(raw)
+	if len(doc.Sections) == 0 {
+		return false
+	}
+	norm := normalizeNewlines(raw)
+	lines := splitLines(norm)
+	var rawSections []string
+	var cur []string
+	inSection := false
+	for _, line := range lines {
+		if strings.HasPrefix(line, "## ") && reH2Heading.MatchString(line) {
+			if inSection {
+				rawSections = append(rawSections, strings.Join(cur, "\n"))
+			}
+			cur = []string{line}
+			inSection = true
+			continue
+		}
+		if inSection {
+			cur = append(cur, line)
+		}
+	}
+	if inSection {
+		rawSections = append(rawSections, strings.Join(cur, "\n"))
+	}
+	if len(rawSections) == 0 {
+		rawSections = []string{norm}
+	}
+	for i, sec := range doc.Sections {
+		if sec.Answer != "" {
+			continue
+		}
+		if i < len(rawSections) && ruledBulletRe.MatchString(rawSections[i]) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// AllOpenHumanRuled reports whether docText has at least one top-level bullet under "## Open to the human" and none remain unruled.
+func AllOpenHumanRuled(docText string) bool {
+	section, ok := trackerfmt.OpenSection(docText)
+	if !ok {
+		return false
+	}
+	section = strings.TrimSpace(strings.ReplaceAll(section, "\r\n", "\n"))
+	if section == "" || noneSectionRe.MatchString(section) {
+		return false
+	}
+	hasBullet := false
+	for _, line := range strings.Split(section, "\n") {
+		if strings.HasPrefix(line, "- ") {
+			hasBullet = true
+			break
+		}
+	}
+	if !hasBullet {
+		return false
+	}
+	return len(ParseOpenHuman(RawTrackerDoc{Text: docText})) == 0
+}
+
+// LatestRulingCommitUnix returns the Unix timestamp of the newest commit in a `git log --format="ZN_COMMIT %ct" -p` stream that adds a canonical owner-ruling line, or 0 if none.
+func LatestRulingCommitUnix(logPatch string) int64 {
+	var curTS, latest int64
+	norm := strings.ReplaceAll(logPatch, "\r\n", "\n")
+	for _, line := range strings.Split(norm, "\n") {
+		if rest, ok := strings.CutPrefix(line, "ZN_COMMIT "); ok {
+			if ts, err := strconv.ParseInt(strings.TrimSpace(rest), 10, 64); err == nil && ts > 0 {
+				curTS = ts
+			} else {
+				curTS = 0
+			}
+			continue
+		}
+		if curTS > 0 && strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
+			if rulingCommitLineRe.MatchString(line[1:]) && curTS > latest {
+				latest = curTS
+			}
+		}
+	}
+	return latest
 }

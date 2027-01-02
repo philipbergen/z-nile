@@ -221,7 +221,7 @@ func TestPlanFanoutRulesScopeClaimsAndRouting(t *testing.T) {
 			{ID: "f0003", Root: ".trackers/z-nile", Raft: "R0003", Status: "active", Touched: []string{"src/mech"}},
 			{ID: "f0004", Root: ".trackers/z-nile", Raft: "R0004", Status: "prepared", DesignReady: true, Touched: []string{"src/locked"}},
 			{ID: "f0005", Root: ".trackers/z-nile", Raft: "R0005", Status: "prepared", DesignReady: true, Touched: []string{"src/claimed"}},
-			// Standalone prepared raftless issue -> explicit FanoutSkip.
+			// Standalone prepared raftless issue -> scheduled as mechanical ready task (bypassing Capable).
 			{ID: "f0010", Root: ".trackers/z-nile", Status: "prepared", DesignReady: true},
 			// Unchallenged idea -> skipped by strict Capable.
 			{ID: "f0011", Root: ".trackers/z-nile", Status: "new", DraftBlock: "no idea-review-001.md"},
@@ -280,8 +280,8 @@ func TestPlanFanoutRulesScopeClaimsAndRouting(t *testing.T) {
 	if skips["R0005"] == "" {
 		t.Fatalf("R0005 must be skipped due to live Claims, got %+v", skips)
 	}
-	if !strings.Contains(skips["f0010"], "zn ready f0010") {
-		t.Fatalf("standalone prepared issue f0010 must emit explicit skip, got %q", skips["f0010"])
+	if tasks["f0010"].Kind != "ready" || !slices.Equal(tasks["f0010"].Argv, []string{"zn", "ready", "f0010"}) {
+		t.Fatalf("standalone prepared issue f0010 must be scheduled as ready task, got tasks=%+v skips=%+v", plan.Tasks, plan.Skips)
 	}
 	if plan.Isolated["R0001"] != "pending land" {
 		t.Fatalf("R0001 awaiting-land must isolate as pending land, got %q", plan.Isolated["R0001"])
@@ -1036,5 +1036,78 @@ func TestDefaultStageProbeQueuedRechallenge(t *testing.T) {
 	write(".cache/plumbing/f0042/"+itemDir+"/idea-review-001.md", freshRev)
 	if exists, hasRev := defaultStageProbe(repo)("f0042", "capture"); !exists || !hasRev {
 		t.Fatalf("fresh Basis: review on queued base must return (true, true), got (%v, %v)", exists, hasRev)
+	}
+}
+
+func TestFanoutEagerUnblockingAndBlockers(t *testing.T) {
+	t.Parallel()
+	in := Input{
+		Rafts: []RaftFact{
+			// Empty backlog raft with Questions=true must be completely ignored.
+			{ID: "R0080", Root: ".trackers/z-nile", Where: "backlog", Status: "prepared", DesignReady: true, Questions: true, QuestionsPath: ".cache/dispatch/R0080/questions.md"},
+		},
+		Issues: []IssueFact{
+			// Standalone prepared ready -> scheduled as ready task.
+			{ID: "f0010", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0010/f0010.md", Status: "prepared", DesignReady: true},
+			// Standalone prepared but grouped -> skipped with blocker_kind=grouped, blocked_by=R0010.
+			{ID: "f0011", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0011/f0011.md", Status: "prepared", DesignReady: true, GroupedBy: "R0010"},
+			// Standalone prepared but pre-code approval required -> skipped with blocker_kind=approval.
+			{ID: "f0012", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0012/f0012.md", Status: "prepared", DesignReady: true, ReadyWhy: "f0012 has no approval: run zn approve f0012"},
+			// Standalone prepared with unmet dep on f0010 -> skipped with blocker_kind=upstream, blocked_by=f0010.
+			{ID: "f0013", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0013/f0013.md", Status: "prepared", DesignReady: true, Deps: []string{"f0010"}},
+			// Genuine questions.md issue + dependent.
+			{ID: "f0020", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0020/f0020.md", Status: "new", Questions: true, QuestionsPath: ".cache/dispatch/f0020/questions.md"},
+			{ID: "f0021", Root: ".trackers/z-nile", DocPath: ".trackers/z-nile/issues/f0021/f0021.md", Status: "new", Deps: []string{"f0020"}},
+		},
+	}
+	plan := PlanFanout(in, FanoutOpts{MaxConcurrency: 4})
+	tasks := fanoutTaskMap(plan)
+	skips := make(map[string]FanoutSkip, len(plan.Skips))
+	for _, s := range plan.Skips {
+		skips[s.ID] = s
+	}
+
+	if _, ok := tasks["R0080"]; ok {
+		t.Fatalf("empty backlog raft R0080 must not be in tasks")
+	}
+	if _, ok := skips["R0080"]; ok {
+		t.Fatalf("empty backlog raft R0080 must not be in skips")
+	}
+	if _, ok := plan.Isolated["R0080"]; ok {
+		t.Fatalf("empty backlog raft R0080 must not be in isolated")
+	}
+	if _, ok := plan.IsolatedDetails["R0080"]; ok {
+		t.Fatalf("empty backlog raft R0080 must not be in isolated_details")
+	}
+
+	if tasks["f0010"].Kind != "ready" || !slices.Equal(tasks["f0010"].Argv, []string{"zn", "ready", "f0010"}) {
+		t.Fatalf("expected f0010 scheduled as ready, got %+v", tasks["f0010"])
+	}
+	if skips["f0011"].BlockerKind != "grouped" || skips["f0011"].BlockedBy != "R0010" || skips["f0011"].NextAction == "" {
+		t.Fatalf("unexpected skip for grouped f0011: %+v", skips["f0011"])
+	}
+	if skips["f0012"].BlockerKind != "approval" || skips["f0012"].BlockerPath != ".trackers/z-nile/issues/f0012/f0012.md" || !strings.Contains(skips["f0012"].NextAction, "zn approve f0012") {
+		t.Fatalf("unexpected skip for approval-blocked f0012: %+v", skips["f0012"])
+	}
+	if skips["f0013"].BlockerKind != "upstream" || skips["f0013"].BlockedBy != "f0010" || skips["f0013"].NextAction == "" {
+		t.Fatalf("unexpected skip for dep-blocked f0013: %+v", skips["f0013"])
+	}
+	if iso20 := plan.IsolatedDetails["f0020"]; iso20.BlockerKind != "questions" || iso20.BlockerPath != ".cache/dispatch/f0020/questions.md" || iso20.NextAction == "" {
+		t.Fatalf("unexpected isolated_details for f0020: %+v", iso20)
+	}
+	if iso21 := plan.IsolatedDetails["f0021"]; iso21.BlockerKind != "upstream" || iso21.BlockedBy != "f0020" || iso21.NextAction == "" {
+		t.Fatalf("unexpected isolated_details for f0021: %+v", iso21)
+	}
+	for _, s := range plan.Skips {
+		if s.BlockerKind == "" || s.NextAction == "" {
+			t.Errorf("skip %s missing blocker_kind or next_action: %+v", s.ID, s)
+		}
+	}
+	formatted := FormatFanoutPlan(plan)
+	if !strings.Contains(formatted, "kind=questions") || !strings.Contains(formatted, "path=.cache/dispatch/f0020/questions.md") {
+		t.Fatalf("FormatFanoutPlan missing file-backed blocker fields:\n%s", formatted)
+	}
+	if !strings.Contains(formatted, "kind=upstream") || !strings.Contains(formatted, "blocked_by=f0020") {
+		t.Fatalf("FormatFanoutPlan missing upstream blocker fields:\n%s", formatted)
 	}
 }

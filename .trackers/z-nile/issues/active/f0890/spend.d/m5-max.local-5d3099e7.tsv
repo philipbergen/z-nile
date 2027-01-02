@@ -1,0 +1,7 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 04:40	f0890: implement fanout eager unblocking and structured blockers	893	128	build							tokens,wall,cpu,ai
+2027-01-02 04:42	static	0	0	test			12.483	15.750		12.483	tokens,ai
+2027-01-02 04:48	static	0	0	test			309.999	17.654		309.999	tokens,ai
+2027-01-02 04:51	static	0	0	test			168.138	11.262		168.138	tokens,ai
+2027-01-02 04:51	1 spec	0	0	test			24.868	6.833		24.868	tokens,ai
+2027-01-02 04:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

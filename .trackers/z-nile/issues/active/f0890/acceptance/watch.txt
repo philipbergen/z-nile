@@ -1,0 +1,10 @@
+z-nile/go/internal/cmd/work/cmd.go
+z-nile/go/internal/cmd/work/fanout.go
+z-nile/go/internal/cmd/work/fanout_test.go
+z-nile/go/internal/cmd/work/hot.go
+z-nile/go/internal/cmd/work/work.go
+z-nile/go/internal/cmd/work/workread.go
+z-nile/go/internal/questions/files.go
+z-nile/go/internal/questions/map.go
+z-nile/go/internal/questions/map_test.go
+z-nile/go/internal/questions/questions_test.go

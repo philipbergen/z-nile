@@ -103,24 +103,38 @@ func DispatchQuestionFiles(root string) []FileEntry {
 	return out
 }
 
-// HasUnansweredDispatch reports whether dir or any one-level-nested dispatch subdir holds an unanswered questions.md.
-func HasUnansweredDispatch(dir string) bool {
-	if HasUnansweredFile(filepath.Join(dir, "questions.md")) {
-		return true
+// DispatchQuestionPaths returns sorted existing regular questions.md paths inside itemDispatchDir.
+func DispatchQuestionPaths(itemDispatchDir string) []string {
+	var out []string
+	top := filepath.Join(itemDispatchDir, "questions.md")
+	if isRegularFile(top) {
+		out = append(out, top)
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := os.ReadDir(itemDispatchDir)
 	if err != nil {
-		return false
+		return out
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
-		subDir := filepath.Join(dir, entry.Name())
+		subDir := filepath.Join(itemDispatchDir, entry.Name())
 		if !isDispatchSubdir(subDir) {
 			continue
 		}
-		if HasUnansweredFile(filepath.Join(subDir, "questions.md")) {
+		nested := filepath.Join(subDir, "questions.md")
+		if isRegularFile(nested) {
+			out = append(out, nested)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// HasUnansweredDispatch reports whether dir or any one-level-nested dispatch subdir holds an unanswered questions.md.
+func HasUnansweredDispatch(dir string) bool {
+	for _, p := range DispatchQuestionPaths(dir) {
+		if HasUnansweredFile(p) {
 			return true
 		}
 	}

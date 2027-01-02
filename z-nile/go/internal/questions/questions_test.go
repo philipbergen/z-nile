@@ -126,6 +126,31 @@ func TestDispatchQuestionFilesAndArchive(t *testing.T) {
 	if questions.HasUnansweredDispatch(topDir) {
 		t.Fatal("expected answered top-level dispatch question to be answered")
 	}
+
+	// DispatchQuestionPaths returns sorted regular questions.md paths (top-level and one-level nested).
+	bothDir := filepath.Join(root, ".cache", "dispatch", "c0003")
+	subA := filepath.Join(bothDir, "step-a")
+	subB := filepath.Join(bothDir, "step-b")
+	for _, d := range []string{subA, subB} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topQ := filepath.Join(bothDir, "questions.md")
+	subAQ := filepath.Join(subA, "questions.md")
+	if err := os.WriteFile(topQ, []byte("## Q1\nTop.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(subAQ, []byte("## Q1\nSub A.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(subB, "state.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	paths := questions.DispatchQuestionPaths(bothDir)
+	if len(paths) != 2 || paths[0] != topQ || paths[1] != subAQ {
+		t.Fatalf("DispatchQuestionPaths = %v, want [%s %s]", paths, topQ, subAQ)
+	}
 }
 
 func TestParseSubsectionFilteringDescriptionsAndDetails(t *testing.T) {

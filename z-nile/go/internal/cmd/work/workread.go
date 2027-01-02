@@ -872,7 +872,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	effStatus, effStamp := r.effectiveStatusFor(front, a.state, a.path, id)
 	fact := RaftFact{
 		ID: id, Slug: front["slug"], Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Root: a.root(),
-		Stamp: effStamp, Kind: front["type"], Tributary: front["tributary"], Single: front["single"] == "true", DesignReady: front["design"] == "ready", DepsMet: true,
+		DocPath: a.path, Stamp: effStamp, Kind: front["type"], Tributary: front["tributary"], Single: front["single"] == "true", DesignReady: front["design"] == "ready", DepsMet: true,
 	}
 	listed := frontmatter.IDList(front["issues"])
 	docs := make(map[string]string, len(listed))
@@ -956,7 +956,15 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	}
 	fact.FinalMax = fact.CodeMax
 	qText, hasQ := sides["questions.md"]
-	fact.Questions = (hasQ && questions.IsUnanswered(qText)) || (a.state != "done" && r.mainRoot != "" && questions.HasUnansweredDispatch(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id)))
+	if hasQ && questions.IsUnanswered(qText) {
+		fact.Questions = true
+		fact.QuestionsPath = a.dir + "/questions.md"
+	} else if a.state != "done" && r.mainRoot != "" {
+		if qPath := firstUnansweredDispatchQuestion(r.mainRoot, id); qPath != "" {
+			fact.Questions = true
+			fact.QuestionsPath = qPath
+		}
+	}
 	fact.Marked = front["layers"] == "reviewed" || cli.LenientFront(sides[id+".md"])["layers"] == "reviewed"
 	minRound := 1
 	var onMain []int
@@ -1708,11 +1716,10 @@ func (r *reader) issueFact(id string) IssueFact {
 		projName = p.Name
 	}
 	fact := IssueFact{
-		ID: id, Root: a.root(), Status: effStatus, Raft: front["raft"], DesignReady: front["design"] == "ready",
+		ID: id, Root: a.root(), DocPath: a.path, Status: effStatus, Raft: front["raft"], DesignReady: front["design"] == "ready",
 		Sized: sized, Deps: frontmatter.IDList(front["depends_on"]), Added: added, Level: level, Tributary: front["tributary"],
 		Type: iType, Project: projName, Cohort: front["cohort"], Touched: trackerfmt.TouchedModules(body), Solo: front["solo"] == "true",
 		IdeaState: front["idea"],
-		Questions: r.inTree[a.dir+"/questions.md"] || (r.mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id, "questions.md"))),
 	}
 	fact.Mine = fact.Status == "preparing" && r.mainRoot != "" && guardutil.IsDir(filepath.Join(r.mainRoot, ".worktree", "prep-"+front["slug"]))
 	fact.LightWhy = "it is in a raft"
@@ -1746,9 +1753,34 @@ func (r *reader) issueFact(id string) IssueFact {
 	}
 	if r.inTree[a.dir+"/questions.md"] {
 		qText, _, _ := r.read(a.dir + "/questions.md")
-		fact.Questions = questions.IsUnanswered(qText)
+		if questions.IsUnanswered(qText) {
+			fact.Questions = true
+			fact.QuestionsPath = a.dir + "/questions.md"
+		}
+	}
+	if !fact.Questions && a.state != "done" && r.mainRoot != "" {
+		if qPath := firstUnansweredDispatchQuestion(r.mainRoot, id); qPath != "" {
+			fact.Questions = true
+			fact.QuestionsPath = qPath
+		}
 	}
 	return fact
+}
+
+func firstUnansweredDispatchQuestion(mainRoot, id string) string {
+	if mainRoot == "" || id == "" {
+		return ""
+	}
+	dir := filepath.Join(spendutil.DispatchHomeAt(mainRoot), id)
+	for _, full := range questions.DispatchQuestionPaths(dir) {
+		if questions.HasUnansweredFile(full) {
+			if rel, err := filepath.Rel(mainRoot, full); err == nil {
+				return filepath.ToSlash(rel)
+			}
+			return filepath.ToSlash(full)
+		}
+	}
+	return ""
 }
 
 // groupedByFor returns the first non-done raft ID whose issues: list contains id, computing the map once per reader.

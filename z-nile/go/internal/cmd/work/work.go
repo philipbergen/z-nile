@@ -52,6 +52,8 @@ type RaftFact struct {
 	DesignReady    bool
 	DepsMet        bool
 	Questions      bool
+	DocPath        string
+	QuestionsPath  string
 	Issues         []string
 	Layers         []LayerFact
 	Holder         string
@@ -150,7 +152,9 @@ type IssueFact struct {
 	Cohort         string
 	Touched        []string
 	Solo           bool
-	Questions      bool `json:"questions,omitempty"`
+	Questions      bool   `json:"questions,omitempty"`
+	DocPath        string `json:"doc_path,omitempty"`
+	QuestionsPath  string `json:"questions_path,omitempty"`
 	IdeaState      string
 	ReworkOpen     *ReworkOpen
 	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error

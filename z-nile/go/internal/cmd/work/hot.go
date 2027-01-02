@@ -15,7 +15,6 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/restack"
-	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/live"
 	"znile/internal/projects"
@@ -221,7 +220,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		}
 	}
 	for _, rf := range sum.Rafts {
-		if rf.Where == "active" || rf.Where == "done" || (rf.Where == "backlog" && rf.Status == "prepared") {
+		if rf.Where == "active" || rf.Where == "done" || (rf.Where == "backlog" && rf.Status == "prepared") || rf.HasQuestions {
 			deepRafts[rf.ID] = true
 			if rf.Where == "active" {
 				hasActive = true
@@ -434,6 +433,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Where:         rf.Where,
 			Status:        rf.Status,
 			Root:          rf.Root,
+			DocPath:       r.byID[rf.ID].path,
 			Stamp:         rf.Stamp,
 			Kind:          rf.Type,
 			Tributary:     rf.Tributary,
@@ -444,7 +444,6 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Outside:       rf.DependsOn,
 			Level:         cmp.Or(rf.Level, "normal"),
 			RoundsProblem: rf.RoundsProblem,
-			Questions:     rf.HasQuestions || (mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(mainRoot), rf.ID, "questions.md"))),
 			Trace:         rf.HasTrace,
 			Holder:        rh.Who,
 			Since:         rh.When,
@@ -460,6 +459,12 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			LightWhy:      lightWhy,
 			Block:         &block,
 		}
+		if rf.Where != "done" && mainRoot != "" {
+			if qPath := firstUnansweredDispatchQuestion(mainRoot, rf.ID); qPath != "" {
+				fact.Questions = true
+				fact.QuestionsPath = qPath
+			}
+		}
 		if rf.Where == "backlog" && (rf.Light || rf.Single) && len(rf.Issues) == 0 && block == rf.ID+" has no member issues" {
 			continue
 		}
@@ -473,9 +478,11 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		if deps == nil {
 			deps = []string{}
 		}
+		a := r.byID[it.ID]
 		fact := IssueFact{
 			ID:          it.ID,
 			Root:        it.Root,
+			DocPath:     a.path,
 			Status:      it.Status,
 			Raft:        it.Raft,
 			DesignReady: it.Design == "ready",
@@ -490,7 +497,6 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Touched:     it.Touched,
 			Solo:        it.Solo,
 			IdeaState:   it.Idea,
-			Questions:   it.HasQuestions || (mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(mainRoot), it.ID, "questions.md"))),
 			LightWhy:    "it is in a raft",
 		}
 		// Exact ownership check matching workread.go:952: ONLY .worktree/prep-<this-issue's-slug>.
@@ -517,13 +523,21 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 				fact.LightWhy = fmt.Sprintf("its risk is %s, or it is not prepared and designed", cmp.Or(level, "bad"))
 			}
 		}
-		a := r.byID[it.ID]
 		if a.state == "backlog" && it.HasRework {
 			fact.ReworkOpen = r.reworkOpen(it.ID, a, r.docs[a.path], fact)
 		}
 		if it.HasQuestions {
 			qText, _, _ := r.read(a.dir + "/questions.md")
-			fact.Questions = questions.IsUnanswered(qText)
+			if questions.IsUnanswered(qText) {
+				fact.Questions = true
+				fact.QuestionsPath = a.dir + "/questions.md"
+			}
+		}
+		if !fact.Questions && a.state != "done" && mainRoot != "" {
+			if qPath := firstUnansweredDispatchQuestion(mainRoot, it.ID); qPath != "" {
+				fact.Questions = true
+				fact.QuestionsPath = qPath
+			}
 		}
 		in.Issues = append(in.Issues, fact)
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -23,6 +24,7 @@ import (
 	"znile/internal/kzone"
 	"znile/internal/modelstep"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/workprofile"
 )
@@ -243,6 +245,133 @@ func parsePositiveIntFlag(raw []string, name string) (int, error) {
 	return n, nil
 }
 
+func readOriginDoc(ctx context.Context, env guardutil.Env, docPath string) string {
+	if docPath == "" {
+		return ""
+	}
+	if out, _, code, err := cli.GitRun(ctx, env.RepoRoot, env.Environ, "show", originMain+":"+docPath); err == nil && code == 0 {
+		return out
+	}
+	if out, _, code, err := cli.GitRun(ctx, env.RepoRoot, env.Environ, "show", "HEAD:"+docPath); err == nil && code == 0 {
+		return out
+	}
+	return ""
+}
+
+func latestRulingCommitUnix(ctx context.Context, env guardutil.Env, docPath string) int64 {
+	if docPath == "" {
+		return 0
+	}
+	out, _, code, err := cli.GitRun(ctx, env.RepoRoot, env.Environ, "log", "-n", "20", "--format=ZN_COMMIT %ct", "-p", originMain, "--", docPath)
+	if err != nil || code != 0 {
+		out, _, code, err = cli.GitRun(ctx, env.RepoRoot, env.Environ, "log", "-n", "20", "--format=ZN_COMMIT %ct", "-p", "HEAD", "--", docPath)
+		if err != nil || code != 0 {
+			return 0
+		}
+	}
+	return questions.LatestRulingCommitUnix(out)
+}
+
+func activeDispatchQuestionPath(ctx context.Context, env guardutil.Env, mainRoot, id, docPath string) string {
+	if mainRoot == "" || id == "" {
+		return ""
+	}
+	paths := questions.DispatchQuestionPaths(filepath.Join(spendutil.DispatchHomeAt(mainRoot), id))
+	if len(paths) == 0 {
+		return ""
+	}
+	if docPath != "" {
+		if docText := readOriginDoc(ctx, env, docPath); docText != "" && questions.AllOpenHumanRuled(docText) {
+			return ""
+		}
+	}
+	var rulingTS int64
+	rulingChecked := false
+	for _, full := range paths {
+		rel := filepath.ToSlash(full)
+		if r, err := filepath.Rel(mainRoot, full); err == nil {
+			rel = filepath.ToSlash(r)
+		}
+		raw, err := os.ReadFile(full)
+		if err != nil {
+			return rel
+		}
+		if questions.IsInlineRuled(string(raw)) {
+			continue
+		}
+		if docPath != "" {
+			if !rulingChecked {
+				rulingTS = latestRulingCommitUnix(ctx, env, docPath)
+				rulingChecked = true
+			}
+			if rulingTS > 0 {
+				if st, serr := os.Stat(full); serr == nil && st.ModTime().Unix() < rulingTS {
+					continue
+				}
+			}
+		}
+		return rel
+	}
+	return ""
+}
+
+func isDispatchQuestionPath(mainRoot, qPath string) bool {
+	if mainRoot == "" || qPath == "" {
+		return false
+	}
+	dispAbs := spendutil.DispatchHomeAt(mainRoot)
+	if strings.HasPrefix(qPath, filepath.ToSlash(dispAbs)+"/") {
+		return true
+	}
+	if rel, err := filepath.Rel(mainRoot, dispAbs); err == nil {
+		return strings.HasPrefix(qPath, filepath.ToSlash(rel)+"/")
+	}
+	return false
+}
+
+func filterFanoutInput(ctx context.Context, env guardutil.Env, mainRoot string, in *Input) {
+	if in == nil {
+		return
+	}
+	keptRafts := make([]RaftFact, 0, len(in.Rafts))
+	for _, r := range in.Rafts {
+		if isEmptyBacklogRaft(r) {
+			continue
+		}
+		keptRafts = append(keptRafts, r)
+	}
+	in.Rafts = keptRafts
+	if mainRoot == "" {
+		return
+	}
+	for i := range in.Issues {
+		iss := &in.Issues[i]
+		if iss.Status == "closed" || !iss.Questions || !isDispatchQuestionPath(mainRoot, iss.QuestionsPath) {
+			continue
+		}
+		if active := activeDispatchQuestionPath(ctx, env, mainRoot, iss.ID, iss.DocPath); active != "" {
+			iss.Questions = true
+			iss.QuestionsPath = active
+		} else {
+			iss.Questions = false
+			iss.QuestionsPath = ""
+		}
+	}
+	for i := range in.Rafts {
+		rf := &in.Rafts[i]
+		if rf.Where == "done" || !rf.Questions || !isDispatchQuestionPath(mainRoot, rf.QuestionsPath) {
+			continue
+		}
+		if active := activeDispatchQuestionPath(ctx, env, mainRoot, rf.ID, rf.DocPath); active != "" {
+			rf.Questions = true
+			rf.QuestionsPath = active
+		} else {
+			rf.Questions = false
+			rf.QuestionsPath = ""
+		}
+	}
+}
+
 func (c *command) fanout() error {
 	if len(c.pos) != 1 || !c.allowOnly("--dry-run", "--json", "--fresh", "--concurrency", "--max-waves") {
 		return stateutil.CLIFail("usage: zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]")
@@ -285,6 +414,7 @@ func (c *command) fanout() error {
 		if mainRoot != "" {
 			in.Rafts = ApplyDispatchOutcomes(in.Rafts, board.ReadDispatch(mainRoot))
 		}
+		filterFanoutInput(ctx, c.env, mainRoot, &in)
 		if view := board.Slim(stateutil.LiveSnapshot(ctx, c.env)); view != nil {
 			if in.Claims == nil {
 				in.Claims = make(map[string]string, len(view.Claims))
