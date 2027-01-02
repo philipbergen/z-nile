@@ -27,6 +27,47 @@ type webIndexAdapter struct {
 	idx *trackerindex.Index
 }
 
+// NewWebIndexAdapter wraps idx as a web.IndexProvider (also implementing web.FastIndexProvider).
+func NewWebIndexAdapter(idx *trackerindex.Index) web.IndexProvider {
+	return webIndexAdapter{idx: idx}
+}
+
+// UnitsJSONFast returns the pre-encoded /api/units payload via lock-free SWR.
+func (a webIndexAdapter) UnitsJSONFast() ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.UnitsJSONFast()
+	return b, tag, string(st), ok
+}
+
+// ThemesJSONFast returns the pre-encoded /api/themes payload via lock-free SWR.
+func (a webIndexAdapter) ThemesJSONFast() ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.ThemesJSONFast()
+	return b, tag, string(st), ok
+}
+
+// ApprovalsJSONFast returns the pre-encoded /api/approvals payload via lock-free SWR.
+func (a webIndexAdapter) ApprovalsJSONFast() ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.ApprovalsJSONFast()
+	return b, tag, string(st), ok
+}
+
+// ItemJSONFast returns the pre-encoded /api/item/<id> payload via lock-free SWR.
+func (a webIndexAdapter) ItemJSONFast(id string) ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.ItemJSONFast(id)
+	return b, tag, string(st), ok
+}
+
+// ExplainerHTMLFast returns explainer.html bytes via lock-free SWR.
+func (a webIndexAdapter) ExplainerHTMLFast(id string) ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.ExplainerHTMLFast(id)
+	return b, tag, string(st), ok
+}
+
+// StatsJSONFast returns the pre-encoded StatsFacts JSON bytes via lock-free SWR.
+func (a webIndexAdapter) StatsJSONFast() ([]byte, string, string, bool) {
+	b, tag, st, ok := a.idx.StatsJSONFast()
+	return b, tag, string(st), ok
+}
+
 // UnitsJSON returns the pre-encoded /api/units payload and weak ETag from the hot tracker index.
 func (a webIndexAdapter) UnitsJSON(ctx context.Context) ([]byte, string, bool) {
 	return a.idx.UnitsJSON(ctx)
@@ -506,7 +547,7 @@ func (b *busSyncer) runLoop(ctx context.Context, syncEvery time.Duration) {
 						b.markDirty(statebus.ChannelStatus, statebus.ChannelClaims, statebus.ChannelHeartbeats, statebus.ChannelSpend, statebus.ChannelStackHold)
 					}
 				}
-				if b.idx != nil {
+				if b.idx != nil && !(ev.Kind == "poke" && ev.Reason == "index:ready") {
 					b.idx.Invalidate()
 				}
 			}
@@ -566,6 +607,10 @@ func (b *busSyncer) meta() (map[string]any, map[string]any) {
 			"tree_skips":           st.TreeSkips,
 			"incremental_rebuilds": st.IncrementalRebuilds,
 			"full_rebuilds":        st.FullRebuilds,
+			"stale_serves":         st.StaleServes,
+			"absent_serves":        st.AbsentServes,
+			"background_rebuilds":  st.BackgroundRebuilds,
+			"rebuild_errors":       st.RebuildErrors,
 			"item_count":           st.ItemCount,
 			"main_commit":          st.MainCommitSHA,
 			"tracker_tree":         st.TrackerTreeSHA,

@@ -13,6 +13,7 @@ import (
 	"znile/internal/live"
 	"znile/internal/statebus"
 	"znile/internal/trackerindex"
+	"znile/internal/web"
 )
 
 func setupBusTwoClones(t *testing.T) (origin, c1, c2 string, env []string) {
@@ -354,5 +355,93 @@ func TestBusSyncerPostMergeCompactionRemapIdempotent(t *testing.T) {
 	}
 	if got := strings.TrimSpace(gittest.Run(t, origin, env, "rev-parse", "refs/zn/state/spend")); got != spendTip {
 		t.Fatalf("spend ref moved on idempotent repeat: %s -> %s", spendTip, got)
+	}
+}
+
+func setupBusSingleRepo(t *testing.T) (string, []string) {
+	t.Helper()
+	env := gittest.Env(t)
+	repo := t.TempDir()
+	gittest.Run(t, repo, env, "init", "-q", "-b", "main")
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile/projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	itemDir := filepath.Join(repo, ".trackers/z-nile/issues/c0010")
+	if err := os.MkdirAll(itemDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	doc := "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-18\nidea: challenged\nrisk: normal\nsize: 20\nstatus: new\n---\n\n# c0010: One\n"
+	if err := os.WriteFile(filepath.Join(itemDir, "c0010.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed")
+	return repo, env
+}
+
+func TestWebIndexAdapter_FastIndexProviderAndMetaCounters(t *testing.T) {
+	t.Parallel()
+	repo, env := setupBusSingleRepo(t)
+	core := live.New(live.Config{Host: "host-a"})
+	bus := &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: repo, LiveCore: core, Bus: bus, Env: env})
+	defer idx.Close()
+
+	adapter := NewWebIndexAdapter(idx)
+	fast, ok := adapter.(web.FastIndexProvider)
+	if !ok {
+		t.Fatalf("NewWebIndexAdapter does not implement web.FastIndexProvider")
+	}
+
+	// Cold call returns absent and triggers background rebuild.
+	_, _, st, _ := fast.UnitsJSONFast()
+	if st != "absent" {
+		t.Fatalf("cold UnitsJSONFast state = %q, want absent", st)
+	}
+
+	var stderr bytes.Buffer
+	bs := newBusSyncer(core, bus, idx, 15*time.Minute, &stderr)
+	idxMeta, _ := bs.meta()
+	for _, key := range []string{"stale_serves", "absent_serves", "background_rebuilds", "rebuild_errors"} {
+		if _, exists := idxMeta[key]; !exists {
+			t.Errorf("busSyncer.meta() missing %q: %+v", key, idxMeta)
+		}
+	}
+}
+
+func TestBusSyncer_SkipsInvalidateOnIndexReadyPoke(t *testing.T) {
+	t.Parallel()
+	repo, env := setupBusSingleRepo(t)
+	core := live.New(live.Config{Host: "host-a"})
+	bus := &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: repo, LiveCore: core, Bus: bus, Env: env})
+	defer idx.Close()
+
+	if _, _, err := idx.Get(context.Background()); err != nil {
+		t.Fatalf("warm Get: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var stderr bytes.Buffer
+	bs := newBusSyncer(core, bus, idx, 15*time.Minute, &stderr)
+	bs.remoteSyncOff = true
+	done := make(chan struct{})
+	go func() {
+		bs.runLoop(ctx, 10*time.Second)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	// Emit index:ready poke; busSyncer must NOT invalidate idx.
+	core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "index:ready"})
+	time.Sleep(60 * time.Millisecond)
+	if _, st := idx.SnapshotFast(); st != trackerindex.IndexFresh {
+		t.Fatalf("after index:ready poke, SnapshotFast state = %q, want fresh", st)
 	}
 }

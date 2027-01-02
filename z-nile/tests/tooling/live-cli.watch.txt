@@ -1091,6 +1091,7 @@ z-nile/go/internal/trackerindex/query.go
 z-nile/go/internal/trackerindex/questions_test.go
 z-nile/go/internal/trackerindex/refs.go
 z-nile/go/internal/trackerindex/refs_test.go
+z-nile/go/internal/trackerindex/statsview.go
 z-nile/go/internal/trackerindex/trackerindex_test.go
 z-nile/go/internal/trackerindex/types.go
 z-nile/go/internal/trackerindex/webviews.go

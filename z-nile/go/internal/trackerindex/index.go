@@ -26,6 +26,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
 	"znile/internal/ideawork"
+	"znile/internal/live"
 	"znile/internal/projects"
 	"znile/internal/questions"
 	"znile/internal/stageproof"
@@ -55,7 +56,13 @@ var (
 	}
 	doneRowDayRe         = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
 	doneRowTimeRe        = regexp.MustCompile(`^[ T]([0-9]{2}:[0-9]{2})`)
+	statsReviewFileRe    = regexp.MustCompile(`^(design-review|review|final-review)-(\d{3})\.md$`)
+	statsFindingHeadRe   = regexp.MustCompile(`(?m)^###\s+F\d+\b`)
+	statsGuessLineRe     = regexp.MustCompile(`(?m)^-\s+G\d+\b`)
+	statsReworkLineRe    = regexp.MustCompile(`(?m)^-\s+W\d+\b`)
+	statsReworkGuessRe   = regexp.MustCompile(`guess:\s*(G\d+)`)
 	withdrawnScanTimeout = 60 * time.Second
+	defaultRebuildTime   = 30 * time.Second
 )
 
 // New creates a hot in-memory tracker Index configured by cfg.
@@ -66,15 +73,23 @@ func New(cfg Config) *Index {
 	if cfg.LostRemoveAfter <= 0 {
 		cfg.LostRemoveAfter = DefaultLostRemoveAfter
 	}
+	if cfg.RebuildTimeout <= 0 {
+		cfg.RebuildTimeout = defaultRebuildTime
+	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	if cfg.GitCommonDir == "" && cfg.RepoRoot != "" {
-		cfg.GitCommonDir = ResolveGitCommonDir(cfg.RepoRoot)
+	gitDir := cfg.GitCommonDir
+	if gitDir == "" && cfg.RepoRoot != "" {
+		gitDir = ResolveGitCommonDir(cfg.RepoRoot)
 	}
+	rctx, rcancel := context.WithCancel(context.Background())
 	idx := &Index{
-		cfg:        cfg,
-		commitTree: make(map[string]string),
+		cfg:           cfg,
+		gitDir:        gitDir,
+		commitTree:    make(map[string]string),
+		rebuildCtx:    rctx,
+		rebuildCancel: rcancel,
 	}
 	if cfg.AsyncWithdrawn {
 		idx.withdrawnCtx, idx.withdrawnCancel = context.WithCancel(context.Background())
@@ -82,8 +97,27 @@ func New(cfg Config) *Index {
 	return idx
 }
 
-// Close cancels any in-flight background withdrawn scan and waits for its goroutine to exit.
+func (idx *Index) gitCommonDir() string {
+	if idx.gitDir != "" {
+		return idx.gitDir
+	}
+	if idx.cfg.RepoRoot != "" {
+		return ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+	return ""
+}
+
+// Close cancels any in-flight background SWR rebuild and withdrawn scan and waits for their goroutines to exit.
 func (idx *Index) Close() {
+	idx.rebuildMu.Lock()
+	idx.rebuildClosed = true
+	rcancel := idx.rebuildCancel
+	idx.rebuildMu.Unlock()
+	if rcancel != nil {
+		rcancel()
+	}
+	idx.rebuildWg.Wait()
+
 	idx.withdrawnMu.Lock()
 	idx.withdrawnClosed = true
 	cancel := idx.withdrawnCancel
@@ -94,15 +128,12 @@ func (idx *Index) Close() {
 	idx.withdrawnWg.Wait()
 }
 
-// Invalidate marks the cached snapshot stale so the next Get re-verifies refs and state.
+// Invalidate marks the cached snapshot stale without acquiring idx.mu so the next Get re-verifies refs and state.
 func (idx *Index) Invalidate() {
-	idx.mu.Lock()
-	idx.invalidated = true
-	idx.layerActiveSig = ""
+	idx.invalidated.Store(true)
 	idx.withdrawnMu.Lock()
 	idx.withdrawnFailedSHA = ""
 	idx.withdrawnMu.Unlock()
-	idx.mu.Unlock()
 }
 
 // Stats returns cache hit, miss, tree-skip, and rebuild counters for idx without acquiring idx.mu.
@@ -113,6 +144,10 @@ func (idx *Index) Stats() Stats {
 		TreeSkips:           idx.treeSkips.Load(),
 		IncrementalRebuilds: idx.incrementalRebuild.Load(),
 		FullRebuilds:        idx.fullRebuild.Load(),
+		StaleServes:         idx.staleServes.Load(),
+		AbsentServes:        idx.absentServes.Load(),
+		BackgroundRebuilds:  idx.backgroundRebuilds.Load(),
+		RebuildErrors:       idx.rebuildErrors.Load(),
 	}
 	if snap := idx.snapPtr.Load(); snap != nil {
 		st.MainCommitSHA = snap.Key.MainCommitSHA
@@ -130,10 +165,7 @@ func (idx *Index) remoteName() string {
 }
 
 func (idx *Index) readMainCommitFast() string {
-	gdir := idx.cfg.GitCommonDir
-	if gdir == "" {
-		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
-	}
+	gdir := idx.gitCommonDir()
 	if sha, ok := ReadTargetMainFast(gdir, idx.remoteName()); ok {
 		return sha
 	}
@@ -144,10 +176,7 @@ func (idx *Index) readMainCommitFast() string {
 }
 
 func (idx *Index) readBusRefPairFast(ch statebus.Channel) string {
-	gdir := idx.cfg.GitCommonDir
-	if gdir == "" {
-		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
-	}
+	gdir := idx.gitCommonDir()
 	localRef, err := statebus.LocalRef(ch)
 	if err != nil {
 		return ""
@@ -168,12 +197,9 @@ func (idx *Index) currentFastKey(snap *Snapshot) IndexKey {
 	now := idx.cfg.Clock()
 	var liveSeq int64
 	if idx.cfg.LiveCore != nil {
-		liveSeq = idx.cfg.LiveCore.Seq()
+		liveSeq = idx.cfg.LiveCore.DataSeq()
 	}
-	gdir := idx.cfg.GitCommonDir
-	if gdir == "" {
-		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
-	}
+	gdir := idx.gitCommonDir()
 	var projs []projects.Project
 	if snap != nil {
 		projs = snap.Projects
@@ -197,6 +223,142 @@ func (idx *Index) currentFastKey(snap *Snapshot) IndexKey {
 	}
 }
 
+func (idx *Index) fastKeyCoalesced(snap *Snapshot) IndexKey {
+	idx.fastKeyMu.Lock()
+	if idx.fastKeyInFlight != nil && idx.fastKeySnap == snap {
+		call := idx.fastKeyInFlight
+		idx.fastKeyMu.Unlock()
+		<-call.done
+		return call.key
+	}
+	call := &fastKeyCall{done: make(chan struct{})}
+	idx.fastKeySnap = snap
+	idx.fastKeyInFlight = call
+	idx.fastKeyMu.Unlock()
+
+	key := idx.currentFastKey(snap)
+	call.key = key
+	close(call.done)
+
+	idx.fastKeyMu.Lock()
+	if idx.fastKeyInFlight == call {
+		idx.fastKeyInFlight = nil
+		idx.fastKeySnap = nil
+	}
+	idx.fastKeyMu.Unlock()
+	return key
+}
+
+// SnapshotFast returns the latest published Snapshot without acquiring idx.mu or spawning git subprocesses,
+// classifying it as fresh, stale, or absent and triggering a single-flight background rebuild when needed.
+func (idx *Index) SnapshotFast() (*Snapshot, IndexState) {
+	snap := idx.snapPtr.Load()
+	if snap == nil {
+		idx.absentServes.Add(1)
+		idx.triggerRebuildAsync()
+		return nil, IndexAbsent
+	}
+	if idx.invalidated.Load() || idx.rebuildInFlight.Load() {
+		idx.staleServes.Add(1)
+		idx.triggerRebuildAsync()
+		return snap, IndexStale
+	}
+	if fastKeysMatch(snap.Key, idx.fastKeyCoalesced(snap)) {
+		idx.hits.Add(1)
+		return snap, IndexFresh
+	}
+	idx.staleServes.Add(1)
+	idx.triggerRebuildAsync()
+	return snap, IndexStale
+}
+
+func (idx *Index) triggerRebuildAsync() {
+	idx.rebuildMu.Lock()
+	if idx.rebuildClosed {
+		idx.rebuildMu.Unlock()
+		return
+	}
+	if idx.rebuildRunning {
+		idx.rebuildPending = true
+		idx.rebuildMu.Unlock()
+		return
+	}
+	idx.rebuildRunning = true
+	idx.rebuildPending = false
+	idx.rebuildWg.Add(1)
+	idx.rebuildMu.Unlock()
+	go idx.runBackgroundRebuild() // owner: Index; ends when Close cancels rebuildCtx or no pending rebuild remains
+}
+
+func (idx *Index) runBackgroundRebuild() {
+	defer idx.rebuildWg.Done()
+	for {
+		idx.rebuildMu.Lock()
+		if idx.rebuildClosed || idx.rebuildCtx == nil || idx.rebuildCtx.Err() != nil {
+			idx.rebuildRunning = false
+			idx.rebuildPending = false
+			idx.rebuildMu.Unlock()
+			return
+		}
+		parentCtx := idx.rebuildCtx
+		idx.rebuildPending = false
+		idx.rebuildMu.Unlock()
+
+		idx.backgroundRebuilds.Add(1)
+		rctx, cancel := context.WithTimeout(parentCtx, idx.cfg.RebuildTimeout)
+		snap, _, err := idx.Get(rctx)
+		cancel()
+
+		if err != nil {
+			if parentCtx.Err() == nil {
+				idx.rebuildErrors.Add(1)
+			}
+			idx.rebuildMu.Lock()
+			idx.rebuildRunning = false
+			idx.rebuildPending = false
+			idx.rebuildMu.Unlock()
+			return
+		}
+
+		if snap != nil && idx.cfg.LiveCore != nil && parentCtx.Err() == nil {
+			idx.cfg.LiveCore.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "index:ready"})
+		}
+
+		idx.rebuildMu.Lock()
+		if idx.rebuildClosed || !idx.rebuildPending {
+			idx.rebuildRunning = false
+			idx.rebuildPending = false
+			idx.rebuildMu.Unlock()
+			return
+		}
+		// Consume pending before the unlocked currentFastKey probe so any
+		// concurrent triggerRebuildAsync() arriving during the probe sets
+		// rebuildPending=true again and is never overwritten.
+		idx.rebuildPending = false
+		idx.rebuildMu.Unlock()
+
+		// Coalesce burst if the newly published snapshot is already fresh.
+		if snap != nil && !idx.invalidated.Load() && fastKeysMatch(snap.Key, idx.currentFastKey(snap)) {
+			if idx.onPostRebuildProbe != nil {
+				idx.onPostRebuildProbe()
+			}
+			idx.rebuildMu.Lock()
+			if idx.rebuildClosed {
+				idx.rebuildPending = false
+				idx.rebuildRunning = false
+				idx.rebuildMu.Unlock()
+				return
+			}
+			if !idx.rebuildPending && !idx.invalidated.Load() {
+				idx.rebuildRunning = false
+				idx.rebuildMu.Unlock()
+				return
+			}
+			idx.rebuildMu.Unlock()
+		}
+	}
+}
+
 func fastKeysMatch(a, b IndexKey) bool {
 	return a.MainCommitSHA == b.MainCommitSHA &&
 		a.StatusRefSHA == b.StatusRefSHA &&
@@ -210,10 +372,8 @@ func fastKeysMatch(a, b IndexKey) bool {
 }
 
 func (idx *Index) fastBusSnapshot(ctx context.Context) *Snapshot {
-	idx.mu.RLock()
-	snap := idx.snap
-	inv := idx.invalidated
-	idx.mu.RUnlock()
+	snap := idx.snapPtr.Load()
+	inv := idx.invalidated.Load()
 
 	if snap != nil && !inv {
 		claimsRef := idx.readBusRefPairFast(statebus.ChannelClaims)
@@ -221,7 +381,7 @@ func (idx *Index) fastBusSnapshot(ctx context.Context) *Snapshot {
 		statusRef := idx.readBusRefPairFast(statebus.ChannelStatus)
 		var liveSeq int64
 		if idx.cfg.LiveCore != nil {
-			liveSeq = idx.cfg.LiveCore.Seq()
+			liveSeq = idx.cfg.LiveCore.DataSeq()
 		}
 		var remoteBucket int64
 		if claimsRef != "" || hbRef != "" {
@@ -243,11 +403,11 @@ func (idx *Index) fastBusSnapshot(ctx context.Context) *Snapshot {
 }
 
 // Get returns the current immutable Snapshot, reporting whether it was served from warm cache with zero git/disk rebuilds.
-func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
+func (idx *Index) Get(ctx context.Context) (retSnap *Snapshot, retHit bool, retErr error) {
 	// Fast path under read lock: 0 git subprocesses, 0 .trackers/ reads.
 	idx.mu.RLock()
 	snap := idx.snap
-	inv := idx.invalidated
+	inv := idx.invalidated.Load()
 	idx.mu.RUnlock()
 
 	if snap != nil && !inv {
@@ -261,20 +421,32 @@ func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 
-	if idx.cfg.GitCommonDir == "" && idx.cfg.RepoRoot != "" {
-		idx.cfg.GitCommonDir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	wasInvalidated := idx.invalidated.Swap(false)
+	if wasInvalidated {
+		idx.layerActiveSig = ""
 	}
+	defer func() {
+		if wasInvalidated && retErr != nil {
+			idx.invalidated.Store(true)
+		}
+	}()
 
 	fast := idx.currentFastKey(idx.snap)
 
 	// Re-check under write lock in case another goroutine just rebuilt.
-	if idx.snap != nil && !idx.invalidated && fastKeysMatch(idx.snap.Key, fast) {
+	if idx.snap != nil && !wasInvalidated && !idx.invalidated.Load() && fastKeysMatch(idx.snap.Key, fast) {
 		idx.hits.Add(1)
 		return idx.snap, true, nil
 	}
 
+	idx.rebuildInFlight.Store(true)
+	defer idx.rebuildInFlight.Store(false)
+
+	if idx.cfg.Loader.OnRebuildStart != nil {
+		idx.cfg.Loader.OnRebuildStart(ctx)
+	}
+
 	idx.misses.Add(1)
-	idx.invalidated = false
 
 	// Case 2: MainCommitSHA unchanged -> live/bus/worktree delta only (0 git tree reads).
 	if idx.snap != nil && idx.snap.Key.MainCommitSHA == fast.MainCommitSHA && fast.MainCommitSHA != "" {
@@ -502,7 +674,11 @@ func shouldReadItemFile(where, id, rel string) bool {
 		return true
 	}
 	if where == "done" {
-		if rel == "approval.md" || rel == "decisions.md" || rel == "provenance.md" || rel == "spend.md" {
+		switch rel {
+		case "approval.md", "decisions.md", "provenance.md", "spend.md", "explainer.html", "guesses.md", "rework.md":
+			return true
+		}
+		if statsReviewFileRe.MatchString(rel) {
 			return true
 		}
 		return strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md"))
@@ -994,6 +1170,46 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 	if sz, err := strconv.Atoi(strings.TrimSpace(fm["size"])); err == nil {
 		item.Size = sz
 	}
+	if kind == "issue" && fm["fixes"] != "" {
+		rawFixes := frontmatter.IDList(fm["fixes"])
+		var cleanFixes []string
+		for _, f := range rawFixes {
+			if f != "" && !strings.HasPrefix(f, "R") {
+				cleanFixes = append(cleanFixes, f)
+			}
+		}
+		sort.Strings(cleanFixes)
+		item.Fixes = cleanFixes
+	}
+	if kind == "issue" {
+		for rel, body := range files {
+			if m := statsReviewFileRe.FindStringSubmatch(rel); m != nil {
+				item.ReviewRounds++
+				n := len(statsFindingHeadRe.FindAllString(body, -1))
+				item.FindingsTotal += n
+				if m[2] == "001" {
+					item.FindingsRound1 += n
+				}
+			}
+		}
+		if gText, ok := files["guesses.md"]; ok {
+			item.GuessesTotal = len(statsGuessLineRe.FindAllString(gText, -1))
+		}
+		changedGuesses := make(map[string]bool)
+		if rText, ok := files["rework.md"]; ok {
+			item.SendBacks = len(statsReworkLineRe.FindAllString(rText, -1))
+			for _, m := range statsReworkGuessRe.FindAllStringSubmatch(rText, -1) {
+				changedGuesses[m[1]] = true
+			}
+		}
+		if item.GuessesTotal > 0 {
+			u := item.GuessesTotal - len(changedGuesses)
+			if u < 0 {
+				u = 0
+			}
+			item.GuessesUnchanged = u
+		}
+	}
 
 	if checkSh, ok := files["check.sh"]; ok || blobSHAs["check.sh"] != "" {
 		item.HasCheckSh = true
@@ -1020,19 +1236,21 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 	guessesErr := ""
 	if gText, ok := files["guesses.md"]; ok {
 		item.HasGuesses = true
-		item.GuessesText = gText
-		if gs, gerr := trackerfmt.ParseGuesses(gText); gerr == nil {
-			active := trackerfmt.ActiveGuesses(gs)
-			facts := make([]GuessFact, 0, len(active))
-			for _, g := range active {
-				facts = append(facts, GuessFact{
-					ID: g.ID, Step: g.Step, When: g.When, Open: g.Open, Chose: g.Chose, Why: g.Why,
-				})
+		if where != "done" {
+			item.GuessesText = gText
+			if gs, gerr := trackerfmt.ParseGuesses(gText); gerr == nil {
+				active := trackerfmt.ActiveGuesses(gs)
+				facts := make([]GuessFact, 0, len(active))
+				for _, g := range active {
+					facts = append(facts, GuessFact{
+						ID: g.ID, Step: g.Step, When: g.When, Open: g.Open, Chose: g.Chose, Why: g.Why,
+					})
+				}
+				item.Guesses = facts
+				item.GuessesCount = len(facts)
+			} else {
+				guessesErr = gerr.Error()
 			}
-			item.Guesses = facts
-			item.GuessesCount = len(facts)
-		} else {
-			guessesErr = gerr.Error()
 		}
 	}
 	if aText, ok := files["approval.md"]; ok {
@@ -1041,9 +1259,11 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 	}
 	if rText, ok := files["rework.md"]; ok {
 		item.HasRework = true
-		item.ReworkText = rText
-		if rwEntries, rerr := trackerfmt.ParseRework(rText); rerr == nil {
-			item.ReworkEntries = rwEntries
+		if where != "done" {
+			item.ReworkText = rText
+			if rwEntries, rerr := trackerfmt.ParseRework(rText); rerr == nil {
+				item.ReworkEntries = rwEntries
+			}
 		}
 	}
 	irText, hasIR := files["idea-review-001.md"]
@@ -1551,6 +1771,7 @@ func cloneSnapshotWithWithdrawn(cur *Snapshot, stubs []WithdrawnStub, cut int) *
 		SharedNumbers:      cur.SharedNumbers,
 		ReadyHolders:       cur.ReadyHolders,
 		DoneAt:             cur.DoneAt,
+		Templates:          cur.Templates,
 		PreCodeApprovalOff: cur.PreCodeApprovalOff,
 	}
 }
@@ -1666,6 +1887,7 @@ func (idx *Index) runWithdrawnWorker(initialSHA string) {
 		idx.withdrawnMu.Unlock()
 
 		// Strict lock order: acquire idx.mu without holding withdrawnMu.
+		withdrawnChanged := false
 		idx.mu.Lock()
 		if idx.snap != nil && !idx.isWithdrawnClosed() {
 			exists := make(map[string]bool, len(idx.snap.Items))
@@ -1673,11 +1895,17 @@ func (idx *Index) runWithdrawnWorker(initialSHA string) {
 				exists[id] = true
 			}
 			stubs, cut := applyWithdrawnFilter(raw, exists, idx.compactionMap)
+			if cut != idx.snap.WithdrawnCut || !slices.Equal(idx.snap.Withdrawn, stubs) {
+				withdrawnChanged = true
+			}
 			updated := cloneSnapshotWithWithdrawn(idx.snap, stubs, cut)
 			idx.snap = updated
 			idx.snapPtr.Store(updated)
 		}
 		idx.mu.Unlock()
+		if withdrawnChanged && idx.cfg.LiveCore != nil {
+			idx.cfg.LiveCore.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "index:ready"})
+		}
 
 		idx.withdrawnMu.Lock()
 		if idx.withdrawnClosed || idx.withdrawnTarget == "" || idx.withdrawnTarget == targetSHA {
@@ -1893,6 +2121,7 @@ func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapsh
 		WithdrawnCut:       withdrawnCut,
 		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
 		DoneAt:             idx.loadDoneAtLocked(ctx, fast.MainCommitSHA, byID),
+		Templates:          templates,
 		PreCodeApprovalOff: preCodeOff,
 	}
 	finalizeGraphAndAudit(base)
@@ -2056,6 +2285,7 @@ func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapsho
 		WithdrawnCut:       prev.WithdrawnCut,
 		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
 		DoneAt:             doneAt,
+		Templates:          prev.Templates,
 		PreCodeApprovalOff: prev.PreCodeApprovalOff,
 	}
 	finalizeGraphAndAudit(nextBase)
@@ -2268,10 +2498,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 	// Refresh layer branch mapping from local/origin refs when RefsSig changes (0 subprocesses).
 	// Compute layerBuilt in ascending layer position per active raft (prior layer tip for pos > 1, origin/main for pos 1)
 	// before scanWorktreeWaiting so worktree waiting sees accurate Built state.
-	gdir := idx.cfg.GitCommonDir
-	if gdir == "" {
-		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
-	}
+	gdir := idx.gitCommonDir()
 	if err := idx.refreshLayerStateLocked(ctx, gdir, base, fast); err != nil {
 		return nil, err
 	}
@@ -2475,12 +2702,16 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 			}
 		}
 		var cost *CostFact
+		var busSpend []trackerfmt.SpendRow
 		if orig.Kind == "issue" && orig.Where != "done" && orig.Where != "retired" && !orig.Closed {
 			busTSVs := idx.busSpend[id]
 			if len(orig.CommittedSpend) > 0 || len(busTSVs) > 0 {
 				lifeCut := ""
 				if len(orig.Created) >= 10 {
 					lifeCut = orig.Created[:10]
+				}
+				if len(busTSVs) > 0 {
+					busSpend = trackerfmt.UnionSpendRows(orig.CommittedSpend, busTSVs, lifeCut)
 				}
 				tot := trackerfmt.UnionAndSumSpend(orig.CommittedSpend, busTSVs, lifeCut)
 				if tot.Tokens > 0 || tot.Minutes > 0 {
@@ -2512,7 +2743,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 			nextWorkedBy = workedByOf(orig.ProvenanceText, orig.CommittedSpend, idx.busSpend[id], lifeCut, claimWorker)
 		}
 		builtFlag := orig.Built || idx.layerBuilt[id]
-		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links && orig.Built == builtFlag && slices.Equal(orig.WorkedBy, nextWorkedBy) {
+		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && len(orig.BusSpend) == 0 && len(busSpend) == 0 && orig.Links == links && orig.Built == builtFlag && slices.Equal(orig.WorkedBy, nextWorkedBy) {
 			items[id] = orig
 			continue
 		}
@@ -2533,6 +2764,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		cp.Claim = cl
 		cp.Since = since
 		cp.Cost = cost
+		cp.BusSpend = busSpend
 		cp.Links = links
 		items[id] = &cp
 	}
@@ -2561,6 +2793,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		SharedNumbers:      base.SharedNumbers,
 		ReadyHolders:       base.ReadyHolders,
 		DoneAt:             base.DoneAt,
+		Templates:          base.Templates,
 		PreCodeApprovalOff: base.PreCodeApprovalOff,
 	}
 	out.Key.WorktreesSig = computeWorktreesSigTargeted(idx.cfg.RepoRoot, out.Projects, out)

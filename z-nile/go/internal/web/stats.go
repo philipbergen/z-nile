@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"znile/internal/fsx"
@@ -24,10 +25,34 @@ const (
 	statsAbsentWhy     = "No stats facts have been written yet. Run ./zn stats --refresh in a terminal; this pane updates by itself."
 )
 
+type statsFileMemo struct {
+	statsPath   string
+	statsMtime  int64
+	statsSize   int64
+	statsValid  bool
+	statsCommit string
+	statsRaw    json.RawMessage
+	statsDigest string
+
+	viewsPath  string
+	viewsMtime int64
+	viewsSize  int64
+	viewsOK    bool
+	viewsList  []stats.SavedView
+	viewsRaw   []byte
+}
+
 type statsResponse struct {
 	State string            `json:"state"`
 	Why   string            `json:"why,omitempty"`
 	Facts *stats.StatsFacts `json:"facts"`
+	Views []stats.SavedView `json:"views"`
+}
+
+type statsRawResponse struct {
+	State string            `json:"state"`
+	Why   string            `json:"why,omitempty"`
+	Facts json.RawMessage   `json:"facts"`
 	Views []stats.SavedView `json:"views"`
 }
 
@@ -113,11 +138,165 @@ func (h *Handler) readStats() (statsResponse, string) {
 	return statsResponse{State: "ok", Facts: &facts, Views: views}, etag
 }
 
+func (h *Handler) readStatsViewsMemo() ([]stats.SavedView, []byte) {
+	if h.StatsViewsPath == "" {
+		return []stats.SavedView{}, nil
+	}
+	st, err := os.Lstat(h.StatsViewsPath)
+	if err != nil || !st.Mode().IsRegular() {
+		return []stats.SavedView{}, nil
+	}
+	mtime := st.ModTime().UnixNano()
+	size := st.Size()
+	h.statsMu.Lock()
+	if h.statsMemo.viewsOK && h.statsMemo.viewsPath == h.StatsViewsPath && h.statsMemo.viewsMtime == mtime && h.statsMemo.viewsSize == size {
+		views := h.statsMemo.viewsList
+		raw := h.statsMemo.viewsRaw
+		h.statsMu.Unlock()
+		return views, raw
+	}
+	h.statsMu.Unlock()
+
+	views, raw, rerr := h.readStatsViews()
+	if rerr != nil {
+		return []stats.SavedView{}, nil
+	}
+	h.statsMu.Lock()
+	h.statsMemo.viewsPath = h.StatsViewsPath
+	h.statsMemo.viewsMtime = mtime
+	h.statsMemo.viewsSize = size
+	h.statsMemo.viewsOK = true
+	h.statsMemo.viewsList = views
+	h.statsMemo.viewsRaw = raw
+	h.statsMu.Unlock()
+	return views, raw
+}
+
+func (h *Handler) readStatsFileMemo() (raw json.RawMessage, commit, digest string, valid bool) {
+	if h.StatsPath == "" {
+		return nil, "", "", false
+	}
+	st, err := os.Lstat(h.StatsPath)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > maxFacts {
+		return nil, "", "", false
+	}
+	mtime := st.ModTime().UnixNano()
+	size := st.Size()
+	h.statsMu.Lock()
+	if h.statsMemo.statsPath == h.StatsPath && h.statsMemo.statsMtime == mtime && h.statsMemo.statsSize == size {
+		raw = h.statsMemo.statsRaw
+		commit = h.statsMemo.statsCommit
+		digest = h.statsMemo.statsDigest
+		valid = h.statsMemo.statsValid
+		h.statsMu.Unlock()
+		return raw, commit, digest, valid
+	}
+	h.statsMu.Unlock()
+
+	f, err := os.OpenFile(h.StatsPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, "", "", false
+	}
+	defer f.Close()
+	fst, err := f.Stat()
+	if err != nil || !fst.Mode().IsRegular() || fst.Size() > maxFacts {
+		return nil, "", "", false
+	}
+	b, err := io.ReadAll(io.LimitReader(f, maxFacts+1))
+	if err != nil || len(b) > maxFacts {
+		return nil, "", "", false
+	}
+	var hdr struct {
+		Version int    `json:"version"`
+		Commit  string `json:"commit"`
+	}
+	ok := json.Unmarshal(b, &hdr) == nil && hdr.Version == stats.FactsVersion
+	var dig string
+	var rmsg json.RawMessage
+	if ok {
+		sum := sha256.Sum256(b)
+		dig = hex.EncodeToString(sum[:])
+		rmsg = json.RawMessage(b)
+	}
+	h.statsMu.Lock()
+	h.statsMemo.statsPath = h.StatsPath
+	h.statsMemo.statsMtime = mtime
+	h.statsMemo.statsSize = size
+	h.statsMemo.statsValid = ok
+	h.statsMemo.statsCommit = strings.TrimSpace(hdr.Commit)
+	h.statsMemo.statsRaw = rmsg
+	h.statsMemo.statsDigest = dig
+	h.statsMu.Unlock()
+	return rmsg, strings.TrimSpace(hdr.Commit), dig, ok
+}
+
+func statsCommitPrefixFromETag(etag string) string {
+	s := strings.TrimPrefix(strings.TrimSpace(etag), `W/"idx-`)
+	s = strings.TrimPrefix(s, `"idx-`)
+	prefix, _, ok := strings.Cut(s, "-")
+	if !ok {
+		return ""
+	}
+	return prefix
+}
+
+func statsCommitMatches(diskCommit, snapCommit string) bool {
+	if diskCommit == "" || snapCommit == "" {
+		return false
+	}
+	return strings.HasPrefix(diskCommit, snapCommit) || strings.HasPrefix(snapCommit, diskCommit)
+}
+
 func (h *Handler) statsGet(w http.ResponseWriter, r *http.Request) {
+	if fast, ok := h.Index.(FastIndexProvider); ok {
+		body, idxTag, state, found := fast.StatsJSONFast()
+		if state != "" {
+			w.Header().Set("X-Zn-Index-State", state)
+		}
+		views, viewsRaw := h.readStatsViewsMemo()
+		if state == "absent" {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(statsResponse{
+				State: "absent",
+				Why:   statsAbsentWhy,
+				Facts: nil,
+				Views: views,
+			})
+			return
+		}
+		if found {
+			chosenFacts := json.RawMessage(body)
+			chosenDigest := idxTag
+			if h.StatsPath != "" {
+				snapCommit := statsCommitPrefixFromETag(idxTag)
+				if diskRaw, diskCommit, diskDigest, diskOK := h.readStatsFileMemo(); diskOK && statsCommitMatches(diskCommit, snapCommit) {
+					chosenFacts = diskRaw
+					chosenDigest = diskDigest
+				}
+			}
+			sum := sha256.New()
+			sum.Write([]byte(chosenDigest))
+			sum.Write([]byte{0})
+			sum.Write(viewsRaw)
+			etag := `W/"stats-` + hex.EncodeToString(sum.Sum(nil))[:24] + `"`
+			w.Header().Set("ETag", etag)
+			if etagMatches(r.Header.Get("If-None-Match"), etag) {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(statsRawResponse{
+				State: "ok",
+				Facts: chosenFacts,
+				Views: views,
+			})
+			return
+		}
+	}
 	resp, etag := h.readStats()
 	if etag != "" {
 		w.Header().Set("ETag", etag)
-		if r.Header.Get("If-None-Match") == etag {
+		if etagMatches(r.Header.Get("If-None-Match"), etag) {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
@@ -215,6 +394,9 @@ func (h *Handler) handleStatsViews(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, http.StatusInternalServerError, "could not persist saved views")
 		return
 	}
+	h.statsMu.Lock()
+	h.statsMemo.viewsOK = false
+	h.statsMu.Unlock()
 	if h.Core != nil {
 		h.Core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "stats-views"})
 	}

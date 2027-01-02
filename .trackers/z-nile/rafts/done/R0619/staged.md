@@ -1,0 +1,5 @@
+raft: R0619
+main: ee9f24377dbaa0db3818307b2c06da0f226df59b
+tree: a7bf7499c7c2d61b617e40552bd3e7f2a930ee08afcaeb10c9b4cb9cf2255354
+gate: affected
+when: 2027-01-02T05:09:50Z

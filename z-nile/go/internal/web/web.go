@@ -64,6 +64,16 @@ type IndexProvider interface {
 	BusWorkers(ctx context.Context) []BusWorker
 }
 
+// FastIndexProvider is an optional lock-free stale-while-revalidate interface implemented by the hot tracker index.
+type FastIndexProvider interface {
+	UnitsJSONFast() (body []byte, etag string, state string, ok bool)
+	ThemesJSONFast() (body []byte, etag string, state string, ok bool)
+	ApprovalsJSONFast() (body []byte, etag string, state string, ok bool)
+	ItemJSONFast(id string) (body []byte, etag string, state string, ok bool)
+	ExplainerHTMLFast(id string) (body []byte, etag string, state string, ok bool)
+	StatsJSONFast() (body []byte, etag string, state string, ok bool)
+}
+
 // Handler answers the app's three GET paths from a Core.
 type Handler struct {
 	Core           *live.Core
@@ -99,6 +109,8 @@ type Handler struct {
 	ownerMu    sync.RWMutex
 	ownerToken string
 	talkMu     sync.Mutex
+	statsMu    sync.Mutex
+	statsMemo  statsFileMemo
 }
 
 // SetPage changes the page file the next request reads.

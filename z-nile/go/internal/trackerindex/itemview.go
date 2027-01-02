@@ -28,14 +28,23 @@ func (idx *Index) ItemJSON(ctx context.Context, id string) (body []byte, etag st
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	idx.mu.RLock()
-	templates := idx.templates
-	idx.mu.RUnlock()
-	return encodeItemView(snap, id, templates)
+	return encodeItemView(snap, id, snap.Templates)
+}
+
+// ItemJSONFast returns the full unclipped /api/item/<id> payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ItemJSONFast(id string) (body []byte, etag string, state IndexState, ok bool) {
+	if !unitIDShape.MatchString(id) {
+		return nil, "", IndexFresh, false
+	}
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return nil, "", state, false
+	}
+	b, tag, ok := encodeItemView(snap, id, snap.Templates)
+	return b, tag, state, ok
 }
 
 // ExplainerHTML returns the committed or worktree explainer.html bytes and weak ETag for an issue id.
-// Open items are served from RAM; done items fetch the single indexed blob lazily.
 func (idx *Index) ExplainerHTML(ctx context.Context, id string) (body []byte, etag string, ok bool) {
 	if !isIssueID(id) {
 		return nil, "", false
@@ -44,19 +53,37 @@ func (idx *Index) ExplainerHTML(ctx context.Context, id string) (body []byte, et
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	if it := snap.Items[id]; it != nil && it.DocExists && it.Kind == "issue" {
-		if it.ExplainerHTML != "" {
-			b := []byte(it.ExplainerHTML)
-			return b, weakETag(b), true
-		}
-		if it.ExplainerBlobSHA != "" && it.ExplainerBlobSHA != "wt" {
-			if blobs, berr := idx.batchCatFile(ctx, []string{it.ExplainerBlobSHA}); berr == nil {
-				if raw, found := blobs[it.ExplainerBlobSHA]; found {
-					b := []byte(raw)
-					return b, weakETag(b), true
-				}
+	if b, tag, found := explainerFromSnap(snap, id); found {
+		return b, tag, true
+	}
+	if it := snap.Items[id]; it != nil && it.DocExists && it.Kind == "issue" && it.ExplainerBlobSHA != "" && it.ExplainerBlobSHA != "wt" {
+		if blobs, berr := idx.batchCatFile(ctx, []string{it.ExplainerBlobSHA}); berr == nil {
+			if raw, found := blobs[it.ExplainerBlobSHA]; found {
+				b := []byte(raw)
+				return b, weakETag(b), true
 			}
 		}
+	}
+	return nil, "", false
+}
+
+// ExplainerHTMLFast returns explainer.html bytes purely from RAM via lock-free SWR (zero idx.mu, zero git calls).
+func (idx *Index) ExplainerHTMLFast(id string) (body []byte, etag string, state IndexState, ok bool) {
+	if !isIssueID(id) {
+		return nil, "", IndexFresh, false
+	}
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return nil, "", state, false
+	}
+	b, tag, ok := explainerFromSnap(snap, id)
+	return b, tag, state, ok
+}
+
+func explainerFromSnap(snap *Snapshot, id string) ([]byte, string, bool) {
+	if it := snap.Items[id]; it != nil && it.DocExists && it.Kind == "issue" && it.ExplainerHTML != "" {
+		b := []byte(it.ExplainerHTML)
+		return b, weakETag(b), true
 	}
 	for _, wt := range snap.WorktreeApprovals {
 		if wt.ID == id && wt.ExplainerHTML != "" {

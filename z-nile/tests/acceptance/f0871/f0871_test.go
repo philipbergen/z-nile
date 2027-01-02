@@ -194,7 +194,7 @@ func newSWRFixture(t *testing.T, armColdGate bool) *swrFixture {
 	fx.idx = idx
 
 	viewsPath := filepath.Join(stateDir, "stats-views.json")
-	if err := os.WriteFile(viewsPath, []byte(`[{"name":"saved-v1","measure":"list_usd","divide_by":"none","slice":"stage","time_bucket":"day","range":"all"}]`), 0o644); err != nil {
+	if err := os.WriteFile(viewsPath, []byte(`{"version":1,"views":[{"name":"saved-v1","measure":"list_usd","divide_by":"none","slice":"stage","time_bucket":"day","range":"all"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

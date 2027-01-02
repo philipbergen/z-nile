@@ -11,9 +11,10 @@ import (
 
 // Core holds the live state under one mutex. Every op is O(1) map work.
 type Core struct {
-	mu  sync.Mutex
-	cfg Config
-	seq int64
+	mu      sync.Mutex
+	cfg     Config
+	seq     int64
+	dataSeq int64
 	// step 5: the events are trimmed to the current segment; --since reads of older segments come from the store.
 	events      []Event
 	notify      chan struct{} // closed and replaced on every event
@@ -84,6 +85,7 @@ func (c *Core) Restore(snap *Snapshot, events []Event) {
 	if snap != nil {
 		from = snap.Seq
 		c.seq = snap.Seq
+		c.dataSeq = snap.Seq
 		for _, w := range snap.Workers {
 			cp := *w
 			c.workers[w.ID] = &cp
@@ -112,6 +114,9 @@ func (c *Core) Restore(snap *Snapshot, events []Event) {
 		if e.Seq > c.seq {
 			c.seq = e.Seq
 		}
+		if e.Seq > c.dataSeq && !isIndexReadyPoke(e) {
+			c.dataSeq = e.Seq
+		}
 	}
 	for _, w := range c.workers {
 		c.hear(w)
@@ -129,6 +134,17 @@ func (c *Core) Seq() int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.seq
+}
+
+func isIndexReadyPoke(e Event) bool {
+	return e.Kind == "poke" && e.Reason == "index:ready"
+}
+
+// DataSeq returns the newest seq excluding view-refresh "index:ready" pokes.
+func (c *Core) DataSeq() int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.dataSeq
 }
 
 // Snapshot returns the current state.
@@ -308,6 +324,9 @@ func (c *Core) emit(e Event) (Event, error) {
 		return e, fmt.Errorf("event log: %w", err)
 	}
 	c.seq = e.Seq
+	if !isIndexReadyPoke(e) {
+		c.dataSeq = e.Seq
+	}
 	c.events = append(c.events, e)
 	c.apply(e)
 	close(c.notify)
