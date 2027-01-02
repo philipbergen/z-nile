@@ -254,3 +254,78 @@ func TestGoFlag(t *testing.T) {
 		t.Errorf("-- --go passthrough: exit %d out=%q err=%q", code, out, errOut)
 	}
 }
+
+func TestSuiteFlag(t *testing.T) {
+	t.Parallel()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitEnv := gittest.Env(t)
+
+	put(t, root, "z-nile/projects.toml",
+		"[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n\n"+
+			"[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n\n"+
+			"[[project]]\nname = \"arcade\"\nroot = \".trackers/arcade\"\n")
+
+	// Missing and unknown --suite values exit 2.
+	for _, args := range [][]string{{"--suite"}, {"--suite", "bogus"}} {
+		code, out, errOut := runAffected(t, root, gitEnv, args...)
+		if code != 2 || out != "" || errOut == "" {
+			t.Errorf("%v: exit %d out=%q err=%q", args, code, out, errOut)
+		}
+	}
+
+	// harness, game, all return registry-ordered subsets without needing git.
+	for _, tc := range []struct {
+		suite string
+		want  string
+	}{
+		{"harness", "z-nile\n"},
+		{"game", "pickman\narcade\n"},
+		{"all", "pickman\nz-nile\narcade\n"},
+	} {
+		code, out, errOut := runAffected(t, root, gitEnv, "--suite", tc.suite)
+		if code != 0 || out != tc.want || errOut != "" {
+			t.Errorf("--suite %s: exit %d out=%q want=%q err=%q", tc.suite, code, out, tc.want, errOut)
+		}
+	}
+
+	// --suite changed with explicit paths.
+	for _, tc := range []struct {
+		name  string
+		paths []string
+		want  string
+	}{
+		{"game", []string{"pickman/src/A.luau"}, "pickman\narcade\n"},
+		{"harness", []string{"z-nile/check.sh"}, "z-nile\n"},
+		{"root", []string{".luaurc"}, "z-nile\n"},
+		{"mixed", []string{"z-nile/check.sh", "arcade/src/B.luau"}, "pickman\nz-nile\narcade\n"},
+		{"tracker", []string{".trackers/z-nile/issues/c0083/c0083.md"}, ""},
+	} {
+		args := append([]string{"--suite", "changed"}, tc.paths...)
+		code, out, errOut := runAffected(t, root, gitEnv, args...)
+		if code != 0 || out != tc.want || errOut != "" {
+			t.Errorf("changed %s: exit %d out=%q want=%q err=%q", tc.name, code, out, tc.want, errOut)
+		}
+	}
+
+	// --suite changed without paths reads git diff and honors --base.
+	put(t, root, "pickman/src/A.luau", "return 1\n")
+	gittest.Run(t, root, gitEnv, "init", "-q", "-b", "main")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "base")
+	gittest.Run(t, root, gitEnv, "checkout", "-q", "-b", "work")
+	put(t, root, "pickman/src/A.luau", "return 2\n")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "edit")
+
+	code, out, errOut := runAffected(t, root, gitEnv, "--suite", "changed")
+	if code != 0 || out != "pickman\narcade\n" || errOut != "" {
+		t.Errorf("changed git diff: exit %d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runAffected(t, root, gitEnv, "--suite", "changed", "--base", "work")
+	if code != 0 || out != "" || errOut != "" {
+		t.Errorf("changed --base work: exit %d out=%q err=%q", code, out, errOut)
+	}
+}

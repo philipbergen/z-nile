@@ -2,8 +2,10 @@ package watchmap
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"znile/internal/projects"
@@ -45,8 +47,17 @@ func BuildContext(root string, reg projects.Registry) (*Context, []string) {
 			continue
 		}
 		found, why := Collect(FileReader(root), h.Prefix)
-		for spec, paths := range found {
+		specs := make([]string, 0, len(found))
+		for spec := range found {
+			specs = append(specs, spec)
+		}
+		sort.Strings(specs)
+		for _, spec := range specs {
+			paths := found[spec]
 			watches[spec] = paths
+			for _, bad := range Crossings(spec, paths, &reg) {
+				problems = append(problems, fmt.Sprintf("%s (%s): %s belongs to another suite", FileFor(spec), spec, bad))
+			}
 		}
 		problems = append(problems, why...)
 	}

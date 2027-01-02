@@ -83,7 +83,7 @@ func cleanFixtureEnv(extraEnv []string) []string {
 			continue
 		}
 		switch key {
-		case "ZN_TOP", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "ZN_DISPATCH", "ZN_PUBLISH_BROKER":
+		case "ZN_TOP", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "ZN_DISPATCH", "ZN_PUBLISH_BROKER", "ZN_SCRATCH_DIR":
 			continue
 		case "PATH":
 			var kept []string
@@ -98,6 +98,7 @@ func cleanFixtureEnv(extraEnv []string) []string {
 			env = append(env, kv)
 		}
 	}
+	env = append(env, "ZN_SCRATCH_DIR=")
 	return append(env, extraEnv...)
 }
 

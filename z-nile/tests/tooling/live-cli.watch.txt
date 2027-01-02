@@ -1124,6 +1124,7 @@ z-nile/go/internal/watchmap/procstart_darwin.go
 z-nile/go/internal/watchmap/procstart_linux.go
 z-nile/go/internal/watchmap/select.go
 z-nile/go/internal/watchmap/select_test.go
+z-nile/go/internal/watchmap/suites.go
 z-nile/go/internal/watchmap/vacuous.go
 z-nile/go/internal/watchmap/watch.go
 z-nile/go/internal/watchmap/watch_test.go

@@ -1,0 +1,6 @@
+z-nile/check.sh
+z-nile/go/internal/cmd/affected/affected.go
+z-nile/go/internal/cmd/affected/affected_test.go
+z-nile/go/internal/watchmap/context.go
+z-nile/go/internal/watchmap/suites.go
+z-nile/go/internal/watchmap/suites_test.go
