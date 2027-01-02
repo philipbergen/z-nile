@@ -40,6 +40,7 @@ var defaultBoolFlags = map[string]bool{
 	"--ui":             true,
 	"--lessons":        true,
 	"--all-merged":     true,
+	"-h":               true,
 	"--help":           true,
 }
 

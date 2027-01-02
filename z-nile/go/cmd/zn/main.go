@@ -48,8 +48,8 @@ var znileCommit = ""
 // exitRefused is zn's own refusal: the commands use 1 constantly.
 const exitRefused = 4
 
-// usage is `./zn --help`: every command zn runs.
-const usage = `usage: zn <command> ...
+// usage is 'zn --help': every command zn runs.
+const usage = `usage: zn <command> ... (zn <command> -h prints that command's entries)
   [--no-color | --color=auto|always|never]      control ANSI color and terminal layout (auto|always|never)
   new issue <f|d|c> <slug> [--raft R0010] [--wait --found "<where>" [--before <id>]] [--with <id> --found "<where>" [--before <member>]] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active; --wait adds a waiting
@@ -85,6 +85,8 @@ const usage = `usage: zn <command> ...
   merge-ready [<pr>] [--base <sha>] [--head <sha>] [--main <ref>]
                                                 exit 0 when main has not moved or gained only tracker-only commits
                                                 disjoint from the PR (offline with no <pr>, read-only)
+  stage <id> [--kind capture|prep|raft] | stage status <id> | stage drop <id>
+                                                open, inspect, or drop a worktree-free stage
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
                                                 (the bounded runner; it runs in the caller's folder)
@@ -230,6 +232,8 @@ const usage = `usage: zn <command> ...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
   doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)
+  dream [--since <N><d|w|m|q|y>] [--cli <name>] | dream schedule on [--cli <name>]|off|status
+                                                run a dream pass over recent tracker history, or manage its schedule
   affected [--go | --static | --touches <path>... | --project <name> | ...]
                                                 the specs and stages a change reaches (the gate's selector)
   roots [--projects | --luau-dirs [<name>...] | --place-dirs <home>]  every project root, the registry's rows, the folders the format and lint stages read, or the src/ folders only another place of a home maps
@@ -330,6 +334,24 @@ func versionLabel() string {
 	return build
 }
 
+// selfHelpCommands are commands whose own handler prints pinned custom or subcommand-aware help.
+var selfHelpCommands = map[string]bool{
+	"approve":      true,
+	"eval":         true,
+	"gocache":      true,
+	"hook":         true,
+	"kzone":        true,
+	"merge-ready":  true,
+	"outcome":      true,
+	"questions":    true,
+	"release":      true,
+	"replace-file": true,
+	"rework":       true,
+	"run":          true,
+	"tmp":          true,
+	"upgrade":      true,
+}
+
 // isCommand says name is one of zn's commands (nativeGoCommands).
 func isCommand(name string) bool {
 	for _, c := range nativeGoCommands {
@@ -402,9 +424,22 @@ func run(args []string, d deps) int {
 	if len(args) == 0 {
 		return printUsage(d)
 	}
-	switch args[0] {
-	case "--help", "-h", "help":
+	if args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
 		return printUsage(d)
+	}
+	if isCommand(args[0]) && !selfHelpCommands[args[0]] && cli.WantsHelpFor(args[0], args[1:]) {
+		if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), args[0]); err != nil {
+			fmt.Fprintln(d.stderr, err.Error())
+			return 2
+		}
+		if text, ok := cli.UsageOf(usage, args[0]); ok {
+			fmt.Fprintln(d.stdout, text)
+		} else {
+			fmt.Fprintln(d.stdout, usage)
+		}
+		return 0
+	}
+	switch args[0] {
 	case "version":
 		if len(args) > 1 {
 			fmt.Fprintln(d.stderr, "usage: zn version")
@@ -936,7 +971,7 @@ func reworkNeedsTerminal(args []string) bool {
 	for i := 0; i < len(args); {
 		a := args[i]
 		switch a {
-		case "--lessons", "--help", "--owner-apply":
+		case "--lessons", "-h", "--help", "--owner-apply":
 			exempt = true
 			i++
 		case "--note-stdin":

@@ -50,6 +50,7 @@ var (
 		"--ask":         true,
 		"--into":        true,
 		"--lessons":     true,
+		"-h":            true,
 		"--help":        true,
 	}
 	reworkValuedFlags = map[string]bool{
@@ -63,6 +64,7 @@ var (
 		"--ask":         true,
 		"--into":        true,
 		"--lessons":     false,
+		"-h":            false,
 		"--help":        false,
 	}
 	reworkGuessRe = regexp.MustCompile(`^G[1-9]\d*$`)
@@ -158,7 +160,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			return stateutil.CLIFailf("%s (unknown option %s)", reworkUsage, k)
 		}
 	}
-	if len(opts["--help"]) > 0 {
+	if len(opts["--help"]) > 0 || len(opts["-h"]) > 0 {
 		fmt.Fprintln(e.Stdout, reworkUsage)
 		return nil
 	}

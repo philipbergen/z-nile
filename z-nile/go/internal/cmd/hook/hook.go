@@ -55,10 +55,11 @@ func RunWith(ctx context.Context, env guardutil.Env, args []string, d Deps) int 
 		writeString(env.Stderr, hookUsage)
 		return 2
 	}
-	switch args[0] {
-	case "-h", "--help":
+	if cli.WantsHelp(args) {
 		writeString(env.Stdout, hookUsage)
 		return 0
+	}
+	switch args[0] {
 	case "pre-bash":
 		return guardbash.Run(ctx, ensureCheckoutEnv(env), args[1:])
 	case "pre-edit":

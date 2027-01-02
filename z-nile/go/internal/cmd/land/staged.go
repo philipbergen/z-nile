@@ -70,11 +70,17 @@ func (s *stagedLanding) land() error {
 	if err != nil {
 		return stateutil.CLIFailf("%s's stage: %s (nothing was pushed)", s.id, err)
 	}
+	ownPaths, err := s.diffPaths(baseSHA, stageSHA)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	own := len(ownPaths)
 	if s.kind == plumbing.KindCapture {
 		s.homes, s.ids = map[string]string{s.id: s.st.Meta.ItemDir}, []string{s.id}
 	}
-	gated := false
-	for range pushTries {
+	gatedSHA := ""
+	var stagePaths []string
+	for attempt := 1; attempt <= PushTries; attempt++ {
 		mainSHA, err := plumbing.FreshMain(s.ctx, s.st.Main, s.env.Environ)
 		if err != nil {
 			return stateutil.CLIFailf("origin/main could not be read: %s", err)
@@ -86,30 +92,86 @@ func (s *stagedLanding) land() error {
 		if len(conflicts) > 0 {
 			return stateutil.CLIFailf("%s's stage conflicts with origin/main on %s: nothing was pushed (edit the stage, or zn stage drop %s and stage it again)", s.id, strings.Join(conflicts, ", "), s.id)
 		}
+		leftPaths, err := s.diffPaths(mainSHA, merged)
+		if err != nil {
+			return err
+		}
+		if ClassifyStart(own, len(leftPaths)) == StartAlready {
+			return s.alreadyLandedStaged(mainSHA)
+		}
 		if why, err := s.judge(mainSHA, merged); err != nil {
 			return err
 		} else if why != "" {
 			return stateutil.CLIFail(why)
 		}
-		if !gated {
+		if gatedSHA == "" {
 			if _, err := s.gate(); err != nil {
 				return err
 			}
-			gated = true
+			gatedSHA = mainSHA
+			stagePaths = leftPaths
 		}
 		if s.kind == plumbing.KindCapture {
 			s.planSpend()
 		}
 		landed, pushed, words := s.pushStaged(mainSHA, merged)
-		if pushed {
-			return s.done(landed)
+		var (
+			answered   = true
+			moved      bool
+			contains   bool
+			trackerWhy string
+			touched    []string
+		)
+		if !pushed {
+			answered = !strings.HasPrefix(words, publish.BrokerNoAnswer)
+			now, ferr := plumbing.FreshMain(s.ctx, s.st.Main, s.env.Environ)
+			moved = ferr == nil && now != mainSHA
+			contains = moved && s.isAncestor(merged, now)
+			if answered && moved && !contains && attempt < PushTries {
+				trackerWhy = s.checkTrackerOnly(gatedSHA, now)
+				changedPaths, derr := s.diffPaths(gatedSHA, now)
+				if derr != nil && trackerWhy == "" {
+					trackerWhy = fmt.Sprintf("could not diff %s..%s: %s", gatedSHA, now, derr)
+				}
+				touched = Touched(stagePaths, changedPaths)
+			}
 		}
-		s.restoreSpend()
-		if now, ferr := plumbing.FreshMain(s.ctx, s.st.Main, s.env.Environ); ferr != nil || now == mainSHA {
+		step, why := Next(Facts{
+			Attempt:    attempt,
+			Max:        PushTries,
+			Pushed:     pushed,
+			Answered:   answered,
+			Moved:      moved,
+			Contains:   contains,
+			TrackerWhy: trackerWhy,
+			Touched:    touched,
+		})
+		switch step {
+		case StepLanded:
+			if !pushed {
+				landed = merged
+			}
+			return s.done(landed)
+		case StepNoAnswer:
+			s.restoreSpend()
+			return stateutil.CLIFailf("%s: run publish again (its start check finds a push that landed late)", words)
+		case StepUnmoved:
+			s.restoreSpend()
 			return stateutil.CLIFailf("the push failed (origin/main did not move): %s", words)
+		case StepGiveUp:
+			s.restoreSpend()
+			return stateutil.CLIFailf("lost the race to main %d times: run publish again (last push: %s)", PushTries, words)
+		case StepRegate:
+			s.restoreSpend()
+			if _, err := fmt.Fprintf(s.env.Stdout, "%s: running the gate again\n", why); err != nil {
+				return err
+			}
+			gatedSHA = ""
+		case StepAgain:
+			s.restoreSpend()
 		}
 	}
-	return stateutil.CLIFailf("lost the race to main %d times: run publish again", pushTries)
+	return stateutil.CLIFailf("lost the race to main %d times: run publish again", PushTries)
 }
 
 // diskScope is why a file on the stage's disk is no landing's of this kind, even one the same as main's (a file written
@@ -285,6 +347,20 @@ func underDispatch(environ []string) bool {
 	return cli.EnvLookup(environ, "ZN_DISPATCH") != "" ||
 		cli.EnvLookup(environ, "ZN_DISPATCH_DIR") != "" ||
 		cli.EnvLookup(environ, "ZN_PUBLISH_BROKER") != ""
+}
+
+// alreadyLandedStaged drops a stage whose own changes origin/main already holds and exits 0 without gating or pushing.
+func (s *stagedLanding) alreadyLandedStaged(mainSHA string) error {
+	if err := plumbing.DropStage(s.ctx, s.st.Main, s.env.Environ, s.id); err != nil {
+		s.warn("%s is already on main, but its stage could not be dropped: %s (zn stage drop %s)", s.id, err, s.id)
+	}
+	if !underDispatch(s.env.Environ) {
+		if words, _ := deliveryutil.PullMain(s.ctx, s.env); words != "" {
+			s.warn("the main checkout was not brought up to %s: %s", mainSHA, words)
+		}
+	}
+	_, err := fmt.Fprintf(s.env.Stdout, "already landed on main: origin/main %s holds every change of %s's %s stage\n", mainSHA, s.id, s.kind)
+	return err
 }
 
 // done finishes a staged landing: the spend, the stage dropped, the main checkout brought up to it, the watch net.

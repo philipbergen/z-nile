@@ -240,7 +240,7 @@ func (c *command) run(args []string) (int, error) {
 		"--digest":       true,
 		"--project":      true,
 	})
-	if has(opts, "--help") {
+	if has(opts, "--help", "-h") {
 		c.say(usageHelp)
 		return 0, nil
 	}

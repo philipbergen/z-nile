@@ -98,6 +98,29 @@ func TestFormatUsageAndEffectiveCPU(t *testing.T) {
 	}
 }
 
+func TestRunHelp(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"-h", "--help"} {
+		p, err := cmdrun.ParseArgs([]string{flag})
+		if err != nil || !p.Help {
+			t.Fatalf("ParseArgs([%s]) = (%+v, %v), want Help=true", flag, p, err)
+		}
+		var out, errOut bytes.Buffer
+		code := cmdrun.Run(context.Background(), []string{flag}, cmdrun.Options{Stdout: &out, Stderr: &errOut})
+		if code != 0 || !strings.Contains(out.String(), "usage: zn run") || errOut.Len() != 0 {
+			t.Fatalf("Run([%s]): code=%d out=%q err=%q", flag, code, out.String(), errOut.String())
+		}
+	}
+	pAfterDash, err := cmdrun.ParseArgs([]string{"--time", "10", "--", "echo", "--help"})
+	if err != nil || pAfterDash.Help || strings.Join(pAfterDash.Command, " ") != "echo --help" {
+		t.Fatalf("ParseArgs after -- = (%+v, %v)", pAfterDash, err)
+	}
+	pAfterCmd, err := cmdrun.ParseArgs([]string{"echo", "-h"})
+	if err != nil || pAfterCmd.Help || strings.Join(pAfterCmd.Command, " ") != "echo -h" {
+		t.Fatalf("ParseArgs after command = (%+v, %v)", pAfterCmd, err)
+	}
+}
+
 func TestClassifyExit(t *testing.T) {
 	t.Parallel()
 
