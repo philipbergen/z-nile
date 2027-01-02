@@ -94,6 +94,17 @@ func New(cfg Config) *Index {
 	if cfg.AsyncWithdrawn {
 		idx.withdrawnCtx, idx.withdrawnCancel = context.WithCancel(context.Background())
 	}
+	if cfg.SnapshotPath != "" {
+		snap, discarded, err := LoadDiskSnapshot(cfg.SnapshotPath, cfg.RepoRoot)
+		if err == nil && snap != nil {
+			idx.hydratedSnap = snap
+			idx.snapPtr.Store(snap)
+			idx.invalidated.Store(true)
+			idx.diskHydrations.Add(1)
+		} else if discarded {
+			idx.diskDiscards.Add(1)
+		}
+	}
 	return idx
 }
 
@@ -126,6 +137,7 @@ func (idx *Index) Close() {
 		cancel()
 	}
 	idx.withdrawnWg.Wait()
+	idx.persistSnapshot(idx.snapPtr.Load())
 }
 
 // Invalidate marks the cached snapshot stale without acquiring idx.mu so the next Get re-verifies refs and state.
@@ -148,6 +160,10 @@ func (idx *Index) Stats() Stats {
 		AbsentServes:        idx.absentServes.Load(),
 		BackgroundRebuilds:  idx.backgroundRebuilds.Load(),
 		RebuildErrors:       idx.rebuildErrors.Load(),
+		DiskHydrations:      idx.diskHydrations.Load(),
+		DiskWrites:          idx.diskWrites.Load(),
+		DiskDiscards:        idx.diskDiscards.Load(),
+		DiskWriteErrors:     idx.diskWriteErrors.Load(),
 	}
 	if snap := idx.snapPtr.Load(); snap != nil {
 		st.MainCommitSHA = snap.Key.MainCommitSHA
@@ -272,6 +288,29 @@ func (idx *Index) SnapshotFast() (*Snapshot, IndexState) {
 	return snap, IndexStale
 }
 
+// TriggerWarmRefresh schedules one coalesced background rebuild without blocking the caller.
+func (idx *Index) TriggerWarmRefresh() {
+	idx.triggerRebuildAsync()
+}
+
+func (idx *Index) persistSnapshot(snap *Snapshot) {
+	if idx.cfg.SnapshotPath == "" || snap == nil || snap == idx.hydratedSnap {
+		return
+	}
+	idx.diskWriteMu.Lock()
+	defer idx.diskWriteMu.Unlock()
+	cur := idx.snapPtr.Load()
+	if cur == nil || cur == idx.hydratedSnap || cur == idx.lastPersistedSnap {
+		return
+	}
+	if err := WriteDiskSnapshot(idx.cfg.SnapshotPath, idx.cfg.RepoRoot, cur); err != nil {
+		idx.diskWriteErrors.Add(1)
+		return
+	}
+	idx.lastPersistedSnap = cur
+	idx.diskWrites.Add(1)
+}
+
 func (idx *Index) triggerRebuildAsync() {
 	idx.rebuildMu.Lock()
 	if idx.rebuildClosed {
@@ -322,6 +361,9 @@ func (idx *Index) runBackgroundRebuild() {
 
 		if snap != nil && idx.cfg.LiveCore != nil && parentCtx.Err() == nil {
 			idx.cfg.LiveCore.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "index:ready"})
+		}
+		if snap != nil {
+			idx.persistSnapshot(snap)
 		}
 
 		idx.rebuildMu.Lock()
@@ -1888,6 +1930,7 @@ func (idx *Index) runWithdrawnWorker(initialSHA string) {
 
 		// Strict lock order: acquire idx.mu without holding withdrawnMu.
 		withdrawnChanged := false
+		var updated *Snapshot
 		idx.mu.Lock()
 		if idx.snap != nil && !idx.isWithdrawnClosed() {
 			exists := make(map[string]bool, len(idx.snap.Items))
@@ -1898,13 +1941,16 @@ func (idx *Index) runWithdrawnWorker(initialSHA string) {
 			if cut != idx.snap.WithdrawnCut || !slices.Equal(idx.snap.Withdrawn, stubs) {
 				withdrawnChanged = true
 			}
-			updated := cloneSnapshotWithWithdrawn(idx.snap, stubs, cut)
+			updated = cloneSnapshotWithWithdrawn(idx.snap, stubs, cut)
 			idx.snap = updated
 			idx.snapPtr.Store(updated)
 		}
 		idx.mu.Unlock()
 		if withdrawnChanged && idx.cfg.LiveCore != nil {
 			idx.cfg.LiveCore.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "index:ready"})
+		}
+		if withdrawnChanged && updated != nil && !idx.isWithdrawnClosed() {
+			idx.persistSnapshot(updated)
 		}
 
 		idx.withdrawnMu.Lock()

@@ -1,0 +1,31 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 07:20	f0884: implement warm disk snapshot persistence and startup hydration	651	6	build							tokens,wall,cpu,ai
+2027-01-02 07:25	static	0	0	test			213.649	30.742		213.649	tokens,ai
+2027-01-02 07:25	f0884: add disksnap.go to live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2027-01-02 07:36	static	0	0	test			605.739	14.281		605.739	tokens,ai
+2027-01-02 07:48	static	0	0	test			688.808	19.253		688.808	tokens,ai
+2027-01-02 07:52	static	0	0	test			239.367	12.255		239.367	tokens,ai
+2027-01-02 07:53	1 spec	0	0	test			30.258	6.089		30.258	tokens,ai
+2027-01-02 07:54	1 spec	0	0	test			12.645	6.450		12.645	tokens,ai
+2027-01-02 07:59	static	0	0	test			321.601	17.276		321.601	tokens,ai
+2027-01-02 07:59	1 spec	0	0	test			4.704	3.460		4.704	tokens,ai
+2027-01-02 08:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:02	affected	0	0	test			124.077	21.260		124.077	tokens,ai
+2027-01-02 08:03	R0637: verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 08:06	affected	0	0	test			3.750	5.202		3.750	tokens,ai
+2027-01-02 08:06	2 runs	0	0	other			0.144	0.270			tokens,ai
+2027-01-02 08:10	R0637: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 08:12	f0884: address final-review-001 F1-F4	249	17	code-review							tokens,wall,cpu,ai
+2027-01-02 08:12	R0637: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:12	R0637: update trace-001 for F1-F4 fix	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:16	static	0	0	test			151.995	20.931		151.995	tokens,ai
+2027-01-02 08:17	1 spec	0	0	test			59.937	7.202		59.937	tokens,ai
+2027-01-02 08:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:18	R0637: final-refute-001 and trace-001 for 1b85fce8ec	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:23	7 runs	0	0	other			115.754	79.270			tokens,ai
+2027-01-02 08:27	R0637: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2027-01-02 08:30	1 run	0	0	other			44.911	1.979			tokens,ai
+2027-01-02 08:31	f0884: address final-review-002 F1-F2	55	3	code-review							tokens,wall,cpu,ai
+2027-01-02 08:34	static	0	0	test			113.463	11.464		113.463	tokens,ai
+2027-01-02 08:34	1 spec	0	0	test			5.274	4.248		5.274	tokens,ai
+2027-01-02 08:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

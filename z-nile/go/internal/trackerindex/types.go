@@ -365,6 +365,10 @@ type Stats struct {
 	AbsentServes        int64  `json:"absent_serves"`
 	BackgroundRebuilds  int64  `json:"background_rebuilds"`
 	RebuildErrors       int64  `json:"rebuild_errors"`
+	DiskHydrations      int64  `json:"disk_hydrations"`
+	DiskWrites          int64  `json:"disk_writes"`
+	DiskDiscards        int64  `json:"disk_discards"`
+	DiskWriteErrors     int64  `json:"disk_write_errors"`
 	MainCommitSHA       string `json:"main_commit"`
 	TrackerTreeSHA      string `json:"tracker_tree"`
 	ItemCount           int    `json:"item_count"`
@@ -388,6 +392,7 @@ type Config struct {
 	RebuildTimeout  time.Duration
 	Clock           func() time.Time
 	Loader          LoaderHooks
+	SnapshotPath    string
 	// AsyncWithdrawn moves withdrawn-stub git log scans onto an owned background goroutine outside idx.mu.
 	AsyncWithdrawn bool
 }
@@ -572,6 +577,13 @@ type Index struct {
 	absentServes       atomic.Int64
 	backgroundRebuilds atomic.Int64
 	rebuildErrors      atomic.Int64
+	diskHydrations     atomic.Int64
+	diskWrites         atomic.Int64
+	diskDiscards       atomic.Int64
+	diskWriteErrors    atomic.Int64
+	diskWriteMu        sync.Mutex
+	hydratedSnap       *Snapshot
+	lastPersistedSnap  *Snapshot
 	compactionMap      map[string]string
 
 	// Single-flight fastKey probe coalescing (independent of idx.mu and idx.rebuildMu; never held during I/O).

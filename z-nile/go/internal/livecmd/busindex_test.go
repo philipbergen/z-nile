@@ -405,7 +405,7 @@ func TestWebIndexAdapter_FastIndexProviderAndMetaCounters(t *testing.T) {
 	var stderr bytes.Buffer
 	bs := newBusSyncer(core, bus, idx, 15*time.Minute, &stderr)
 	idxMeta, _ := bs.meta()
-	for _, key := range []string{"stale_serves", "absent_serves", "background_rebuilds", "rebuild_errors"} {
+	for _, key := range []string{"stale_serves", "absent_serves", "background_rebuilds", "rebuild_errors", "disk_hydrations", "disk_writes", "disk_discards", "disk_write_errors"} {
 		if _, exists := idxMeta[key]; !exists {
 			t.Errorf("busSyncer.meta() missing %q: %+v", key, idxMeta)
 		}

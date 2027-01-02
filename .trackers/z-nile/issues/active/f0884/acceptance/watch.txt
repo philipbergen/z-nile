@@ -1,0 +1,7 @@
+z-nile/go/internal/livecmd/busindex.go
+z-nile/go/internal/livecmd/busindex_test.go
+z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/trackerindex/disksnap.go
+z-nile/go/internal/trackerindex/disksnap_test.go
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/types.go
