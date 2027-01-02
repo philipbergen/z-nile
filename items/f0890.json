@@ -2,9 +2,9 @@
   "version": 1,
   "id": "f0890",
   "state": "preparing",
-  "stamp": "preparing-silver-crimson-quiet",
-  "base_doc_blob": "eb6f0f4c18c5546ee5f01dc2357e8c5a9e0e77b1",
-  "updated_at": 1798863473.779,
+  "stamp": "preparing-badger-otter-amber",
+  "base_doc_blob": "3fd3cff0f3e99796579cc41dc565006e0466b53e",
+  "updated_at": 1798871774.206,
   "actor": "agent:gemini-4-neon-medium effort unknown",
   "via": ""
 }
