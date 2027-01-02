@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="4d18082dff71970bb0b1aca2109dae59089fbf28709ccd39fd2e227c726d02e9">
+<meta name="zn-contract" content="2c80c2784fb40ecfeb9d72dadc0a02edddd86a308ef3e1c2dac491834551a787">
 <title>f0890: Fanout eager unblocking</title>
 <style>
   :root {
@@ -363,9 +363,9 @@
   <header class="hero">
     <div class="eyebrow">
       <span class="pill accent">f0890</span>
-      <span class="pill ok">feature · normal</span>
+      <span class="pill ok">feature · risky</span>
       <span class="pill teal">pipeline</span>
-      <span class="pill">size ~280</span>
+      <span class="pill">size ~340</span>
     </div>
     <h1>f0890: Fanout eager unblocking</h1>
     <p class="lead">Auto-ready standalone prepared tickets, ignore empty backlog rafts and stale or already-ruled dispatch <code>questions.md</code> files, and attach structured blocker details to every remaining skip and isolation entry in <code>zn work fanout</code>.</p>
@@ -431,15 +431,19 @@
     <section id="changes" class="card">
       <div class="sec-head">
         <h2>What changes where</h2>
-        <span class="sec-note">10 paths from ### Touched modules</span>
+        <span class="sec-note">11 paths from ### Touched modules</span>
       </div>
       <div class="mod-groups">
         <div class="mod-group">
-          <div class="mod-group-head"><span>Question staleness helpers</span><span class="cnt">4</span></div>
+          <div class="mod-group-head"><span>Question staleness helpers</span><span class="cnt">5</span></div>
           <ul class="mod-list">
             <li>
+              <code class="path">z-nile/go/internal/questions/questions.go</code>
+              <span class="desc">Extract shared <code>splitQuestionSections</code> used by both <code>Parse</code> and <code>IsInlineRuled</code> for identical section and duplicate-key handling.</span>
+            </li>
+            <li>
               <code class="path">z-nile/go/internal/questions/map.go</code>
-              <span class="desc">Export <code>IsInlineRuled</code>, <code>AllOpenHumanRuled</code>, and <code>LatestRulingCommitUnix</code> reusing <code>d0854</code>'s ruling grammar.</span>
+              <span class="desc">Extract <code>splitOpenHumanBullets</code> and export <code>HasOpenHumanBullets</code>, <code>IsInlineRuled</code> (fail-closed on duplicate keys, fences, option bullets, and quoted prose), <code>AllOpenHumanRuled</code> (owner rulings only, never <code>Guessed</code>), and <code>LatestRulingCommitUnix</code> (net-added anchored <code>(kind, date)</code> rulings).</span>
             </li>
             <li>
               <code class="path">z-nile/go/internal/questions/map_test.go</code>
@@ -472,11 +476,11 @@
             </li>
             <li>
               <code class="path">z-nile/go/internal/cmd/work/cmd.go</code>
-              <span class="desc">Add <code>filterFanoutInput</code> in <code>fanout()</code> to drop empty backlog rafts and clear stale dispatch <code>questions.md</code> flags.</span>
+              <span class="desc">Add <code>filterFanoutInput</code> in <code>fanout()</code> to drop empty backlog rafts and clear stale dispatch <code>questions.md</code> flags using <code>git log --follow</code> gated on <code>mtime &lt; rulingTS</code>.</span>
             </li>
             <li>
               <code class="path">z-nile/go/internal/cmd/work/fanout.go</code>
-              <span class="desc">Schedule standalone prepared issues as <code>kind: "ready"</code>, add <code>FanoutBlocker</code> and <code>isolated_details</code>, and enrich <code>FormatFanoutPlan</code> lines.</span>
+              <span class="desc">Schedule standalone prepared issues as <code>kind: "ready"</code> with <code>activeRes</code>/<code>selected</code> path-conflict reservation and separate concurrency/serialization skips, add <code>FanoutBlocker</code> and <code>isolated_details</code> across all upstream-backed skip branches, and enrich <code>FormatFanoutPlan</code> lines.</span>
             </li>
             <li>
               <code class="path">z-nile/go/internal/cmd/work/fanout_test.go</code>
@@ -538,11 +542,11 @@
         </ul>
       </div>
       <div class="choice">
-        <h3>Choice 2: Detect ruling commits by added ruling markers</h3>
+        <h3>Choice 2: Fail-closed ruling-commit gating with <code>git log --follow</code></h3>
         <div class="tag-row">Decision</div>
         <ul class="pros">
-          <li>Fail-closed: non-ruling doc edits never clear a fresh <code>questions.md</code>.</li>
-          <li>Newer <code>questions.md</code> written after a ruling commit stays blocking.</li>
+          <li>Fail-closed: <code>AllOpenHumanRuled</code> is gated on <code>mtime &lt; rulingTS</code>, ignores <code>Guessed (agent, ...)</code>, and rejects duplicate keys, quoted/fenced markers, and edited historical ruling lines (net <code>added &gt; removed</code> per <code>(kind, date)</code>).</li>
+          <li><code>--follow</code> prevents <code>zn ready</code>/<code>zn stop</code> moves from fabricating new ruling timestamps from historical lines.</li>
         </ul>
         <ul class="cons">
           <li>Relies on canonical owner-ruling lines (<code>Ruled</code>, <code>RULED</code>, <code>Scope decision</code>, etc.) in the diff.</li>
@@ -559,10 +563,21 @@
           <li>The summary reason string appears in both <code>isolated</code> and <code>isolated_details</code>.</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Choice 4: Reserve <code>Touched modules</code> in Pass 2 before auto-ready</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Prevents mutual deadlock when a standalone prepared issue overlaps an active raft or another standalone issue readied in the same wave.</li>
+          <li>Unknown-path standalone issues run solo only when no active or selected raft exists.</li>
+        </ul>
+        <ul class="cons">
+          <li>Overlapping standalone prepared issues wait one wave for the conflicting raft to land.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">f0890 · zn-contract 4d18082dff71 · self-contained explainer · run zn explain f0890</footer>
+  <footer class="foot">f0890 · zn-contract 2c80c2784fb4 · self-contained explainer · run zn explain f0890</footer>
 
 </div>
 </body>

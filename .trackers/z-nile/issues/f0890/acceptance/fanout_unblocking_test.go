@@ -160,11 +160,11 @@ func cleanFixtureEnv(extra []string) []string {
 	return out
 }
 
-func gitRun(t *testing.T, dir string, args ...string) string {
+func gitRunEnv(t *testing.T, dir string, extraEnv []string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(realGit(), args...)
 	cmd.Dir = dir
-	cmd.Env = cleanFixtureEnv(nil)
+	cmd.Env = cleanFixtureEnv(extraEnv)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -172,6 +172,11 @@ func gitRun(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %s in %s: %v\nstdout: %s\nstderr: %s", strings.Join(args, " "), dir, err, stdout.String(), stderr.String())
 	}
 	return stdout.String()
+}
+
+func gitRun(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	return gitRunEnv(t, dir, nil, args...)
 }
 
 func makeFixtureRepo(t *testing.T, files map[string]string) string {
@@ -195,13 +200,18 @@ func makeFixtureRepo(t *testing.T, files map[string]string) string {
 	return work
 }
 
-func commitAndPush(t *testing.T, repo string, files map[string]string, message string) int64 {
+func commitAndPushAt(t *testing.T, repo string, files map[string]string, message string, unixTS int64) int64 {
 	t.Helper()
 	for rel, body := range files {
 		writeFile(t, filepath.Join(repo, filepath.FromSlash(rel)), body)
 	}
 	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-q", "-m", message)
+	var extra []string
+	if unixTS > 0 {
+		stamp := strconv.FormatInt(unixTS, 10) + " +0000"
+		extra = []string{"GIT_AUTHOR_DATE=" + stamp, "GIT_COMMITTER_DATE=" + stamp}
+	}
+	gitRunEnv(t, repo, extra, "commit", "-q", "-m", message)
 	gitRun(t, repo, "push", "-q", "origin", "main")
 	gitRun(t, repo, "fetch", "-q", "origin", "main")
 	raw := strings.TrimSpace(gitRun(t, repo, "log", "-1", "--format=%ct", "origin/main"))
@@ -210,6 +220,11 @@ func commitAndPush(t *testing.T, repo string, files map[string]string, message s
 		t.Fatalf("parse commit timestamp %q: %v", raw, err)
 	}
 	return ts
+}
+
+func commitAndPush(t *testing.T, repo string, files map[string]string, message string) int64 {
+	t.Helper()
+	return commitAndPushAt(t, repo, files, message, 0)
 }
 
 func runFanoutDryJSON(t *testing.T, repo string, extraEnv []string, args ...string) fanoutPlan {
@@ -350,6 +365,10 @@ func TestF0890AC1_AutoReadyStandalonePrepared(t *testing.T) {
 		".trackers/z-nile/issues/f0013/f0013.md":           issueDoc("f0013", "prepared-one-two-six", "ready", "normal", "", []string{"f0010"}, "## Design\n\n### Touched modules\n- `z-nile/go/internal/cmd/work/work.go`"),
 		".trackers/z-nile/issues/f0013/check.sh":           checkSh,
 		".trackers/z-nile/issues/f0013/idea-review-001.md": ideaRev,
+		// Standalone prepared overlapping f0010's Touched modules (must not ready in same wave).
+		".trackers/z-nile/issues/f0014/f0014.md":           issueDoc("f0014", "prepared-one-two-seven", "ready", "normal", "", nil, "## Design\n\n### Touched modules\n- `z-nile/go/internal/cmd/work/fanout.go`"),
+		".trackers/z-nile/issues/f0014/check.sh":           checkSh,
+		".trackers/z-nile/issues/f0014/idea-review-001.md": ideaRev,
 	}
 	repo := makeFixtureRepo(t, files)
 
@@ -367,13 +386,16 @@ func TestF0890AC1_AutoReadyStandalonePrepared(t *testing.T) {
 	if !slices.Equal(got.Argv, []string{"zn", "ready", "f0010"}) {
 		t.Fatalf("expected f0010 argv=[zn ready f0010], got %+v", got.Argv)
 	}
-	for _, blocked := range []string{"f0011", "f0012", "f0013"} {
+	for _, blocked := range []string{"f0011", "f0012", "f0013", "f0014"} {
 		if _, inTasks := tasks[blocked]; inTasks {
 			t.Fatalf("expected %s to remain skipped, got tasks=%+v", blocked, plan.Tasks)
 		}
 		if _, inSkips := skips[blocked]; !inSkips {
 			t.Fatalf("expected %s in skips, got skips=%+v", blocked, plan.Skips)
 		}
+	}
+	if s14 := skips["f0014"]; s14.BlockerKind != "path_overlap" || s14.BlockedBy != "f0010" {
+		t.Fatalf("expected f0014 skipped for path_overlap with f0010, got %+v", s14)
 	}
 
 	// Execution mode invokes `zn ready f0010`.
@@ -432,8 +454,10 @@ func TestF0890AC2_IgnoreEmptyBacklogRafts(t *testing.T) {
 }
 
 // TestF0890AC3_IgnoreStaleDispatchQuestions verifies stale dispatch questions.md files are ignored
-// (missing item, inline ruled marker, all Open to the human bullets ruled on origin/main, or mtime
-// predating ruling commit) while genuine unanswered questions.md files still block and isolate.
+// (missing item, unique-key inline ruled marker, or mtime predating a ruling commit on origin/main
+// with all Open to the human bullets owner-ruled) while genuine unanswered questions.md files
+// (including duplicate-key files, agent-guessed bullets, post-ruling files on items with historical
+// ruled Open to the human bullets, and fresh files on moved docs) still block and isolate.
 func TestF0890AC3_IgnoreStaleDispatchQuestions(t *testing.T) {
 	t.Parallel()
 	ideaRev := "# Idea review\n\nVerdict: approve\n"
@@ -441,8 +465,8 @@ func TestF0890AC3_IgnoreStaleDispatchQuestions(t *testing.T) {
 		// Inline ruled marker in dispatch questions.md.
 		".trackers/z-nile/issues/f0011/f0011.md":           issueDoc("f0011", "new-stale-one-two", "draft", "normal", "", nil, "## Open to the human\nnone"),
 		".trackers/z-nile/issues/f0011/idea-review-001.md": ideaRev,
-		// Every Open to the human bullet already ruled on origin/main.
-		".trackers/z-nile/issues/f0012/f0012.md":           issueDoc("f0012", "new-stale-one-three", "draft", "normal", "", nil, "## Open to the human\n- F1: Option A or B.\n  Ruled (user, 2026-12-28): Option A."),
+		// Will gain an owner-ruled Open to the human bullet on origin/main; dispatch file will predate it.
+		".trackers/z-nile/issues/f0012/f0012.md":           issueDoc("f0012", "new-stale-one-three", "draft", "normal", "", nil, "## Open to the human\n- F1: Option A or B."),
 		".trackers/z-nile/issues/f0012/idea-review-001.md": ideaRev,
 		// Will gain a ruling commit on origin/main; dispatch file will predate it.
 		".trackers/z-nile/issues/f0013/f0013.md":           issueDoc("f0013", "new-stale-one-four", "draft", "normal", "", nil, "## Open to the human\nnone"),
@@ -454,42 +478,115 @@ func TestF0890AC3_IgnoreStaleDispatchQuestions(t *testing.T) {
 		".trackers/z-nile/issues/f0015/idea-review-001.md": ideaRev,
 		".trackers/z-nile/issues/f0016/f0016.md":           issueDoc("f0016", "new-real-one-seven", "draft", "normal", "", []string{"f0015"}, "## Open to the human\nnone"),
 		".trackers/z-nile/issues/f0016/idea-review-001.md": ideaRev,
-		// Had an earlier ruling commit, then a NEWER genuine questions.md was written after it.
+		// Had an earlier Scope decision ruling commit, then a NEWER genuine questions.md was written after it.
 		".trackers/z-nile/issues/f0017/f0017.md":           issueDoc("f0017", "new-real-one-eight", "draft", "normal", "", nil, "## Open to the human\nnone"),
 		".trackers/z-nile/issues/f0017/idea-review-001.md": ideaRev,
+		// Had an earlier ruled Open to the human bullet, then a NEWER genuine questions.md was written after it (F4).
+		".trackers/z-nile/issues/f0018/f0018.md":           issueDoc("f0018", "new-real-one-nine", "draft", "normal", "", nil, "## Open to the human\n- F1: Earlier question."),
+		".trackers/z-nile/issues/f0018/idea-review-001.md": ideaRev,
+		// Agent-guessed bullet in Open to the human (not owner-ruled, F3).
+		".trackers/z-nile/issues/f0019/f0019.md":           issueDoc("f0019", "new-real-two-zero", "draft", "normal", "", nil, "## Open to the human\n- F1: Option A or B.\n  Guessed (agent, 2026-12-28): Option A."),
+		".trackers/z-nile/issues/f0019/idea-review-001.md": ideaRev,
+		// Historical ruling commit in active/, then fresh questions.md, then moved back to backlog like zn stop (F2).
+		".trackers/z-nile/issues/active/f0020/f0020.md":           issueDoc("f0020", "new-real-two-one", "draft", "normal", "", nil, "## Open to the human\nnone"),
+		".trackers/z-nile/issues/active/f0020/idea-review-001.md": ideaRev,
+		// Duplicate ## Q1 section keys in dispatch questions.md (fail closed, F5).
+		".trackers/z-nile/issues/f0021/f0021.md":           issueDoc("f0021", "new-real-two-two", "draft", "normal", "", nil, "## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0021/idea-review-001.md": ideaRev,
+		// Post-question commit rewording an existing Scope decision line and adding a mid-line prose citation (design-review-001 F1).
+		".trackers/z-nile/issues/f0022/f0022.md":           issueDoc("f0022", "new-real-two-three", "draft", "normal", "", nil, "## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0022/idea-review-001.md": ideaRev,
+		// Unanswered dispatch questions.md quoting a prior Ruled line inside Context prose (design-review-001 F2).
+		".trackers/z-nile/issues/f0023/f0023.md":           issueDoc("f0023", "new-real-two-four", "draft", "normal", "", nil, "## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0023/idea-review-001.md": ideaRev,
+		// Unanswered dispatch questions.md containing RULED marker inside a fenced code block (design-review-001 F2).
+		".trackers/z-nile/issues/f0024/f0024.md":           issueDoc("f0024", "new-real-two-five", "draft", "normal", "", nil, "## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0024/idea-review-001.md": ideaRev,
 	}
 	repo := makeFixtureRepo(t, files)
 
-	// Record ruling commits for f0013 and f0017 on origin/main.
-	rulingTS := commitAndPush(t, repo, map[string]string{
-		".trackers/z-nile/issues/f0013/f0013.md": issueDoc("f0013", "new-stale-one-four", "draft", "normal", "", nil, "Scope decision (user, 2026-12-28): \"proceed with Option A\"\n\n## Open to the human\nnone"),
-		".trackers/z-nile/issues/f0017/f0017.md": issueDoc("f0017", "new-real-one-eight", "draft", "normal", "", nil, "Scope decision (user, 2026-12-28): \"earlier ruling\"\n\n## Open to the human\nnone"),
-	}, "tracker: record 2026-12-28 rulings")
+	baseTS := time.Now().Unix() - 7200
+	// Record ruling commits for f0012, f0013, f0017, f0018, f0020, and f0022 on origin/main at baseTS.
+	rulingTS := commitAndPushAt(t, repo, map[string]string{
+		".trackers/z-nile/issues/f0012/f0012.md":        issueDoc("f0012", "new-stale-one-three", "draft", "normal", "", nil, "## Open to the human\n- F1: Option A or B.\n  Ruled (user, 2026-12-28): Option A."),
+		".trackers/z-nile/issues/f0013/f0013.md":        issueDoc("f0013", "new-stale-one-four", "draft", "normal", "", nil, "Scope decision (user, 2026-12-28): \"proceed with Option A\"\n\n## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0017/f0017.md":        issueDoc("f0017", "new-real-one-eight", "draft", "normal", "", nil, "Scope decision (user, 2026-12-28): \"earlier ruling\"\n\n## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0018/f0018.md":        issueDoc("f0018", "new-real-one-nine", "draft", "normal", "", nil, "## Open to the human\n- F1: Earlier question.\n  Ruled (user, 2026-12-28): Option A."),
+		".trackers/z-nile/issues/active/f0020/f0020.md": issueDoc("f0020", "new-real-two-one", "draft", "normal", "", nil, "Scope decision (user, 2026-12-28): \"earlier active ruling\"\n\n## Open to the human\nnone"),
+		".trackers/z-nile/issues/f0022/f0022.md":        issueDoc("f0022", "new-real-two-three", "draft", "normal", "", nil, "Scope decision (user, 2026-12-15): \"Use God View\"\n\n## Open to the human\nnone"),
+	}, "tracker: record 2026-12-28 rulings", baseTS)
+
+	// Move f0020 from active/ back to backlog at rulingTS+3600 (simulating zn stop after a fresh question at rulingTS+1800).
+	gitRun(t, repo, "mv", ".trackers/z-nile/issues/active/f0020", ".trackers/z-nile/issues/f0020")
+	moveStamp := strconv.FormatInt(rulingTS+3600, 10) + " +0000"
+	gitRunEnv(t, repo, []string{"GIT_AUTHOR_DATE=" + moveStamp, "GIT_COMMITTER_DATE=" + moveStamp}, "commit", "-q", "-m", "tracker: stop f0020")
+	gitRun(t, repo, "push", "-q", "origin", "main")
+	gitRun(t, repo, "fetch", "-q", "origin", "main")
+
+	// Post-question doc edit on f0022 at rulingTS+3600 rewording the existing Scope decision line
+	// and adding a mid-line prose citation (must NOT advance LatestRulingCommitUnix past rulingTS).
+	commitAndPushAt(t, repo, map[string]string{
+		".trackers/z-nile/issues/f0022/f0022.md": issueDoc("f0022", "new-real-two-three", "draft", "normal", "", nil, "Scope decision (user, 2026-12-15): \"Use Grand Plan\"\n\nPer `Scope decision (user, 2026-12-08)` keep the layout.\n\n## Open to the human\nnone"),
+	}, "docs: rename God View to Grand Plan", rulingTS+3600)
 
 	// Missing tracker item f9999.
 	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f9999", "questions.md"), "## Q1\nOrphan question.\n")
 	// Inline ruled marker on f0011.
 	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0011", "questions.md"), "## Q1\nShould we proceed?\nRULED 2026-12-28: yes.\n")
-	// Already-ruled on origin/main for f0012.
-	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0012", "questions.md"), "## Q1\nOption A or B?\n")
+	// Already-ruled on origin/main for f0012, predating the ruling commit.
+	q12 := filepath.Join(repo, ".cache", "dispatch", "f0012", "questions.md")
+	writeFile(t, q12, "## Q1\nOption A or B?\n")
+	beforeRuling := time.Unix(rulingTS-3600, 0)
+	if err := os.Chtimes(q12, beforeRuling, beforeRuling); err != nil {
+		t.Fatalf("chtimes f0012: %v", err)
+	}
 	// Predating ruling commit for f0013.
 	q13 := filepath.Join(repo, ".cache", "dispatch", "f0013", "questions.md")
 	writeFile(t, q13, "## Q1\nStale pre-ruling question.\n")
-	beforeRuling := time.Unix(rulingTS-3600, 0)
 	if err := os.Chtimes(q13, beforeRuling, beforeRuling); err != nil {
 		t.Fatalf("chtimes f0013: %v", err)
 	}
 	// Genuine unanswered questions.md for f0015.
 	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0015", "questions.md"), "## Q1\nUnanswered genuine question.\n")
-	// Newer genuine questions.md after ruling commit for f0017.
+	// Newer genuine questions.md after Scope decision ruling commit for f0017.
 	q17 := filepath.Join(repo, ".cache", "dispatch", "f0017", "questions.md")
 	writeFile(t, q17, "## Q1\nFresh post-ruling question.\n")
-	afterRuling := time.Unix(rulingTS+3600, 0)
+	afterRuling := time.Unix(rulingTS+1800, 0)
 	if err := os.Chtimes(q17, afterRuling, afterRuling); err != nil {
 		t.Fatalf("chtimes f0017: %v", err)
 	}
+	// Newer genuine questions.md after Open to the human ruling commit for f0018 (F4).
+	q18 := filepath.Join(repo, ".cache", "dispatch", "f0018", "questions.md")
+	writeFile(t, q18, "## Q1\nBrand new post-ruling question.\n")
+	if err := os.Chtimes(q18, afterRuling, afterRuling); err != nil {
+		t.Fatalf("chtimes f0018: %v", err)
+	}
+	// Agent-guessed Open to the human bullet for f0019 (F3).
+	q19 := filepath.Join(repo, ".cache", "dispatch", "f0019", "questions.md")
+	writeFile(t, q19, "## Q1\nUnanswered question with agent guess.\n")
+	if err := os.Chtimes(q19, beforeRuling, beforeRuling); err != nil {
+		t.Fatalf("chtimes f0019: %v", err)
+	}
+	// Fresh genuine questions.md written after historical ruling (rulingTS+1800) before move commit (rulingTS+3600) for f0020 (F2).
+	q20 := filepath.Join(repo, ".cache", "dispatch", "f0020", "questions.md")
+	writeFile(t, q20, "## Q1\nFresh question written before zn stop move.\n")
+	if err := os.Chtimes(q20, afterRuling, afterRuling); err != nil {
+		t.Fatalf("chtimes f0020: %v", err)
+	}
+	// Duplicate ## Q1 section keys for f0021 (F5).
+	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0021", "questions.md"), "## Q1: First?\n**Answer:** yes\n## Q1: Second?\n**Answer:** yes\n")
+	// Fresh genuine questions.md for f0022 written at rulingTS+1800 (before the rulingTS+3600 terminology rename commit).
+	q22 := filepath.Join(repo, ".cache", "dispatch", "f0022", "questions.md")
+	writeFile(t, q22, "## Q1\nFresh question written before terminology edit.\n")
+	if err := os.Chtimes(q22, afterRuling, afterRuling); err != nil {
+		t.Fatalf("chtimes f0022: %v", err)
+	}
+	// Unanswered questions.md quoting a prior Ruled line inside Context prose for f0023 (design-review-001 F2).
+	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0023", "questions.md"), "## Q1: Override prior scope ruling?\n\nContext: The ticket currently carries `Ruled (user, 2026-12-20): keep single-wave mode`, which conflicts with the new limit.\n\n- **Option A** (Recommended): Keep the 2026-12-20 ruling.\n- **Option B**: Supersede it.\n")
+	// Unanswered questions.md with a RULED line inside a fenced code block for f0024 (design-review-001 F2).
+	writeFile(t, filepath.Join(repo, ".cache", "dispatch", "f0024", "questions.md"), "## Q1: Confirm format?\n\nExample snippet:\n```markdown\nRULED 2026-12-28: example only\n```\n")
 
-	plan := runFanoutDryJSON(t, repo, nil, "--concurrency", "6")
+	plan := runFanoutDryJSON(t, repo, nil, "--concurrency", "10")
 	tasks := taskByID(plan)
 
 	if _, ok := plan.Isolated["f9999"]; ok {
@@ -506,7 +603,7 @@ func TestF0890AC3_IgnoreStaleDispatchQuestions(t *testing.T) {
 	if plan.Isolated["f0014"] != "" {
 		t.Fatalf("dependent f0014 of unblocked f0013 must not be isolated, got %+v", plan.Isolated)
 	}
-	for _, blocked := range []string{"f0015", "f0016", "f0017"} {
+	for _, blocked := range []string{"f0015", "f0016", "f0017", "f0018", "f0019", "f0020", "f0021", "f0022", "f0023", "f0024"} {
 		if plan.Isolated[blocked] == "" {
 			t.Fatalf("expected genuine-question item %s to remain isolated, got isolated=%+v", blocked, plan.Isolated)
 		}
