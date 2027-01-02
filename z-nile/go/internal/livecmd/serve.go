@@ -217,14 +217,13 @@ func serve(o *optsState, opts Options) int {
 			Bus:            bus,
 			LostAfter:      lostAfter,
 			AsyncWithdrawn: true,
+			SnapshotPath:   filepath.Join(real, trackerindex.DiskSnapshotFile),
 		})
 		defer idx.Close()
 		bs = newBusSyncer(core, bus, idx, lostAfter, stderr)
 		webIdx = webIndexAdapter{idx: idx}
-		// Pre-warm the hot tracker index before serving requests so the first client RPC/HTTP hit is already warm.
-		warmCtx, warmCancel := context.WithTimeout(ctx, 10*time.Second)
-		_, _, _ = idx.Get(warmCtx)
-		warmCancel()
+		// Trigger one coalesced background refresh without blocking daemon startup; any disk-hydrated snapshot is already live.
+		idx.TriggerWarmRefresh()
 	}
 	workerBin, _ := os.Executable()
 	pool, err := testpool.New(testpool.Config{
