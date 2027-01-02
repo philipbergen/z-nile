@@ -1,6 +1,8 @@
 package escalation
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -54,6 +56,24 @@ func TestC0250BoardColumnAndQuotaCapHours(t *testing.T) {
 	}
 	if !slices.Equal(board.Columns(), []string{"blocked", "ticket", "design", "raft", "ready", "run", "done"}) {
 		t.Fatalf("board.Columns() = %v, want blocked first", board.Columns())
+	}
+	if root := os.Getenv("ZN_ROOT"); root != "" {
+		raw, err := os.ReadFile(filepath.Join(root, "z-nile", "templates", "board.html"))
+		if err != nil {
+			t.Fatalf("read z-nile/templates/board.html: %v", err)
+		}
+		html := string(raw)
+		for _, want := range []string{
+			`var COLUMNS = ["blocked", "ticket", "design", "raft", "ready", "run", "done"];`,
+			`blocked: "Blocked"`,
+			`repeat(7,`,
+			`blockedQuestion`,
+			`i.blocked`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("z-nile/templates/board.html missing %q", want)
+			}
+		}
 	}
 
 	// quota_cap_hours: unset -> 0, positive int accepted, 0/negative/float/string refused.

@@ -1,0 +1,17 @@
+# Review 014: c0250 (design mode)
+Inputs: stage `.cache/plumbing/c0250` (`c0250.md`, `check.sh`, `rework.md`, `design-review-013.md`, `design-refute-013.md`, `explainer.html`, `acceptance/cli_block_resolve_test.go`, `acceptance/dispatch_cli_test.go`, `acceptance/docs_test.go`, `acceptance/escalation_test.go`, `acceptance/work_board_quota_test.go`), `origin/main` (`z-nile/go/internal/dispatch/filing.go`, `z-nile/go/internal/cmd/ready/ready.go`, `z-nile/go/internal/cmd/stateutil/raftplan.go`, `z-nile/go/internal/trackerfmt/contract.go`, `z-nile/go/internal/cmd/approve/approve.go`)
+
+Round 3 disposition:
+- F1 (fixed): `c0250NewFixture` in `acceptance/cli_block_resolve_test.go:107` now seeds `.trackers/z-nile/rafts/active/R0010/design-review-001.md` with bracketed `Grouped: [c0050@111111111111]` matching `dispatch.CoveringReview` (`z-nile/go/internal/dispatch/filing.go:15,76-94`), and `acceptance/escalation_test.go:318` aligns `TestC0250EscalationResolutionAndRulings` to bracketed `Grouped: [c0010@111111111111]`. `c0250.md` Design §4 explicitly specifies that `ResolveEdits` reads `oldHash` from `stateutil.ParseGrouped(raftFM["grouped"])[layerID]` and computes `newHash` via `stateutil.RecordHash(layerID, postResolveMemberFiles)` after `blocked:` is removed and `Decided` is inserted; `T_CLI` and `T_ESC` in `check.sh` match the masked SHA-256 digests of the staged acceptance files; `E6` records the end-to-end `R0010` verification (`zn ready R0010` refusing on missing approval before `approval.md`, exiting 0 after `fx.approve("c0050")`, and `zn start R0010` resuming on `R0010/2/c0050`); and all 3 black-box acceptance packages compile cleanly (`go test -c`) against `origin/main`.
+- F2 (fixed): `explainer.html` updates `<meta name="zn-contract">` (line 5), the hero pill (line 368), and the footer (line 587) to the current staged contract hash `678bc58c7af846b66cc77ae06906314e066c3213f7ed4c504e5ed083927ed457`, drops the stale `nestedRaftOf` clause on line 470, and passes `zn explain c0250` (`ok`) against the staged `.trackers/` tree alongside `zn check-design c0250` and `zn decision check c0250`.
+
+No new findings in the delta.
+
+Acceptance audit: c0250 pass — acceptance/cli_block_resolve_test.go uses a detached worktree for `R0010`, seeds required fixture files and bracketed `Grouped: [c0050@111111111111]` in `R0010/design-review-001.md`, adds complete AC3–AC7 and AC10 CLI checks (including pre-approval refusal, post-re-approval `zn ready R0010`, and layer-2 `zn start R0010` resume), and compiles cleanly against `origin/main`.
+Acceptance audit: c0250 pass — acceptance/dispatch_cli_test.go adds AC8 blocking, `questions-refused-1.md`, and `c0256` exchange carry checks and compiles cleanly against `origin/main`.
+Acceptance audit: c0250 pass — acceptance/docs_test.go aligns skill and prompt doc assertions with `c0485` shared PATH `zn` convention without weakening AC12 and compiles cleanly against `origin/main`.
+Acceptance audit: c0250 pass — acceptance/escalation_test.go aligns `TestC0250EscalationResolutionAndRulings` with bracketed `Grouped: [c0010@111111111111]` syntax required by `dispatch.CoveringReview` without weakening AC2 or AC6.
+Acceptance audit: c0250 pass — acceptance/work_board_quota_test.go adds structural `z-nile/templates/board.html` assertions for the 7-column grid, leftmost `Blocked` column, and card reason/`blockedQuestion` without weakening AC9–AC11.
+
+Verdict: approve
+Design record: 3e5c4ee07a17

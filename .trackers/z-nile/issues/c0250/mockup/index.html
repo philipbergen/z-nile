@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>c0250 Mockup — Board Blocked Column</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc; --line:#e3e0d6; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --tint-line:#a97f26;
+  --risky:#b4123a; --risky-bg:#fde0e6;
+  --easy:#0b6b62; --easy-bg:#d5f5ef;
+  --normal:#7a4a00; --normal-bg:#fbefc6;
+  --ok:#146c34; --ok-bg:#d9f6e2;
+  --land:#075985; --land-bg:#d9efff;
+  --feat:#0b6156; --chore:#824b00; --defect:#a61b1b;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038; --line:#55493f; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --tint-line:#d4a550;
+  --risky:#fda4af; --risky-bg:#41202b;
+  --easy:#5eead4; --easy-bg:#0f3438;
+  --normal:#fcd34d; --normal-bg:#372d10;
+  --ok:#86efac; --ok-bg:#123824;
+  --land:#7dd3fc; --land-bg:#11314a;
+  --feat:#6ee7d8; --chore:#fde073; --defect:#fecaca;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-family:var(--display);font-size:22px;font-weight:400;letter-spacing:.01em}
+header .tag{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:999px;background:var(--tint);color:var(--accent);border:1px solid var(--tint-line)}
+header .spacer{flex:1}
+header button{font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);cursor:pointer}
+main{flex:1;display:flex;min-height:0}
+#board{flex:1;overflow:auto;padding:14px 16px}
+#columns{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:10px;align-items:start}
+.col{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.col.is-blocked{background:var(--risky-bg);border-color:var(--risky)}
+.col h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-2);display:flex;justify-content:space-between}
+.col.is-blocked h3{color:var(--risky);font-weight:600}
+.band{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px;margin-bottom:6px}
+.band .raft{font-family:var(--mono);font-size:11px;color:var(--text-2);padding:0 4px 4px}
+.card{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 8px;margin:3px 0;cursor:pointer}
+.card:hover{border-color:var(--accent)}
+.card.sel{outline:2px solid var(--accent);outline-offset:1px}
+.card.blocked-card{border-left:3px solid var(--risky)}
+.card .id{font-family:var(--mono);font-size:11px;color:var(--text-2)}
+.card .type{font-size:11px;font-weight:600;margin-left:4px}
+.t-feature{color:var(--feat)} .t-chore{color:var(--chore)} .t-defect{color:var(--defect)}
+.reason{display:inline-block;margin-top:4px;font-family:var(--mono);font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--risky-bg);color:var(--risky);border:1px solid var(--risky)}
+.bq{display:block;margin-top:4px;font-size:12px;color:var(--text-2);line-height:1.35}
+#pane{width:340px;flex:none;border-left:1px solid var(--line);background:var(--surface);padding:16px;overflow:auto}
+#pane h2{margin:0 0 4px;font-size:17px}
+#pane .meta{font-family:var(--mono);font-size:11px;color:var(--text-2);margin-bottom:12px}
+#pane h3{margin:14px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-2)}
+#pane pre{margin:6px 0;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:11px;white-space:pre-wrap;word-break:break-word}
+.mock-foot{padding:6px 16px;font-size:11px;color:var(--text-2);border-top:1px solid var(--line);background:var(--surface)}
+</style>
+</head>
+<body>
+<header>
+  <h1>z-nile board</h1>
+  <span class="tag">c0250 mockup · made-up data</span>
+  <span class="spacer"></span>
+  <button type="button" id="theme-toggle">Dark theme</button>
+</header>
+<main>
+  <section id="board">
+    <div id="columns"></div>
+  </section>
+  <aside id="pane"></aside>
+</main>
+<footer class="mock-foot">7-column grid: Blocked column sits first (leftmost) and displays each blocked issue/raft's reason and truncated question (up to 200 runes). Click any card to inspect its resolution command. Zero purple; philip-bergen.com gold-e palette.</footer>
+<script>
+(function () {
+  var COLUMNS = ["blocked", "ticket", "design", "raft", "ready", "run", "done"];
+  var LABEL = { blocked: "Blocked", ticket: "Idea", design: "Design", raft: "Bundle", ready: "Ready", run: "Code", done: "Landed" };
+  var ITEMS = {
+    "R0912": { id: "R0912", column: "blocked", label: "chore", title: "Queue retry backoff", blocked: "red-gate", blockedQuestion: "Acceptance check AC4 failed twice because fixture repo lacked user.email. Retry after fixing seed or amend design?", cmd: "zn resolve R0912 retry --answer \"fix fixture seed and re-run\"", raft: null, details: "Layer: c0914 (c0913 already landed in done/). Parked branch: R0912/2/c0914." },
+    "c0918": { id: "c0918", column: "blocked", label: "feature", title: "Add digest warning", blocked: "needs-decision", blockedQuestion: "Should the warning print to stderr in offline list commands or only in zn audit?", cmd: "zn resolve c0918 approve --answer \"print only in zn audit\"", raft: null, details: "Preparing issue blocked under dispatch. Session recorded in escalation.md." },
+    "c0921": { id: "c0921", column: "ticket", label: "defect", title: "Trim trailing CR in parser", details: "Unstarted idea in backlog." },
+    "c0925": { id: "c0925", column: "design", label: "chore", title: "Document stage lock", details: "Draft design in progress." },
+    "c0930": { id: "c0930", column: "raft", label: "feature", title: "Compact board legend", raft: "R0931", details: "Grouped in raft R0931." },
+    "c0932": { id: "c0932", column: "ready", label: "chore", title: "Pin tool version check", details: "Prepared and approved; waiting to start." },
+    "c0935": { id: "c0935", column: "run", label: "feature", title: "Filter blocked chips", raft: "R0936", details: "Active layer 1 of 1." },
+    "c0940": { id: "c0940", column: "done", label: "chore", title: "Cleanup stale tmp refs", details: "Landed on origin/main." }
+  };
+  var BANDS = {
+    blocked: [{ raft: "R0912", ids: ["R0912"] }, { raft: null, ids: ["c0918"] }],
+    ticket: [{ raft: null, ids: ["c0921"] }],
+    design: [{ raft: null, ids: ["c0925"] }],
+    raft: [{ raft: "R0931", ids: ["c0930"] }],
+    ready: [{ raft: null, ids: ["c0932"] }],
+    run: [{ raft: "R0936", ids: ["c0935"] }],
+    done: [{ raft: null, ids: ["c0940"] }]
+  };
+  var selected = "R0912";
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function render() {
+    var colEl = document.getElementById("columns");
+    colEl.innerHTML = COLUMNS.map(function (c) {
+      var bands = BANDS[c] || [];
+      var count = bands.reduce(function (n, b) { return n + b.ids.length; }, 0);
+      var body = bands.map(function (b) {
+        var head = b.raft ? '<div class="raft">' + esc(b.raft) + "</div>" : "";
+        var cards = b.ids.map(function (id) {
+          var it = ITEMS[id];
+          var cls = "card" + (it.blocked ? " blocked-card" : "") + (id === selected ? " sel" : "");
+          var extra = it.blocked
+            ? '<span class="reason">' + esc(it.blocked) + '</span><span class="bq">' + esc(it.blockedQuestion) + "</span>"
+            : "";
+          return '<button type="button" class="' + cls + '" data-id="' + esc(id) + '"><span class="id">' + esc(id) +
+            '</span><span class="type t-' + esc(it.label) + '">' + esc(it.label) + "</span><br>" + esc(it.title) + extra + "</button>";
+        }).join("");
+        return '<div class="band">' + head + cards + "</div>";
+      }).join("");
+      return '<div class="col' + (c === "blocked" ? " is-blocked" : "") + '" data-column="' + c + '"><h3><span>' + LABEL[c] + "</span><span>" + count + "</span></h3>" + body + "</div>";
+    }).join("");
+    var it = ITEMS[selected];
+    var pane = document.getElementById("pane");
+    var html = "<h2>" + esc(it.id) + " " + esc(it.title) + '</h2><div class="meta">' + esc(LABEL[it.column]) + " · " + esc(it.label) + (it.blocked ? " · blocked: " + esc(it.blocked) : "") + "</div>";
+    if (it.blocked) {
+      html += "<h3>Question</h3><p>" + esc(it.blockedQuestion) + "</p><h3>Resume</h3><pre>" + esc(it.cmd) + "</pre>";
+    }
+    html += "<h3>Details</h3><p>" + esc(it.details) + "</p>";
+    pane.innerHTML = html;
+  }
+  document.getElementById("columns").addEventListener("click", function (e) {
+    var btn = e.target.closest("button.card");
+    if (!btn) return;
+    selected = btn.getAttribute("data-id");
+    render();
+  });
+  document.getElementById("theme-toggle").addEventListener("click", function (e) {
+    var root = document.documentElement;
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    e.target.textContent = next === "dark" ? "Light theme" : "Dark theme";
+  });
+  render();
+})();
+</script>
+</body>
+</html>

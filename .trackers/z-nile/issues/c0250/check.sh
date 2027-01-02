@@ -79,23 +79,31 @@ tidy() {
   return "$rc"
 }
 
-T_ESC=c50882a0f3492d63cdd91e3ed3b35c4043af47d99e6ce64753043ebbaa48ba0d
+T_ESC=dc9476a99f6c4f3017d02ad703c0cfe34f989d02ca902db5d024e32d88e228f4
 T_STATUS=fd57f2de63015454ff18a290501f4d223002aa712eeabf4794504e0f17a854e5
 T_PUB=8e847eaa67ef10fa205af520b6c5e71951e65de1f83b4a2445c93b867fc85645
-T_CLI=522953859737f4e46db88d5802703eb70292fb3eb010c891ce21275dd1c39cdc
+T_CLI=c05a2b84989778cbebb4a80ed74c9e937e3f0478a9c9fa51dbd0d79485f987b3
 T_DISP=95a81f91aeaa62760f9b468f65f96b99f844fd01c11d0e6d436fddd2869d957f
-T_DCLI=02e91c79612a6feeb65fcee1501624c5875da58f17bd23778e04fc6018dcea19
-T_WBQ=e10768407c051d1549f6b36e918fc50dcbbd1450af1eb7f928a931edd48b6e8f
+T_DCLI=17181b50b69626a25490a87a62c954804d4e721bb594fc655f48b7593125abb4
+T_WBQ=a25ab38cb2e9d8076c8f25af39bc224db60e93e846cb7c0a826ec77122a28a9e
 T_AUDIT=8e780e6d78d80f10d6d9c4945b438d6b536de1b6f79c874173f51740c1a739d7
-T_DOCS=d1d52b3f95fa92146989cdc794b7cd2241448ecdcae94be271b8a2cc0c861f50
+T_DOCS=18dd39122d826ea67c8b61989b4d68f34980228872c17542a53c916a007bf316
 
 ac1() {
   gotest "$T_STATUS" status_test.go internal/cmd/stateutil '^TestC0250StatusBlockedAndEdges$' &&
     gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIStatusRefusesBlockAndUnblock$'
 }
+ac6() {
+  gotest "$T_ESC" escalation_test.go internal/escalation '^TestC0250EscalationResolutionAndRulings$' &&
+    gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIResolveDecisionsAndRulings$'
+}
 ac8() {
   gotest "$T_DISP" dispatch_block_test.go internal/dispatch '^TestC0250Dispatch' &&
     gotest "$T_DCLI" dispatch_cli_test.go internal/cmd/dispatch '^TestC0250DispatchCLIBehavior$'
+}
+ac10() {
+  gotest "$T_WBQ" work_board_quota_test.go internal/cmd/escalation '^TestC0250BoardColumnAndQuotaCapHours$' &&
+    gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBoardListStatusRaftPlanFold$'
 }
 
 check "AC1: \`blocked\` is a status with the edges \`preparing>blocked\`, \`active>blocked\`, \`blocked>new\` and \`blocked>prepared\`, stamped and parsed like the others; \`./zn status\` neither blocks nor unblocks." ac1
@@ -104,19 +112,19 @@ check "AC2: \`internal/escalation\` parses and checks a note (every section, eve
 check "AC3: \`./zn block <issue> <reason>\` on a \`preparing\` issue publishes one commit with the \`blocked-…\` status, \`blocked: <reason>\` and \`escalation.md\`, and refuses an unknown reason, a bad note, a note that already holds a resolution, the main checkout, a member of an active raft (naming its raft and \`--layer\`) and the reason \`tripwire\` in an agent session; on a blocked item whose note is missing or unreadable it re-files the note without a move." \
   gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBlockPreparingIssue$'
 check "AC4: \`./zn block <R> <reason>\` on an active raft moves it and its active members to the backlog blocked (a member in \`done/\` stays), adds the note to the raft's folder, enforces f0627 handoff parts, removes the prompt and claim file, names the parked branches and PRs and comments on the Layer's PR; a second block keeps the resolved note as \`escalation-NNN.md\`; the Layer is \`--layer\`, required when two or more members are still in \`active/\`, or else the only member still there, never the current branch, a done \`--layer\` is refused." \
-  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBlockActiveRaftAndResolveGuards$'
+  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBlockActiveRaftAndArchive$'
 check "AC5: \`./zn resolve\` is refused with \`ZN_DISPATCH\` or \`ZN_HEADLESS\` set, requires \`--said\` in an agent session and records it quoted, requires none in a terminal, refuses a resolve from the session that filed the block and an item that is not blocked, needs one \`--rule\` per open id of a \`review-exhausted\` note, and quotes \`--said\` in an agent session's Decided line." \
-  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBlockActiveRaftAndResolveGuards$'
+  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIResolveGuards$'
 check "AC6: each decision moves the item as the table says, appends \`## Resolution\`, removes \`blocked:\`, appends exactly one \`unblocked\` row to \`provenance.md\` and keeps \`rank:\`; \`amend-design\` and \`split\` on a raft take the \`Layer:\` member out of the raft, and \`split\` makes a new backlog issue and a \`Scope decision\` line; \`abort\` on a raft leaves it \`prepared\` and names the parked branches and PRs; the rulings are recorded and \`./zn rulings\` writes them as \`Ruled (user, …)\` lines; a raft the Layer leaves empty moves to \`done/\` or \`retired/\`; on a draft raft \`approve\` and \`amend-design\` act as \`retry\` and \`split\` is refused." \
-  gotest "$T_ESC" escalation_test.go internal/escalation '^TestC0250EscalationResolutionAndRulings$'
+  ac6
 check "AC7: \`approve\` on a raft writes the Decided line in the \`Layer:\` member, and \`ready\` refuses until that member is approved again; \`retry\` makes the raft \`prepared\`, and \`ready\` and \`start\` resume at the blocked layer on its parked branch; \`resolve approve\` re-records the member's \`grouped:\` so that \`ready\` passes after the user's approve; a raft with a landed member resumes at layer 2 and leaves the done member byte for byte unchanged." \
-  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIBlockActiveRaftAndResolveGuards$'
+  gotest "$T_CLI" cli_block_resolve_test.go internal/cmd/escalation '^TestC0250CLIReadyAndResumeAfterResolve$'
 check "AC8: a dispatched step that blocks stops the chain with exit 3 naming \`resolve\`; \`dispatch.Next\` stops first on a blocked item; \`dispatch retry\` is refused while blocked, with or without an answer flag; c0256's item \`questions.md\` path and capture path stay beside the block (F4(a)); the dispatch prompt tells item steps to write \`escalation.md\` and run \`./zn block\` (with \`--layer\` for rafts) and never \`./zn done\`; \`NestedStop\` names the raft folder for an active raft's layer; \`ResumeStep\` returns \`z-run\`, \`z-raft\` or \`z-design\`." \
   ac8
 check "AC9: a blocked raft is not claimable, \`oneReason\` and \`ForRaft\` say so, \`RaftFact.Questions\` stays intact beside \`Blocked\`, and \`ReadyCheckReason\` refuses a blocked raft first." \
   gotest "$T_WBQ" work_board_quota_test.go internal/cmd/escalation '^TestC0250WorkAndReadycheckBlocked$'
 check "AC10: the board's first column is \`blocked\`, \`board.ColumnOf(\"blocked\", _)\` maps to it, blocked cards carry reason and question, \`./zn list\` and \`./zn status\` print blocked items first, and \`raft-plan\` skips and \`fold\` refuses issues listed in a blocked raft." \
-  gotest "$T_WBQ" work_board_quota_test.go internal/cmd/escalation '^TestC0250BoardColumnAndQuotaCapHours$'
+  ac10
 check "AC11: \`quota_cap_hours\` is read from \`[dispatch]\` in \`.models.toml\`, unset returns 0, and a value that is not a whole number of at least 1 is refused naming \`dispatch.quota_cap_hours\`." \
   gotest "$T_WBQ" work_board_quota_test.go internal/cmd/escalation '^TestC0250BoardColumnAndQuotaCapHours$'
 check "AC12: \`zz-rules\`, \`z-work\` (and its embedded \`z-work.md\`), \`z-design\`, \`z-raft\`, \`z-stop\`, \`zz-execute\`, \`zz-review\`, \`templates/prompt.md\` and \`README.md\` say block and resolve, follow F2(a) and F4(a), define \`review-exhausted\` without a hardcoded round count, say \`quota_cap_hours\`, and mark c0250 \`exists\`." \

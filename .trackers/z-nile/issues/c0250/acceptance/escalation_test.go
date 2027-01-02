@@ -315,7 +315,7 @@ func TestC0250EscalationResolutionAndRulings(t *testing.T) {
 	if _, err := ApplyRulings(missingDoc, parsed, "2026-12-20"); err == nil {
 		t.Fatal("ApplyRulings accepted bullet with no recorded ruling")
 	}
-	rev := "grouped: [c0010@111111111111, c0020@222222222222]\nGrouped: c0010@111111111111\n"
+	rev := "grouped: [c0010@111111111111, c0020@222222222222]\nGrouped: [c0010@111111111111]\n"
 	updated := RerecordGrouped(rev, "c0010", "111111111111", "aaaaaaaaaaaa")
 	if !strings.Contains(updated, "c0010@aaaaaaaaaaaa") || strings.Contains(updated, "c0010@111111111111") {
 		t.Errorf("RerecordGrouped failed:\n%s", updated)

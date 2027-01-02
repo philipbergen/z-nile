@@ -35,19 +35,19 @@ func TestC0250DocsBlockAndResolve(t *testing.T) {
 	c0250MustContain(t, "zz-rules", rules,
 		"blocked",
 		"escalation.md",
-		"./zn block",
-		"./zn resolve",
-		"./zn rulings",
+		"zn block",
+		"zn resolve",
+		"zn rulings",
 		"quota_cap_hours",
 		"tripwire",
 		"--said",
-		"do not run `./zn done`",
+		"do not run `zn done`",
 		"no further review round may run",
 	)
 	work := c0250Read(t, "z-nile/skills/z-work/SKILL.md")
 	c0250MustContain(t, "z-work", work,
 		"escalation.md",
-		"./zn block",
+		"zn block",
 		"--layer",
 		"A human decision is answered with a recorded guess",
 		"Never narrow scope to get green.",
@@ -59,8 +59,8 @@ func TestC0250DocsBlockAndResolve(t *testing.T) {
 		c0250MustContain(t, skill, c0250Read(t, "z-nile/skills/"+skill+"/SKILL.md"), "escalation.md", "## Resolution")
 	}
 	c0250MustContain(t, "z-stop", c0250Read(t, "z-nile/skills/z-stop/SKILL.md"), "resolve", "abort")
-	c0250MustContain(t, "zz-review", c0250Read(t, "z-nile/skills/zz-review/SKILL.md"), "escalation.md", "./zn block")
-	c0250MustContain(t, "prompt.md", c0250Read(t, "z-nile/templates/prompt.md"), "Under `./zn dispatch` do not run `./zn done`", "./zn block")
+	c0250MustContain(t, "zz-review", c0250Read(t, "z-nile/skills/zz-review/SKILL.md"), "escalation.md", "zn block")
+	c0250MustContain(t, "prompt.md", c0250Read(t, "z-nile/templates/prompt.md"), "Under `zn dispatch` do not run `zn done`", "zn block")
 	readme := c0250Read(t, "z-nile/README.md")
 	c0250MustContain(t, "README.md", readme,
 		"*exists* (c0250)",
