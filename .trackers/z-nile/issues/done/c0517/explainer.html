@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="c71427265653baaf9a3ba6f58c34560836fc4e2bbc22cf6482e26bdbc9a78bb9">
+<meta name="zn-contract" content="4e327e3672276f30dcc56998941090fa22059865b4a8fd855d0d89a20756da97">
 <title>c0517 — Lesson effectiveness stats</title>
 <style>
   :root {
@@ -365,7 +365,7 @@
       <span class="pill accent">c0517</span>
       <span class="pill ok">chore · normal</span>
       <span class="pill teal">z-nile · Go CLI</span>
-      <span class="pill">contract c71427265653</span>
+      <span class="pill">contract 4e327e367227</span>
     </div>
     <h1>c0517: Lesson effectiveness stats</h1>
     <p class="lead">Adds read-only <code>./zn lessons --stats</code> in Go to compare each active lesson's committed <code>harvest.md</code> catch citations against strictly post-lesson shipped defects matching its <code>c0166</code> path metadata.</p>
@@ -469,7 +469,7 @@
           <rect x="20" y="34" width="176" height="112" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
           <text x="108" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">zn lessons --stats</text>
           <text x="108" y="90" text-anchor="middle" font-size="11" fill="var(--text-2)">SessionReader Walk(HEAD)</text>
-          <text x="108" y="108" text-anchor="middle" font-size="11" fill="var(--text-2)">+ batched git log --diff-filter=A</text>
+          <text x="108" y="108" text-anchor="middle" font-size="11" fill="var(--text-2)">+ batched git log --diff-filter=AR -M</text>
           <text x="108" y="126" text-anchor="middle" font-size="11" fill="var(--text-2)">(ignores dirty working tree)</text>
           <line x1="196" y1="90" x2="252" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
           <polygon points="250,84 262,90 250,96" fill="var(--ok-fg)"/>
@@ -495,7 +495,7 @@
         <div class="tag-row">Decision</div>
         <ul class="pros">
           <li>Easy for both humans and scripts to parse; surfaces ineffective and graduate-candidate lessons first.</li>
-          <li>Single <code>gitx.SessionReader</code> walk plus one batched <code>git log --diff-filter=A --no-renames</code> pass runs in ~2 s and strictly ignores uncommitted working-tree edits.</li>
+          <li>Single <code>gitx.SessionReader</code> walk plus one batched <code>git log --diff-filter=AR -M --name-status</code> pass tracks renamed lessons back to original creation dates, excludes owner-ruled <code>shipped: no</code> defects via <code>spendutil.IsRuled</code>, matches only concrete path metadata (excluding <code>@skill</code>/<code>@item</code> sentinels), and strictly ignores uncommitted working-tree edits.</li>
         </ul>
         <ul class="cons">
           <li>Does not reflect uncommitted local edits until committed.</li>
@@ -511,10 +511,21 @@
           <li>Adds one file (~230 lines) to <code>internal/cmd/lessons</code>.</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Choice 3: Fix projects.toml fixture syntax in acceptance/stats_test.go (G3 / D3)</h3>
+        <div class="tag-row">Build-time guess</div>
+        <ul class="pros">
+          <li>Adapts line 162 of <code>acceptance/stats_test.go</code> from invalid <code>[projects.z-nile]</code> to valid <code>[[project]]</code> syntax so real <code>projects.AtEnv</code> runs the sequestered acceptance tests unchanged.</li>
+          <li>Alters zero assertions, test cases, acceptance invariants, <code>check.sh</code> lines, or <code>Overrides:</code> entries (audited pass in <code>final-review-001.md</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Touches one setup line under <code>acceptance/</code>, requiring owner re-approval and final-review <code>Acceptance audit:</code> confirmation.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">c0517 · zn-contract c71427265653 · self-contained explainer · run zn explain c0517</footer>
+  <footer class="foot">c0517 · zn-contract 4e327e367227 · self-contained explainer · run zn explain c0517</footer>
 
 </div>
 </body>

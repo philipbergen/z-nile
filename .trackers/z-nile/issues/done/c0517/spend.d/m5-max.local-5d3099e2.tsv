@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:40	affected	0	0	test			464.135	39.334		464.135	tokens,ai
+2027-01-01 07:44	5 runs	0	0	other			310.098	30.575			tokens,ai
+2027-01-01 07:44	c0517: add lessons --stats	722	7	build							tokens,wall,cpu,ai
+2027-01-01 07:51	static	0	0	test			339.618	17.736		339.618	tokens,ai
+2027-01-01 07:51	static	0	0	test			17.567	17.546		17.567	tokens,ai
+2027-01-01 08:05	static	0	0	test			772.610	17.873		772.610	tokens,ai
+2027-01-01 08:14	static	0	0	test			557.618	13.023		557.618	tokens,ai
+2027-01-01 08:24	static	0	0	test			574.813	16.979		574.813	tokens,ai
+2027-01-01 08:25	1 spec	0	0	test			15.454	6.643		15.454	tokens,ai
+2027-01-01 08:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 00:44	affected	0	0	test			1254.599	19.801		1254.599	tokens,ai
+2027-01-02 00:59	affected	0	0	test			850.790	26.151		850.790	tokens,ai
+2027-01-02 00:59	R0624: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 01:05	2 runs	0	0	other			8.950	2.256			tokens,ai
+2027-01-02 01:09	R0624: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 01:13	c0517: address final-review-001 F1-F5	368	18	code-review							tokens,wall,cpu,ai
+2027-01-02 01:13	R0624: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:20	static	0	0	test			379.656	17.353		379.656	tokens,ai
+2027-01-02 01:20	1 spec	0	0	test			4.131	3.137		4.131	tokens,ai
+2027-01-02 01:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 01:21	R0624: update trace-001 and final-refute-001 for 8095313268	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:23	1 run	0	0	other			0.884	0.546			tokens,ai
+2027-01-02 01:25	R0624: final-review-002 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 03:53	R0624: bind c0517	1072	7	deliver	50019435	gemini-helium-high					wall,cpu,ai

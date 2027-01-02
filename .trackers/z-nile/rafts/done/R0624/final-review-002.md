@@ -1,0 +1,21 @@
+# Review 002: R0624 (final mode)
+Inputs: d47d1e9cb1 (layer finish 8095313268); `final-review-001.md`; `final-refute-001.md`; `git diff ed8a279dbf..HEAD`; `git diff origin/main...HEAD`; `.trackers/z-nile/issues/active/c0517/{c0517.md,explainer.html,guesses.md,decisions.md,check.sh,acceptance/stats_test.go,acceptance/watch.txt}`; `z-nile/go/internal/cmd/lessons/{stats.go,stats_test.go,lessons.go}`; `z-nile/go/internal/cmd/spendutil/rework.go`; `z-nile/go/internal/gitx/session.go`.
+
+Round 2 delta review: verified all five findings from `final-review-001.md` against `final-refute-001.md` and `8095313268`, re-checked the `acceptance/` diff against `origin/main`, and checked all touched lines for new defects. No findings remain.
+
+## Round 1 resolution check
+- **F1 [high] — Closed (verified fixed in `8095313268`)**: `lookupFirstCommitDates` (`z-nile/go/internal/cmd/lessons/stats.go:256-333`) now runs one batched `git -c core.quotepath=false log --diff-filter=AR -M --name-status --format=COMMIT:%cs HEAD -- <pathspecs>` pass over active skill bases plus `LegacySkills` and `*/skills/*/lessons/*.md`, remaps `R*` entries backwards in memory (`newPath -> oldPath`), keeps minimum dates (`currentDate < dates[orig]`), and propagates non-nil `--follow` fallback errors instead of swallowing them. Verified directly on `HEAD` (`confirm-landed-before-removing` -> `2026-10-25`, `capture-subject-lists-every-id` -> `2026-10-31`, `accepted-risks-checked-and-decided` -> `2026-10-22`) and by `TestLookupFirstCommitDatesRenamedLesson`.
+- **F2 [high] — Closed (verified fixed in `8095313268`)**: `loadCommittedStats` (`z-nile/go/internal/cmd/lessons/stats.go:467-469`) calls `spendutil.IsRuled(doc.Fields, text)` (same single reader as `zn metrics` and `zn audit`, no import cycle), skipping owner-ruled `shipped: no` defects while keeping unhonoured/fenced `shipped: no` defects counted. Verified by `TestLoadCommittedStatsEdgeCases` (`d0415` excluded, fenced `d0416` counted).
+- **F3 [high] — Closed (verified fixed in `8095313268`)**: `MatchesDefect` (`z-nile/go/internal/cmd/lessons/stats.go:83-114`) matches explicit `l.Paths` directly when non-empty (preserving `c0166` precedence) or iterates only concrete non-empty `areas.Areas[tg]` entries (`!= "@skill"` and `!= "@item"`) via `lessonareas.Overlap`, leaving `PathMatches` and `--for`/`--paths` untouched. Verified by new `TestMatchesDefect` cases and live `./zn lessons --stats` (`z-design/confirmations-bind-what-they-confirm` now reports `3` defects instead of `11`).
+- **F4 [high] — Closed (verified fixed in `8095313268`)**: `.trackers/z-nile/issues/active/c0517/explainer.html` updated to contract hash `4e327e3672276f30dcc56998941090fa22059865b4a8fd855d0d89a20756da97`, adds Choice 3 (`G3`/`D3`), updates the After SVG and Choice 1 prose for F1–F3, and keeps distinct Before/After SVGs with zero purple. Verified `./zn explain c0517` exits 0 (`ok`) and `./zn approve --dry-run c0517` exits 0 (`dry-run ok`).
+- **F5 [medium] — Closed (verified fixed in `8095313268`)**: `z-nile/go/internal/cmd/lessons/stats_test.go` adds parallel tests `TestParseCommittedPaths`, `TestLookupFirstCommitDatesRenamedLesson`, and `TestLoadCommittedStatsEdgeCases` using `t.Parallel()`, `t.TempDir()`, and `gittest.Env(t)` with no writes outside `t.TempDir()`, and `loadCommittedStats` defensively calls `gitx.StartSession(ctx)` (safe when nested: `gitx/session.go:78-80` is a no-op if a session is already active).
+
+## Acceptance audit & Verification
+Acceptance audit: c0517 pass — acceptance/stats_test.go: diff only fixes `initFixtureRepo`'s `z-nile/projects.toml` header from invalid `[projects.z-nile]` to valid `[[project]]` (covered by build guess `G3` in `guesses.md` and `D3` in `decisions.md`); no assertion, test case, `check.sh`, or `Overrides:` entry changed.
+
+- **Verification run**: `go -C z-nile/go test -count=1 ./internal/cmd/lessons ./internal/modtest ./cmd/zn` PASS; `ZN_PROOF_CACHE=off ./zn check c0517` PASS (2/2); `gofmt -l` clean; `go -C z-nile/go vet ./internal/cmd/lessons ./cmd/zn` PASS; `sigguard ./internal/cmd/lessons` PASS; `./zn explain c0517` PASS; `./zn approve --dry-run c0517` PASS; `./zn promote-check R0624` PASS; `./zn watch-check` PASS; `./zn reach-check` PASS; `./zn lessons --stats` outputs 410 active lessons cleanly.
+
+## Judged criteria (final mode)
+- none
+
+Verdict: approve

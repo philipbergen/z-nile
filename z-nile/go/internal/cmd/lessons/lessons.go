@@ -217,7 +217,7 @@ type Split struct {
 }
 
 const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
-	"       zn lessons --tags | --check | --graduate | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
+	"       zn lessons --tags | --check | --graduate | --stats | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)
@@ -2124,7 +2124,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 
 	known := map[string]bool{
 		"--skill": true, "--when": true, "--tag": true, "--full": true,
-		"--tags": true, "--check": true, "--graduate": true,
+		"--tags": true, "--check": true, "--graduate": true, "--stats": true,
 		"--uncovered": true, "--escapes": true, "--unattributed": true, "--check-review": true,
 		"--for": true, "--diff": true, "--paths": true, "--mode": true,
 		"--stale": true, "--rounds": true,
@@ -2142,13 +2142,13 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		optCount++
 	}
 	modes := 0
-	for _, k := range []string{"--tags", "--check", "--graduate", "--uncovered", "--escapes", "--unattributed", "--check-review", "--stale", "--rounds"} {
+	for _, k := range []string{"--tags", "--check", "--graduate", "--stats", "--uncovered", "--escapes", "--unattributed", "--check-review", "--stale", "--rounds"} {
 		if len(flagOpts[k]) > 0 {
 			modes++
 		}
 	}
 	if modes > 0 && (optCount > 1 || (len(flagOpts["--uncovered"]) == 0 && len(flagOpts["--escapes"]) == 0 && len(flagOpts["--unattributed"]) == 0 && len(pos) > 0)) {
-		return usage("--tags, --check, --graduate, --stale, --rounds, --check-review, --uncovered, --escapes and --unattributed take no other option")
+		return usage("--tags, --check, --graduate, --stats, --stale, --rounds, --check-review, --uncovered, --escapes and --unattributed take no other option")
 	}
 	when := ""
 	if vals := flagOpts["--when"]; len(vals) > 0 {
@@ -2187,6 +2187,17 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			fmt.Fprintf(stdout, "SKIP harvest (%s): lessons harvest is suspended (origin/main:z-nile/settings.toml)\n", harvestFlag)
 			return 0
 		}
+	}
+
+	if len(flagOpts["--stats"]) > 0 {
+		facts, statsSources, defects, areas, serr := loadCommittedStats(ctx, dir, opts.Env)
+		if serr != nil {
+			fmt.Fprintf(stderr, "tracker lessons: %s\n", serr.Error())
+			return 1
+		}
+		rows := ComputeEffectiveness(facts, statsSources, defects, areas)
+		fmt.Fprint(stdout, RenderEffectiveness(rows))
+		return 0
 	}
 
 	tree, err := Load(dir)

@@ -364,6 +364,7 @@ z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
 z-nile/go/internal/cmd/lessons/escapes.go
 z-nile/go/internal/cmd/lessons/lessons.go
 z-nile/go/internal/cmd/lessons/relevance.go
+z-nile/go/internal/cmd/lessons/stats.go
 z-nile/go/internal/cmd/livefacts/approvalfacts.go
 z-nile/go/internal/cmd/livefacts/codemap.go
 z-nile/go/internal/cmd/livefacts/jsoncompat.go
