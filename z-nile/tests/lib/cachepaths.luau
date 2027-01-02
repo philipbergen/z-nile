@@ -471,6 +471,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['cacheDir := filepath.Join(cwd, ".cache")'] = "f0616: the jailed pool worker's own .cache, whose top-level links it unlinks and whose gh-none folder it makes; nothing is written through a link",
 		['directTmp = filepath.Join(cwd, ".cache", ".tmp", "pickman-run.XXXXXX")'] = "c0194: socket-room comparison path for the direct runner folder; writes nothing",
 	},
+	["z-nile/go/internal/testsem/core.go"] = {
+		['return filepath.Join(home, ".cache", "zn", "heavy-test-slots"), nil'] = "f0892: user heavy-test-slots dir under HOME/.cache/zn/heavy-test-slots; ensurePrivateDir refuses symlinks and foreign UIDs and writes slot files atomically via temp file + rename(2)",
+	},
 	["z-nile/go/internal/tmp/jail.go"] = {
 		['cache := filepath.Join(dir, ".cache")'] = "c0194: plain-dir checked before ensuring a clone's .cache directory; refuses symlinks",
 		['c := filepath.Join(ownerDir, ".cache")'] = "c0194: path collected for JailProfile after ensureCacheDir verifies plain directory; writes nothing",

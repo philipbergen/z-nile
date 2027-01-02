@@ -35,6 +35,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/stageproof"
 	"znile/internal/store"
+	"znile/internal/testsem"
 	"znile/internal/trackerfmt"
 	"znile/internal/watchmap"
 	"znile/internal/workprofile"
@@ -123,6 +124,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	if len(pos) == 0 || pos[0] == "" {
 		return stateutil.CLIFail("usage: done <R-id> [--through <issue>] [--stage] [--direct] [--match-head <sha>]")
+	}
+	semCfg, semErr := testsem.FromEnv(e.Environ)
+	if semErr != nil {
+		return stateutil.CLIFail(semErr.Error())
 	}
 	staging := len(opts["--stage"]) > 0
 	direct := len(opts["--direct"]) > 0
@@ -425,12 +430,19 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	preProofValid := stageproof.Matches(existingProof, raft.ID, curTree, preMainSHA, requiredGate)
 
 	if !preProofValid {
+		checkLease, lerr := testsem.Acquire(ctx, semCfg, raft.ID, func(line string) {
+			fmt.Fprintln(e.Stdout, line)
+		})
+		if lerr != nil {
+			return stateutil.CLIFail(lerr.Error())
+		}
 		checkEnv := e
 		checkEnv.Environ = deliveryutil.WithEnvOverride(checkEnv.Environ, "ZN_BIND_MEMBERS", strings.Join(bindIDs, ","))
 		if early {
 			checkEnv.Environ = deliveryutil.WithEnvOverride(checkEnv.Environ, "ZN_BIND_EARLY", "1")
 		}
 		okCheck, checkErr := deliveryutil.RunCheck(ctx, checkEnv, *raft, bindIssues)
+		_ = checkLease.Release()
 		if checkErr != nil {
 			return checkErr
 		}
@@ -1036,7 +1048,20 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 					originMain, _ := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main")
 					gateArgs = deliveryutil.DoneGateArgs(mergedOnto, originMain)
 				}
+				var gateLease *testsem.Lease
+				if doneGateMode != "static" {
+					var lerr error
+					gateLease, lerr = testsem.Acquire(ctx, semCfg, landing.ID, func(line string) {
+						fmt.Fprintln(e.Stdout, line)
+					})
+					if lerr != nil {
+						return stateutil.CLIFail(lerr.Error())
+					}
+				}
 				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, gateEnv, e.Stdout, e.Stderr, "bash", gateArgs...)
+				if gateLease != nil {
+					_ = gateLease.Release()
+				}
 				if !gateOK {
 					return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
 				}

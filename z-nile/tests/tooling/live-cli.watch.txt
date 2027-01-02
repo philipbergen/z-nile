@@ -1046,6 +1046,8 @@ z-nile/go/internal/testpool/treemode_linux.go
 z-nile/go/internal/testpool/treemode_linux_test.go
 z-nile/go/internal/testpool/types.go
 z-nile/go/internal/testpool/worker.go
+z-nile/go/internal/testsem/core.go
+z-nile/go/internal/testsem/sem.go
 z-nile/go/internal/tmp/jail.go
 z-nile/go/internal/tmp/leftovers.go
 z-nile/go/internal/tmp/rules.go

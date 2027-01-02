@@ -25,6 +25,7 @@ import (
 	"znile/internal/proofcache"
 	"znile/internal/slowtier"
 	"znile/internal/store"
+	"znile/internal/testsem"
 	"znile/internal/watchmap"
 	"znile/internal/workprofile"
 )
@@ -47,6 +48,10 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail("usage: finish <issue-id>")
 	}
 	id := pos[0]
+	semCfg, semErr := testsem.FromEnv(e.Environ)
+	if semErr != nil {
+		return stateutil.CLIFail(semErr.Error())
+	}
 	stOut, stErr, stCode, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "status", "--porcelain")
 	if err != nil || stCode != 0 {
 		return deliveryutil.GitFailure([]string{"status", "--porcelain"}, stCode, stOut, stErr, err)
@@ -228,7 +233,14 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
+	checkLease, lerr := testsem.Acquire(ctx, semCfg, id, func(line string) {
+		fmt.Fprintln(e.Stdout, line)
+	})
+	if lerr != nil {
+		return stateutil.CLIFail(lerr.Error())
+	}
 	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
+	_ = checkLease.Release()
 	if checkErr != nil {
 		return checkErr
 	}
@@ -372,9 +384,35 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		} else if finishGateMode == "static" {
 			fmt.Fprintln(e.Stdout, "finish: gate.finish=static; skipping affected specs")
 		} else {
+			var verifyLease *testsem.Lease
+			acquireVerify := func() error {
+				if verifyLease != nil {
+					return nil
+				}
+				var lerr error
+				verifyLease, lerr = testsem.Acquire(ctx, semCfg, id, func(line string) {
+					fmt.Fprintln(e.Stdout, line)
+				})
+				if lerr != nil {
+					return stateutil.CLIFail(lerr.Error())
+				}
+				return nil
+			}
+			releaseVerify := func() {
+				if verifyLease != nil {
+					_ = verifyLease.Release()
+					verifyLease = nil
+				}
+			}
 			if finishGateMode == "full" {
+				if aerr := acquireVerify(); aerr != nil {
+					_ = os.Remove(resultsAbs)
+					cleanupScratch()
+					return aerr
+				}
 				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--full")
 				if !gateOK {
+					releaseVerify()
 					_ = os.Remove(resultsAbs)
 					cleanupScratch()
 					return stateutil.CLIFailf("%s: full gate failed", id)
@@ -383,6 +421,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			for _, project := range tracker.Registry.Projects {
 				lOut, lErr, lOK := deliveryutil.OwnAcceptanceSpecs(ctx, e, project.Name, paths)
 				if !lOK {
+					releaseVerify()
 					_ = os.Remove(resultsAbs)
 					cleanupScratch()
 					return stateutil.CLIFailf("affected failed: %s", lErr)
@@ -394,8 +433,15 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 				remaining, satisfied := deliveryutil.PreflightSplit(specs, greenPreflight, homePrefix)
 				if len(remaining) > 0 {
+					if aerr := acquireVerify(); aerr != nil {
+						releaseVerify()
+						_ = os.Remove(resultsAbs)
+						cleanupScratch()
+						return aerr
+					}
 					sOk := deliveryutil.RunSpecs(ctx, e, append([]string{"--project", project.Name, "--out", resultsRel, "--"}, remaining...))
 					if !sOk {
+						releaseVerify()
 						_ = os.Remove(resultsAbs)
 						cleanupScratch()
 						return stateutil.CLIFailf("%s: a spec the watch map selects is red", id)
@@ -408,6 +454,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 					_ = fsx.ReplaceFile(resultsAbs, []byte(merged), 0o644)
 				}
 			}
+			releaseVerify()
 		}
 		cleanupScratch()
 	}

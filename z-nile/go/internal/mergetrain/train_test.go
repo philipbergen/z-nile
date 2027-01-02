@@ -234,7 +234,7 @@ func (r *rig) must(rep Report) {
 
 func TestTrainChains(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b, c := r.enqueue("R0001", main), r.enqueue("R0002", main), r.enqueue("R0003", main)
 	va, vb, vc := a.next(t), b.next(t), c.next(t)
@@ -304,7 +304,7 @@ func TestTrainChains(t *testing.T) {
 
 func TestTrainRequeues(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b, c := r.enqueue("R0001", main), r.enqueue("R0002", main), r.enqueue("R0003", main)
 	va, vb, vc := a.next(t), b.next(t), c.next(t)
@@ -366,7 +366,7 @@ func TestTrainRequeues(t *testing.T) {
 
 func TestTrainGeneration(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b := r.enqueue("R0001", main), r.enqueue("R0002", main)
 	va, vb := a.next(t), b.next(t)
@@ -417,7 +417,7 @@ func TestTrainGeneration(t *testing.T) {
 
 func TestTrainLandingPath(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b := r.enqueue("R0001", main), r.enqueue("R0002", main)
 	va, vb := a.next(t), b.next(t)
@@ -536,7 +536,7 @@ func TestTrainSlowPush(t *testing.T) {
 
 func TestTrainOwnerGone(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{LandTimeout: 40 * time.Millisecond})
+	r := newRig(t, Config{LandTimeout: 40 * time.Millisecond, MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b, c := r.enqueue("R0001", main), r.enqueue("R0002", main), r.enqueue("R0003", main)
 	va, vb, vc := a.next(t), b.next(t), c.next(t)
@@ -563,7 +563,7 @@ func TestTrainOwnerGone(t *testing.T) {
 
 func TestTrainClose(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	a, b := r.enqueue("R0001", main), r.enqueue("R0002", main)
 	va := a.next(t)
@@ -590,7 +590,7 @@ func TestTrainClose(t *testing.T) {
 
 func TestTrainEnqueueWithoutMainIsUnavailable(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, Config{})
+	r := newRig(t, Config{MaxVerifying: 4})
 	main := r.ops.main0()
 	r.ops.mu.Lock()
 	r.ops.remoteErr = errors.New("ls-remote: network down")
@@ -613,5 +613,74 @@ func TestTrainEnqueueWithoutMainIsUnavailable(t *testing.T) {
 	b := r.enqueue("R0002", main) // a train that holds origin's main keeps serving through a failed read
 	if v := b.next(t); v.Action != ActionVerify {
 		t.Fatalf("a train that has read origin's main queues through a failed read: %+v", v)
+	}
+}
+
+func TestTrainSerializesVerifyByDefault(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, Config{})
+	main := r.ops.main0()
+	a, b := r.enqueue("R0001", main), r.enqueue("R0002", main)
+	va := a.next(t)
+	if va.Action != ActionVerify {
+		t.Fatalf("slot 0: want verify, got %+v", va)
+	}
+	wb := b.next(t)
+	if wb.Action != ActionWaiting || wb.HeldBy != "R0001" {
+		t.Fatalf("slot 1: want waiting held by R0001, got %+v", wb)
+	}
+	b.quiet(t, 40*time.Millisecond)
+	if st := r.tr.Status(""); len(st.Queue) != 2 || st.Queue[0].State != StateVerifying || st.Queue[1].State != StateQueued {
+		t.Fatalf("expected R0001 verifying and R0002 queued, got %+v", st.Queue)
+	}
+	r.must(Report{Slot: va.Slot, Gen: va.Gen, Result: ResultVerifiedOK})
+	if p := a.next(t); p.Action != ActionPush {
+		t.Fatalf("slot 0 push: %+v", p)
+	}
+	vb := b.next(t)
+	if vb.Action != ActionVerify || vb.Spec != wb.Spec {
+		t.Fatalf("slot 1 promoted to verify: %+v", vb)
+	}
+}
+
+func TestTrainMaxVerifyingConfigurable(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, Config{MaxVerifying: 2})
+	main := r.ops.main0()
+	a, b, c := r.enqueue("R0001", main), r.enqueue("R0002", main), r.enqueue("R0003", main)
+	va, vb := a.next(t), b.next(t)
+	if va.Action != ActionVerify || vb.Action != ActionVerify {
+		t.Fatalf("with MaxVerifying=2 both R0001 and R0002 verify: %+v %+v", va, vb)
+	}
+	wc := c.next(t)
+	if wc.Action != ActionWaiting || wc.HeldBy != "R0001, R0002" {
+		t.Fatalf("slot 2: want waiting held by R0001, R0002, got %+v", wc)
+	}
+	r.must(Report{Slot: vb.Slot, Gen: vb.Gen, Result: ResultVerifiedOK})
+	vc := c.next(t)
+	if vc.Action != ActionVerify || vc.Spec != wc.Spec {
+		t.Fatalf("slot 2 promoted once R0002 left verifying: %+v", vc)
+	}
+}
+
+func TestTrainWaitingDoesNotExpireVerifyTimeout(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, Config{VerifyTimeout: 100 * time.Millisecond, SlotLifetime: time.Hour})
+	main := r.ops.main0()
+	a, b := r.enqueue("R0001", main), r.enqueue("R0002", main)
+	_ = a.next(t)
+	wb := b.next(t)
+	if wb.Action != ActionWaiting {
+		t.Fatalf("want waiting, got %+v", wb)
+	}
+	// Advance past VerifyTimeout: R0001 expires, R0002 is still queued so it must NOT expire,
+	// and once R0001 fails, R0002 is rebuilt on main and enters verifying fresh.
+	r.ops.advance(150 * time.Millisecond)
+	if ea := a.next(t); ea.End != "failed" {
+		t.Fatalf("R0001 should expire VerifyTimeout: %+v", ea)
+	}
+	vb := b.next(t)
+	if vb.Action != ActionVerify || vb.Base != main {
+		t.Fatalf("R0002 should enter verify fresh, not expire: %+v", vb)
 	}
 }

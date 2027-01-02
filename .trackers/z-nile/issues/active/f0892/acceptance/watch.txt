@@ -1,0 +1,12 @@
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/done/train.go
+z-nile/go/internal/cmd/finish/finish.go
+z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/mergetrain/state.go
+z-nile/go/internal/mergetrain/train_test.go
+z-nile/go/internal/mergetrain/types.go
+z-nile/go/internal/testsem/core.go
+z-nile/go/internal/testsem/sem.go
+z-nile/go/internal/testsem/testsem_test.go
+z-nile/tests/lib/cachepaths.luau
