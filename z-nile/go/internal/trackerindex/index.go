@@ -148,6 +148,8 @@ func (idx *Index) Stats() Stats {
 		AbsentServes:        idx.absentServes.Load(),
 		BackgroundRebuilds:  idx.backgroundRebuilds.Load(),
 		RebuildErrors:       idx.rebuildErrors.Load(),
+		ViewEncodes:         idx.viewEncodes.Load(),
+		GzipEncodes:         idx.gzipEncodes.Load(),
 	}
 	if snap := idx.snapPtr.Load(); snap != nil {
 		st.MainCommitSHA = snap.Key.MainCommitSHA
@@ -2798,6 +2800,23 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 	}
 	out.Key.WorktreesSig = computeWorktreesSigTargeted(idx.cfg.RepoRoot, out.Projects, out)
 	idx.wtSig = out.Key.WorktreesSig
+	out.overlaysApplied = true
+	// Stats depend only on MainCommitSHA, TrackerTreeSHA, and SpendRefSHA; preserve an
+	// already-computed cached stats payload/ETag across non-spend overlay rebuilds (never
+	// from an un-overlayed base and never eagerly computing stats under idx.mu).
+	if base.overlaysApplied &&
+		key.MainCommitSHA != "" &&
+		base.Key.MainCommitSHA == key.MainCommitSHA &&
+		base.Key.TrackerTreeSHA == key.TrackerTreeSHA &&
+		base.Key.SpendRefSHA == key.SpendRefSHA {
+		if cs := base.statsCached.Load(); cs != nil {
+			out.statsOnce.Do(func() {
+				out.statsBody = cs.body
+				out.statsETag = cs.etag
+				out.statsCached.Store(cs)
+			})
+		}
+	}
 	return out, nil
 }
 

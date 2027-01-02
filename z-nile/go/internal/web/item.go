@@ -19,12 +19,38 @@ func (h *Handler) item(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Vary", "Accept-Encoding")
 	if h.Index == nil {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"state": "absent",
 			"why":   "hot tracker index unavailable",
 		})
+		return
+	}
+	if gz, ok := h.Index.(GzipIndexProvider); ok {
+		resp, state, found := gz.ItemEncodedFast(id)
+		if state != "" {
+			w.Header().Set("X-Zn-Index-State", state)
+		}
+		if state == "absent" {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"state": "absent",
+				"why":   "tracker index warming",
+			})
+			return
+		}
+		if !found {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"state": "missing",
+				"why":   "item not found",
+			})
+			return
+		}
+		servePreEncodedGzip(w, r, "application/json", resp)
 		return
 	}
 	if fast, ok := h.Index.(FastIndexProvider); ok {
@@ -73,9 +99,29 @@ func (h *Handler) explainer(w http.ResponseWriter, r *http.Request) {
 	hd.Set("X-Frame-Options", "DENY")
 	hd.Set("Referrer-Policy", "no-referrer")
 	hd.Set("Cache-Control", "no-store")
+	hd.Set("Vary", "Accept-Encoding")
 	id := strings.TrimPrefix(r.URL.Path, "/explainer/")
 	if !issueIDShape.MatchString(id) || h.Index == nil {
 		http.NotFound(w, r)
+		return
+	}
+	if gz, isGz := h.Index.(GzipIndexProvider); isGz {
+		resp, state, ok := gz.ExplainerEncodedFast(id)
+		if state != "" {
+			hd.Set("X-Zn-Index-State", state)
+		}
+		if state == "absent" {
+			hd.Set("Retry-After", "1")
+			hd.Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("tracker index warming; retry shortly\n"))
+			return
+		}
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		servePreEncodedGzip(w, r, "text/html; charset=utf-8", resp)
 		return
 	}
 	var body []byte
@@ -101,13 +147,5 @@ func (h *Handler) explainer(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if tag != "" {
-		hd.Set("ETag", tag)
-		if etagMatches(r.Header.Get("If-None-Match"), tag) {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-	}
-	hd.Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(body)
+	servePreEncodedWithType(w, r, "text/html; charset=utf-8", body, tag)
 }

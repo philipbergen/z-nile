@@ -405,10 +405,46 @@ func TestWebIndexAdapter_FastIndexProviderAndMetaCounters(t *testing.T) {
 	var stderr bytes.Buffer
 	bs := newBusSyncer(core, bus, idx, 15*time.Minute, &stderr)
 	idxMeta, _ := bs.meta()
-	for _, key := range []string{"stale_serves", "absent_serves", "background_rebuilds", "rebuild_errors"} {
+	for _, key := range []string{"stale_serves", "absent_serves", "background_rebuilds", "rebuild_errors", "view_encodes", "gzip_encodes"} {
 		if _, exists := idxMeta[key]; !exists {
 			t.Errorf("busSyncer.meta() missing %q: %+v", key, idxMeta)
 		}
+	}
+}
+
+func TestWebIndexAdapter_GzipIndexProvider(t *testing.T) {
+	t.Parallel()
+	repo, env := setupBusSingleRepo(t)
+	core := live.New(live.Config{Host: "host-a"})
+	bus := &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: repo, LiveCore: core, Bus: bus, Env: env})
+	defer idx.Close()
+
+	if _, _, err := idx.Get(context.Background()); err != nil {
+		t.Fatalf("warm Get: %v", err)
+	}
+
+	adapter := NewWebIndexAdapter(idx)
+	gz, ok := adapter.(web.GzipIndexProvider)
+	if !ok {
+		t.Fatalf("NewWebIndexAdapter does not implement web.GzipIndexProvider")
+	}
+
+	uResp, st, found := gz.UnitsEncodedFast()
+	if !found || st != "fresh" || len(uResp.Body) == 0 || len(uResp.GzipBody) == 0 || uResp.ETag == uResp.GzipETag {
+		t.Fatalf("UnitsEncodedFast: found=%v st=%q body=%d gz=%d etag=%q gzetag=%q", found, st, len(uResp.Body), len(uResp.GzipBody), uResp.ETag, uResp.GzipETag)
+	}
+	if _, stT, okT := gz.ThemesEncodedFast(); !okT || stT != "fresh" {
+		t.Fatalf("ThemesEncodedFast: ok=%v st=%q", okT, stT)
+	}
+	if _, stA, okA := gz.ApprovalsEncodedFast(); !okA || stA != "fresh" {
+		t.Fatalf("ApprovalsEncodedFast: ok=%v st=%q", okA, stA)
+	}
+	if _, stI, okI := gz.ItemEncodedFast("c0010"); !okI || stI != "fresh" {
+		t.Fatalf("ItemEncodedFast: ok=%v st=%q", okI, stI)
+	}
+	if _, stE, okE := gz.ExplainerEncodedFast("c0010"); okE || stE != "fresh" {
+		t.Fatalf("ExplainerEncodedFast missing explainer: ok=%v st=%q", okE, stE)
 	}
 }
 

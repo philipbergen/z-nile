@@ -142,7 +142,20 @@ func (h *Handler) readThemes() (themesView, string) {
 // themes answers GET /api/themes. It reads and reports; nothing here accepts input.
 func (h *Handler) themes(w http.ResponseWriter, r *http.Request) {
 	if h.Index != nil {
-		if fast, ok := h.Index.(FastIndexProvider); ok {
+		if gz, ok := h.Index.(GzipIndexProvider); ok {
+			resp, state, found := gz.ThemesEncodedFast()
+			if state != "" {
+				w.Header().Set("X-Zn-Index-State", state)
+			}
+			if state == "absent" {
+				serveFacts(w, r, themesView{State: "absent", Why: themesAbsentWhy}, "")
+				return
+			}
+			if found {
+				servePreEncodedGzip(w, r, "application/json", resp)
+				return
+			}
+		} else if fast, ok := h.Index.(FastIndexProvider); ok {
 			body, tag, state, found := fast.ThemesJSONFast()
 			if state != "" {
 				w.Header().Set("X-Zn-Index-State", state)

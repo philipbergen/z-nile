@@ -278,7 +278,7 @@ func TestUnitsAnswersNotModifiedForTheSameFileAndNewForAChange(t *testing.T) {
 	r.h.UnitsPath = p
 	first := r.get("/api/units", r.host, "")
 	etag := first.Header.Get("ETag")
-	if etag == "" || !strings.HasPrefix(etag, `"`) {
+	if etag == "" || (!strings.HasPrefix(etag, `"`) && !strings.HasPrefix(etag, `W/"`)) {
 		t.Fatalf("no ETag: %q", etag)
 	}
 	ask := func(tag string) *http.Response {

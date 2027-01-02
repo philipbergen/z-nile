@@ -34,24 +34,36 @@ func (idx *Index) UnitsJSON(ctx context.Context) (body []byte, etag string, ok b
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	return unitsFromSnap(snap)
+	ep, found := idx.unitsEncodedFromSnap(snap)
+	return ep.Body, ep.ETag, found
 }
 
 // UnitsJSONFast returns the pre-encoded /api/units payload via lock-free SWR without acquiring idx.mu.
 func (idx *Index) UnitsJSONFast() (body []byte, etag string, state IndexState, ok bool) {
-	snap, state := idx.SnapshotFast()
-	if snap == nil {
-		return nil, "", state, false
-	}
-	b, tag, ok := unitsFromSnap(snap)
-	return b, tag, state, ok
+	ep, st, found := idx.UnitsEncodedFast()
+	return ep.Body, ep.ETag, st, found
 }
 
-func unitsFromSnap(snap *Snapshot) ([]byte, string, bool) {
+// UnitsEncodedFast returns the pre-encoded and pre-gzipped /api/units payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) UnitsEncodedFast() (EncodedPayload, IndexState, bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return EncodedPayload{}, state, false
+	}
+	ep, ok := idx.unitsEncodedFromSnap(snap)
+	return ep, state, ok
+}
+
+func (idx *Index) unitsEncodedFromSnap(snap *Snapshot) (EncodedPayload, bool) {
 	snap.unitsOnce.Do(func() {
-		snap.unitsBody, snap.unitsETag = encodeUnitsView(snap)
+		body, etag := encodeUnitsView(snap)
+		if len(body) > 0 {
+			snap.unitsEncoded = preGzip(body, etag)
+			idx.viewEncodes.Add(1)
+			idx.gzipEncodes.Add(1)
+		}
 	})
-	return snap.unitsBody, snap.unitsETag, len(snap.unitsBody) > 0
+	return snap.unitsEncoded, len(snap.unitsEncoded.Body) > 0
 }
 
 // ThemesJSON returns the pre-encoded /api/themes wire payload and ETag from RAM, lazily built once per Snapshot.
@@ -60,24 +72,36 @@ func (idx *Index) ThemesJSON(ctx context.Context) (body []byte, etag string, ok 
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	return themesFromSnap(snap)
+	ep, found := idx.themesEncodedFromSnap(snap)
+	return ep.Body, ep.ETag, found
 }
 
 // ThemesJSONFast returns the pre-encoded /api/themes payload via lock-free SWR without acquiring idx.mu.
 func (idx *Index) ThemesJSONFast() (body []byte, etag string, state IndexState, ok bool) {
-	snap, state := idx.SnapshotFast()
-	if snap == nil {
-		return nil, "", state, false
-	}
-	b, tag, ok := themesFromSnap(snap)
-	return b, tag, state, ok
+	ep, st, found := idx.ThemesEncodedFast()
+	return ep.Body, ep.ETag, st, found
 }
 
-func themesFromSnap(snap *Snapshot) ([]byte, string, bool) {
+// ThemesEncodedFast returns the pre-encoded and pre-gzipped /api/themes payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ThemesEncodedFast() (EncodedPayload, IndexState, bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return EncodedPayload{}, state, false
+	}
+	ep, ok := idx.themesEncodedFromSnap(snap)
+	return ep, state, ok
+}
+
+func (idx *Index) themesEncodedFromSnap(snap *Snapshot) (EncodedPayload, bool) {
 	snap.themesOnce.Do(func() {
-		snap.themesBody, snap.themesETag = encodeThemesView(snap)
+		body, etag := encodeThemesView(snap)
+		if len(body) > 0 {
+			snap.themesEncoded = preGzip(body, etag)
+			idx.viewEncodes.Add(1)
+			idx.gzipEncodes.Add(1)
+		}
 	})
-	return snap.themesBody, snap.themesETag, len(snap.themesBody) > 0
+	return snap.themesEncoded, len(snap.themesEncoded.Body) > 0
 }
 
 // ApprovalsJSON returns the pre-encoded /api/approvals version 2 wire payload and ETag from RAM, lazily built once per Snapshot,
@@ -87,34 +111,76 @@ func (idx *Index) ApprovalsJSON(ctx context.Context) (body []byte, etag string, 
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	return idx.approvalsFromSnap(snap)
+	ep, found := idx.approvalsEncodedFromSnap(snap)
+	return ep.Body, ep.ETag, found
 }
 
 // ApprovalsJSONFast returns the pre-encoded /api/approvals payload via lock-free SWR without acquiring idx.mu.
 func (idx *Index) ApprovalsJSONFast() (body []byte, etag string, state IndexState, ok bool) {
-	snap, state := idx.SnapshotFast()
-	if snap == nil {
-		return nil, "", state, false
-	}
-	b, tag, ok := idx.approvalsFromSnap(snap)
-	return b, tag, state, ok
+	ep, st, found := idx.ApprovalsEncodedFast()
+	return ep.Body, ep.ETag, st, found
 }
 
-func (idx *Index) approvalsFromSnap(snap *Snapshot) ([]byte, string, bool) {
+// ApprovalsEncodedFast returns the pre-encoded and pre-gzipped /api/approvals payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ApprovalsEncodedFast() (EncodedPayload, IndexState, bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return EncodedPayload{}, state, false
+	}
+	ep, ok := idx.approvalsEncodedFromSnap(snap)
+	return ep, state, ok
+}
+
+func dispatchQuestionsSig(files []questions.FileEntry) string {
+	parts := make([]string, 0, len(files))
+	for _, df := range files {
+		parts = append(parts, df.ID+"\x00"+df.Source+"\x00"+df.Path+"\x00"+df.Parsed.SHA256)
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, "\n")
+}
+
+func (idx *Index) approvalsEncodedFromSnap(snap *Snapshot) (EncodedPayload, bool) {
 	snap.approvalsOnce.Do(func() {
-		snap.approvalsBody, snap.approvalsETag = encodeApprovalsView(snap)
+		body, etag := encodeApprovalsView(snap)
+		if len(body) > 0 {
+			snap.approvalsEncoded = preGzip(body, etag)
+			idx.viewEncodes.Add(1)
+			idx.gzipEncodes.Add(1)
+		}
 	})
-	if len(snap.approvalsBody) == 0 {
-		return nil, "", false
+	if len(snap.approvalsEncoded.Body) == 0 {
+		return EncodedPayload{}, false
 	}
 	if idx.cfg.RepoRoot != "" {
 		if dispatchFiles := questions.DispatchQuestionFiles(idx.cfg.RepoRoot); len(dispatchFiles) > 0 {
-			if merged, mtag, mok := mergeDispatchQuestions(snap, snap.approvalsBody, dispatchFiles); mok {
-				return merged, mtag, true
+			sig := dispatchQuestionsSig(dispatchFiles)
+			snap.approvalsDispatchMu.RLock()
+			if snap.approvalsDispatchSig == sig && len(snap.approvalsDispatchEncoded.Body) > 0 {
+				cached := snap.approvalsDispatchEncoded
+				snap.approvalsDispatchMu.RUnlock()
+				return cached, true
+			}
+			snap.approvalsDispatchMu.RUnlock()
+
+			if merged, mtag, mok := mergeDispatchQuestions(snap, snap.approvalsEncoded.Body, dispatchFiles); mok {
+				ep := preGzip(merged, mtag)
+				snap.approvalsDispatchMu.Lock()
+				if snap.approvalsDispatchSig == sig && len(snap.approvalsDispatchEncoded.Body) > 0 {
+					cached := snap.approvalsDispatchEncoded
+					snap.approvalsDispatchMu.Unlock()
+					return cached, true
+				}
+				snap.approvalsDispatchSig = sig
+				snap.approvalsDispatchEncoded = ep
+				snap.approvalsDispatchMu.Unlock()
+				idx.viewEncodes.Add(1)
+				idx.gzipEncodes.Add(1)
+				return ep, true
 			}
 		}
 	}
-	return snap.approvalsBody, snap.approvalsETag, true
+	return snap.approvalsEncoded, true
 }
 
 type approvalsWireQuestion struct {

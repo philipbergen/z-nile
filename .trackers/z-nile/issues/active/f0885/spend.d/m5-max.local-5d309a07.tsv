@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 07:19	1 run	0	0	other			0.591	1.801			tokens,ai
+2027-01-02 07:26	f0885: pre-gzipped ETag responses and tests	1194	99	build							tokens,wall,cpu,ai
+2027-01-02 07:48	static	0	0	test			688.645	34.675		688.645	tokens,ai
+2027-01-02 07:48	3 runs	0	0	other			75.832	1.748			tokens,ai
+2027-01-02 07:48	f0885: add trackerindex/gzip.go to live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2027-01-02 07:51	f0885: preserve stats ETag across non-spend overlay rebuilds	29	0	build							tokens,wall,cpu,ai
+2027-01-02 07:58	static	0	0	test			281.385	25.848		281.385	tokens,ai
+2027-01-02 07:58	1 spec	0	0	test			8.520	5.072		8.520	tokens,ai
+2027-01-02 07:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:00	R0638: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 08:11	affected	0	0	test			190.061	20.225		190.061	tokens,ai
+2027-01-02 08:12	R0638: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 08:13	1 run	0	0	other			39.316	53.263			tokens,ai
+2027-01-02 08:14	R0638: fix F1 and F2 from final-review-001	231	14	code-review							tokens,wall,cpu,ai
+2027-01-02 08:15	R0638: final-refute-001, trace-001 update, harvest	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:22	static	0	0	test			350.132	24.109		350.132	tokens,ai
+2027-01-02 08:23	f0885: update watch.txt	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:29	static	0	0	test			376.750	13.425		376.750	tokens,ai
+2027-01-02 08:32	static	0	0	test			139.150	11.708		139.150	tokens,ai
+2027-01-02 08:32	1 spec	0	0	test			6.932	4.740		6.932	tokens,ai
+2027-01-02 08:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:33	R0638: update trace-001 commit sha	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:39	1 run	0	0	other			2.554	4.699			tokens,ai
+2027-01-02 08:41	R0638: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2027-01-02 08:42	R0638: fix Level bullet label in final-review-002.md	0	0	code-review							tokens,wall,cpu,ai

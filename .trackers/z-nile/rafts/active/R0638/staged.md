@@ -1,0 +1,5 @@
+raft: R0638
+main: ff5bdeddbd3d0ef84b26677e184a0ace4ef98935
+tree: 68c3a89e04a10366af1a43318492ef828f2c6d18a2d7e014ebfcea9b88f55368
+gate: affected
+when: 2027-01-02T08:46:45Z

@@ -28,20 +28,55 @@ func (idx *Index) ItemJSON(ctx context.Context, id string) (body []byte, etag st
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	return encodeItemView(snap, id, snap.Templates)
+	ep, found := idx.itemEncodedFromSnap(snap, id)
+	return ep.Body, ep.ETag, found
 }
 
 // ItemJSONFast returns the full unclipped /api/item/<id> payload via lock-free SWR without acquiring idx.mu.
 func (idx *Index) ItemJSONFast(id string) (body []byte, etag string, state IndexState, ok bool) {
+	ep, st, found := idx.ItemEncodedFast(id)
+	return ep.Body, ep.ETag, st, found
+}
+
+// ItemEncodedFast returns the pre-encoded and pre-gzipped /api/item/<id> payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ItemEncodedFast(id string) (EncodedPayload, IndexState, bool) {
 	if !unitIDShape.MatchString(id) {
-		return nil, "", IndexFresh, false
+		return EncodedPayload{}, IndexFresh, false
 	}
 	snap, state := idx.SnapshotFast()
 	if snap == nil {
-		return nil, "", state, false
+		return EncodedPayload{}, state, false
 	}
-	b, tag, ok := encodeItemView(snap, id, snap.Templates)
-	return b, tag, state, ok
+	ep, ok := idx.itemEncodedFromSnap(snap, id)
+	return ep, state, ok
+}
+
+func (idx *Index) itemEncodedFromSnap(snap *Snapshot, id string) (EncodedPayload, bool) {
+	snap.itemCacheMu.RLock()
+	if ep, ok := snap.itemCache[id]; ok {
+		snap.itemCacheMu.RUnlock()
+		return ep, len(ep.Body) > 0
+	}
+	snap.itemCacheMu.RUnlock()
+
+	body, tag, ok := encodeItemView(snap, id, snap.Templates)
+	if !ok {
+		return EncodedPayload{}, false
+	}
+	ep := preGzip(body, tag)
+	snap.itemCacheMu.Lock()
+	if snap.itemCache == nil {
+		snap.itemCache = make(map[string]EncodedPayload)
+	}
+	if existing, exists := snap.itemCache[id]; exists {
+		snap.itemCacheMu.Unlock()
+		return existing, len(existing.Body) > 0
+	}
+	snap.itemCache[id] = ep
+	snap.itemCacheMu.Unlock()
+	idx.viewEncodes.Add(1)
+	idx.gzipEncodes.Add(1)
+	return ep, true
 }
 
 // ExplainerHTML returns the committed or worktree explainer.html bytes and weak ETag for an issue id.
@@ -53,8 +88,8 @@ func (idx *Index) ExplainerHTML(ctx context.Context, id string) (body []byte, et
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	if b, tag, found := explainerFromSnap(snap, id); found {
-		return b, tag, true
+	if ep, found := idx.explainerEncodedFromSnap(snap, id); found {
+		return ep.Body, ep.ETag, true
 	}
 	if it := snap.Items[id]; it != nil && it.DocExists && it.Kind == "issue" && it.ExplainerBlobSHA != "" && it.ExplainerBlobSHA != "wt" {
 		if blobs, berr := idx.batchCatFile(ctx, []string{it.ExplainerBlobSHA}); berr == nil {
@@ -69,15 +104,48 @@ func (idx *Index) ExplainerHTML(ctx context.Context, id string) (body []byte, et
 
 // ExplainerHTMLFast returns explainer.html bytes purely from RAM via lock-free SWR (zero idx.mu, zero git calls).
 func (idx *Index) ExplainerHTMLFast(id string) (body []byte, etag string, state IndexState, ok bool) {
+	ep, st, found := idx.ExplainerEncodedFast(id)
+	return ep.Body, ep.ETag, st, found
+}
+
+// ExplainerEncodedFast returns pre-gzipped explainer.html bytes purely from RAM via lock-free SWR (zero idx.mu, zero git calls).
+func (idx *Index) ExplainerEncodedFast(id string) (EncodedPayload, IndexState, bool) {
 	if !isIssueID(id) {
-		return nil, "", IndexFresh, false
+		return EncodedPayload{}, IndexFresh, false
 	}
 	snap, state := idx.SnapshotFast()
 	if snap == nil {
-		return nil, "", state, false
+		return EncodedPayload{}, state, false
 	}
-	b, tag, ok := explainerFromSnap(snap, id)
-	return b, tag, state, ok
+	ep, ok := idx.explainerEncodedFromSnap(snap, id)
+	return ep, state, ok
+}
+
+func (idx *Index) explainerEncodedFromSnap(snap *Snapshot, id string) (EncodedPayload, bool) {
+	snap.explainerCacheMu.RLock()
+	if ep, ok := snap.explainerCache[id]; ok {
+		snap.explainerCacheMu.RUnlock()
+		return ep, len(ep.Body) > 0
+	}
+	snap.explainerCacheMu.RUnlock()
+
+	body, tag, ok := explainerFromSnap(snap, id)
+	if !ok {
+		return EncodedPayload{}, false
+	}
+	ep := preGzip(body, tag)
+	snap.explainerCacheMu.Lock()
+	if snap.explainerCache == nil {
+		snap.explainerCache = make(map[string]EncodedPayload)
+	}
+	if existing, exists := snap.explainerCache[id]; exists {
+		snap.explainerCacheMu.Unlock()
+		return existing, len(existing.Body) > 0
+	}
+	snap.explainerCache[id] = ep
+	snap.explainerCacheMu.Unlock()
+	idx.gzipEncodes.Add(1)
+	return ep, true
 }
 
 func explainerFromSnap(snap *Snapshot, id string) ([]byte, string, bool) {

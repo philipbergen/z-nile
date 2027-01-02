@@ -255,13 +255,12 @@ func (h *Handler) statsGet(w http.ResponseWriter, r *http.Request) {
 		}
 		views, viewsRaw := h.readStatsViewsMemo()
 		if state == "absent" {
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(statsResponse{
+			serveFacts(w, r, statsResponse{
 				State: "absent",
 				Why:   statsAbsentWhy,
 				Facts: nil,
 				Views: views,
-			})
+			}, "")
 			return
 		}
 		if found {
@@ -278,31 +277,59 @@ func (h *Handler) statsGet(w http.ResponseWriter, r *http.Request) {
 			sum.Write([]byte(chosenDigest))
 			sum.Write([]byte{0})
 			sum.Write(viewsRaw)
-			etag := `W/"stats-` + hex.EncodeToString(sum.Sum(nil))[:24] + `"`
-			w.Header().Set("ETag", etag)
-			if etagMatches(r.Header.Get("If-None-Match"), etag) {
-				w.WriteHeader(http.StatusNotModified)
+			plainETag := `W/"stats-` + hex.EncodeToString(sum.Sum(nil))[:24] + `"`
+
+			h.statsMu.Lock()
+			if h.statsCachedKey == plainETag && len(h.statsCached.Body) > 0 {
+				cached := h.statsCached
+				h.statsMu.Unlock()
+				servePreEncodedGzip(w, r, "application/json", cached)
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(statsRawResponse{
+			h.statsMu.Unlock()
+
+			plain, err := json.Marshal(statsRawResponse{
 				State: "ok",
 				Facts: chosenFacts,
 				Views: views,
 			})
+			if err != nil {
+				w.Header().Set("Vary", "Accept-Encoding")
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(statsRawResponse{
+					State: "ok",
+					Facts: chosenFacts,
+					Views: views,
+				})
+				return
+			}
+			gz, _ := gzipBytes(plain)
+			resp := PreEncodedResponse{
+				Body:     plain,
+				ETag:     plainETag,
+				GzipBody: gz,
+				GzipETag: gzipWeakETag(plainETag),
+			}
+			h.statsMu.Lock()
+			if h.statsCachedKey == plainETag && len(h.statsCached.Body) > 0 {
+				cached := h.statsCached
+				h.statsMu.Unlock()
+				servePreEncodedGzip(w, r, "application/json", cached)
+				return
+			}
+			h.statsCachedKey = plainETag
+			h.statsCached = resp
+			h.statsMu.Unlock()
+			h.statsEncodes.Add(1)
+			if len(gz) > 0 {
+				h.statsGzipEncodes.Add(1)
+			}
+			servePreEncodedGzip(w, r, "application/json", resp)
 			return
 		}
 	}
 	resp, etag := h.readStats()
-	if etag != "" {
-		w.Header().Set("ETag", etag)
-		if etagMatches(r.Header.Get("If-None-Match"), etag) {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
+	serveFacts(w, r, resp, etag)
 }
 
 type statsViewsRequest struct {
@@ -396,6 +423,8 @@ func (h *Handler) handleStatsViews(w http.ResponseWriter, r *http.Request) {
 	}
 	h.statsMu.Lock()
 	h.statsMemo.viewsOK = false
+	h.statsCachedKey = ""
+	h.statsCached = PreEncodedResponse{}
 	h.statsMu.Unlock()
 	if h.Core != nil {
 		h.Core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "stats-views"})

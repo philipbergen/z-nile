@@ -309,6 +309,11 @@ type ReadyHolder struct {
 	Host       string   `json:"host,omitempty"`
 }
 
+type cachedStats struct {
+	body []byte
+	etag string
+}
+
 // Snapshot is an immutable point-in-time read-only view of all indexed tracker state.
 type Snapshot struct {
 	Key                IndexKey
@@ -333,18 +338,24 @@ type Snapshot struct {
 	Templates          map[string]bool
 	PreCodeApprovalOff bool
 
-	unitsOnce     sync.Once
-	unitsBody     []byte
-	unitsETag     string
-	themesOnce    sync.Once
-	themesBody    []byte
-	themesETag    string
-	approvalsOnce sync.Once
-	approvalsBody []byte
-	approvalsETag string
-	statsOnce     sync.Once
-	statsBody     []byte
-	statsETag     string
+	unitsOnce                sync.Once
+	unitsEncoded             EncodedPayload
+	themesOnce               sync.Once
+	themesEncoded            EncodedPayload
+	approvalsOnce            sync.Once
+	approvalsEncoded         EncodedPayload
+	approvalsDispatchMu      sync.RWMutex
+	approvalsDispatchSig     string
+	approvalsDispatchEncoded EncodedPayload
+	itemCacheMu              sync.RWMutex
+	itemCache                map[string]EncodedPayload
+	explainerCacheMu         sync.RWMutex
+	explainerCache           map[string]EncodedPayload
+	statsOnce                sync.Once
+	statsBody                []byte
+	statsETag                string
+	statsCached              atomic.Pointer[cachedStats]
+	overlaysApplied          bool
 
 	listCacheMu   sync.RWMutex
 	listCache     map[string]ListResult
@@ -365,6 +376,8 @@ type Stats struct {
 	AbsentServes        int64  `json:"absent_serves"`
 	BackgroundRebuilds  int64  `json:"background_rebuilds"`
 	RebuildErrors       int64  `json:"rebuild_errors"`
+	ViewEncodes         int64  `json:"view_encodes"`
+	GzipEncodes         int64  `json:"gzip_encodes"`
 	MainCommitSHA       string `json:"main_commit"`
 	TrackerTreeSHA      string `json:"tracker_tree"`
 	ItemCount           int    `json:"item_count"`
@@ -572,6 +585,8 @@ type Index struct {
 	absentServes       atomic.Int64
 	backgroundRebuilds atomic.Int64
 	rebuildErrors      atomic.Int64
+	viewEncodes        atomic.Int64
+	gzipEncodes        atomic.Int64
 	compactionMap      map[string]string
 
 	// Single-flight fastKey probe coalescing (independent of idx.mu and idx.rebuildMu; never held during I/O).
