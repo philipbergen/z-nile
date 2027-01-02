@@ -100,8 +100,7 @@ const usage = `usage: zn <command> ... (zn <command> -h prints that command's en
                                                 replaced, never followed; a folder is refused)
   tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp
   kzone [--guard | --json]                        print or guard the macOS data.kalloc.1024 kernel zone count
-  gocache prune [--dir <path>] [--min-bytes <n>] [--dry-run] [--json]
-                                                safely remove Go testlog (# test log) data entries from GOCACHE
+  gocache <prune|test-plan|test-record> [...]   prune Go testlog entries or plan/record per-package test pass cache
   wrap -- git|gh <args...>                      the dispatch wrappers' rules (z-nile/bin/git, z-nile/bin/gh): run the
                                                 real git or gh, refusing what a dispatched step may not do
   find <id>                                     print the item's current directory (from where zn was run)
@@ -462,7 +461,9 @@ func run(args []string, d deps) int {
 		return replacefile.Run(args[1:], d.stdin, d.stdout, d.stderr)
 	case "gocache":
 		return cmdgocache.Run(d.context(), args[1:], cmdgocache.Options{
+			Cwd:    callerCwd(d),
 			Env:    d.env,
+			Stdin:  d.stdin,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
 		})

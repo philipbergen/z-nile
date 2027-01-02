@@ -437,6 +437,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/gocache/gocache.go"] = {
 		['return filepath.Join(filepath.Clean(v), ".cache", "zn", "go-build"), nil'] = "d0760: user cache dir under HOME/.cache/zn/go-build matching z-nile/lib/goenv.sh; Prune validates non-symlinked dir and entries with Lstat and O_NOFOLLOW",
 	},
+	["z-nile/go/internal/gocache/testcache.go"] = {
+		['return filepath.Join(filepath.Clean(v), ".cache", "zn", "go-test-pass"), true'] = "d0887: user per-package Go test pass cache dir under HOME/.cache/zn/go-test-pass; CheckSafeCacheDir/ReadTestReceipt/WriteTestReceipt refuse symlinks via Lstat and O_NOFOLLOW and write atomically via O_CREATE|O_EXCL|O_NOFOLLOW + rename(2)",
+		['if d.IsDir() && (name == ".git" || name == ".cache" || name == ".worktree") {'] = "d0887: skips .cache when walking watched repository folders; read-only, writes nothing",
+	},
 	["z-nile/go/internal/plumbing/meta.go"] = {
 		['StageDirRel = ".cache/plumbing"'] = "f0618: the stages' folder under the main checkout's .cache, kept by the sweep (plumbing is a preserved name); EnsureStage writes an item's own files there, never a fixture",
 	},

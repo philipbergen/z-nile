@@ -858,12 +858,69 @@ go_test_flags() {
   fi
 }
 go_test_guarded() {
-  local flags=() flag
+  local flags=() flag has_count=0
   while IFS= read -r flag; do
-    [[ -n $flag ]] && flags+=("$flag")
+    [[ -n $flag ]] || continue
+    flags+=("$flag")
+    [[ $flag == -count=1 ]] && has_count=1
   done < <(go_test_flags "${go_test_pkgs[@]}")
   go_in go run ./cmd/sigguard . || return 1
-  (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${flags[@]}")
+  if ((has_count == 1)); then
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${flags[@]}")
+    return $?
+  fi
+  local test_flags=(-count=1) pkg_args=() i=0
+  while ((i < ${#flags[@]})); do
+    flag=${flags[$i]}
+    if [[ $flag == -timeout && $((i + 1)) -lt ${#flags[@]} ]]; then
+      test_flags+=("$flag" "${flags[$((i + 1))]}")
+      i=$((i + 2))
+    elif [[ $flag == -* ]]; then
+      test_flags+=("$flag")
+      i=$((i + 1))
+    else
+      pkg_args+=("$flag")
+      i=$((i + 1))
+    fi
+  done
+  [[ ${#pkg_args[@]} -gt 0 ]] || pkg_args=(./...)
+  local zn_bin="${ZN_BIN:-${root_dir:-$PWD}/zn}"
+  local plan_out="" plan_ok=0
+  if [[ -x $zn_bin ]]; then
+    if plan_out=$(unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in "$zn_bin" gocache test-plan --repo-root "${root_dir:-$PWD}" --flags "${test_flags[*]}" -- "${pkg_args[@]}" 2>/dev/null); then
+      [[ -n $plan_out ]] && plan_ok=1
+    fi
+  fi
+  if ((plan_ok == 0)); then
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${test_flags[@]}" "${pkg_args[@]}")
+    return $?
+  fi
+  local miss_pkgs=() record_lines=() st pat imp key bad_plan=0
+  while IFS=$'\t' read -r st pat imp key; do
+    [[ -n $st ]] || continue
+    if [[ $st == HIT && -n $imp ]]; then
+      printf 'ok  \t%s\t(cached)\n' "$imp"
+    elif [[ $st == MISS && -n $pat ]]; then
+      miss_pkgs+=("$pat")
+      if [[ -n $imp && -n $key ]]; then
+        record_lines+=("${imp}"$'\t'"${key}")
+      fi
+    else
+      bad_plan=1
+      break
+    fi
+  done < <(printf '%s\n' "$plan_out")
+  if ((bad_plan == 1)); then
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${test_flags[@]}" "${pkg_args[@]}")
+    return $?
+  fi
+  if [[ ${#miss_pkgs[@]} -eq 0 ]]; then
+    return 0
+  fi
+  (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${test_flags[@]}" "${miss_pkgs[@]}") || return $?
+  if [[ ${#record_lines[@]} -gt 0 ]]; then
+    printf '%s\n' "${record_lines[@]}" | (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in "$zn_bin" gocache test-record) || true
+  fi
 }
 if [[ -n $go_checks ]]; then
   par_start "go format (gofmt -l z-nile/go)" go_format

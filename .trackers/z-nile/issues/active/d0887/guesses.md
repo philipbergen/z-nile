@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2027-01-02): acceptance/testcache_test.go: parsePlan used strings.TrimSpace(out) which strips the trailing tab of the last test-plan line when <key> is empty Chose: Change strings.TrimSpace(out) to strings.TrimRight(out, "\r\n") in parsePlan Why: Allows fail-closed MISS rows with empty 4th field (<key> == "") to split into 4 tab fields without altering any AC2 assertion or invariant
