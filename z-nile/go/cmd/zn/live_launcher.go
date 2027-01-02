@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"znile/internal/livecmd"
+	"znile/internal/scratch"
 )
 
 // The checkout's live launcher (f0424, f0437; G4 of c0524): a zn built in a checkout (no assets of its own) runs the live
@@ -65,6 +66,24 @@ func runLiveLauncher(args []string, d deps) int {
 	case "":
 		fmt.Fprintln(d.stderr, liveUsage)
 		return 2
+	}
+	if op == "pool-exec" {
+		hasScratchFlag := false
+		for _, a := range args[2:] {
+			if a == "--" {
+				break
+			}
+			if a == "--scratch-dir" || a == "-scratch-dir" || strings.HasPrefix(a, "--scratch-dir=") || strings.HasPrefix(a, "-scratch-dir=") {
+				hasScratchFlag = true
+				break
+			}
+		}
+		if !hasScratchFlag {
+			if _, _, err := scratch.ResolveDir(scratch.EnvSliceLookup(d.env)); err != nil {
+				fmt.Fprintf(d.stderr, "znlive pool-exec: %v\n", err)
+				return exitUsage
+			}
+		}
 	}
 	// this checkout's own main checkout is the live layer's root, wherever the caller's folder is (it may be another
 	// repository); the default state directory is <root>/.cache/live, which the daemon recognises by its real path.

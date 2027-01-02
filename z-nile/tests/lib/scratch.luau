@@ -91,6 +91,157 @@ function scratch.isSweepableTmpEntry(name: string, isDir: boolean): boolean
 	return false
 end
 
+-- Pure: parses strict [scratch] / dir TOML config (R1-R4). Returns (dir?, err?).
+function scratch.parseScratchConfig(text: string, path: string): (string?, string?)
+	local inScratch = false
+	local seenDir = false
+	local dirVal: string? = nil
+	local lineNo = 0
+	local normalized = string.gsub(text, "\r\n", "\n") .. "\n"
+	for raw in string.gmatch(normalized, "([^\n]*)\n") do
+		lineNo += 1
+		local line = trim(raw)
+		if line ~= "" and string.sub(line, 1, 1) ~= "#" then
+			if string.sub(line, 1, 1) == "[" then
+				local closeIdx = string.find(line, "]", 1, true)
+				if not closeIdx then
+					return nil, `{path}:{lineNo}: malformed section header`
+				end
+				local sec = trim(string.sub(line, 2, closeIdx - 1))
+				local rest = trim(string.sub(line, closeIdx + 1))
+				if rest ~= "" and string.sub(rest, 1, 1) ~= "#" then
+					return nil, `{path}:{lineNo}: unexpected trailing text after section header`
+				end
+				if sec ~= "scratch" then
+					return nil, `{path}:{lineNo}: unknown section [{sec}]`
+				end
+				inScratch = true
+			else
+				local eqIdx = string.find(line, "=", 1, true)
+				if not eqIdx then
+					return nil, `{path}:{lineNo}: malformed line (expected key = value)`
+				end
+				if not inScratch then
+					return nil, `{path}:{lineNo}: key outside [scratch] section`
+				end
+				local key = trim(string.sub(line, 1, eqIdx - 1))
+				if key ~= "dir" then
+					return nil, `{path}:{lineNo}: unknown key "{key}" in [scratch]`
+				end
+				if seenDir then
+					return nil, `{path}:{lineNo}: duplicate key "dir" in [scratch]`
+				end
+				local valPart = trim(string.sub(line, eqIdx + 1))
+				local quote = string.sub(valPart, 1, 1)
+				if quote == '"' then
+					local chars: { string } = {}
+					local escaped = false
+					local closeIdx: number? = nil
+					for i = 2, #valPart do
+						local ch = string.sub(valPart, i, i)
+						if escaped then
+							if ch == "n" then
+								table.insert(chars, "\n")
+							elseif ch == "t" then
+								table.insert(chars, "\t")
+							elseif ch == "r" then
+								table.insert(chars, "\r")
+							elseif ch == "\\" or ch == '"' then
+								table.insert(chars, ch)
+							else
+								return nil, `{path}:{lineNo}: invalid escape \\{ch}`
+							end
+							escaped = false
+						elseif ch == "\\" then
+							escaped = true
+						elseif ch == '"' then
+							closeIdx = i
+							break
+						else
+							table.insert(chars, ch)
+						end
+					end
+					if closeIdx == nil then
+						return nil, `{path}:{lineNo}: unclosed double-quoted string`
+					end
+					local rest = trim(string.sub(valPart, (closeIdx :: number) + 1))
+					if rest ~= "" and string.sub(rest, 1, 1) ~= "#" then
+						return nil, `{path}:{lineNo}: unexpected trailing text after string value`
+					end
+					seenDir = true
+					local decoded = table.concat(chars)
+					dirVal = if decoded ~= "" then decoded else nil
+				elseif quote == "'" then
+					local closeIdx = string.find(valPart, "'", 2, true)
+					if not closeIdx then
+						return nil, `{path}:{lineNo}: unclosed single-quoted string`
+					end
+					local rest = trim(string.sub(valPart, closeIdx + 1))
+					if rest ~= "" and string.sub(rest, 1, 1) ~= "#" then
+						return nil, `{path}:{lineNo}: unexpected trailing text after string value`
+					end
+					seenDir = true
+					local decoded = string.sub(valPart, 2, closeIdx - 1)
+					dirVal = if decoded ~= "" then decoded else nil
+				else
+					return nil, `{path}:{lineNo}: dir value must be a quoted string`
+				end
+			end
+		end
+	end
+	return dirVal, nil
+end
+
+-- Resolves effective scratch directory following R1-R5 (ZN_SCRATCH_DIR > config.toml > unset).
+function scratch.resolveScratchDir(env: { [string]: string }?): (string?, string?)
+	local e: { [string]: string } = env or (process.env :: any)
+	local envVal = e.ZN_SCRATCH_DIR
+	if envVal ~= nil then
+		if envVal ~= "" then
+			return envVal, nil
+		end
+		return nil, nil
+	end
+	if (e.PICKMAN_TEST_JAIL or "") ~= "" or e.PICKMAN_FENCE_SPECS == "1" then
+		return nil, nil
+	end
+	local cfgPath: string? = nil
+	if (e.XDG_CONFIG_HOME or "") ~= "" then
+		cfgPath = `{stripSlash(e.XDG_CONFIG_HOME)}/zn/config.toml`
+	elseif (e.HOME or "") ~= "" then
+		cfgPath = `{stripSlash(e.HOME)}/.config/zn/config.toml`
+	end
+	if cfgPath == nil then
+		return nil, nil
+	end
+	local cfgDir = string.match(cfgPath, "^(.*)/[^/]+$")
+	if cfgDir and cfgDir ~= "" then
+		if process.exec("test", { "-L", cfgDir }).ok then
+			return nil, `scratch config: {cfgDir} is a symlink; refusing`
+		end
+		if fs.isFile(cfgDir) then
+			return nil, `scratch config: {cfgDir} is not a directory; refusing`
+		end
+	end
+	if process.exec("test", { "-L", cfgPath }).ok then
+		return nil, `scratch config: {cfgPath} is a symlink; refusing`
+	end
+	if fs.isDir(cfgPath) then
+		return nil, `scratch config: {cfgPath} is a directory; refusing`
+	end
+	if not fs.isFile(cfgPath) then
+		if process.exec("test", { "-e", cfgPath }).ok then
+			return nil, `scratch config: {cfgPath} is not a regular file; refusing`
+		end
+		return nil, nil
+	end
+	local ok, text = pcall(fs.readFile, cfgPath)
+	if not ok or type(text) ~= "string" then
+		return nil, `scratch config: cannot read {cfgPath}`
+	end
+	return scratch.parseScratchConfig(text, cfgPath)
+end
+
 -- Pure: validates a physically resolved scratch path against physically resolved protected roots.
 function scratch.validateScratchPath(phys: string, physRoots: { string }): string?
 	local clean = stripSlash(phys)

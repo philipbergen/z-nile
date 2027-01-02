@@ -13,16 +13,19 @@
 set -euo pipefail
 _gobuild_lib="$(dirname "${BASH_SOURCE[0]}")"
 source "$_gobuild_lib/goenv.sh"
-if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
-  if [[ ! -f "$_gobuild_lib/scratch.sh" ]]; then
-    echo "gobuild.sh: ZN_SCRATCH_DIR is set but scratch.sh is missing; refusing" >&2
-    exit 2
-  fi
+_gb_raw_scratch=
+if [[ -f "$_gobuild_lib/scratch.sh" ]]; then
   source "$_gobuild_lib/scratch.sh"
+  _gb_raw_scratch="$(zn_resolve_scratch_dir)" || exit 2
+elif [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  echo "gobuild.sh: ZN_SCRATCH_DIR is set but scratch.sh is missing; refusing" >&2
+  exit 2
+fi
+if [[ -n $_gb_raw_scratch ]]; then
   _gb_here="$(cd "$1" 2>/dev/null && pwd -P || printf '%s' "$1")"
   _gb_common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
   _gb_main="${_gb_common%/.git}"
-  _gb_scratch="$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_gb_here" ${_gb_common:+"$_gb_common"} ${_gb_main:+"$_gb_main"})" || exit 2
+  _gb_scratch="$(zn_validate_scratch_dir "$_gb_raw_scratch" "$_gb_here" ${_gb_common:+"$_gb_common"} ${_gb_main:+"$_gb_main"})" || exit 2
   mkdir -p "$_gb_scratch/tmp" "$_gb_scratch/go-build"
   zn_stamp_no_index "$_gb_scratch/tmp" || exit 1
   zn_stamp_no_index "$_gb_scratch/go-build" || exit 1

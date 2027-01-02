@@ -93,6 +93,13 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		GIT_DIR = "proves the helper refuses it",
 		GIT_WORK_TREE = "proves the helper refuses it",
 	},
+	-- f0808: read-only check of PICKMAN_FENCE_SPECS == 1 to skip host machine-local config.toml inside fenced specs (R5)
+	["z-nile/lib/scratch.sh"] = {
+		PICKMAN_FENCE_ = "read-only check of PICKMAN_FENCE_SPECS == 1 to skip host machine-local config.toml inside fenced specs (f0808 R5)",
+	},
+	["z-nile/tests/lib/scratch.luau"] = {
+		PICKMAN_FENCE_ = "read-only check of PICKMAN_FENCE_SPECS == 1 to skip host machine-local config.toml inside fenced specs (f0808 R5)",
+	},
 	-- f0714 (R0371 final-review-001 F2): strips PICKMAN_FENCE_SPECS solely from the throwaway deliverytest.Repo.Env slice for one in-process RunWithOptions call against a .cache fixture
 	["z-nile/tests/acceptance/f0714/ac5-approve.spec.luau"] = {
 		PICKMAN_FENCE_ = "strips PICKMAN_FENCE_SPECS solely from the throwaway deliverytest.Repo.Env slice for one in-process RunWithOptions call against a .cache fixture, never mutating os.Environ or outer guards",

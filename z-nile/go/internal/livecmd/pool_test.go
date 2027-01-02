@@ -2,13 +2,18 @@ package livecmd
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
+	"znile/internal/live"
 	"znile/internal/testpool"
+	"znile/internal/wire"
 )
 
 // serial: changes the process's environment (t.Setenv)
@@ -184,5 +189,127 @@ func TestMaxWorkersFlagAcceptedOnServeAndRejectedElsewhere(t *testing.T) {
 	o := &optsState{visited: map[string]bool{"max-workers": true}, maxWorkers: 10}
 	if got, err := resolveServeMaxWorkers(o, ""); err != nil || got != 10 {
 		t.Fatalf("default-dir resolveServeMaxWorkers failed: got=(%d,%v)", got, err)
+	}
+}
+
+func TestPoolExecMalformedScratchConfigRefused(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	xdg := filepath.Join(tmp, "xdg")
+	if err := os.MkdirAll(filepath.Join(xdg, "zn"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "zn", "config.toml"), []byte("[scratch]\nunknown = \"x\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	code := RunLive([]string{"pool-exec", "--kind", "signal", "--", "true"}, Options{
+		Stdout: &out,
+		Stderr: &errb,
+		Env:    []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "XDG_CONFIG_HOME=" + xdg},
+	})
+	if code != ExitUsage {
+		t.Fatalf("malformed scratch config: got exit %d, want ExitUsage (2); stderr=%q", code, errb.String())
+	}
+	if !strings.Contains(errb.String(), "config.toml") {
+		t.Fatalf("expected config.toml in stderr, got %q", errb.String())
+	}
+}
+
+func TestPoolExecScratchConfigPropagation(t *testing.T) {
+	t.Parallel()
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, sock := stateWithSocket(t)
+	chal := strings.TrimSuffix(sock, ".sock") + ".chal"
+	if err := os.MkdirAll(chal, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var lastReq live.PoolRequest
+	ctx, cancel := context.WithCancel(context.Background())
+	srv := &wire.Server{
+		Core:             live.New(live.Config{}),
+		Dir:              state,
+		PoolChallengeDir: chal,
+		PoolExec: func(_ context.Context, req live.PoolRequest, _ func(string, []byte) error) (live.Reply, error) {
+			mu.Lock()
+			lastReq = req
+			mu.Unlock()
+			return live.Reply{"ok": true, "exit_code": 0}, nil
+		},
+	}
+	done := make(chan struct{})
+	go func() { srv.Serve(ctx, ln); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	xdg := filepath.Join(tmp, "xdg")
+	if err := os.MkdirAll(filepath.Join(xdg, "zn"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgScratch := filepath.Join(tmp, "cfg-scratch")
+	if err := os.WriteFile(filepath.Join(xdg, "zn", "config.toml"), []byte("[scratch]\ndir = \""+cfgScratch+"\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	runCase := func(name string, extraArgs []string, env []string) live.PoolRequest {
+		t.Helper()
+		var out, errb bytes.Buffer
+		args := append([]string{"pool-exec", "--dir", state, "--checkout", tmp, "--cwd", tmp, "--kind", "signal"}, extraArgs...)
+		args = append(args, "--", "true")
+		code := RunLive(args, Options{
+			Stdout: &out,
+			Stderr: &errb,
+			Env:    env,
+		})
+		if code != ExitOK {
+			t.Fatalf("%s: exit %d, want 0; stderr=%q", name, code, errb.String())
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return lastReq
+	}
+
+	baseEnv := []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "XDG_CONFIG_HOME=" + xdg}
+
+	// 1. ZN_SCRATCH_DIR unset -> reads config.toml and reflects it in ToolPin.
+	reqCfg := runCase("config fallback", nil, baseEnv)
+	if reqCfg.ScratchDir != cfgScratch {
+		t.Fatalf("config fallback: ScratchDir=%q, want %q", reqCfg.ScratchDir, cfgScratch)
+	}
+
+	// 2. ZN_SCRATCH_DIR="" explicitly disables config.toml.
+	reqDisabled := runCase("empty env disables config", nil, append(append([]string{}, baseEnv...), "ZN_SCRATCH_DIR="))
+	if reqDisabled.ScratchDir != "" {
+		t.Fatalf("empty env disable: ScratchDir=%q, want empty", reqDisabled.ScratchDir)
+	}
+	if reqCfg.ToolPin == reqDisabled.ToolPin {
+		t.Fatalf("ToolPin did not reflect config ScratchDir: both %q", reqCfg.ToolPin)
+	}
+
+	// 3. ZN_SCRATCH_DIR non-empty overrides config.toml.
+	envScratch := filepath.Join(tmp, "env-scratch")
+	reqEnv := runCase("env override", nil, append(append([]string{}, baseEnv...), "ZN_SCRATCH_DIR="+envScratch))
+	if reqEnv.ScratchDir != envScratch {
+		t.Fatalf("env override: ScratchDir=%q, want %q", reqEnv.ScratchDir, envScratch)
+	}
+
+	// 4. Explicit --scratch-dir overrides config.toml.
+	flagScratch := filepath.Join(tmp, "flag-scratch")
+	reqFlag := runCase("flag override", []string{"--scratch-dir", flagScratch}, baseEnv)
+	if reqFlag.ScratchDir != flagScratch {
+		t.Fatalf("flag override: ScratchDir=%q, want %q", reqFlag.ScratchDir, flagScratch)
+	}
+
+	// 5. Explicit --scratch-dir="" disables config.toml fallback consistently with live_launcher.go.
+	reqFlagEmpty := runCase("empty flag disables config", []string{"--scratch-dir="}, baseEnv)
+	if reqFlagEmpty.ScratchDir != "" {
+		t.Fatalf("empty flag disable: ScratchDir=%q, want empty", reqFlagEmpty.ScratchDir)
 	}
 }

@@ -6,28 +6,33 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 
 	"znile/internal/host"
+	"znile/internal/scratch"
 )
 
 // WizardConfig configures an interactive `zn init` or `zn init --models` terminal session.
 type WizardConfig struct {
-	Root             string
-	LiveDir          string
-	ModelsOnly       bool
-	Project          string
-	Gitignore        bool
-	HasGitignoreFlag bool
-	TrackHarness     *bool
-	Overrides        host.Overrides
-	Lookup           host.Lookup
-	LookPath         func(string) (string, error)
-	Runner           CLIRunner
-	Stdin            io.Reader
-	Stdout           io.Writer
-	Stderr           io.Writer
-	XDGDataHome      string
+	Root                  string
+	LiveDir               string
+	ModelsOnly            bool
+	Project               string
+	Gitignore             bool
+	HasGitignoreFlag      bool
+	TrackHarness          *bool
+	Overrides             host.Overrides
+	Lookup                host.Lookup
+	LookPath              func(string) (string, error)
+	Runner                CLIRunner
+	Stdin                 io.Reader
+	Stdout                io.Writer
+	Stderr                io.Writer
+	XDGDataHome           string
+	EnvLookup             func(string) (string, bool)
+	ScratchInit           func(scratch.InitOptions) (scratch.VolumeStatus, error)
+	ScratchProtectedRoots []string
 }
 
 // RunWizard runs the interactive setup or model configurator wizard and returns a CLI exit code.
@@ -171,6 +176,7 @@ func RunWizard(ctx context.Context, cfg WizardConfig) int {
 	if len(plan.Writes) == 0 && len(plan.Deletes) == 0 && len(plan.HarnessExcludeLines) == 0 && !plan.NeedHostInit && !plan.NeedLocalInit && !plan.PushSettings {
 		_ = SaveSeenModels(cfg.Root, cur.CLIs)
 		fmt.Fprintln(out, "zn is already set up here: nothing changed")
+		maybePromptScratchVolume(reader, out, errOut, cfg)
 		return 0
 	}
 
@@ -182,7 +188,48 @@ func RunWizard(ctx context.Context, cfg WizardConfig) int {
 		fmt.Fprintf(errOut, "zn init: %v\n", err)
 		return 4
 	}
+	maybePromptScratchVolume(reader, out, errOut, cfg)
 	return 0
+}
+
+func maybePromptScratchVolume(reader *bufio.Reader, out, errOut io.Writer, cfg WizardConfig) {
+	if cfg.ModelsOnly || runtime.GOOS != "darwin" {
+		return
+	}
+	envLookup := cfg.EnvLookup
+	if envLookup == nil {
+		envLookup = os.LookupEnv
+	}
+	if existing, _, err := scratch.LoadConfig(envLookup); err == nil && existing.Dir != "" {
+		fmt.Fprintf(out, "macOS APFS scratch volume configured: %s (run `zn init --scratch` to verify)\n", existing.Dir)
+		return
+	}
+	fmt.Fprintf(out, "Configure macOS APFS scratch volume (%s)? [Y/n]: ", scratch.DefaultScratchDir)
+	line, err := reader.ReadString('\n')
+	if err != nil && line == "" {
+		return
+	}
+	ans := strings.ToLower(strings.TrimSpace(line))
+	if ans != "" && ans != "y" && ans != "yes" && ans != "true" {
+		return
+	}
+	protected := cfg.ScratchProtectedRoots
+	if len(protected) == 0 && cfg.Root != "" {
+		protected = []string{cfg.Root}
+	}
+	initFn := cfg.ScratchInit
+	if initFn == nil {
+		initFn = scratch.InitScratch
+	}
+	st, serr := initFn(scratch.InitOptions{
+		ProtectedRoots: protected,
+		EnvLookup:      envLookup,
+	})
+	if serr != nil {
+		fmt.Fprintf(errOut, "zn init: scratch setup warning: %v\n", serr)
+		return
+	}
+	io.WriteString(out, scratch.FormatVolumeStatus(st))
 }
 
 func promptString(r *bufio.Reader, out io.Writer, prompt, def string) string {
