@@ -32,3 +32,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 08:39	1 spec	0	0	test			4.048	2.766		4.048	tokens,ai
 2027-01-02 08:39	1 spec	0	0	test			15.536	2.699		15.536	tokens,ai
 2027-01-02 08:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:40	c0250: refute-002	0	0	code-review							tokens,wall,cpu,ai
