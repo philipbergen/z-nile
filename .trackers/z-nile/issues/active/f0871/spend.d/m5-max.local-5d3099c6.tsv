@@ -1,0 +1,40 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:40	2 runs	0	0	other			0.946	0.637			tokens,ai
+2027-01-01 07:44	f0871: implement lock-free SWR index and instant GET handlers	1792	86	build							tokens,wall,cpu,ai
+2027-01-01 07:51	static	0	0	test			343.900	34.750		343.900	tokens,ai
+2027-01-01 08:05	static	0	0	test			811.054	16.534		811.054	tokens,ai
+2027-01-01 08:05	f0871: add statsview.go to live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2027-01-01 08:14	f0871: use single-repo fixtures in SWR unit tests	28	9	build							tokens,wall,cpu,ai
+2027-01-01 08:21	static	0	0	test			326.345	16.857		326.345	tokens,ai
+2027-01-01 08:28	static	0	0	test			406.836	16.947		406.836	tokens,ai
+2027-01-01 08:42	static	0	0	test			751.676	18.022		751.676	tokens,ai
+2027-01-01 08:59	static	0	0	test			690.162	19.327		690.162	tokens,ai
+2027-01-01 09:16	static	0	0	test			815.701	20.331		815.701	tokens,ai
+2027-01-01 09:22	static	0	0	test			234.077	17.614		234.077	tokens,ai
+2027-01-01 09:23	1 spec	0	0	test			3.506	2.907		3.506	tokens,ai
+2027-01-01 09:16	1 run	0	0	other			7.345	0.098			tokens,ai
+2027-01-01 09:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 03:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 04:00	review-001	0	0	code-review	443364	gemini-4-carbon-medium	1363.660	113.014	1363.660		
+2027-01-02 03:49	4 runs	0	0	other			80.064	1.674			tokens,ai
+2027-01-02 04:00	f0871: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 04:01	1 run	0	0	other			2.864	1.927			tokens,ai
+2027-01-02 04:02	f0871: fix review-001 F1 (explainer contract hash) and F2 (rebuildPending race)	116	8	code-review							tokens,wall,cpu,ai
+2027-01-02 04:02	f0871: harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 04:05	static	0	0	test			163.250	18.063		163.250	tokens,ai
+2027-01-02 04:05	1 spec	0	0	test			8.642	6.388		8.642	tokens,ai
+2027-01-02 04:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 04:06	f0871: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 04:08	affected	0	0	test			105.929	12.038		105.929	tokens,ai
+2027-01-02 04:14	affected	0	0	test			322.752	30.729		322.752	tokens,ai
+2027-01-02 04:15	R0619: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 04:15	R0619: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 04:20	affected	0	0	test			16.424	10.198		16.424	tokens,ai
+2027-01-02 04:31	R0619: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 04:33	2 runs	0	0	other			54.249	8.406			tokens,ai
+2027-01-02 04:34	R0619: fix final-review-001 F1 and F2	151	2	code-review							tokens,wall,cpu,ai
+2027-01-02 04:42	static	0	0	test			323.447	16.756		323.447	tokens,ai
+2027-01-02 04:48	static	0	0	test			345.793	11.198		345.793	tokens,ai
+2027-01-02 04:52	static	0	0	test			142.671	14.030		142.671	tokens,ai
+2027-01-02 04:53	1 spec	0	0	test			9.871	4.248		9.871	tokens,ai
+2027-01-02 04:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

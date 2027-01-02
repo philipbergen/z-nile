@@ -34,6 +34,20 @@ func (idx *Index) UnitsJSON(ctx context.Context) (body []byte, etag string, ok b
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
+	return unitsFromSnap(snap)
+}
+
+// UnitsJSONFast returns the pre-encoded /api/units payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) UnitsJSONFast() (body []byte, etag string, state IndexState, ok bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return nil, "", state, false
+	}
+	b, tag, ok := unitsFromSnap(snap)
+	return b, tag, state, ok
+}
+
+func unitsFromSnap(snap *Snapshot) ([]byte, string, bool) {
 	snap.unitsOnce.Do(func() {
 		snap.unitsBody, snap.unitsETag = encodeUnitsView(snap)
 	})
@@ -46,6 +60,20 @@ func (idx *Index) ThemesJSON(ctx context.Context) (body []byte, etag string, ok 
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
+	return themesFromSnap(snap)
+}
+
+// ThemesJSONFast returns the pre-encoded /api/themes payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ThemesJSONFast() (body []byte, etag string, state IndexState, ok bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return nil, "", state, false
+	}
+	b, tag, ok := themesFromSnap(snap)
+	return b, tag, state, ok
+}
+
+func themesFromSnap(snap *Snapshot) ([]byte, string, bool) {
 	snap.themesOnce.Do(func() {
 		snap.themesBody, snap.themesETag = encodeThemesView(snap)
 	})
@@ -59,6 +87,20 @@ func (idx *Index) ApprovalsJSON(ctx context.Context) (body []byte, etag string, 
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
+	return idx.approvalsFromSnap(snap)
+}
+
+// ApprovalsJSONFast returns the pre-encoded /api/approvals payload via lock-free SWR without acquiring idx.mu.
+func (idx *Index) ApprovalsJSONFast() (body []byte, etag string, state IndexState, ok bool) {
+	snap, state := idx.SnapshotFast()
+	if snap == nil {
+		return nil, "", state, false
+	}
+	b, tag, ok := idx.approvalsFromSnap(snap)
+	return b, tag, state, ok
+}
+
+func (idx *Index) approvalsFromSnap(snap *Snapshot) ([]byte, string, bool) {
 	snap.approvalsOnce.Do(func() {
 		snap.approvalsBody, snap.approvalsETag = encodeApprovalsView(snap)
 	})

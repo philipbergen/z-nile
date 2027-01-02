@@ -17,6 +17,15 @@ import (
 	"znile/internal/trackerfmt"
 )
 
+// IndexState classifies the freshness of a Snapshot returned by SnapshotFast.
+type IndexState string
+
+const (
+	IndexFresh  IndexState = "fresh"
+	IndexStale  IndexState = "stale"
+	IndexAbsent IndexState = "absent"
+)
+
 // IndexKey identifies the exact repository, bus, worktree, and live state a Snapshot was built from.
 type IndexKey struct {
 	MainCommitSHA    string
@@ -214,6 +223,14 @@ type IndexedItem struct {
 	Comments         int
 	Cost             *CostFact
 	CommittedSpend   []trackerfmt.SpendRow
+	BusSpend         []trackerfmt.SpendRow
+	Fixes            []string
+	ReviewRounds     int
+	FindingsTotal    int
+	FindingsRound1   int
+	GuessesTotal     int
+	GuessesUnchanged int
+	SendBacks        int
 	Links            LinksFact
 	DocText          string
 	CheckShText      string
@@ -313,6 +330,7 @@ type Snapshot struct {
 	SharedNumbers      map[string][]string
 	ReadyHolders       map[string]ReadyHolder
 	DoneAt             map[string]float64
+	Templates          map[string]bool
 	PreCodeApprovalOff bool
 
 	unitsOnce     sync.Once
@@ -324,6 +342,9 @@ type Snapshot struct {
 	approvalsOnce sync.Once
 	approvalsBody []byte
 	approvalsETag string
+	statsOnce     sync.Once
+	statsBody     []byte
+	statsETag     string
 
 	listCacheMu   sync.RWMutex
 	listCache     map[string]ListResult
@@ -340,6 +361,10 @@ type Stats struct {
 	TreeSkips           int64  `json:"tree_skips"`
 	IncrementalRebuilds int64  `json:"incremental_rebuilds"`
 	FullRebuilds        int64  `json:"full_rebuilds"`
+	StaleServes         int64  `json:"stale_serves"`
+	AbsentServes        int64  `json:"absent_serves"`
+	BackgroundRebuilds  int64  `json:"background_rebuilds"`
+	RebuildErrors       int64  `json:"rebuild_errors"`
 	MainCommitSHA       string `json:"main_commit"`
 	TrackerTreeSHA      string `json:"tracker_tree"`
 	ItemCount           int    `json:"item_count"`
@@ -347,7 +372,8 @@ type Stats struct {
 
 // LoaderHooks allows tests to observe git subprocess and rebuild invocations deterministically.
 type LoaderHooks struct {
-	OnGitExec func(args []string)
+	OnGitExec      func(args []string)
+	OnRebuildStart func(ctx context.Context)
 }
 
 // Config configures a hot in-memory tracker Index.
@@ -359,6 +385,7 @@ type Config struct {
 	Bus             *statebus.Bus
 	LostAfter       time.Duration
 	LostRemoveAfter time.Duration
+	RebuildTimeout  time.Duration
 	Clock           func() time.Time
 	Loader          LoaderHooks
 	// AsyncWithdrawn moves withdrawn-stub git log scans onto an owned background goroutine outside idx.mu.
@@ -521,20 +548,46 @@ type layerBuiltKey struct {
 
 const maxLayerBuiltCache = 4096
 
+type fastKeyCall struct {
+	done chan struct{}
+	key  IndexKey
+}
+
 // Index is a thread-safe hot in-memory tracker index manager invalidated by pure-Go ref checks and tree SHAs.
 type Index struct {
-	cfg Config
+	cfg    Config
+	gitDir string // resolved once in New; immutable thereafter
 
 	mu                 sync.RWMutex
 	snap               *Snapshot
 	snapPtr            atomic.Pointer[Snapshot]
-	invalidated        bool
+	invalidated        atomic.Bool
+	rebuildInFlight    atomic.Bool
 	hits               atomic.Int64
 	misses             atomic.Int64
 	treeSkips          atomic.Int64
 	incrementalRebuild atomic.Int64
 	fullRebuild        atomic.Int64
+	staleServes        atomic.Int64
+	absentServes       atomic.Int64
+	backgroundRebuilds atomic.Int64
+	rebuildErrors      atomic.Int64
 	compactionMap      map[string]string
+
+	// Single-flight fastKey probe coalescing (independent of idx.mu and idx.rebuildMu; never held during I/O).
+	fastKeyMu       sync.Mutex
+	fastKeySnap     *Snapshot
+	fastKeyInFlight *fastKeyCall
+
+	// Single-flight background SWR rebuild coordination (independent of idx.mu; never held while acquiring idx.mu).
+	rebuildMu          sync.Mutex
+	rebuildRunning     bool
+	rebuildPending     bool
+	rebuildClosed      bool
+	rebuildCtx         context.Context
+	rebuildCancel      context.CancelFunc
+	rebuildWg          sync.WaitGroup
+	onPostRebuildProbe func() // test-only hook invoked after post-pass currentFastKey probe, before rebuildMu re-lock
 
 	// Cached parsed bus records keyed by their composite local|remote ref SHA.
 	busStatusSHA string

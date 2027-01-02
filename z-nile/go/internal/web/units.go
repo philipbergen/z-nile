@@ -224,7 +224,20 @@ func (h *Handler) readUnits() (unitsView, string) {
 // told "not modified" and nothing is sent again.
 func (h *Handler) units(w http.ResponseWriter, r *http.Request) {
 	if h.Index != nil {
-		if body, tag, ok := h.Index.UnitsJSON(r.Context()); ok {
+		if fast, ok := h.Index.(FastIndexProvider); ok {
+			body, tag, state, found := fast.UnitsJSONFast()
+			if state != "" {
+				w.Header().Set("X-Zn-Index-State", state)
+			}
+			if state == "absent" {
+				serveFacts(w, r, unitsView{State: "absent", Why: unitsAbsentWhy}, "")
+				return
+			}
+			if found {
+				servePreEncoded(w, r, body, tag)
+				return
+			}
+		} else if body, tag, ok := h.Index.UnitsJSON(r.Context()); ok {
 			servePreEncoded(w, r, body, tag)
 			return
 		}

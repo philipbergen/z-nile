@@ -432,8 +432,8 @@ func ParseSpendLedgerRows(text string) ([]SpendRow, error) {
 	return rows, nil
 }
 
-// UnionAndSumSpend combines committed spend.md/spend.d rows with bus TSV rows (filtered by lifeCut YYYY-MM-DD and deduplicated) and totals tokens and minutes.
-func UnionAndSumSpend(committed []SpendRow, busTSVs map[string]string, lifeCut string) SpendTotals {
+// UnionSpendRows combines committed spend.md/spend.d rows with bus TSV rows (filtered by lifeCut YYYY-MM-DD and deduplicated).
+func UnionSpendRows(committed []SpendRow, busTSVs map[string]string, lifeCut string) []SpendRow {
 	seen := make(map[string]bool, len(committed)+len(busTSVs)*4)
 	all := make([]SpendRow, 0, len(committed)+len(busTSVs)*4)
 	for _, r := range committed {
@@ -460,6 +460,12 @@ func UnionAndSumSpend(committed []SpendRow, busTSVs map[string]string, lifeCut s
 			}
 		}
 	}
+	return all
+}
+
+// UnionAndSumSpend combines committed spend.md/spend.d rows with bus TSV rows (filtered by lifeCut YYYY-MM-DD and deduplicated) and totals tokens and minutes.
+func UnionAndSumSpend(committed []SpendRow, busTSVs map[string]string, lifeCut string) SpendTotals {
+	all := UnionSpendRows(committed, busTSVs, lifeCut)
 	var tm int64
 	out := SpendTotals{Records: len(all)}
 	for _, r := range all {

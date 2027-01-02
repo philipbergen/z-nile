@@ -6,3 +6,5 @@
 - design-review-001 F5 (erred z-design): one-off: omitted explainer.html before starting design review round 1.
 - design-review-001 F6 (erred zz-test, upstream z-design): one-off: TestF0871AC3 warmed the index first and never drove a concurrent burst against an absent (snap == nil) index.
 - design-review-001 F7 (erred zz-arch, upstream z-design): one-off: warm SnapshotFast ran redundant concurrent ComputeRefsSig and worktree stat sweeps across simultaneous HTTP GETs without single-flight coalescing.
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: build-time guess G2 changed f0871's contract hash without refreshing explainer.html before zn finish.
+- review-001 F2 (erred zz-execute): one-off: runBackgroundRebuild cleared rebuildPending after an unlocked currentFastKey probe instead of before it.

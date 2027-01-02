@@ -47,3 +47,11 @@
 - Pros: Collapses 6-way browser bursts into 1 filesystem probe (0 while rebuilding/invalidated) while preserving deterministic immediate staleness detection on back-to-back commits without Invalidate().
 - Cons: Sequential warm GETs still run one fast filesystem stat sweep per request.
 - Ref: none
+
+## D7 | implementation | 2027-01-01 | Wrap acceptance stats-views.json fixture in version-1 SavedViewsDoc
+- Trigger: guess
+- Choice: Wrap the fixture array in version-1 SavedViewsDoc in acceptance/f0871_test.go
+- Alternatives: Weaken stats.ParseViews to accept unversioned JSON arrays
+- Pros: Preserves strict version-1 schema validation in production and keeps AC4 invariant intact
+- Cons: Modifies one fixture line under acceptance/ requiring final-review Acceptance audit
+- Ref: G2

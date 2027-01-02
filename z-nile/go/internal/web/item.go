@@ -27,6 +27,31 @@ func (h *Handler) item(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if fast, ok := h.Index.(FastIndexProvider); ok {
+		body, tag, state, found := fast.ItemJSONFast(id)
+		if state != "" {
+			w.Header().Set("X-Zn-Index-State", state)
+		}
+		if state == "absent" {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"state": "absent",
+				"why":   "tracker index warming",
+			})
+			return
+		}
+		if !found {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"state": "missing",
+				"why":   "item not found",
+			})
+			return
+		}
+		servePreEncoded(w, r, body, tag)
+		return
+	}
 	body, tag, ok := h.Index.ItemJSON(r.Context(), id)
 	if !ok {
 		w.Header().Set("Content-Type", "application/json")
@@ -53,14 +78,32 @@ func (h *Handler) explainer(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	body, tag, ok := h.Index.ExplainerHTML(r.Context(), id)
+	var body []byte
+	var tag string
+	var ok bool
+	if fast, isFast := h.Index.(FastIndexProvider); isFast {
+		var state string
+		body, tag, state, ok = fast.ExplainerHTMLFast(id)
+		if state != "" {
+			hd.Set("X-Zn-Index-State", state)
+		}
+		if state == "absent" {
+			hd.Set("Retry-After", "1")
+			hd.Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("tracker index warming; retry shortly\n"))
+			return
+		}
+	} else {
+		body, tag, ok = h.Index.ExplainerHTML(r.Context(), id)
+	}
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	if tag != "" {
 		hd.Set("ETag", tag)
-		if strings.TrimSpace(r.Header.Get("If-None-Match")) == tag {
+		if etagMatches(r.Header.Get("If-None-Match"), tag) {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}

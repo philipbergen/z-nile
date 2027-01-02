@@ -336,7 +336,20 @@ func (h *Handler) hasScopedFacts() bool {
 // approvals answers GET /api/approvals. It reads and reports; nothing here accepts input.
 func (h *Handler) approvals(w http.ResponseWriter, r *http.Request) {
 	if h.Index != nil && !h.QueueExplicit && !h.hasScopedFacts() {
-		if body, tag, ok := h.Index.ApprovalsJSON(r.Context()); ok {
+		if fast, ok := h.Index.(FastIndexProvider); ok {
+			body, tag, state, found := fast.ApprovalsJSONFast()
+			if state != "" {
+				w.Header().Set("X-Zn-Index-State", state)
+			}
+			if state == "absent" {
+				serveFacts(w, r, approvalsView{State: "absent", Why: absentWhy}, "")
+				return
+			}
+			if found {
+				servePreEncoded(w, r, body, tag)
+				return
+			}
+		} else if body, tag, ok := h.Index.ApprovalsJSON(r.Context()); ok {
 			servePreEncoded(w, r, body, tag)
 			return
 		}
