@@ -83,6 +83,9 @@ type Item struct {
 	Stops            int
 	StopsErr         string
 	Reworks          string
+	QuestionEscapes  []int
+	QuestionStages   map[int]string
+	EscalationErr    string
 	approvalLastHash string
 	approvalWhen     map[int]string
 }

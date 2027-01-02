@@ -45,7 +45,7 @@ func c0250AuditTree(files map[string]string) Tree {
 }
 
 func c0250ValidEscalation(item string) string {
-	return "# Escalation: " + item + "\nItem: " + item + "\nReason: design-gap\nFrom: preparing\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nPick one.\n\n## What was tried\nTried A.\n\n## Open findings or error\nError.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve " + item + " retry --answer \"<your answer>\"\n"
+	return "# Escalation: " + item + "\nItem: " + item + "\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nPick one.\n\n## What was tried\nTried A.\n\n## Open findings or error\nError.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve " + item + " retry --answer \"<your answer>\"\n"
 }
 
 func TestC0250AuditBlockedInvariants(t *testing.T) {

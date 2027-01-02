@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
+	"znile/internal/escalation"
 	"znile/internal/store"
 )
 
@@ -59,7 +60,7 @@ var (
 	nonNegIntRe  = regexp.MustCompile(`^[0-9]+$`)
 	upkeepValRe  = regexp.MustCompile(`^upkeep:\s*(.*)$`)
 	activePathRe = regexp.MustCompile(`(?:^|/)(?:issues|rafts)/active/([fdcR]\d{4})/`)
-	escapeKinds  = map[string]bool{"redesign": true, "stop": true, "rework": true}
+	escapeKinds  = map[string]bool{"redesign": true, "stop": true, "rework": true, "question": true}
 )
 
 func stageRank(s Stage) int {
@@ -201,6 +202,59 @@ func readEscapeMeta(item *Item, itemDir string) (any bool) {
 				any = true
 			}
 		}
+	}
+
+	if dirEntries, derr := os.ReadDir(itemDir); derr == nil {
+		var noteNames []string
+		for _, de := range dirEntries {
+			name := de.Name()
+			if escalation.IsNoteFile(name) && guardutil.IsFile(filepath.Join(itemDir, name)) {
+				noteNames = append(noteNames, name)
+			}
+		}
+		sort.Strings(noteNames)
+		for _, name := range noteNames {
+			raw, rerr := os.ReadFile(filepath.Join(itemDir, name))
+			if rerr != nil {
+				item.EscalationErr = fmt.Sprintf("read %s: %s", name, rerr.Error())
+				any = true
+				break
+			}
+			note, perr := escalation.Parse(string(raw))
+			if perr != nil {
+				item.EscalationErr = fmt.Sprintf("%s: %s", name, perr.Error())
+				any = true
+				break
+			}
+			unfolded := note.Header.Layer != "" && note.Resolution != nil &&
+				(note.Resolution.Decision == "amend-design" || note.Resolution.Decision == "split")
+			if store.IsRaftID(item.ID) {
+				if unfolded {
+					continue
+				}
+			} else {
+				owned := note.Header.Item == "" || note.Header.Item == item.ID || (note.Header.Layer == item.ID && unfolded)
+				if !owned {
+					continue
+				}
+			}
+			if !escalation.IsQuestionEscape(note) {
+				continue
+			}
+			n := escalation.QuestionNumber(name, noteNames)
+			if n <= 0 {
+				continue
+			}
+			if !slices.Contains(item.QuestionEscapes, n) {
+				item.QuestionEscapes = append(item.QuestionEscapes, n)
+			}
+			if item.QuestionStages == nil {
+				item.QuestionStages = make(map[int]string)
+			}
+			item.QuestionStages[n] = note.Stage
+			any = true
+		}
+		slices.Sort(item.QuestionEscapes)
 	}
 	return any
 }
@@ -355,7 +409,7 @@ func parseEscapeLine(item, line string) (Entry, string, bool) {
 	kind, numStr, inner, target := m[1], m[2], m[3], m[4]
 	who := fmt.Sprintf("%s/harvest.md: escape %s %s", item, kind, numStr)
 	if !escapeKinds[kind] {
-		return Entry{}, fmt.Sprintf("%s: unknown escape kind %s (use redesign, stop or rework)", who, kind), true
+		return Entry{}, fmt.Sprintf("%s: unknown escape kind %s (use redesign, stop, rework or question)", who, kind), true
 	}
 	if !escapeNumRe.MatchString(numStr) {
 		return Entry{}, fmt.Sprintf("%s: escape number must be a positive integer", who), true
@@ -433,10 +487,13 @@ func formatEscapeSource(e Entry) string {
 	return fmt.Sprintf("%s escape %s %d", e.Item, e.EscapeKind, e.EscapeN)
 }
 
-// UncoveredEscapes returns unharvested redesign, stop, and rework escapes across items.
+// UncoveredEscapes returns unharvested redesign, stop, rework, and question escapes across items.
 func UncoveredEscapes(items []Item) []string {
 	out := make([]string, 0)
 	for _, item := range sortedItems(items) {
+		if item.EscalationErr != "" {
+			out = append(out, item.ID+"/"+escalation.FileName+": "+item.EscalationErr)
+		}
 		covered := make(map[string]bool)
 		coveredStages := make(map[Stage]bool)
 		for _, e := range entriesOf(item) {
@@ -455,6 +512,12 @@ func UncoveredEscapes(items []Item) []string {
 		}
 		for n := 1; n <= item.Stops; n++ {
 			key := fmt.Sprintf("stop %d", n)
+			if !covered[key] {
+				out = append(out, fmt.Sprintf("%s escape %s", item.ID, key))
+			}
+		}
+		for _, n := range item.QuestionEscapes {
+			key := fmt.Sprintf("question %d", n)
 			if !covered[key] {
 				out = append(out, fmt.Sprintf("%s escape %s", item.ID, key))
 			}
@@ -481,6 +544,9 @@ func checkEscapeItem(item Item, tree Tree, add func(string)) {
 	if item.StopsErr != "" {
 		add(fmt.Sprintf("%s/%s.md: %s", item.ID, item.ID, item.StopsErr))
 	}
+	if item.EscalationErr != "" {
+		add(fmt.Sprintf("%s/%s: %s", item.ID, escalation.FileName, item.EscalationErr))
+	}
 	if item.Reworks != "" && item.Reworks != UntrackedRework && !tree.Found[item.Reworks] {
 		add(fmt.Sprintf("%s/%s.md: reworks: no item folder %s", item.ID, item.ID, item.Reworks))
 	}
@@ -504,6 +570,10 @@ func checkEscapeEntry(item Item, e Entry, tree Tree, retired func(who, itemID, l
 			add(fmt.Sprintf("%s: invalid rework %d (only rework 1 is valid when reworks: is set)", who, e.EscapeN))
 		} else if isDefectID(item.ID) && e.Erred == "none" {
 			add(fmt.Sprintf("%s: a defect's rework escape must name a skill for idea, design, or implementation, not none", who))
+		}
+	case "question":
+		if !slices.Contains(item.QuestionEscapes, e.EscapeN) {
+			add(fmt.Sprintf("%s: no question escape %d", who, e.EscapeN))
 		}
 	}
 
@@ -635,6 +705,19 @@ func Escapes(item Item) []Escape {
 	for n := 1; n <= item.Stops; n++ {
 		ref := fmt.Sprintf("stop %d", n)
 		esc := Escape{Item: item.ID, Kind: "stop", Ref: ref, Found: string(StageImpl)}
+		if e, ok := escapeEntries[ref]; ok {
+			esc.Made = earlierStage(StageOfStep(e.Erred), StageOfStep(e.Upstream))
+		}
+		out = append(out, esc)
+	}
+
+	for _, n := range item.QuestionEscapes {
+		ref := fmt.Sprintf("question %d", n)
+		found := string(StageImpl)
+		if item.QuestionStages[n] == "design" {
+			found = string(StageDesign)
+		}
+		esc := Escape{Item: item.ID, Kind: "question", Ref: ref, Found: found}
 		if e, ok := escapeEntries[ref]; ok {
 			esc.Made = earlierStage(StageOfStep(e.Erred), StageOfStep(e.Upstream))
 		}

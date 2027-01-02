@@ -1,44 +1,45 @@
-$ zn dispatch z-design c0010 --cli claude
+$ zn dispatch new a small thing --cli claude
 exit 3
 --- stdout
-dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
-dispatch: z-design on claude: ok (done), 123 tokens
-spend: c0010 prep 123 tokens claude-heavy-high
-stop: needs the user: answer <FX>/main/.cache/dispatch/c0010/questions.md, then zn dispatch retry c0010
+next: z-ticket 
+dispatch: z-ticket  on claude (claude-cli, claude-light-medium, max_tokens 500000)
+dispatch: z-ticket on claude: ok (done), 123 tokens
+stop: needs the user: answer <FX>/main/.cache/dispatch/new/questions.md, then zn dispatch retry new
 --- stderr
---- file .cache/dispatch/c0010/state.json
+--- file .cache/dispatch/new/state.json
 {
   "cli": "claude",
   "detail": "done",
-  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "dir": "<FX>/main/.cache/dispatch/new",
   "history": [
     {
       "cli": "claude",
       "detail": "done",
-      "model": "claude-heavy-high",
+      "model": "claude-light-medium",
       "outcome": "ok",
       "runtime": "claude-cli",
-      "step": "z-design",
+      "step": "z-ticket",
       "tokens": 123
     }
   ],
-  "id": "c0010",
+  "id": "new",
   "merged": {},
-  "mode": "step",
-  "model": "claude-heavy-high",
+  "mode": "chain",
+  "model": "claude-light-medium",
   "outcome": "ok",
   "pending": {},
   "pushed": {},
   "runtime": "claude-cli",
   "sealed": {
-    "001-question.md": "<SHA>"
+    "001-ask.md": "<SHA>",
+    "002-question.md": "<SHA>"
   },
   "startedAt": "<TIME>",
-  "step": "z-design",
+  "step": "z-ticket",
   "tokens": 123,
   "worktree": "<FX>/main"
 }
---- file .cache/dispatch/c0010/questions.md
+--- file .cache/dispatch/new/questions.md
 ## Q1
 Which?
 --- origin main
@@ -57,7 +58,7 @@ port: seed
 .trackers/z-nile/issues/done/f0005/f0005.md
 .trackers/z-nile/issues/done/f0005/spend.md
 .trackers/z-nile/tributaries.toml
-$ zn dispatch status c0010
+$ zn dispatch status new
 exit 0
 --- stdout
 trail: 1 lines, last 1
@@ -66,44 +67,46 @@ tokens: 123
 {
   "cli": "claude",
   "detail": "done",
-  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "dir": "<FX>/main/.cache/dispatch/new",
   "history": [
     {
       "cli": "claude",
       "detail": "done",
-      "model": "claude-heavy-high",
+      "model": "claude-light-medium",
       "outcome": "ok",
       "runtime": "claude-cli",
-      "step": "z-design",
+      "step": "z-ticket",
       "tokens": 123
     }
   ],
-  "id": "c0010",
+  "id": "new",
   "merged": {},
-  "mode": "step",
-  "model": "claude-heavy-high",
+  "mode": "chain",
+  "model": "claude-light-medium",
   "outcome": "ok",
   "pending": {},
   "pushed": {},
   "runtime": "claude-cli",
   "sealed": {
-    "001-question.md": "<SHA>"
+    "001-ask.md": "<SHA>",
+    "002-question.md": "<SHA>"
   },
   "startedAt": "<TIME>",
-  "step": "z-design",
+  "step": "z-ticket",
   "tokens": 123,
   "worktree": "<FX>/main"
 }
 --- stderr
-$ zn dispatch retry c0010 --cli claude
-exit 0
+$ zn dispatch retry new --cli claude
+exit 1
 --- stdout
-dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
-dispatch: z-design on claude: ok (done), 123 tokens
-spend: c0010 prep 123 tokens claude-heavy-high
+next: z-ticket 
+dispatch: z-ticket  on claude (claude-cli, claude-light-medium, max_tokens 500000)
+dispatch: z-ticket on claude: ok (done), 123 tokens
+stop: z-ticket ended failed: zn dispatch retry new
 --- stderr
---- file .cache/dispatch/c0010/questions.md: absent
---- file .cache/dispatch/c0010/answered-1.md
+--- file .cache/dispatch/new/questions.md: absent
+--- file .cache/dispatch/new/answered-1.md
 ## Q1
 Which?
 Answer: the first.

@@ -10,6 +10,10 @@ import (
 
 func c0250SampleIssueNote() string {
 	return strings.Join([]string{
+		"Stage: design",
+		"Avoidable: not-avoidable",
+		"Avoidable reason: surfaced during design",
+		"",
 		"## Question",
 		"Should we add dependency c0999 or keep the existing helper?",
 		"",
@@ -143,6 +147,7 @@ func TestC0250EscalationStamp(t *testing.T) {
 		Reason:  "review-exhausted",
 		From:    "active",
 		Layer:   "c0230",
+		Stage:   "implementation",
 		Actor:   "agent:gemini-helium-high effort unknown",
 		Session: "sess-1234",
 		Open:    []string{"F2", "F5"},
@@ -178,11 +183,14 @@ func TestC0250EscalationStamp(t *testing.T) {
 	}
 	// Draft raft stamp has no Layer line.
 	draftStamped, err := Stamp(c0250SampleIssueNote(), Header{
-		Item:   "R0200",
-		Reason: "design-gap",
-		From:   "preparing",
-		Actor:  "agent:gemini-helium-high effort unknown",
-		When:   "2026-12-20 03:10",
+		Item:            "R0200",
+		Reason:          "design-gap",
+		From:            "preparing",
+		Stage:           "design",
+		Avoidable:       "not-avoidable",
+		AvoidableReason: "surfaced during design",
+		Actor:           "agent:gemini-helium-high effort unknown",
+		When:            "2026-12-20 03:10",
 	})
 	if err != nil {
 		t.Fatalf("Stamp draft raft: %v", err)
@@ -238,12 +246,15 @@ func TestC0250EscalationPlan(t *testing.T) {
 func TestC0250EscalationResolutionAndRulings(t *testing.T) {
 	t.Parallel()
 	stamped, err := Stamp(c0250SampleIssueNote(), Header{
-		Item:   "c0010",
-		Reason: "review-exhausted",
-		From:   "preparing",
-		Actor:  "agent:gemini-helium-high effort unknown",
-		Open:   []string{"F1", "F2"},
-		When:   "2026-12-20 03:10",
+		Item:            "c0010",
+		Reason:          "review-exhausted",
+		From:            "preparing",
+		Stage:           "design",
+		Avoidable:       "not-avoidable",
+		AvoidableReason: "surfaced during design",
+		Actor:           "agent:gemini-helium-high effort unknown",
+		Open:            []string{"F1", "F2"},
+		When:            "2026-12-20 03:10",
 	})
 	if err != nil {
 		t.Fatalf("Stamp: %v", err)

@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 09:12	affected	0	0	test			193.960	41.403		193.960	tokens,ai
+2027-01-02 09:13	c0321: questions are escapes	582	217	build							tokens,wall,cpu,ai
+2027-01-02 09:16	static	0	0	test			168.618	11.488		168.618	tokens,ai
+2027-01-02 09:17	1 spec	0	0	test			3.278	2.543		3.278	tokens,ai
+2027-01-02 09:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 09:29	affected	0	0	test			157.976	20.636		157.976	tokens,ai
+2027-01-02 09:29	8 specs	0	0	test			23.700	2.748		23.700	tokens,ai
+2027-01-02 09:32	7 specs	0	0	test			13.848	4.301		13.848	tokens,ai
+2027-01-02 09:41	review-001	0	0	code-review	566033	gemini-4-carbon-medium	1442.706	379.797	1442.706		
+2027-01-02 09:34	4 runs	0	0	other			26.344	6.312			tokens,ai
+2027-01-02 09:41	c0321: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 09:44	2 specs	0	0	test			4.322	4.119		4.322	tokens,ai
+2027-01-02 09:44	c0321: address review-001 F1-F4	559	34	code-review							tokens,wall,cpu,ai
+2027-01-02 09:45	c0321: harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 09:49	static	0	0	test			183.989	18.242		183.989	tokens,ai
+2027-01-02 09:49	1 spec	0	0	test			3.270	2.537		3.270	tokens,ai
+2027-01-02 09:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 09:49	c0321: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 09:50	R0639: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 09:50	R0639: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 09:59	19 specs	0	0	test			105.533	2.620		105.533	tokens,ai
+2027-01-02 10:03	affected	0	0	test			187.764	24.467		187.764	tokens,ai
+2027-01-02 10:04	affected	0	0	test			3.248	5.098		3.248	tokens,ai
+2027-01-02 10:07	7 specs	0	0	test			11.861	2.778		11.861	tokens,ai
+2027-01-02 10:06	2 runs	0	0	other			13.783	1.015			tokens,ai
+2027-01-02 10:12	R0639: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 10:14	R0639: bind c0321	1000	137	deliver	50828845	gemini-helium-high					wall,cpu,ai

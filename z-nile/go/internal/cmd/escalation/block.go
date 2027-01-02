@@ -20,12 +20,18 @@ import (
 	"znile/internal/store"
 )
 
-// RunBlock executes `./zn block <id> <reason> [--layer <issue>]` and returns its exit code.
+// RunBlock executes `./zn block <id> <reason> [--layer <issue>] [--stage <stage>] [--avoidable <verdict>] [--avoidable-reason <text>] [--check-cost]` and returns its exit code.
 func RunBlock(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx)
 	defer endSession()
 	e := env.Normalized()
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--layer": true})
+	pos, opts := cli.ParseFlags(args, map[string]bool{
+		"--layer":            true,
+		"--stage":            true,
+		"--avoidable":        true,
+		"--avoidable-reason": true,
+		"--check-cost":       false,
+	})
 	if err := runBlock(ctx, e, pos, opts); err != nil {
 		return stateutil.WriteErr(e.Stderr, "block", err)
 	}
@@ -41,15 +47,66 @@ func currentSessionID(env []string) string {
 	return ""
 }
 
+func firstOpt(opts map[string][]string, key string) string {
+	if vals := opts[key]; len(vals) > 0 {
+		return vals[0]
+	}
+	return ""
+}
+
+func resolveStageFields(opts map[string][]string, parsed escalation.Note) (stage, avoidable, avoidableReason string, checkCost, checkCostSet bool, err error) {
+	stageFlag := firstOpt(opts, "--stage")
+	avoidableFlag := firstOpt(opts, "--avoidable")
+	avoidableReasonFlag := firstOpt(opts, "--avoidable-reason")
+	checkCostSet = len(opts["--check-cost"]) > 0
+	checkCostFlag := checkCostSet
+
+	if len(opts["--stage"]) > 0 && strings.TrimSpace(stageFlag) == "" {
+		return "", "", "", false, false, stateutil.CLIFail("--stage requires a non-empty value")
+	}
+	if len(opts["--avoidable"]) > 0 && strings.TrimSpace(avoidableFlag) == "" {
+		return "", "", "", false, false, stateutil.CLIFail("--avoidable requires a non-empty value")
+	}
+	if len(opts["--avoidable-reason"]) > 0 && strings.TrimSpace(avoidableReasonFlag) == "" {
+		return "", "", "", false, false, stateutil.CLIFail("--avoidable-reason requires a non-empty value")
+	}
+	if stageFlag != "" && parsed.Stage != "" && stageFlag != parsed.Stage {
+		return "", "", "", false, false, stateutil.CLIFailf("--stage %q disagrees with %s header Stage: %q", stageFlag, escalation.FileName, parsed.Stage)
+	}
+	stage = stageFlag
+	if stage == "" {
+		stage = parsed.Stage
+	}
+	if avoidableFlag != "" && parsed.Avoidable != "" && avoidableFlag != parsed.Avoidable {
+		return "", "", "", false, false, stateutil.CLIFailf("--avoidable %q disagrees with %s header Avoidable: %q", avoidableFlag, escalation.FileName, parsed.Avoidable)
+	}
+	avoidable = avoidableFlag
+	if avoidable == "" {
+		avoidable = parsed.Avoidable
+	}
+	if avoidableReasonFlag != "" && parsed.AvoidableReason != "" && strings.TrimSpace(avoidableReasonFlag) != strings.TrimSpace(parsed.AvoidableReason) {
+		return "", "", "", false, false, stateutil.CLIFailf("--avoidable-reason disagrees with %s header Avoidable reason:", escalation.FileName)
+	}
+	avoidableReason = avoidableReasonFlag
+	if avoidableReason == "" {
+		avoidableReason = parsed.AvoidableReason
+	}
+	if checkCostSet && parsed.CheckCostSet && checkCostFlag != parsed.CheckCost {
+		return "", "", "", false, false, stateutil.CLIFailf("--check-cost disagrees with %s header Check cost: no", escalation.FileName)
+	}
+	checkCost = parsed.CheckCost
+	if checkCostSet {
+		checkCost = checkCostFlag
+	}
+	return stage, avoidable, avoidableReason, checkCost, checkCostSet, nil
+}
+
 func runBlock(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
 	if len(pos) < 2 {
-		return stateutil.CLIFail("usage: block <id> <reason> [--layer <issue>]")
+		return stateutil.CLIFail("usage: block <id> <reason> [--layer <issue>] [--stage <stage>] [--avoidable <verdict>] [--avoidable-reason <text>] [--check-cost]")
 	}
 	id, reason := pos[0], pos[1]
-	layerFlag := ""
-	if vals := opts["--layer"]; len(vals) > 0 {
-		layerFlag = vals[0]
-	}
+	layerFlag := firstOpt(opts, "--layer")
 
 	st, staged, serr := stateutil.FindStaged(ctx, e, id)
 	if serr != nil {
@@ -131,6 +188,18 @@ func runBlock(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	if err != nil {
 		return stateutil.CLIFailf("%s/%s: %v", itemDir, escalation.FileName, err)
 	}
+	stage, avoidable, avoidableReason, checkCost, checkCostSet, err := resolveStageFields(opts, parsedNote)
+	if err != nil {
+		return err
+	}
+	parsedNote.Stage = stage
+	parsedNote.Header.Stage = stage
+	parsedNote.Avoidable = avoidable
+	parsedNote.Header.Avoidable = avoidable
+	parsedNote.AvoidableReason = avoidableReason
+	parsedNote.Header.AvoidableReason = avoidableReason
+	parsedNote.CheckCost = checkCost
+	parsedNote.Header.CheckCost = checkCost
 	if err := escalation.Check(parsedNote, isRaft); err != nil {
 		return stateutil.CLIFailf("%s/%s: %v", itemDir, escalation.FileName, err)
 	}
@@ -201,14 +270,18 @@ func runBlock(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		}
 	}
 	stamped, err := escalation.Stamp(rawNote, escalation.Header{
-		Item:    id,
-		Reason:  reason,
-		From:    fromState,
-		Layer:   layer,
-		Actor:   actor,
-		Session: session,
-		Open:    openIDs,
-		When:    stateutil.NowProvenanceUTC(),
+		Item:            id,
+		Reason:          reason,
+		From:            fromState,
+		Layer:           layer,
+		Stage:           stage,
+		Avoidable:       avoidable,
+		AvoidableReason: avoidableReason,
+		CheckCost:       checkCost,
+		Actor:           actor,
+		Session:         session,
+		Open:            openIDs,
+		When:            stateutil.NowProvenanceUTC(),
 	})
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
@@ -223,12 +296,17 @@ func runBlock(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	guard.Escalation = true
 	_, err = stateutil.PublishCommit(ctx, e, func(snap publish.Snapshot) ([]publish.Change, error) {
 		ed, berr := BlockEdits(snap, BlockArgs{
-			ID:            id,
-			Reason:        reason,
-			StatusStamp:   stampVal,
-			StampedNote:   stamped,
-			Refile:        refile,
-			ActiveMembers: activeMembers,
+			ID:              id,
+			Reason:          reason,
+			Stage:           stage,
+			Avoidable:       avoidable,
+			AvoidableReason: avoidableReason,
+			CheckCost:       checkCost,
+			CheckCostSet:    checkCostSet,
+			StatusStamp:     stampVal,
+			StampedNote:     stamped,
+			Refile:          refile,
+			ActiveMembers:   activeMembers,
 		})
 		if berr != nil {
 			return nil, berr

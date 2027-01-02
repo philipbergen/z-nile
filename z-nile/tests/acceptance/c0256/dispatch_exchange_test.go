@@ -463,17 +463,21 @@ func TestAC1_ExchangeFormatAndIntegrity(t *testing.T) {
 		t.Errorf("answer bytes altered: %q", ans)
 	}
 
-	// 999-message cap refuses a 1000th message.
+	// 999-message cap refuses a 1000th message (on capture z-ticket path; item steps refuse questions.md per c0321).
 	fCap := newFX(t)
 	many := make(map[string]string, 999)
 	many["001-ask.md"] = okDate + "\nask"
 	for i := 2; i <= 998; i += 2 {
-		many[fmt.Sprintf("%03d-question.md", i)] = qHead + "q"
+		many[fmt.Sprintf("%03d-question.md", i)] = okDate + "step: z-ticket\n\nq"
 		many[fmt.Sprintf("%03d-answer.md", i+1)] = okDate + "\na"
 	}
-	fCap.seedSealed("c0010", many)
+	fCap.seedSealed("new", many)
+	stCap := fCap.readState("new")
+	stCap["step"] = "z-ticket"
+	rawCap, _ := json.MarshalIndent(stCap, "", "  ")
+	fCap.write(filepath.Join(fCap.stateDir("new"), "state.json"), string(rawCap)+"\n")
 	fCap.write(filepath.Join(fCap.fake, "step.sh"), "printf '## Q999\\nMore?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
-	resCap := fCap.zn("dispatch", "z-design", "c0010", "--cli", "claude")
+	resCap := fCap.zn("dispatch", "retry", "new", "--cli", "claude")
 	if resCap.code != 1 || !strings.Contains(resCap.out+resCap.err, "999") {
 		t.Errorf("999 cap: got exit %d (%s%s), want exit 1 naming 999", resCap.code, resCap.out, resCap.err)
 	}
@@ -569,24 +573,28 @@ func TestAC2_PromptExchangeForms(t *testing.T) {
 
 func TestAC3_RetryAnswersAndSafety(t *testing.T) {
 	t.Parallel()
-	// Step stops with questions.md; retry --answer passes answer and moves questions.md to answered-1.md.
+	// Item step writing questions.md is refused (c0321); capture step stops with questions.md and retry --answer passes answer.
+	fItem := newFX(t)
+	fItem.write(filepath.Join(fItem.fake, "step-1.sh"), "printf '## Q1\\nWhich option?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
+	fItem.wantCode(fItem.zn("dispatch", "z-design", "c0010", "--cli", "claude"), 1, "escalation.md", "zn block")
+
 	f := newFX(t)
 	f.write(filepath.Join(f.fake, "step-1.sh"), "printf '## Q1\\nWhich option?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
-	f.wantCode(f.zn("dispatch", "z-design", "c0010", "--cli", "claude"), 3, "questions.md", "zn dispatch retry c0010")
-	qCopy := f.read(filepath.Join(f.exDir("c0010"), "001-question.md"))
-	if !strings.Contains(qCopy, "step: z-design") || !strings.Contains(qCopy, "## Q1") {
-		t.Fatalf("001-question.md missing step or body: %q", qCopy)
+	f.wantCode(f.zn("dispatch", "new", "capture question", "--cli", "claude"), 3, "questions.md", "zn dispatch retry new")
+	qCopy := f.read(filepath.Join(f.exDir("new"), "002-question.md"))
+	if !strings.Contains(qCopy, "step: z-ticket") || !strings.Contains(qCopy, "## Q1") {
+		t.Fatalf("002-question.md missing step or body: %q", qCopy)
 	}
 
 	// Refused flags leave exchange untouched.
 	f.write(filepath.Join(f.base, "ans.txt"), "from file")
-	if r := f.zn("dispatch", "retry", "c0010", "--answer", "inline", "--answer-file", filepath.Join(f.base, "ans.txt"), "--cli", "claude"); r.code == 0 {
+	if r := f.zn("dispatch", "retry", "new", "--answer", "inline", "--answer-file", filepath.Join(f.base, "ans.txt"), "--cli", "claude"); r.code == 0 {
 		t.Errorf("both flags should be refused")
 	}
 	// Edited questions.md with --answer is refused.
-	qPath := filepath.Join(f.stateDir("c0010"), "questions.md")
+	qPath := filepath.Join(f.stateDir("new"), "questions.md")
 	f.write(qPath, "## Q1\nWhich option?\nAnswer: edited\n")
-	if r := f.zn("dispatch", "retry", "c0010", "--answer", "flag", "--cli", "claude"); r.code == 0 {
+	if r := f.zn("dispatch", "retry", "new", "--answer", "flag", "--cli", "claude"); r.code == 0 {
 		t.Errorf("edit + flag should be refused")
 	}
 	// Relative --answer-file from outside checkout resolves relative to caller dir.
@@ -594,16 +602,16 @@ func TestAC3_RetryAnswersAndSafety(t *testing.T) {
 	outside := filepath.Join(f.base, "outside")
 	f.mkdir(outside)
 	f.write(filepath.Join(outside, "reply.txt"), "outside reply")
-	f.wantCode(f.znIn(outside, "dispatch", "retry", "c0010", "--answer-file", "reply.txt", "--cli", "claude"), 0)
+	f.wantCode(f.znIn(outside, "dispatch", "retry", "new", "--answer-file", "reply.txt", "--cli", "claude"), 1, "z-ticket ended failed")
 	if !strings.Contains(f.callText(2), "outside reply") {
 		t.Errorf("re-run step did not see relative outside --answer-file:\n%s", f.callText(2))
 	}
-	if !f.exists(filepath.Join(f.stateDir("c0010"), "answered-1.md")) || f.exists(qPath) {
+	if !f.exists(filepath.Join(f.stateDir("new"), "answered-1.md")) || f.exists(qPath) {
 		t.Errorf("questions.md was not moved to answered-1.md")
 	}
 
 	// Answer with no waiting question is refused.
-	if r := f.zn("dispatch", "retry", "c0010", "--answer", "late", "--cli", "claude"); r.code == 0 {
+	if r := f.zn("dispatch", "retry", "new", "--answer", "late", "--cli", "claude"); r.code == 0 {
 		t.Errorf("answer with no waiting question should be refused")
 	}
 
@@ -665,13 +673,12 @@ func TestAC3_RetryAnswersAndSafety(t *testing.T) {
 
 func TestAC4_AnyStepAndNestedStop(t *testing.T) {
 	t.Parallel()
-	// By-hand step while a question waits starts nothing.
+	// By-hand step while a pre-existing question waits starts nothing.
 	f := newFX(t)
-	f.write(filepath.Join(f.fake, "step-1.sh"), "printf '## Q1\\nStop?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
-	f.wantCode(f.zn("dispatch", "z-design", "c0010", "--cli", "claude"), 3)
-	before := f.callText(2)
+	f.mkdir(f.stateDir("c0010"))
+	f.write(filepath.Join(f.stateDir("c0010"), "questions.md"), "## Q1\nStop?\n")
 	f.wantCode(f.zn("dispatch", "z-design", "c0010", "--cli", "claude"), 3, "retry c0010")
-	if before != f.callText(2) || f.callText(2) != "" {
+	if f.callText(1) != "" {
 		t.Errorf("by-hand step started while questions.md waited")
 	}
 
@@ -790,20 +797,22 @@ func TestAC6_MultiRoundExchangeAppends(t *testing.T) {
 	f := newFX(t)
 	f.write(filepath.Join(f.fake, "step-1.sh"), "printf '## Q1\\nFirst?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
 	f.write(filepath.Join(f.fake, "step-2.sh"), "printf '## Q2\\nSecond?\\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
-	f.wantCode(f.zn("dispatch", "z-design", "c0010", "--cli", "claude"), 3)
-	m1 := f.read(filepath.Join(f.exDir("c0010"), "001-question.md"))
-	f.wantCode(f.zn("dispatch", "retry", "c0010", "--answer", "first reply", "--cli", "claude"), 3)
-	m2 := f.read(filepath.Join(f.exDir("c0010"), "002-answer.md"))
-	m3 := f.read(filepath.Join(f.exDir("c0010"), "003-question.md"))
-	f.wantCode(f.zn("dispatch", "retry", "c0010", "--answer", "second reply", "--cli", "claude"), 0)
+	f.wantCode(f.zn("dispatch", "new", "multi round capture", "--cli", "claude"), 3)
+	m1 := f.read(filepath.Join(f.exDir("new"), "001-ask.md"))
+	m2 := f.read(filepath.Join(f.exDir("new"), "002-question.md"))
+	f.wantCode(f.zn("dispatch", "retry", "new", "--answer", "first reply", "--cli", "claude"), 3)
+	m3 := f.read(filepath.Join(f.exDir("new"), "003-answer.md"))
+	m4 := f.read(filepath.Join(f.exDir("new"), "004-question.md"))
+	f.wantCode(f.zn("dispatch", "retry", "new", "--answer", "second reply", "--cli", "claude"), 1, "z-ticket ended failed")
 
-	if f.read(filepath.Join(f.exDir("c0010"), "001-question.md")) != m1 ||
-		f.read(filepath.Join(f.exDir("c0010"), "002-answer.md")) != m2 ||
-		f.read(filepath.Join(f.exDir("c0010"), "003-question.md")) != m3 {
+	if f.read(filepath.Join(f.exDir("new"), "001-ask.md")) != m1 ||
+		f.read(filepath.Join(f.exDir("new"), "002-question.md")) != m2 ||
+		f.read(filepath.Join(f.exDir("new"), "003-answer.md")) != m3 ||
+		f.read(filepath.Join(f.exDir("new"), "004-question.md")) != m4 {
 		t.Errorf("earlier messages changed across rounds")
 	}
 	p3 := f.promptOf(3)
-	for _, want := range []string{"001-question.md", "002-answer.md", "003-question.md", "004-answer.md"} {
+	for _, want := range []string{"001-ask.md", "002-question.md", "003-answer.md", "004-question.md", "005-answer.md"} {
 		if !strings.Contains(p3, want) {
 			t.Errorf("round 3 prompt missing %q:\n%s", want, p3)
 		}

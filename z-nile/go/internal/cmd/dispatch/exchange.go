@@ -431,7 +431,11 @@ func (d *dispatcher) handleStepQuestions(st *State, step, displayID string, push
 		return 0, false, nil
 	}
 	if nested {
-		d.say("stop: nested step wrote %s; copy those questions into your own $ZN_DISPATCH_DIR/questions.md (do not retry the nested folder)", qPath)
+		if step != "z-ticket" {
+			d.say("stop: nested step wrote %s; record those questions in %s and run zn block (do not retry the nested folder)", qPath, escalation.FileName)
+		} else {
+			d.say("stop: nested step wrote %s; copy those questions into your own $ZN_DISPATCH_DIR/questions.md (do not retry the nested folder)", qPath)
+		}
 		return dispatch.ExitUser, true, nil
 	}
 	if displayID == "" {
@@ -445,6 +449,9 @@ func (d *dispatcher) handleStepQuestions(st *State, step, displayID string, push
 		}
 		d.say("dispatch: %s", why)
 		return dispatch.ExitFailure, true, nil
+	}
+	if step != "z-ticket" {
+		return failQuestion(fmt.Sprintf("%s left questions.md without blocking; record questions in %s and run zn block", step, escalation.FileName))
 	}
 	if isLink(qPath) {
 		return failQuestion("questions.md is a symlink (refused)")

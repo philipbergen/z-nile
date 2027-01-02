@@ -39,6 +39,20 @@ var Decisions = []string{
 	"abort",
 }
 
+// Stages is the closed list of allowed question stages on escalation.md (c0321).
+var Stages = []string{
+	"design",
+	"implementation",
+	"verification",
+	"merge",
+}
+
+// Avoidables is the closed list of allowed avoidable verdicts on design escalations (c0321).
+var Avoidables = []string{
+	"avoidable",
+	"not-avoidable",
+}
+
 // Option is one decision option listed under ## Options.
 type Option struct {
 	Decision    string
@@ -48,14 +62,19 @@ type Option struct {
 
 // Header holds the stamped metadata lines at the top of an escalation note.
 type Header struct {
-	Item    string
-	Reason  string
-	From    string
-	Layer   string
-	Actor   string
-	Session string
-	Open    []string
-	When    string
+	Item            string
+	Reason          string
+	From            string
+	Layer           string
+	Stage           string
+	Avoidable       string
+	AvoidableReason string
+	CheckCost       bool
+	CheckCostSet    bool
+	Actor           string
+	Session         string
+	Open            []string
+	When            string
 }
 
 // Resolution holds the parsed ## Resolution section appended by zn resolve.
@@ -70,14 +89,19 @@ type Resolution struct {
 
 // Note is a parsed escalation.md document.
 type Note struct {
-	Header     Header
-	Question   string
-	Tried      string
-	Findings   string
-	Options    []Option
-	Resume     []string
-	Resolution *Resolution
-	Raw        string
+	Header          Header
+	Stage           string
+	Avoidable       string
+	AvoidableReason string
+	CheckCost       bool
+	CheckCostSet    bool
+	Question        string
+	Tried           string
+	Findings        string
+	Options         []Option
+	Resume          []string
+	Resolution      *Resolution
+	Raw             string
 }
 
 // Plan describes the lifecycle transition and document edits for a resolve decision.
@@ -97,14 +121,18 @@ var (
 	ruledLineRe   = regexp.MustCompile(`^Ruled\s+([^:]+):\s*(.+)$`)
 	openBulletRe  = regexp.MustCompile(`^-\s+(?:([A-Za-z0-9._-]+)\s+)?((?:F|JC)\d+):`)
 	headerKeyList = map[string]bool{
-		"Item":    true,
-		"Reason":  true,
-		"From":    true,
-		"Layer":   true,
-		"Actor":   true,
-		"Session": true,
-		"Open":    true,
-		"When":    true,
+		"Item":             true,
+		"Reason":           true,
+		"From":             true,
+		"Layer":            true,
+		"Stage":            true,
+		"Avoidable":        true,
+		"Avoidable reason": true,
+		"Check cost":       true,
+		"Actor":            true,
+		"Session":          true,
+		"Open":             true,
+		"When":             true,
 	}
 	knownSections = map[string]bool{
 		"Question":               true,
@@ -128,6 +156,95 @@ func IsReason(s string) bool {
 // IsDecision reports whether s is in the closed Decisions list.
 func IsDecision(s string) bool {
 	return slices.Contains(Decisions, s)
+}
+
+// IsStage reports whether s is in the closed Stages list.
+func IsStage(s string) bool {
+	return slices.Contains(Stages, s)
+}
+
+// IsAvoidable reports whether s is in the closed Avoidables list.
+func IsAvoidable(s string) bool {
+	return slices.Contains(Avoidables, s)
+}
+
+// IsNoteFile reports whether name is escalation.md or escalation-NNN.md (NNN >= 1).
+func IsNoteFile(name string) bool {
+	if name == FileName {
+		return true
+	}
+	m := archiveRe.FindStringSubmatch(name)
+	if m == nil {
+		return false
+	}
+	n, err := strconv.Atoi(m[1])
+	return err == nil && n >= 1
+}
+
+// IsQuestionEscape reports whether note counts as a question escape under c0316/c0321.
+func IsQuestionEscape(note Note) bool {
+	checkCost := note.CheckCost || note.Header.CheckCost
+	if checkCost {
+		return true
+	}
+	stage := note.Stage
+	if stage == "" {
+		stage = note.Header.Stage
+	}
+	avoidable := note.Avoidable
+	if avoidable == "" {
+		avoidable = note.Header.Avoidable
+	}
+	switch stage {
+	case "implementation", "verification", "merge":
+		return true
+	case "design":
+		return avoidable == "avoidable"
+	default:
+		return false
+	}
+}
+
+// QuestionNumber returns the stable 1-based question escape number for name among names, or 0 if invalid.
+func QuestionNumber(name string, names []string) int {
+	if !IsNoteFile(name) {
+		return 0
+	}
+	if m := archiveRe.FindStringSubmatch(name); m != nil {
+		n, err := strconv.Atoi(m[1])
+		if err == nil && n >= 1 {
+			return n
+		}
+		return 0
+	}
+	maxN := 0
+	for _, other := range names {
+		if m := archiveRe.FindStringSubmatch(other); m != nil {
+			if v, err := strconv.Atoi(m[1]); err == nil && v > maxN {
+				maxN = v
+			}
+		}
+	}
+	return maxN + 1
+}
+
+func validateStageFields(stage, avoidable, reason string) error {
+	if !IsStage(stage) {
+		return fmt.Errorf("escalation note requires Stage: (%s), got %q", strings.Join(Stages, ", "), stage)
+	}
+	if stage == "design" {
+		if !IsAvoidable(avoidable) {
+			return fmt.Errorf("design escalation note requires Avoidable: (%s), got %q", strings.Join(Avoidables, ", "), avoidable)
+		}
+		if strings.TrimSpace(reason) == "" {
+			return errors.New("design escalation note requires non-empty Avoidable reason:")
+		}
+		return nil
+	}
+	if strings.TrimSpace(avoidable) != "" || strings.TrimSpace(reason) != "" {
+		return fmt.Errorf("non-design stage %q must not set Avoidable or Avoidable reason", stage)
+	}
+	return nil
 }
 
 // RenderHandoff renders f0627's four handoff parts at the given Markdown heading level.
@@ -236,6 +353,36 @@ func Parse(text string) (Note, error) {
 				note.Header.From = val
 			case "Layer":
 				note.Header.Layer = val
+			case "Stage":
+				if !IsStage(val) {
+					return Note{}, fmt.Errorf("line %d: invalid Stage %q (allowed: %s)", i+1, val, strings.Join(Stages, ", "))
+				}
+				note.Header.Stage = val
+				note.Stage = val
+			case "Avoidable":
+				if !IsAvoidable(val) {
+					return Note{}, fmt.Errorf("line %d: invalid Avoidable %q (allowed: %s)", i+1, val, strings.Join(Avoidables, ", "))
+				}
+				note.Header.Avoidable = val
+				note.Avoidable = val
+			case "Avoidable reason":
+				note.Header.AvoidableReason = val
+				note.AvoidableReason = val
+			case "Check cost":
+				switch val {
+				case "yes":
+					note.Header.CheckCost = true
+					note.Header.CheckCostSet = true
+					note.CheckCost = true
+					note.CheckCostSet = true
+				case "no":
+					note.Header.CheckCost = false
+					note.Header.CheckCostSet = true
+					note.CheckCost = false
+					note.CheckCostSet = true
+				default:
+					return Note{}, fmt.Errorf("line %d: invalid Check cost %q (allowed: yes, no)", i+1, val)
+				}
 			case "Actor":
 				note.Header.Actor = val
 			case "Session":
@@ -350,6 +497,21 @@ func unquoteOrRaw(s string) string {
 
 // Check validates that a parsed Note is complete and unresolved; for rafts it also enforces f0627 handoff parts.
 func Check(note Note, isRaft bool) error {
+	stage := note.Stage
+	if stage == "" {
+		stage = note.Header.Stage
+	}
+	avoidable := note.Avoidable
+	if avoidable == "" {
+		avoidable = note.Header.Avoidable
+	}
+	reason := note.AvoidableReason
+	if reason == "" {
+		reason = note.Header.AvoidableReason
+	}
+	if err := validateStageFields(stage, avoidable, reason); err != nil {
+		return err
+	}
 	if strings.TrimSpace(note.Question) == "" {
 		return errors.New("escalation note missing ## Question")
 	}
@@ -396,6 +558,9 @@ func Stamp(text string, h Header) (string, error) {
 	if h.Item == "" {
 		return "", errors.New("escalation header missing Item")
 	}
+	if err := validateStageFields(h.Stage, h.Avoidable, h.AvoidableReason); err != nil {
+		return "", err
+	}
 	note, err := Parse(text)
 	if err != nil {
 		return "", err
@@ -411,6 +576,14 @@ func Stamp(text string, h Header) (string, error) {
 	fmt.Fprintf(&b, "From: %s\n", h.From)
 	if h.From == "active" && h.Layer != "" {
 		fmt.Fprintf(&b, "Layer: %s\n", h.Layer)
+	}
+	fmt.Fprintf(&b, "Stage: %s\n", h.Stage)
+	if h.Stage == "design" {
+		fmt.Fprintf(&b, "Avoidable: %s\n", h.Avoidable)
+		fmt.Fprintf(&b, "Avoidable reason: %s\n", strings.TrimSpace(h.AvoidableReason))
+	}
+	if h.CheckCost {
+		fmt.Fprintf(&b, "Check cost: yes\n")
 	}
 	fmt.Fprintf(&b, "Actor: %s\n", h.Actor)
 	if h.Session != "" {
