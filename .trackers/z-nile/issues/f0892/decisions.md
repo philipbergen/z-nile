@@ -15,3 +15,11 @@
 - Pros: Matches tests-run.lock semantics byte-for-byte without spawning ps/perl; prevents accidental eviction on EPERM; keeps jailed specs isolated
 - Cons: Inside a jailed spec without ZN_HEAVY_TEST_SLOTS_DIR the semaphore is a no-op, matching proofcache and staticcache
 - Ref: none
+
+## D3 | design | 2027-01-02 | Risky redesign: test-env isolation, f0619 chore dependency, and fail-closed StartID
+- Trigger: choice
+- Choice: Isolate ZN_HEAVY_TEST_SLOTS, ZN_HEAVY_TEST_SLOTS_DIR, and XDG_CACHE_HOME in gittest.Env and fence.luau; depend on c0895 for f0619 Overrides; fail closed on probe.StartID errors; remove unused testsem.Active; scope release with defer
+- Alternatives: Add PICKMAN_FENCE_SPECS check only in ResolveDir; keep unused Active export; defer f0619 update to a post-merge chore
+- Pros: Eliminates nested self-deadlock under pickman_signal_jail; keeps promoted f0619 green on main; enforces zz-arch fail-closed and zero-dead-code rules
+- Cons: Touching gittest widens affected Go test packages; f0892 waits on c0895 before zn ready
+- Ref: none

@@ -1,0 +1,6 @@
+- design-review-001 F1 (erred z-design): zz-rules/exhaustive-lists-name-new-things
+- design-review-001 F2 (erred zz-test, upstream z-design): zz-test/specs-set-host-markers-explicitly
+- design-review-001 F3 (erred z-design, upstream zz-review): z-design/trace-each-outcome-through-its-consumers
+- design-review-001 F4 (erred z-design): z-design/trace-each-outcome-through-its-consumers
+- design-review-001 F5 (erred zz-arch, upstream z-design): one-off: proc.AcquireLock Wait and canceled-context Lease.Release options were underspecified in the first risky draft
+- design-review-002 F1 (erred z-design, upstream zz-review): z-design/trace-each-outcome-through-its-consumers

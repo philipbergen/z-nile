@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="1c2cf960f65969ee825024f92601b23cada663fb8554ae6dad73cbcec059b54e">
+<meta name="zn-contract" content="ef233d5c8162f17a5b8418f551dc4ee9cd0c999c14508913552012c6327ea8b9">
 <title>f0892: Heavy test semaphore</title>
 <style>
   :root {
@@ -364,8 +364,8 @@
     <div class="eyebrow">
       <span class="pill accent">f0892</span>
       <span class="pill ok">feature · gate</span>
-      <span class="pill teal">risk: normal</span>
-      <span class="pill">contract 1c2cf960f659</span>
+      <span class="pill warn">risk: risky</span>
+      <span class="pill">depends_on: c0895</span>
     </div>
     <h1>f0892: Heavy test semaphore</h1>
     <p class="lead">Bound concurrent heavy local verification runs across <code>znlive</code> merge-train slots, direct <code>zn done</code>, and <code>zn finish</code> to a single machine-wide semaphore (default 1, configurable to any positive integer) with PID + kernel start-id dead-holder reclamation.</p>
@@ -424,7 +424,7 @@
     <section id="changes" class="card">
       <div class="sec-head">
         <h2>What changes where</h2>
-        <span class="sec-note">11 touched paths</span>
+        <span class="sec-note">24 touched paths</span>
       </div>
       <div class="mod-groups">
         <div class="mod-group">
@@ -432,12 +432,12 @@
           <ul class="mod-list">
             <li>
               <code class="path">z-nile/go/internal/testsem</code>
-              <span class="desc">New stdlib-only package: <code>ResolveLimit</code>, <code>ResolveDir</code>, <code>FromEnv</code>, <code>IsHolderAlive</code> (<code>proc.StartID</code>), <code>FormatWaiting</code>, <code>Acquire</code>/<code>Release</code> over <code>meta.lock</code> + atomic <code>slot-&lt;i&gt;.json</code>.</span>
+              <span class="desc">New stdlib-only package: <code>ResolveLimit</code>, <code>ResolveDir</code> (<code>PICKMAN_TEST_JAIL</code>/<code>PICKMAN_SIGNAL_JAIL</code>/<code>PICKMAN_TEST_FENCE</code>/<code>PICKMAN_FENCE_SPECS</code>/<code>ZN_AC_RUNNING</code> isolation + absolute-only XDG/HOME), <code>FromEnv</code>, <code>IsHolderAlive</code> (<code>proc.StartID</code>), <code>FormatWaiting</code>, fail-closed <code>Acquire</code>/<code>Release</code> with bounded <code>meta.lock</code> wait and canceled-context release.</span>
             </li>
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>Merge train &amp; znlive</span><span class="cnt">5</span></div>
+          <div class="mod-group-head"><span>Merge train, znlive &amp; autostart</span><span class="cnt">10</span></div>
           <ul class="mod-list">
             <li>
               <code class="path">z-nile/go/internal/mergetrain/types.go</code>
@@ -459,10 +459,30 @@
               <code class="path">z-nile/go/internal/livecmd/serve.go</code>
               <span class="desc">Resolve <code>--train-max-verifying</code> / <code>ZN_HEAVY_TEST_SLOTS</code> and pass to <code>mergetrain.New</code>.</span>
             </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/client.go</code>
+              <span class="desc">Add <code>train-max-verifying</code> to <code>timingFlags</code> so client subcommands refuse it without <code>--dir</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/autostart.go</code>
+              <span class="desc">Forward <code>--train-max-verifying</code> in <code>autostartArgs</code> when <code>named</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/livecmd_test.go</code>
+              <span class="desc">Unit tests for <code>resolveServeMaxVerifying</code>, client <code>timingFlags</code> refusal, and autostart forwarding.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/where/where.go</code>
+              <span class="desc">Allowlist <code>ZN_HEAVY_TEST_SLOTS</code> (not <code>ZN_HEAVY_TEST_SLOTS_DIR</code>) in <code>DaemonEnv</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/where/where_test.go</code>
+              <span class="desc">Update <code>TestDaemonEnv</code> to verify <code>ZN_HEAVY_TEST_SLOTS</code> forwarding and dir drop.</span>
+            </li>
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>CLI wiring &amp; docs</span><span class="cnt">5</span></div>
+          <div class="mod-group-head"><span>CLI wiring</span><span class="cnt">5</span></div>
           <ul class="mod-list">
             <li>
               <code class="path">z-nile/go/internal/cmd/done/train.go</code>
@@ -470,11 +490,48 @@
             </li>
             <li>
               <code class="path">z-nile/go/internal/cmd/done/done.go</code>
-              <span class="desc">Acquire heavy slot around <code>raft check.sh</code> and non-static <code>gateOn</code> (<code>--affected</code> / <code>--full</code>).</span>
+              <span class="desc">Acquire heavy slot with scoped <code>defer lease.Release()</code> around <code>raft check.sh</code> and non-static <code>gateOn</code> (<code>--affected</code> / <code>--full</code>).</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/done/done_test.go</code>
+              <span class="desc">Unit tests for <code>ActionWaiting</code> formatting and static vs non-static gating.</span>
             </li>
             <li>
               <code class="path">z-nile/go/internal/cmd/finish/finish.go</code>
-              <span class="desc">Acquire heavy slot around <code>issue check.sh</code>, <code>--full</code>, and affected specs; leave <code>--static</code> ungated.</span>
+              <span class="desc">Acquire heavy slot with scoped <code>defer lease.Release()</code> around <code>issue check.sh</code>, <code>--full</code>, and affected specs; leave <code>--static</code> ungated.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/finish/finish_test.go</code>
+              <span class="desc">Unit tests for heavy slot acquisition vs <code>gate.finish=static</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Test isolation &amp; docs</span><span class="cnt">8</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/gittest/gittest.go</code>
+              <span class="desc">Isolate <code>ZN_HEAVY_TEST_SLOTS</code>, <code>ZN_HEAVY_TEST_SLOTS_DIR</code>, and <code>XDG_CACHE_HOME</code> to prevent nested self-deadlock under <code>pickman_signal_jail</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/gittest/gittest_test.go</code>
+              <span class="desc">Unit tests proving hostile inherited semaphore/XDG vars do not leak while explicit overrides apply.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/testpool/types.go</code>
+              <span class="desc">Add <code>ZN_HEAVY_TEST_SLOTS</code> and <code>ZN_HEAVY_TEST_SLOTS_DIR</code> to <code>strippedSpecVars</code> matching <code>fence.luau</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/testpool/pool_test.go</code>
+              <span class="desc">Unit test verifying <code>SanitizeSpecEnv</code> strips both semaphore variables.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/lib/fence.luau</code>
+              <span class="desc">Strip <code>ZN_HEAVY_TEST_SLOTS</code> and <code>ZN_HEAVY_TEST_SLOTS_DIR</code> in <code>STEP_VARS</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/lib/cachepaths.luau</code>
+              <span class="desc">Register <code>testsem/core.go</code>'s <code>.cache</code> line with its symlink-safe justification.</span>
             </li>
             <li>
               <code class="path">z-nile/skills/zz-arch/SKILL.md</code>
@@ -542,6 +599,18 @@
         </ul>
         <ul class="cons">
           <li>Inside jailed specs without an explicit <code>ZN_HEAVY_TEST_SLOTS_DIR</code>, semaphore acquisition is a no-op.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: Risky redesign &mdash; gittest/fence isolation, c0895 dependency, fail-closed StartID</h3>
+        <div class="tag-row">Decision (D3)</div>
+        <ul class="pros">
+          <li>Isolates <code>ZN_HEAVY_TEST_SLOTS</code>, <code>ZN_HEAVY_TEST_SLOTS_DIR</code>, and <code>XDG_CACHE_HOME</code> in <code>gittest.Env</code> and <code>fence.luau</code>, eliminating nested self-deadlock under <code>pickman_signal_jail</code>.</li>
+          <li>Depends on prerequisite chore <code>c0895</code> (<code>Overrides: f0619</code>) so promoted <code>f0619</code> parallel merge-train tests stay green on <code>main</code>.</li>
+          <li>Fails closed when <code>probe.StartID</code> fails, drops unused <code>testsem.Active</code>, and scopes releases via <code>defer</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Touching <code>gittest.go</code> widens affected Go test packages; <code>f0892</code> waits for <code>c0895</code> to land first.</li>
         </ul>
       </div>
     </div>

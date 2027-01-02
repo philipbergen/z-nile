@@ -37,13 +37,13 @@ hygiene() {
     ! grep -q '^znile/internal/cmd/' <<<"$outside" || { echo "$pkg imports a command package"; return 1; }
     ! grep -qv '^znile/' <<<"$outside" || { echo "$pkg imports outside stdlib: $outside"; return 1; }
   done
-  (cd go && pickman_signal_jail -- go test -count=1 -timeout 180s ./internal/testsem ./internal/mergetrain ./internal/livecmd ./internal/cmd/done ./internal/cmd/finish ./internal/modtest) || return 1
+  (cd go && pickman_signal_jail -- go test -count=1 -timeout 180s ./internal/testsem ./internal/mergetrain ./internal/livecmd ./internal/where ./internal/testpool ./internal/cmd/done ./internal/cmd/finish ./internal/gittest ./internal/modtest) || return 1
 }
 
-check "AC1: default merge-train serializes concurrent slots, emits waiting status, and promotes next slot after verified-ok" run_go_ac '^TestAC1_MergeTrainSerializesVerifyAndEmitsWaiting$'
+check "AC1: default merge-train serializes concurrent slots, emits waiting status in stream and zn done, and promotes next slot after verified-ok" run_go_ac '^TestAC1_MergeTrainSerializesVerifyAndEmitsWaiting$'
 check "AC2: ZN_HEAVY_TEST_SLOTS and --train-max-verifying configure positive integer concurrency and refuse invalid values" run_go_ac '^TestAC2_ConfigurableConcurrencyLimitAndValidation$'
 check "AC3: machine-wide semaphore coordinates zn finish and direct zn done with holder records and waiting lines while leaving static ungated" run_go_ac '^TestAC3_MachineWideCoordinationFinishAndDirectDone$'
 check "AC4: dead-holder and reused-PID slots are reclaimed while live matching holders stay protected" run_go_ac '^TestAC4_DeadHolderAndReusedPIDReclamation$'
-check "AC5: Go hygiene passes (gofmt, vet, sigguard, package boundaries, touched package and modtest tests)" hygiene
+check "AC5: Go hygiene passes (gofmt, vet, sigguard, package boundaries, touched package including gittest, testpool, where, and modtest tests)" hygiene
 
 finish
