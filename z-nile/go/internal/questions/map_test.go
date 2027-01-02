@@ -410,3 +410,81 @@ func TestBuildAndRenderMarkdownDeterministic(t *testing.T) {
 		t.Errorf("empty markdown unexpected:\n%s", emptyMD)
 	}
 }
+
+func TestIsInlineRuled(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{"empty", "", true},
+		{"whitespace", "  \n\t\n", true},
+		{"heading only fails closed", "# Questions\n", false},
+		{"answered single section", "## Q1: Proceed?\n**Answer:** yes\n", true},
+		{"inline RULED marker", "## Q1: Proceed?\nRULED 2026-12-28: yes.\n", true},
+		{"inline Ruled user marker", "## Q1: Proceed?\nRuled (user, 2026-12-28): Option A.\n", true},
+		{"unanswered single section", "## Q1: Proceed?\nPick A or B.\n", false},
+		{"multi-section all resolved mixed", "## Q1: First?\n**Answer:** A\n## Q2: Second?\nRULED 2026-12-28: B\n", true},
+		{"multi-section one unresolved fails closed", "## Q1: First?\nRULED 2026-12-28: A\n## Q2: Second?\nStill open.\n", false},
+		{"headingless inline ruled", "Should we ship?\nRULED 2026-12-28: yes.\n", true},
+		{"headingless unanswered", "Should we ship?\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := IsInlineRuled(tc.raw); got != tc.want {
+				t.Fatalf("IsInlineRuled(%q) = %v, want %v", tc.raw, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAllOpenHumanRuled(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		doc  string
+		want bool
+	}{
+		{"absent section", "# f0010\n\n## Problem\nTest.\n", false},
+		{"none section", "# f0010\n\n## Open to the human\nnone\n", false},
+		{"empty section", "# f0010\n\n## Open to the human\n\n## Verification log\n", false},
+		{"all ruled", "# f0010\n\n## Open to the human\n- F1: Pick A or B.\n  Ruled (user, 2026-12-28): A.\n- F2: Inline.\n  RULED 2026-12-28: B.\n", true},
+		{"one unruled remains", "# f0010\n\n## Open to the human\n- F1: Pick A or B.\n  Ruled (user, 2026-12-28): A.\n- F2: Still open.\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := AllOpenHumanRuled(tc.doc); got != tc.want {
+				t.Fatalf("AllOpenHumanRuled(%s) = %v, want %v", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLatestRulingCommitUnix(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		patch string
+		want  int64
+	}{
+		{"empty", "", 0},
+		{"no ruling lines", "ZN_COMMIT 1700000200\n+++ b/f0010.md\n+Just a normal line\n", 0},
+		{"removed ruling line ignored", "ZN_COMMIT 1700000200\n-Ruled (user, 2026-12-28): old\n", 0},
+		{"plus-plus-plus header ignored", "ZN_COMMIT 1700000200\n+++ Ruled (user, 2026-12-28): fake\n", 0},
+		{"scope decision newest wins", "ZN_COMMIT 1700000300\n+Unrelated edit\nZN_COMMIT 1700000200\n+Scope decision (user, 2026-12-28): proceed\nZN_COMMIT 1700000100\n+Ruled (user, 2026-12-27): older\n", 1700000200},
+		{"decided with user", "ZN_COMMIT 1700000400\n+Decided with the user (2026-12-28): yes\n", 1700000400},
+		{"approval decision", "ZN_COMMIT 1700000500\n+Approval decision (user, 2026-12-28): approved\n", 1700000500},
+		{"avoid override", "ZN_COMMIT 1700000600\n+Avoid override (user, 2026-12-28): allowed\n", 1700000600},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := LatestRulingCommitUnix(tc.patch); got != tc.want {
+				t.Fatalf("LatestRulingCommitUnix(%s) = %d, want %d", tc.name, got, tc.want)
+			}
+		})
+	}
+}
