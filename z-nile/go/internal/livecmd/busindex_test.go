@@ -3,7 +3,9 @@ package livecmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -443,5 +445,224 @@ func TestBusSyncer_SkipsInvalidateOnIndexReadyPoke(t *testing.T) {
 	time.Sleep(60 * time.Millisecond)
 	if _, st := idx.SnapshotFast(); st != trackerindex.IndexFresh {
 		t.Fatalf("after index:ready poke, SnapshotFast state = %q, want fresh", st)
+	}
+}
+
+func TestBusSyncerRefreshesStatsOnMainSHAAdvance(t *testing.T) {
+	t.Parallel()
+	_, c1, c2, env := setupBusTwoClones(t)
+	core := live.New(live.Config{Host: "host-a"})
+	bus := &statebus.Bus{RepoRoot: c2, Remote: "origin", Env: env}
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: c2, LiveCore: core, Bus: bus, Env: env})
+	defer idx.Close()
+
+	var stderr bytes.Buffer
+	bs := newBusSyncer(core, bus, idx, 15*time.Minute, &stderr)
+	bs.remoteSyncOff = true
+	bs.stateDir = t.TempDir()
+
+	calls := 0
+	failNext := true
+	bs.refreshStats = func(_ context.Context, repoRoot string, env []string) error {
+		calls++
+		if repoRoot != c2 {
+			t.Errorf("repoRoot = %q, want %q", repoRoot, c2)
+		}
+		if failNext {
+			failNext = false
+			return os.ErrPermission
+		}
+		return nil
+	}
+
+	ctx := context.Background()
+	// First sync fails: lastStatsMainSHA must NOT advance so next sync retries.
+	bs.syncNow(ctx, "", false)
+	if calls != 1 {
+		t.Fatalf("calls after failing sync = %d, want 1", calls)
+	}
+	// Second sync retries and succeeds.
+	bs.syncNow(ctx, "", false)
+	if calls != 2 {
+		t.Fatalf("calls after retry sync = %d, want 2", calls)
+	}
+	// Third sync with unchanged mainSHA must skip refresh.
+	bs.syncNow(ctx, "", false)
+	if calls != 2 {
+		t.Fatalf("calls with unchanged mainSHA = %d, want 2", calls)
+	}
+
+	// Advance origin/main; fetch first (HEAD lags), then pull (HEAD catches up).
+	itemDir := filepath.Join(c1, ".trackers/z-nile/issues/c0011")
+	if err := os.MkdirAll(itemDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(itemDir, "c0011.md"), []byte("---\nid: c0011\ntype: chore\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, c1, env, "add", "-A")
+	gittest.Run(t, c1, env, "commit", "-qm", "add c0011")
+	gittest.Run(t, c1, env, "push", "-q", "origin", "main")
+	gittest.Run(t, c2, env, "fetch", "-q", "origin", "main")
+
+	// Sync after fetch (mainSHA advanced while HEAD still lags) must refresh.
+	bs.syncNow(ctx, "", false)
+	if calls != 3 {
+		t.Fatalf("calls after fetch mainSHA advance = %d, want 3", calls)
+	}
+	// Sync again while both refs unchanged must skip.
+	bs.syncNow(ctx, "", false)
+	if calls != 3 {
+		t.Fatalf("calls with unchanged (mainSHA, HEAD) = %d, want 3", calls)
+	}
+
+	// Pull so HEAD catches up to mainSHA: must refresh again so stats.json commit matches origin/main.
+	gittest.Run(t, c2, env, "pull", "-q", "--ff-only", "origin", "main")
+	bs.syncNow(ctx, "", false)
+	if calls != 4 {
+		t.Fatalf("calls after HEAD catches up to mainSHA = %d, want 4", calls)
+	}
+	// Subsequent sync with unchanged (mainSHA, HEAD) must skip.
+	bs.syncNow(ctx, "", false)
+	if calls != 4 {
+		t.Fatalf("calls after HEAD caught up and unchanged = %d, want 4", calls)
+	}
+}
+
+func TestRealZnliveBinaryRefreshesStatsOnMainSHAAdvance(t *testing.T) {
+	t.Parallel()
+	_, c1, c2, env := setupBusTwoClones(t)
+	if err := os.WriteFile(filepath.Join(c1, "z-nile", "settings.toml"), []byte("[tracker]\nmode = \"in-repo\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(c1, ".trackers", "next"), []byte("issue 1 start\nraft 1 start\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, c1, env, "add", "z-nile/settings.toml", ".trackers/next")
+	gittest.Run(t, c1, env, "commit", "-qm", "enable in-repo tracker mode")
+	gittest.Run(t, c1, env, "push", "-q", "origin", "main")
+	gittest.Run(t, c2, env, "pull", "-q", "--ff-only", "origin", "main")
+	goRoot, err := filepath.Abs("../..") // affected: local (locates z-nile/go module root to build cmd/zn and cmd/znlive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	znBin := filepath.Join(tmp, "zn")
+	znliveBin := filepath.Join(tmp, "znlive")
+	for _, target := range []struct {
+		out string
+		pkg string
+	}{
+		{znBin, "./cmd/zn"},
+		{znliveBin, "./cmd/znlive"},
+	} {
+		cmd := exec.Command("go", "build", "-buildvcs=false", "-o", target.out, target.pkg)
+		cmd.Dir = goRoot
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("go build %s: %v\n%s", target.pkg, err, out)
+		}
+	}
+
+	stateDir := filepath.Join(tmp, "live-state")
+	sockDir := filepath.Join(tmp, "sock")
+	if err := os.MkdirAll(sockDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runEnv := append(append([]string(nil), env...),
+		"ZN_LIVE_DIR="+stateDir,
+		"ZN_LIVE_SOCKDIR="+sockDir,
+		"ZN_LIVE_BUS_SYNC=off",
+		"ZN_GO_BIN="+znBin,
+	)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	serveCmd := exec.CommandContext(ctx, znliveBin, "serve",
+		"--dir", stateDir, "--sock-dir", sockDir, "--repo-root", c2, "--bus-sync-every", "5s")
+	serveCmd.Dir = tmp
+	serveCmd.Env = runEnv
+	var serveErr bytes.Buffer
+	serveCmd.Stderr = &serveErr
+	if err := serveCmd.Start(); err != nil {
+		t.Fatalf("start znlive serve: %v", err)
+	}
+	t.Cleanup(func() {
+		shut := exec.Command(znliveBin, "shutdown", "--dir", stateDir, "--sock-dir", sockDir)
+		shut.Dir = tmp
+		shut.Env = runEnv
+		_ = shut.Run()
+		cancel()
+		_ = serveCmd.Wait()
+	})
+
+	ready := false
+	for i := 0; i < 50; i++ {
+		st := exec.Command(znliveBin, "status", "--dir", stateDir, "--sock-dir", sockDir)
+		st.Dir = tmp
+		st.Env = runEnv
+		if st.Run() == nil {
+			ready = true
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !ready {
+		t.Fatalf("znlive serve did not become ready; stderr:\n%s", serveErr.String())
+	}
+
+	busSync := func() {
+		cmd := exec.Command(znliveBin, "bus-sync", "--dir", stateDir, "--sock-dir", sockDir)
+		cmd.Dir = tmp
+		cmd.Env = runEnv
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("znlive bus-sync failed: %v\n%s", err, out)
+		}
+	}
+	type snap struct {
+		At     float64 `json:"at"`
+		Commit string  `json:"commit"`
+	}
+	readSnap := func() snap {
+		raw, err := os.ReadFile(filepath.Join(stateDir, "stats.json"))
+		if err != nil {
+			t.Fatalf("read stats.json: %v (stderr: %s)", err, serveErr.String())
+		}
+		var s snap
+		if err := json.Unmarshal(raw, &s); err != nil {
+			t.Fatalf("unmarshal stats.json: %v", err)
+		}
+		return s
+	}
+
+	busSync()
+	first := readSnap()
+	if first.Commit == "" {
+		t.Fatalf("initial stats.json missing commit: %+v", first)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	busSync()
+	second := readSnap()
+	if second.At != first.At {
+		t.Fatalf("unchanged mainSHA rewrote stats.json: first.At=%v second.At=%v", first.At, second.At)
+	}
+
+	// Advance origin/main and pull into c2; real znlive must refresh stats.json via zn fallback.
+	itemDir := filepath.Join(c1, ".trackers/z-nile/issues/c0012")
+	if err := os.MkdirAll(itemDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(itemDir, "c0012.md"), []byte("---\nid: c0012\ntype: chore\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, c1, env, "add", "-A")
+	gittest.Run(t, c1, env, "commit", "-qm", "add c0012")
+	gittest.Run(t, c1, env, "push", "-q", "origin", "main")
+	gittest.Run(t, c2, env, "pull", "-q", "--ff-only", "origin", "main")
+
+	busSync()
+	third := readSnap()
+	if third.Commit == first.Commit {
+		t.Fatalf("real znlive did not refresh stats.json after mainSHA advance: commit stayed %q", first.Commit)
 	}
 }

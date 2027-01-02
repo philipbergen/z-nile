@@ -220,6 +220,9 @@ func serve(o *optsState, opts Options) int {
 		})
 		defer idx.Close()
 		bs = newBusSyncer(core, bus, idx, lostAfter, stderr)
+		bs.stateDir = real
+		bs.named = named
+		bs.refreshStats = opts.RefreshStats
 		webIdx = webIndexAdapter{idx: idx}
 		// Pre-warm the hot tracker index before serving requests so the first client RPC/HTTP hit is already warm.
 		warmCtx, warmCancel := context.WithTimeout(ctx, 10*time.Second)

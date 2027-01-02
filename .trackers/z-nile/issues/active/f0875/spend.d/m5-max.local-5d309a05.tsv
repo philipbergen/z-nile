@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 07:24	4 runs	0	0	other			146.389	13.221			tokens,ai
+2027-01-02 07:25	f0875: unify stats metrics, bottleneck analyzer, and znlive mainSHA refresh	1372	74	build							tokens,wall,cpu,ai
+2027-01-02 07:25	2 runs	0	0	other			14.696	4.596			tokens,ai
+2027-01-02 07:36	static	0	0	test			608.603	48.034		608.603	tokens,ai
+2027-01-02 07:48	static	0	0	test			667.322	19.251		667.322	tokens,ai
+2027-01-02 07:54	static	0	0	test			288.500	18.352		288.500	tokens,ai
+2027-01-02 07:54	1 spec	0	0	test			15.967	6.513		15.967	tokens,ai
+2027-01-02 07:48	1 run	0	0	other			2.773	21.970			tokens,ai
+2027-01-02 07:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 07:56	R0636: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 08:02	3 runs	0	0	other			34.183	28.553			tokens,ai
+2027-01-02 08:04	R0636: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 08:12	8 runs	0	0	other			171.604	197.049			tokens,ai
+2027-01-02 08:12	R0636: fix final-review-001 F1-F5	690	42	code-review							tokens,wall,cpu,ai
+2027-01-02 08:12	R0636: update verification log for F1-F5	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:16	static	0	0	test			185.112	14.261		185.112	tokens,ai
+2027-01-02 08:16	1 spec	0	0	test			16.916	6.422		16.916	tokens,ai
+2027-01-02 08:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -1,6 +1,8 @@
 // Package stats provides the pure, stdlib-only stats explorer facts model, query engine, and saved-view store.
 package stats
 
+import "znile/internal/leadtime"
+
 // FactsVersion is the schema version of stats.json.
 const FactsVersion = 1
 
@@ -162,13 +164,137 @@ type TicketLifecycle struct {
 	SendBacks           int                `json:"send_backs"`
 }
 
+// EscapeCell counts lessons made in one stage and found in another.
+type EscapeCell struct {
+	Made  string `json:"made"`
+	Found string `json:"found"`
+	Count int    `json:"count"`
+}
+
+// EscapesSummary holds the stage-to-stage escape grid and after-merge escape count.
+type EscapesSummary struct {
+	Cells      []EscapeCell `json:"cells"`
+	AfterMerge int          `json:"after_merge"`
+}
+
+// TrustStreakRow records one trust category's current and longest streaks of owner approvals without rework.
+type TrustStreakRow struct {
+	Category  string `json:"category"`
+	Current   int    `json:"current"`
+	Longest   int    `json:"longest"`
+	LastReset int64  `json:"last_reset"`
+	HasReset  bool   `json:"has_reset"`
+	Ready     bool   `json:"ready"`
+}
+
+// TrustCounts summarizes the owner rulings and skipped records counted into trust streaks.
+type TrustCounts struct {
+	Tickets       int `json:"tickets"`
+	Approvals     int `json:"approvals"`
+	Changes       int `json:"changes"`
+	GuessChanges  int `json:"guess_changes"`
+	GuessesUnread int `json:"guesses_unread"`
+	Unmatched     int `json:"unmatched"`
+	UnknownRisk   int `json:"unknown_risk"`
+	UnknownGuess  int `json:"unknown_guess"`
+}
+
+// TrustSummary holds the trust streak readiness threshold, per-category streaks, and ruling counts.
+type TrustSummary struct {
+	ReadyAt int              `json:"ready_at"`
+	Streaks []TrustStreakRow `json:"streaks"`
+	Counts  TrustCounts      `json:"counts"`
+}
+
+// OutcomeScore holds overall post-merge outcome counts and reviewer miss share.
+type OutcomeScore struct {
+	Outcomes       int     `json:"outcomes"`
+	Flagged        int     `json:"flagged"`
+	Unflagged      int     `json:"unflagged"`
+	UnflaggedShare float64 `json:"unflagged_share"`
+	HasOutcomes    bool    `json:"has_outcomes"`
+	Merged         int     `json:"merged"`
+	OutOfWindow    int     `json:"out_of_window"`
+	Orphans        int     `json:"orphans"`
+	DuplicateRefs  int     `json:"duplicate_refs"`
+}
+
+// OutcomeTierRow records post-merge outcomes and recommendation for one risk tier.
+type OutcomeTierRow struct {
+	Risk           string  `json:"risk"`
+	Merged         int     `json:"merged"`
+	Outcomes       int     `json:"outcomes"`
+	Unflagged      int     `json:"unflagged"`
+	Rate           float64 `json:"rate"`
+	Recommendation string  `json:"recommendation"`
+}
+
+// OutcomesSummary holds post-merge outcome metrics and per-tier recommendations over the scoring window.
+type OutcomesSummary struct {
+	WindowDays int64            `json:"window_days"`
+	HasHistory bool             `json:"has_history"`
+	Score      OutcomeScore     `json:"score"`
+	Tiers      []OutcomeTierRow `json:"tiers"`
+	Ledgers    int              `json:"ledgers"`
+	Records    int              `json:"records"`
+}
+
+// LeadTimeGroup holds summed lead-time seconds by bucket and bottleneck key for one group.
+type LeadTimeGroup struct {
+	Group       string           `json:"group"`
+	Tickets     int              `json:"tickets"`
+	LeadSeconds int64            `json:"lead_seconds"`
+	Buckets     map[string]int64 `json:"buckets"`
+	Unavailable int              `json:"unavailable"`
+	Bottleneck  string           `json:"bottleneck"`
+}
+
+// ToSummary converts g into a leadtime.Summary so callers can reuse leadtime's Bottleneck and Share rules.
+func (g LeadTimeGroup) ToSummary() leadtime.Summary {
+	s := leadtime.Summary{
+		Group:       g.Group,
+		Tickets:     g.Tickets,
+		Lead:        g.LeadSeconds,
+		Unavailable: g.Unavailable,
+	}
+	for _, b := range leadtime.Buckets {
+		s.Seconds[b] = g.Buckets[b.Key()]
+	}
+	return s
+}
+
+// LeadTimeTicket records one done ticket's lead-time bucket decomposition and quota availability.
+type LeadTimeTicket struct {
+	TicketID    string           `json:"ticket_id"`
+	Project     string           `json:"project"`
+	LeadSeconds int64            `json:"lead_seconds"`
+	Buckets     map[string]int64 `json:"buckets"`
+	Quota       string           `json:"quota"`
+}
+
+// LeadTimeSummary holds lead-time bucket rollups across all projects, per project, and per done ticket.
+type LeadTimeSummary struct {
+	HasHistory  bool             `json:"has_history"`
+	All         LeadTimeGroup    `json:"all"`
+	ByProject   []LeadTimeGroup  `json:"by_project"`
+	Tickets     []LeadTimeTicket `json:"tickets"`
+	Skipped     int              `json:"skipped"`
+	NoSpan      int              `json:"no_span"`
+	QuotaCounts map[string]int   `json:"quota_counts,omitempty"`
+}
+
 // StatsFacts is the versioned snapshot stored in <liveDir>/stats.json.
 type StatsFacts struct {
-	Version int               `json:"version"`
-	At      float64           `json:"at"`
-	Commit  string            `json:"commit"`
-	Steps   []StepRow         `json:"steps"`
-	Tickets []TicketLifecycle `json:"tickets"`
+	Version     int               `json:"version"`
+	At          float64           `json:"at"`
+	Commit      string            `json:"commit"`
+	Steps       []StepRow         `json:"steps"`
+	Tickets     []TicketLifecycle `json:"tickets"`
+	Escapes     *EscapesSummary   `json:"escapes,omitempty"`
+	Trust       *TrustSummary     `json:"trust,omitempty"`
+	Outcomes    *OutcomesSummary  `json:"outcomes,omitempty"`
+	LeadTime    *LeadTimeSummary  `json:"leadtime,omitempty"`
+	Bottlenecks []BottleneckCard  `json:"bottlenecks,omitempty"`
 }
 
 // Query specifies a stats explorer measure, denominator, slice, range, and optional scope filter.

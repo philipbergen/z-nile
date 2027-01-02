@@ -4,6 +4,7 @@ package stats
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,11 +15,19 @@ import (
 	"time"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/leadfacts"
+	"znile/internal/cmd/lessons"
 	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/outcomefacts"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/trustfacts"
+	"znile/internal/fsx"
+	"znile/internal/leadtime"
+	"znile/internal/outcomes"
 	"znile/internal/projects"
 	st "znile/internal/stats"
 	"znile/internal/store"
+	"znile/internal/trust"
 )
 
 const maxEventsBytes = 16 << 20
@@ -39,15 +48,23 @@ func Collect(ctx context.Context, root string, env []string) (st.StatsFacts, err
 		return st.StatsFacts{}, err
 	}
 	now := float64(time.Now().UTC().Unix())
+	headFull := ""
 	headShort := ""
-	if out, _, code, gerr := cli.GitRun(ctx, root, env, "rev-parse", "--short=12", "HEAD"); gerr == nil && code == 0 {
-		headShort = strings.TrimSpace(out)
+	if out, _, code, gerr := cli.GitRun(ctx, root, env, "rev-parse", "HEAD"); gerr == nil && code == 0 {
+		headFull = strings.TrimSpace(out)
+		if len(headFull) >= 12 {
+			headShort = headFull[:12]
+		} else {
+			headShort = headFull
+		}
 	}
 	doneDays := spendutil.HistoryDoneDays(ctx, root, env)
 	defaultSkills := spendutil.SkillsSHA(ctx, root, env)
 
 	var steps []st.StepRow
 	var tickets []st.TicketLifecycle
+	var doneCount int
+	var doneMaxMtime int64
 
 	stateDirs := []struct {
 		sub   string
@@ -105,6 +122,12 @@ func Collect(ctx context.Context, root string, env []string) (st.StatsFacts, err
 				trib := fm["tributary"]
 				fixes := parseIDList(fm["fixes"])
 				landed := sd.state == "done"
+				if landed {
+					doneCount++
+					if info, ierr := ent.Info(); ierr == nil && info.ModTime().UnixNano() > doneMaxMtime {
+						doneMaxMtime = info.ModTime().UnixNano()
+					}
+				}
 
 				rRounds, fTotal, fRound1 := readReviewStats(dir)
 				gTotal, gUnchanged, sendBacks := readGuessAndReworkStats(dir)
@@ -261,11 +284,302 @@ func Collect(ctx context.Context, root string, env []string) (st.StatsFacts, err
 	}
 
 	// Best-effort read of additive telemetry events in <liveDir>/events.jsonl (skip if symlink/oversized).
-	if liveDir := livefacts.LiveDir(root, env); liveDir != "" {
+	liveDir := livefacts.LiveDir(root, env)
+	if liveDir != "" {
 		steps = append(steps, readLiveEvents(filepath.Join(liveDir, "events.jsonl"))...)
 	}
 
-	return st.BuildFacts(now, headShort, steps, tickets), nil
+	facts := st.BuildFacts(now, headShort, steps, tickets)
+	cacheKey := metricsCacheKey(ctx, root, env, headFull, reg, doneCount, doneMaxMtime)
+	if mc, ok := readMetricsCache(liveDir, cacheKey); ok {
+		facts.Escapes = mc.Escapes
+		facts.Trust = mc.Trust
+		facts.Outcomes = mc.Outcomes
+		facts.LeadTime = mc.LeadTime
+	} else {
+		facts.Escapes = collectEscapes(root)
+		tr, trErr := store.OpenTracker(root)
+		var allIssues []store.Item
+		if trErr == nil {
+			if items, ierr := tr.All(store.KindIssue); ierr == nil {
+				allIssues = items
+			}
+		}
+		facts.Trust = collectTrust(root, allIssues)
+		hist := spendutil.HistoryRead(ctx, root, env)
+		facts.Outcomes = collectOutcomes(ctx, root, env, tr, hist)
+		facts.LeadTime = collectLeadTime(ctx, root, env, tr, allIssues, hist)
+		writeMetricsCache(liveDir, cacheKey, facts.Escapes, facts.Trust, facts.Outcomes, facts.LeadTime)
+	}
+	facts.Bottlenecks = st.AnalyzeBottlenecks(facts)
+	return facts, nil
+}
+
+const metricsCacheVersion = 1
+
+type metricsCache struct {
+	Version  int                 `json:"version"`
+	Key      string              `json:"key"`
+	Escapes  *st.EscapesSummary  `json:"escapes"`
+	Trust    *st.TrustSummary    `json:"trust"`
+	Outcomes *st.OutcomesSummary `json:"outcomes"`
+	LeadTime *st.LeadTimeSummary `json:"leadtime"`
+}
+
+func statSig(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "missing"
+	}
+	return fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())
+}
+
+func metricsCacheKey(ctx context.Context, root string, env []string, headFull string, reg projects.Registry, doneCount int, doneMaxMtime int64) string {
+	if headFull == "" {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "head=%s|proj=%s|done=%d:%d", headFull, statSig(filepath.Join(root, "z-nile", "projects.toml")), doneCount, doneMaxMtime)
+	for _, p := range reg.Projects {
+		if p.Root == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "|out:%s=%s", p.Name, statSig(filepath.Join(root, filepath.FromSlash(p.Root), "outcomes.md")))
+	}
+	if mainRoot, err := cli.MainRoot(ctx, root, env); err == nil && mainRoot != "" {
+		dh := spendutil.DispatchHomeAt(mainRoot)
+		fmt.Fprintf(&b, "|dh=%s|since=%s", statSig(dh), statSig(filepath.Join(dh, "attempts-since")))
+	}
+	return b.String()
+}
+
+func readMetricsCache(liveDir, key string) (metricsCache, bool) {
+	if liveDir == "" || key == "" {
+		return metricsCache{}, false
+	}
+	raw, err := os.ReadFile(filepath.Join(liveDir, "stats-metrics.v1.json"))
+	if err != nil {
+		return metricsCache{}, false
+	}
+	var mc metricsCache
+	if json.Unmarshal(raw, &mc) != nil || mc.Version != metricsCacheVersion || mc.Key != key {
+		return metricsCache{}, false
+	}
+	if mc.Escapes == nil || mc.Trust == nil || mc.Outcomes == nil || mc.LeadTime == nil {
+		return metricsCache{}, false
+	}
+	return mc, true
+}
+
+func writeMetricsCache(liveDir, key string, esc *st.EscapesSummary, tr *st.TrustSummary, out *st.OutcomesSummary, lt *st.LeadTimeSummary) {
+	if liveDir == "" || key == "" {
+		return
+	}
+	raw, err := json.Marshal(metricsCache{
+		Version:  metricsCacheVersion,
+		Key:      key,
+		Escapes:  esc,
+		Trust:    tr,
+		Outcomes: out,
+		LeadTime: lt,
+	})
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(liveDir, 0o755) != nil {
+		return
+	}
+	_ = fsx.ReplaceFile(filepath.Join(liveDir, "stats-metrics.v1.json"), raw, 0o644)
+}
+
+func collectEscapes(root string) *st.EscapesSummary {
+	grid := make(map[string]int)
+	if tree, err := lessons.Load(root); err == nil {
+		doneItems := make([]lessons.Item, 0, len(tree.Items))
+		for _, it := range tree.Items {
+			if it.State == "done" {
+				doneItems = append(doneItems, it)
+			}
+		}
+		for _, c := range lessons.EscapeCounts(doneItems) {
+			grid[c.Made+"\x00"+c.Found] = c.Count
+		}
+	}
+	rows := []string{string(lessons.StageIdea), string(lessons.StageDesign), string(lessons.StageImpl), "not harvested"}
+	cols := []string{string(lessons.StageDesign), string(lessons.StageImpl), "merged"}
+	cells := make([]st.EscapeCell, 0, len(rows)*len(cols))
+	afterMerge := 0
+	for _, made := range rows {
+		for _, found := range cols {
+			n := grid[made+"\x00"+found]
+			if found == "merged" {
+				afterMerge += n
+			}
+			cells = append(cells, st.EscapeCell{Made: made, Found: found, Count: n})
+		}
+	}
+	return &st.EscapesSummary{
+		Cells:      cells,
+		AfterMerge: afterMerge,
+	}
+}
+
+func collectTrust(root string, issues []store.Item) *st.TrustSummary {
+	out := &st.TrustSummary{ReadyAt: trust.ReadyAt}
+	ts, err := trustfacts.Collect(root, issues)
+	if err != nil {
+		for _, cat := range trust.Categories {
+			out.Streaks = append(out.Streaks, st.TrustStreakRow{Category: cat.String()})
+		}
+		return out
+	}
+	for _, s := range trust.Streaks(trust.Events(ts)) {
+		out.Streaks = append(out.Streaks, st.TrustStreakRow{
+			Category:  s.Category.String(),
+			Current:   s.Current,
+			Longest:   s.Longest,
+			LastReset: s.LastReset,
+			HasReset:  s.HasReset,
+			Ready:     s.Ready(),
+		})
+	}
+	c := trust.Count(ts)
+	out.Counts = st.TrustCounts{
+		Tickets:       c.Tickets,
+		Approvals:     c.Approvals,
+		Changes:       c.Changes,
+		GuessChanges:  c.GuessChanges,
+		GuessesUnread: c.GuessesUnread,
+		Unmatched:     c.Unmatched,
+		UnknownRisk:   c.UnknownRisk,
+		UnknownGuess:  c.UnknownGuess,
+	}
+	return out
+}
+
+func collectOutcomes(ctx context.Context, root string, env []string, tr *store.Tracker, hist *spendutil.ParsedHistory) *st.OutcomesSummary {
+	out := &st.OutcomesSummary{
+		WindowDays: outcomes.WindowDays,
+		HasHistory: hist != nil,
+	}
+	if tr == nil {
+		return out
+	}
+	recs, roots, err := outcomefacts.LoadAll(root, tr)
+	if err == nil {
+		out.Ledgers = len(roots)
+		out.Records = len(recs)
+	}
+	if hist == nil {
+		return out
+	}
+	changes, err := outcomefacts.CollectChanges(ctx, root, env, tr, "")
+	if err != nil {
+		return out
+	}
+	sc := outcomes.Score(changes, recs)
+	out.Score = st.OutcomeScore{
+		Outcomes:       sc.Outcomes,
+		Flagged:        sc.Flagged,
+		Unflagged:      sc.Unflagged,
+		UnflaggedShare: sc.UnflaggedShare,
+		HasOutcomes:    sc.HasOutcomes,
+		Merged:         sc.Merged,
+		OutOfWindow:    sc.OutOfWindow,
+		Orphans:        sc.Orphans,
+		DuplicateRefs:  sc.DuplicateRefs,
+	}
+	for _, ts := range outcomes.ByTier(changes, recs) {
+		out.Tiers = append(out.Tiers, st.OutcomeTierRow{
+			Risk:           ts.Risk,
+			Merged:         ts.Merged,
+			Outcomes:       ts.Outcomes,
+			Unflagged:      ts.Unflagged,
+			Rate:           ts.Rate,
+			Recommendation: ts.Recommendation,
+		})
+	}
+	return out
+}
+
+func toLeadTimeGroup(s leadtime.Summary) st.LeadTimeGroup {
+	buckets := make(map[string]int64, len(leadtime.Buckets))
+	for _, b := range leadtime.Buckets {
+		buckets[b.Key()] = s.Seconds[b]
+	}
+	bn := ""
+	if b, ok := s.Bottleneck(); ok {
+		bn = b.Key()
+	}
+	return st.LeadTimeGroup{
+		Group:       s.Group,
+		Tickets:     s.Tickets,
+		LeadSeconds: s.Lead,
+		Buckets:     buckets,
+		Unavailable: s.Unavailable,
+		Bottleneck:  bn,
+	}
+}
+
+func collectLeadTime(ctx context.Context, root string, env []string, tr *store.Tracker, issues []store.Item, hist *spendutil.ParsedHistory) *st.LeadTimeSummary {
+	out := &st.LeadTimeSummary{
+		HasHistory:  hist != nil,
+		All:         toLeadTimeGroup(leadtime.Summarize("all", nil)),
+		QuotaCounts: make(map[string]int),
+	}
+	if hist == nil || tr == nil {
+		return out
+	}
+	in := leadfacts.Input{
+		Ctx:     ctx,
+		Root:    root,
+		Env:     env,
+		Tracker: tr,
+		History: hist,
+	}
+	if mainRoot, err := cli.MainRoot(ctx, root, env); err == nil && mainRoot != "" {
+		in.DispatchHome = spendutil.DispatchHomeAt(mainRoot)
+	}
+	lf, err := leadfacts.Collect(in, issues)
+	if err != nil {
+		return out
+	}
+	byProject := make(map[string][]leadtime.Split)
+	var all []leadtime.Split
+	quota := make(map[leadtime.Quota]int)
+	for _, t := range lf.Tickets {
+		if strings.HasPrefix(t.ID, "R") {
+			continue
+		}
+		sp, serr := leadtime.SplitTicket(t)
+		if serr != nil {
+			continue
+		}
+		byProject[sp.Project] = append(byProject[sp.Project], sp)
+		all = append(all, sp)
+		quota[sp.Quota]++
+		buckets := make(map[string]int64, len(leadtime.Buckets))
+		for _, b := range leadtime.Buckets {
+			buckets[b.Key()] = sp.Seconds[b]
+		}
+		out.Tickets = append(out.Tickets, st.LeadTimeTicket{
+			TicketID:    sp.ID,
+			Project:     sp.Project,
+			LeadSeconds: sp.Lead,
+			Buckets:     buckets,
+			Quota:       sp.Quota.String(),
+		})
+	}
+	out.All = toLeadTimeGroup(leadtime.Summarize("all", all))
+	for _, p := range tr.Registry.Projects {
+		out.ByProject = append(out.ByProject, toLeadTimeGroup(leadtime.Summarize(p.Name, byProject[p.Name])))
+	}
+	out.Skipped = len(lf.Skipped)
+	out.NoSpan = lf.NoSpan
+	for _, q := range leadtime.Qualities {
+		out.QuotaCounts[q.String()] = quota[q]
+	}
+	return out
 }
 
 func readLiveEvents(path string) []st.StepRow {
