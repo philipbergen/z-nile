@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0887 | defect |  | 2246 | 12 | 0.0 | 565021 |
 
-**Total:** +2246 / -12 lines, 0.0 agent-minutes, 565021 tokens over 13 records
-<!-- totals: added=2246 removed=12 minutes=0.0 records=13 tokens=565021 -->
+**Total:** +2246 / -12 lines, 0.0 agent-minutes, 565021 tokens over 14 records
+<!-- totals: added=2246 removed=12 minutes=0.0 records=14 tokens=565021 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
