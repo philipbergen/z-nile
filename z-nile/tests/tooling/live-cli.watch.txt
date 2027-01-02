@@ -1083,6 +1083,7 @@ z-nile/go/internal/trackerfmt/slugs.go
 z-nile/go/internal/trackerfmt/spend.go
 z-nile/go/internal/trackerindex/f0420_test.go
 z-nile/go/internal/trackerindex/f0714_review_test.go
+z-nile/go/internal/trackerindex/gzip.go
 z-nile/go/internal/trackerindex/index.go
 z-nile/go/internal/trackerindex/itemview.go
 z-nile/go/internal/trackerindex/parity_test.go

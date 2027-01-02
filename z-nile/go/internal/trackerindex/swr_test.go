@@ -358,7 +358,7 @@ func TestStatsJSONFast_DoneCountersFixesAndExplainerFromRAM(t *testing.T) {
 		t.Fatal("d0009 missing from StatsJSONFast tickets")
 	}
 	for _, sr := range facts.Steps {
-		if sr.TicketID == "f0010" && sr.TokensTotal > 0 {
+		if sr.TicketID == "f0010" && sr.ReworkKind == stats.ReworkFirstPass && sr.TokensTotal == 500 {
 			foundOpenStep = true
 		}
 		if sr.TicketID == "d0009" && (len(sr.CausalTargets) != 1 || sr.CausalTargets[0] != "f0010") {

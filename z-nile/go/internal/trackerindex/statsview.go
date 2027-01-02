@@ -294,6 +294,9 @@ func buildStatsStepRow(it *IndexedItem, docType, risk string, landed bool, idx i
 func statsFromSnap(snap *Snapshot) ([]byte, string, bool) {
 	snap.statsOnce.Do(func() {
 		snap.statsBody, snap.statsETag = encodeStatsView(snap)
+		if len(snap.statsBody) > 0 {
+			snap.statsCached.Store(&cachedStats{body: snap.statsBody, etag: snap.statsETag})
+		}
 	})
 	return snap.statsBody, snap.statsETag, len(snap.statsBody) > 0
 }

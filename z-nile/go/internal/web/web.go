@@ -74,6 +74,23 @@ type FastIndexProvider interface {
 	StatsJSONFast() (body []byte, etag string, state string, ok bool)
 }
 
+// PreEncodedResponse holds pre-encoded plain and pre-gzipped HTTP response payloads alongside their distinct weak ETags.
+type PreEncodedResponse struct {
+	Body     []byte
+	ETag     string
+	GzipBody []byte
+	GzipETag string
+}
+
+// GzipIndexProvider is an optional lock-free stale-while-revalidate interface supplying pre-gzipped payloads and distinct weak ETags.
+type GzipIndexProvider interface {
+	UnitsEncodedFast() (PreEncodedResponse, string, bool)
+	ThemesEncodedFast() (PreEncodedResponse, string, bool)
+	ApprovalsEncodedFast() (PreEncodedResponse, string, bool)
+	ItemEncodedFast(id string) (PreEncodedResponse, string, bool)
+	ExplainerEncodedFast(id string) (PreEncodedResponse, string, bool)
+}
+
 // Handler answers the app's three GET paths from a Core.
 type Handler struct {
 	Core           *live.Core
@@ -103,14 +120,23 @@ type Handler struct {
 	MaxStreams   int           // open event streams; 0 means 16
 	WriteTimeout time.Duration // an event stream's write must finish within it; 0 means 10 s
 
-	mu         sync.RWMutex
-	open       atomic.Int64
-	streams    atomic.Int64
-	ownerMu    sync.RWMutex
-	ownerToken string
-	talkMu     sync.Mutex
-	statsMu    sync.Mutex
-	statsMemo  statsFileMemo
+	mu               sync.RWMutex
+	open             atomic.Int64
+	streams          atomic.Int64
+	ownerMu          sync.RWMutex
+	ownerToken       string
+	talkMu           sync.Mutex
+	statsMu          sync.Mutex
+	statsMemo        statsFileMemo
+	statsCachedKey   string
+	statsCached      PreEncodedResponse
+	statsEncodes     atomic.Int64
+	statsGzipEncodes atomic.Int64
+}
+
+// StatsCacheStats returns the cumulative /api/stats JSON encode and gzip compression counts.
+func (h *Handler) StatsCacheStats() (encodes, gzips int64) {
+	return h.statsEncodes.Load(), h.statsGzipEncodes.Load()
 }
 
 // SetPage changes the page file the next request reads.

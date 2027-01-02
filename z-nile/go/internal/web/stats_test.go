@@ -39,6 +39,7 @@ func TestStatsEndpointsAbsentOkAndViewsGuards(t *testing.T) {
 	}
 	req304 := httptest.NewRequest(http.MethodGet, "/api/stats", nil)
 	req304.Host = r.host
+	req304.Header.Set("Accept-Encoding", "gzip")
 	req304.Header.Set("If-None-Match", etag)
 	rec304 := httptest.NewRecorder()
 	r.h.ServeHTTP(rec304, req304)

@@ -27,9 +27,48 @@ type webIndexAdapter struct {
 	idx *trackerindex.Index
 }
 
-// NewWebIndexAdapter wraps idx as a web.IndexProvider (also implementing web.FastIndexProvider).
+// NewWebIndexAdapter wraps idx as a web.IndexProvider (also implementing web.FastIndexProvider and web.GzipIndexProvider).
 func NewWebIndexAdapter(idx *trackerindex.Index) web.IndexProvider {
 	return webIndexAdapter{idx: idx}
+}
+
+func toWebEncoded(p trackerindex.EncodedPayload) web.PreEncodedResponse {
+	return web.PreEncodedResponse{
+		Body:     p.Body,
+		ETag:     p.ETag,
+		GzipBody: p.GzipBody,
+		GzipETag: p.GzipETag,
+	}
+}
+
+// UnitsEncodedFast returns the pre-encoded and pre-gzipped /api/units payload via lock-free SWR.
+func (a webIndexAdapter) UnitsEncodedFast() (web.PreEncodedResponse, string, bool) {
+	ep, st, ok := a.idx.UnitsEncodedFast()
+	return toWebEncoded(ep), string(st), ok
+}
+
+// ThemesEncodedFast returns the pre-encoded and pre-gzipped /api/themes payload via lock-free SWR.
+func (a webIndexAdapter) ThemesEncodedFast() (web.PreEncodedResponse, string, bool) {
+	ep, st, ok := a.idx.ThemesEncodedFast()
+	return toWebEncoded(ep), string(st), ok
+}
+
+// ApprovalsEncodedFast returns the pre-encoded and pre-gzipped /api/approvals payload via lock-free SWR.
+func (a webIndexAdapter) ApprovalsEncodedFast() (web.PreEncodedResponse, string, bool) {
+	ep, st, ok := a.idx.ApprovalsEncodedFast()
+	return toWebEncoded(ep), string(st), ok
+}
+
+// ItemEncodedFast returns the pre-encoded and pre-gzipped /api/item/<id> payload via lock-free SWR.
+func (a webIndexAdapter) ItemEncodedFast(id string) (web.PreEncodedResponse, string, bool) {
+	ep, st, ok := a.idx.ItemEncodedFast(id)
+	return toWebEncoded(ep), string(st), ok
+}
+
+// ExplainerEncodedFast returns pre-gzipped explainer.html bytes via lock-free SWR.
+func (a webIndexAdapter) ExplainerEncodedFast(id string) (web.PreEncodedResponse, string, bool) {
+	ep, st, ok := a.idx.ExplainerEncodedFast(id)
+	return toWebEncoded(ep), string(st), ok
 }
 
 // UnitsJSONFast returns the pre-encoded /api/units payload via lock-free SWR.
@@ -611,6 +650,8 @@ func (b *busSyncer) meta() (map[string]any, map[string]any) {
 			"absent_serves":        st.AbsentServes,
 			"background_rebuilds":  st.BackgroundRebuilds,
 			"rebuild_errors":       st.RebuildErrors,
+			"view_encodes":         st.ViewEncodes,
+			"gzip_encodes":         st.GzipEncodes,
 			"item_count":           st.ItemCount,
 			"main_commit":          st.MainCommitSHA,
 			"tracker_tree":         st.TrackerTreeSHA,
