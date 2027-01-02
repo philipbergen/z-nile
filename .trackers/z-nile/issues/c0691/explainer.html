@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="9c2c46f94e1eeb498ade26b25be0a6a5a3bbfd0efa1c5418266d23238177c201">
+<title>c0691: Rename pickman env vars</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  .page:has(.compare.stacked) {
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+  }
+
+  /* Header */
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* Card sections */
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .zn-fill {
+    background: var(--warn-bg);
+    border-color: var(--warn-line);
+  }
+
+  /* Summary callout grid inside #idea */
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+
+  /* Side-by-side Before / After (DOM order stays idea -> before -> changes -> after -> choices) */
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+
+  /* Choices grid */
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+
+  /* Grouped Changes */
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+  .wireframe { margin-top: 0.85rem; padding: 0.85rem 1rem; border: 1px dashed var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .wireframe a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .mock-frame { margin: 0.85rem 0 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .mock-frame img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+  .mock-frame figcaption { margin-top: 0.45rem; font-size: 0.875rem; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0691</span>
+      <span class="pill ok">risky chore</span>
+      <span class="pill teal">345 touched paths</span>
+      <span class="pill">contract 9c2c46f94e1e</span>
+    </div>
+    <h1>c0691: Rename legacy PICKMAN_* env vars to ZN_*</h1>
+    <p class="lead">One atomic, zero-shim rename of every live <code>PICKMAN_*</code> environment variable in <code>z-nile/</code> and <code>scripts/hooks/post-steps.sh</code> to <code>ZN_*</code>, updating Go/Luau guards, digest pins, and active-raft sequencing while preserving historical records.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, <code>z-nile/</code> still leaks project-specific <code>PICKMAN_*</code> environment variable names (<code>PICKMAN_PUBLISH</code>, <code>PICKMAN_JOBS</code>, <code>PICKMAN_FENCE_*</code>, <code>PICKMAN_TEST_*</code>, <code>PICKMAN_WATCH_NET</code>, and others) across Go code, shell guards, Luau runner/tests, skills, and the Antigravity <code>post-steps.sh</code> hook. This chore renames every live variable and prefix to <code>ZN_*</code> in one atomic cutover with no compatibility shims, so external repositories running <code>zn</code> see one consistent <code>ZN_*</code> namespace.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Zero live <code>PICKMAN_*</code> env vars remain in <code>z-nile/</code> or <code>scripts/hooks/post-steps.sh</code>; all runtime guards, Go <code>znguards</code>, <code>gocache</code>, Luau <code>fencerules</code>, and SHA-256 digest pins stay green under <code>ZN_*</code>.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No behavior changes and no legacy shims. Frozen snapshots, historical lesson narratives, historical merge-base hunk scripts (<code>c0441/narrow.py</code>, <code>c0720/pin_overrides.py</code>), negative checks for removed vars, shell function names (<code>pickman_fence_*</code>), and two local Luau constants stay untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">mixed legacy namespace</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="26" width="175" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="107" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Legacy PICKMAN_* vars</text>
+          <text x="107" y="70" text-anchor="middle" font-size="10.5" fill="var(--text-2)">340 files in z-nile/ + hook</text>
+          <rect x="20" y="106" width="175" height="60" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">New ZN_* vars</text>
+          <text x="107" y="150" text-anchor="middle" font-size="10.5" fill="var(--text-2)">ZN_TEST_POOL, ZN_LIVE, ...</text>
+          <line x1="195" y1="57" x2="255" y2="95" stroke="var(--warn-fg)" stroke-width="2"/>
+          <line x1="195" y1="136" x2="255" y2="95" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="251,89 263,95 251,101" fill="var(--accent)"/>
+          <rect x="266" y="54" width="174" height="84" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="353" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Split Env Surface</text>
+          <text x="353" y="104" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Leaks pickman name to</text>
+          <text x="353" y="120" text-anchor="middle" font-size="10.5" fill="var(--text-2)">non-pickman zn repos</text>
+        </svg>
+      </div>
+      <p class="caption">Go code, shell guards, Luau tests, skills, and <code>post-steps.sh</code> split between legacy <code>PICKMAN_*</code> and newer <code>ZN_*</code> variables.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">345 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Go engine, commands &amp; guards</span><span class="cnt">111</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/cmd/zn/front.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/front_review_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/front_round3_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/install.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/release_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/wave_c_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/znlive/budget_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/cmd/znlive/znlive_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/acceptance_audit_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/batch.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/batch_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/dryrun.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/dryrun_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/f0714_review_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/infront_order_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/plumbing.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/closecmd/closecmd.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliverytest/deliverytest.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/guesscheck.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/infront_order_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/staged_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/guard_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/done/acceptance_audit_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/done/done.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/done/done_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/done/f0714_review_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dream/artifact.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/finish/finish.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/finish/finish_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/finish/guards_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/finish/workprofile_cache_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/gocache/gocache.go</code><span class="desc">Update d0887 gocache test-cache markers from PICKMAN_TEST_JAIL/PICKMAN_FENCE_SPECS to ZN_* (G6).</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/gocache/gocache_test.go</code><span class="desc">Update d0887 gocache test-cache markers from PICKMAN_TEST_JAIL/PICKMAN_FENCE_SPECS to ZN_* (G6).</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/sessionread.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/hook/poststeps.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/idea/owner.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/idea/owner_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/land.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/land_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/land/staged.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/model/consent.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd_with_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/pdi/pdi_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/plan/plan_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/proofcache/cmd_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/provenance/provenance.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/provenance/provenance_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/list.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/ready/infront_on_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/reject/reject_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/release/release.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/remap/remap_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/renumber/renumber_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/rework/rework.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/rework/rework_count_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/rule/rule.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/specs/specs.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/specs/specs_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/spend/spend.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/spend/spend_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/start/guards_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/liveemitter.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/liveemitter_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/publish.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/raftplan.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/stage.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/status/status.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/tmp/tmp.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/watchcmd/kick.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/watchcmd/watchcmd_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/acceptance_audit_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/f0420_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/f0714_f0715_review_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/fanout_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/work_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/workprofile_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/gocache/testcache.go</code><span class="desc">Update d0887 gocache test-cache markers from PICKMAN_TEST_JAIL/PICKMAN_FENCE_SPECS to ZN_* (G6).</span></li>
+            <li><code class="path">z-nile/go/internal/gocache/testcache_test.go</code><span class="desc">Update d0887 gocache test-cache markers from PICKMAN_TEST_JAIL/PICKMAN_FENCE_SPECS to ZN_* (G6).</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/client.go</code><span class="desc">Rename markers; exclude ZN_TEST_POOL and ZN_TEST_GO from collectFenceEnv ZN_TEST_* forwarding (G5).</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/client_autostart_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/pool_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/modelstep/modelstep_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/modelstep/runner.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/porttest/port_cases_run_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/porttest/port_golden_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/proc/signal_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/proc/testdata/signal_probe.sh</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/proofcache/proofcache.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/proofcache/proofcache_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/scratch/config.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/scratch/config_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/scratch/fence_config_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/staticcache/staticcache.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/staticcache/staticcache_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/testpool/pool.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/testpool/pool_review_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/testpool/pool_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/testpool/types.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/tmp/jail.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/tmp/tmp_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/index.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/where/where.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/where/where_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/znguards/fencerules.go</code><span class="desc">Rename DefaultNames fence markers to ZN_TEST_FENCE and ZN_FENCE_.</span></li>
+            <li><code class="path">z-nile/go/internal/znguards/repofence.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/go/internal/znguards/signaljail.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Shell libraries &amp; Antigravity hook</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">scripts/hooks/post-steps.sh</code><span class="desc">Rename stand-down markers to ZN_FENCE_SPECS and ZN_TEST_FENCE (Q1 Option A).</span></li>
+            <li><code class="path">z-nile/lib/ac.sh</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/lib/fence.sh</code><span class="desc">Rename PICKMAN_* markers; exclude ZN_TEST_POOL and ZN_TEST_GO from ZN_TEST_* refusal (G2).</span></li>
+            <li><code class="path">z-nile/lib/git-hooks/pre-push</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/lib/git-hooks/reference-transaction</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/lib/goenv.sh</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/lib/scratch.sh</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Luau runner &amp; test harness</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/tests/lib/cachepaths.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/lib/fence.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/lib/fencerules.luau</code><span class="desc">Rename banned markers to ZN_TEST_FENCE/ZN_FENCE_; drop dead check.sh and c0613 ALLOWED entries.</span></li>
+            <li><code class="path">z-nile/tests/lib/netfix.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/lib/scratch.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/lib/suspend.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/run.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Skills &amp; active lessons</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/skills/z-design/SKILL.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-arch/lessons/every-command-effects-name-the-check-flows.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-test/SKILL.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-test/lessons/derive-after-stripping-overrides.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-test/lessons/gate-fixtures-own-their-home.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/skills/zz-test/lessons/specs-set-host-markers-explicitly.md</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Done check.sh digest pins (c0782)</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li><code class="path">.trackers/z-nile/issues/done/c0782/check.sh</code><span class="desc">Update ID-masked SHA-256 digest line only (c0782 ValidateDoneCheckDigest).</span></li>
+            <li><code class="path">.trackers/z-nile/issues/done/d0856/check.sh</code><span class="desc">Update ID-masked SHA-256 digest line only (c0782 ValidateDoneCheckDigest).</span></li>
+            <li><code class="path">.trackers/z-nile/issues/done/f0630/check.sh</code><span class="desc">Update ID-masked SHA-256 digest line only (c0782 ValidateDoneCheckDigest).</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Tooling specs</span><span class="cnt">25</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/tests/tooling/agy-progress.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/audit-spec-left.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/fence-every-home.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/fence-inherited-env.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/fence-leftovers.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/live-events.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/lock-start-ids.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/ref-guard-fetch.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/repo-fence.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/run-guard-relaunch.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/run-lane-error.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/run-record-merge.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/runner-children-env.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/runner-dir-args.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/runner-suspended-edges.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/salvage.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/settings.spec.luau</code><span class="desc">Recompute hardcoded SHA-256 digest pins for renamed target specs.</span></li>
+            <li><code class="path">z-nile/tests/tooling/speccache-regressions.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/stack-fix.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/sweeper-interlock.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/trace-land.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/trace-out-cache.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/tracker-review-guards.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/watch-map.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/tooling/window-new-raft.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Promoted &amp; new acceptance tests</span><span class="cnt">185</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/tests/acceptance/c0005/worktree.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0049/parallel-runner.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0053/commands-new.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0053/commands-sync.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0057/guard.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0058/fence.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0058/lock.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0059/adapt.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0067/ready.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0070/board-refresh.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0072/land.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0076/sweeper.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0077/replace-file.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0078/jail-signals.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0079/watchdog.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0114/gate-cover.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0114/guards.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0119/capture-cli.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0120/homes.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0120/runner-home.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0122/fetch.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0122/refuse.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0122/wording.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0127/reuse.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0131/accept.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0131/refuse.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0132/killed-report.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0135/slugs_cli_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0139/conflicts_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0154/schedule.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0161/designrecord_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0165/gatefix.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0165/results.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0166/relevant_lessons_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0172/merge.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0172/narrowed.spec.luau</code><span class="desc">Recompute hardcoded SHA-256 digest pins for renamed target specs.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0184/generic.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0189/hooks_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0191/docs.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0191/runner-cpu.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0194/docs.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0194/runner.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0194/tmp.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0239/land.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0243/portability_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0258/c0258_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0278/close-cli.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0291/notes_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0300/restack_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0314/openlist_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0316/c0316_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0324/ac1_preserve_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0324/ac2_land_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0372/nomenclature_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0394/c0394_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0433/c0433_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0436/stage_names_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0447/go-parity.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0447/go-status.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0462/fixture.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0462/listed-cases.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0467/slim-skills.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0488/done-cas-skip.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0488/treehash.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0489/layout-and-treehash.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0516/bm25_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0524/native-build.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0552/parity-cmds.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0552/provenance-who.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0552/record-spend.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0570/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0581/runner-suspended.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0585/runner.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0594/port_cases_run_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0594/port_golden_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0609/gate-app-gocache.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0610/cleanup-and-scratch.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0610/stamping.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0610/worktree-prune-all-merged.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0611/hooks-routing.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0613/done-proof-reuse.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0638/narrowed.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0648/places_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0720/gate_wiring_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0754/preflight_cache_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0782/done_cmd_digest_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0811/c0811_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0838/c0838_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0858/c0858_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0866/c0866_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0868/c0868_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0331/done-moved.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0331/done-push.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0333/commit-land.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0454/layer_push_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0487/restack_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0498/ac1_salvage_layer_one_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0535/d0535_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0603/gate-wiring.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0603/signal-jail.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0605/repo-fence-hooks.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0653/skills-and-live-root.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0696/ac3_land_prep_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0722/ac1_jailed_socket_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0739/parallel_isolation_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0740/fetch_head_race_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0751/start_no_track_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0752/staged_land_dispatch_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0753/no_jailed_autostart_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0759/restack_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0762/pool_dir_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0768/d0768_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0773/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0775/ac2_done_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0805/sync_merge_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0814/batch_explainer_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0817/d0817_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0847/d0847_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0854/questions_stale_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0856/ac4_e2e_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0880/index_lock_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/d0887/testcache_test.go</code><span class="desc">Pre-declared promoted test from active depends_on raft (R0630/d0887 or R0629/f0890, G6).</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0339/explain_approve_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0423/f0423_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0446/stats_measures_and_rework_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0446/stats_web_and_live_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0448/f0448_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0450/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0464/ready.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0472/guards.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0472/happy.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0472/rules.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0480/znlib.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0482/post_actions_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0483/work-ui.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0486/znlib.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0490/root-project.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0507/runner.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0512/approve_autoland_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0512/stage_lifecycle_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0526/skills-and-hooks.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0529/helpers_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0530/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0530/steelman_capture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0531/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0533/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0562/web_approve_explainer_autoland_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0563/ideas_maturation_routes_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0566/workers_claims_spawn_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0597/plan_acceptance_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0601/pdi_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0602/stack_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0612/quota-fallback.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0615/ac2_gate_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0616/cow-scratch-isolation.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0616/runner-and-signal-jail.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0618/ac3_approve_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0619/ac6_dispatch_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0619/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0628/helpers_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0629/helpers_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0630/godview.test.mjs</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0639/digest_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0690/distributed_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0704/contract_hash_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0709/batch_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0714/ac2-guards.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0714/ac5-approve.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0715/cohort-idea.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0715/mixed-types.spec.luau</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0725/fixture_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0727/fanout_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0729/rebalance_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0730/questions_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0743/harness_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0744/decisions_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0750/tributary_describe_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0767/approvallessons_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0808/scratch_init_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0819/dream_since_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0836/dryrun_test.go</code><span class="desc">Rename live PICKMAN_* env var references to ZN_*.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0890/fanout_unblocking_test.go</code><span class="desc">Pre-declared promoted test from active depends_on raft (R0630/d0887 or R0629/f0890, G6).</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0691</code><span class="desc">New stdlib Go black-box acceptance test suite (c0691_test.go, c0720/c0665, C0691_ZN + .cache fixtures).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">unified ZN_* namespace</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="180" height="120" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="110" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Unified ZN_* Env</text>
+          <text x="110" y="86" text-anchor="middle" font-size="10.5" fill="var(--text-2)">ZN_PUBLISH, ZN_JOBS</text>
+          <text x="110" y="104" text-anchor="middle" font-size="10.5" fill="var(--text-2)">ZN_FENCE_*, ZN_TEST_*</text>
+          <text x="110" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-2)">(carves out POOL / GO)</text>
+          <text x="110" y="140" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Zero legacy shims</text>
+          <line x1="200" y1="94" x2="254" y2="94" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="252,88 264,94 252,100" fill="var(--ok-fg)"/>
+          <rect x="268" y="34" width="172" height="120" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="354" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Verified Guards &amp; Pins</text>
+          <text x="354" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Go znguards + fencerules</text>
+          <text x="354" y="110" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Go acceptance c0691_test.go</text>
+          <text x="354" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Updated SHA-256 digests</text>
+        </svg>
+      </div>
+      <p class="caption">Every live runtime, guard, hook, and doc reference uses <code>ZN_*</code>, verified by stdlib Go acceptance tests and updated SHA-256 pins.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs &amp; guesses</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Single atomic cutover with zero shims (Q3, G2, G5)</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Avoids three rounds of digest-pin churn across promoted specs and removes the legacy namespace in one pass.</li>
+          <li>Preserves historical records verbatim (snapshots, lesson Why lines, c0441/narrow.py, c0720/pin_overrides.py).</li>
+        </ul>
+        <ul class="cons">
+          <li>Touches 345 paths in one risky chore and requires updating three done check.sh digest lines via c0782.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Carve out ZN_TEST_POOL and ZN_TEST_GO (G2, G5)</h3>
+        <div class="tag-row">Guess</div>
+        <ul class="pros">
+          <li>Prevents the renamed ZN_TEST_* prefix guard in fence.sh and livecmd/client.go from breaking existing pool and Go test switches.</li>
+          <li>Keeps unknown ZN_TEST_* vars (including ZN_TEST_POOL_WORKER and ZN_TEST_SCRATCH_BASE) failing closed.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds an explicit two-name exception in two prefix checks, pinned by AC2.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: Sequence after active rafts R0630 and R0629 (G1, G3, G4, G6)</h3>
+        <div class="tag-row">Guess</div>
+        <ul class="pros">
+          <li>Prevents breaking active rafts d0887 (R0630) and f0890 (R0629) mid-flight and pre-declares their soon-to-be-promoted tests and gocache Go files.</li>
+          <li>Does not stall c0691 behind unstarted backlog feature queues (f0892, f0889, f0874, f0876, c0260), documenting explicit rework/adaptation steps instead.</li>
+        </ul>
+        <ul class="cons">
+          <li>c0691 waits for R0630 (d0887) and R0629 (f0890) to land before zn ready accepts it.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 4: Stdlib Go acceptance tests with C0691_ZN &amp; .cache fixtures (c0720, G5, G6)</h3>
+        <div class="tag-row">Decision &amp; Guess</div>
+        <ul class="pros">
+          <li>Complies with c0720 (Go acceptance for redesigned z-nile issues) and c0665 (one black-box Test per AC, stub-verified).</li>
+          <li>Builds ./cmd/zn from the checkout under .cache/ instead of trusting ambient ZN_PREBUILT_ZN/ZN_GO_BIN, keeps standalone fixtures inside z-nile/.cache/, and omits pre-existing red settings.spec.luau:266 from AC3 while updating c0070Want.</li>
+        </ul>
+        <ul class="cons">
+          <li>Compiles ./cmd/zn once per AC2 run (~2s); settings.spec.luau:266 stays red until a separate chore updates f0578Want.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0691 · zn-contract 9c2c46f94e1e · self-contained explainer · run zn explain c0691</footer>
+
+</div>
+</body>
+</html>

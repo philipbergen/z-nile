@@ -8,3 +8,5 @@
 - design-review-001 F8 (erred z-design): one-off: omitted repo-fence dry-run record and missed dead ALLOWED["z-nile/check.sh"] entry after pickman_fence_all stays unrenamed
 - design-review-002 F1 (erred z-design, upstream zz-review): one-off: Case 4 bare VAR=val invocation hit outer-sandbox "$@" exit 127 inside tests/run; fixed with runJailUnjailed and prototype-verified in E6
 - design-review-002 F2 (erred z-design): one-off: Cases 2 and 3 hardcoded .cache/bin/zn instead of checking ZN_GO_BIN and ZN_PREBUILT_ZN via resolveZnBin()
+- design-review-004 F1 (erred z-design): one-off: active rafts R0630 (d0887) and R0629 (f0890) started while design-review-004 ran and prepared backlog items (f0892, f0889, f0874, f0876, c0260) needed explicit rework/adaptation guidance instead of assuming zn ready edits sequestered files
+- design-review-004 F2 (erred zz-test, upstream z-design): one-off: Go acceptance rewrite carried over ambient ZN_GO_BIN/ZN_PREBUILT_ZN preference from retired Luau spec and used t.TempDir() instead of C0691_ZN plus .cache-backed fixtures
