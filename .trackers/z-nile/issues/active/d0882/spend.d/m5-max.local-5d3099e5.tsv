@@ -10,3 +10,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 00:39	affected	0	0	test			953.265	19.843		953.265	tokens,ai
 2027-01-02 00:50	affected	0	0	test			416.289	20.328		416.289	tokens,ai
 2027-01-02 00:50	R0627: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 01:03	R0627: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
