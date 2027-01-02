@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="18216a74e472058f1b6cfeeace71e6dacc102226f73cb3436ec26a1f73dae25f">
+<title>c0895: Narrow f0619 heavy test slots</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0895</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">prerequisite for f0892</span>
+      <span class="pill">contract 18216a74e472</span>
+    </div>
+    <h1>c0895: Narrow f0619 heavy test slots</h1>
+    <p class="lead">Sets <code>ZN_HEAVY_TEST_SLOTS=4</code> by default in <code>f0619</code>'s <code>startDaemon</code> test fixture helper so its parallel merge-train verification tests stay green before and after <code>f0892</code> defaults merge-train concurrency to 1.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Feature <code>f0892</code> (raft <code>R0631</code>) changes <code>znlive</code>'s merge train to verify only 1 slot at a time by default to stop CPU spikes. The promoted acceptance tests for the merge train (<code>f0619</code>, suites <code>ac1</code>–<code>ac4</code>) intentionally hold up to 3 rafts open in parallel to prove concurrent verification works, so they would time out once <code>f0892</code> lands. This prerequisite chore adds a single line in <code>f0619</code>'s shared <code>startDaemon</code> helper setting <code>ZN_HEAVY_TEST_SLOTS=4</code> before applying caller overrides.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p><code>zn check f0619</code> stays green on current <code>main</code> (where the env var is ignored) and after <code>f0892</code> lands (where it opts into 4 concurrent verification slots).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Zero production Go code changes, no weakened assertions in <code>ac1</code>–<code>ac6</code>, and <code>.trackers/z-nile/issues/done/f0619/check.sh</code> stays untouched (it has no digest pin).</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">unbounded default relied upon</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="54" width="164" height="72" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="102" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">f0619 startDaemon</text>
+          <text x="102" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">ZN_HEAVY_TEST_SLOTS unset</text>
+          <line x1="184" y1="90" x2="254" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,84 264,90 252,96" fill="var(--accent)"/>
+          <rect x="266" y="46" width="174" height="88" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="353" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">After f0892: default 1</text>
+          <text x="353" y="100" text-anchor="middle" font-size="11" fill="var(--text-2)">ac1–ac4 wait on raft 2/3</text>
+          <text x="353" y="116" text-anchor="middle" font-size="11" fill="var(--warn-fg)">no-overlap timeout</text>
+        </svg>
+      </div>
+      <p class="caption"><code>startDaemon</code> launches <code>znlive serve</code> without setting <code>ZN_HEAVY_TEST_SLOTS</code>, so once <code>f0892</code> defaults merge-train verification to 1 slot, concurrent tests in <code>ac1</code>–<code>ac4</code> fail.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">1 touched path</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Promoted f0619 acceptance fixture</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/tests/acceptance/f0619/fixture_test.go</code>
+              <span class="desc">In <code>startDaemon</code>, add <code>e = setEnv(e, "ZN_HEAVY_TEST_SLOTS", "4")</code> (with a 1-line comment) right after <code>ZN_LIVE_BUS_SYNC=off</code> and before applying caller <code>env</code> overrides.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">explicit parallel opt-in</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="42" width="176" height="96" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="108" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">f0619 startDaemon</text>
+          <text x="108" y="98" text-anchor="middle" font-size="11" fill="var(--text)">ZN_HEAVY_TEST_SLOTS=4</text>
+          <text x="108" y="116" text-anchor="middle" font-size="10.5" fill="var(--text-2)">caller env overrides still win</text>
+          <line x1="196" y1="90" x2="254" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="252,84 264,90 252,96" fill="var(--ok-fg)"/>
+          <rect x="266" y="42" width="174" height="96" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="353" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Green before &amp; after</text>
+          <text x="353" y="98" text-anchor="middle" font-size="11" fill="var(--text-2)">Up to 3 overlapping rafts</text>
+          <text x="353" y="116" text-anchor="middle" font-size="11" fill="var(--teal-fg)">all assertions preserved</text>
+        </svg>
+      </div>
+      <p class="caption">Setting <code>ZN_HEAVY_TEST_SLOTS=4</code> before applying caller <code>env</code> overrides covers every parallel test in <code>f0619</code> while keeping explicit caller overrides working.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Set default in startDaemon before caller env</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>One-line edit covers all <code>f0619</code> parallel-verification suites (<code>ac1</code>–<code>ac4</code>) without editing individual test files.</li>
+          <li>Caller <code>env</code> overrides are applied afterwards, so explicit values still win.</li>
+        </ul>
+        <ul class="cons">
+          <li>Also sets <code>ZN_HEAVY_TEST_SLOTS=4</code> on <code>ac5</code>/<code>ac6</code> daemons (neither relies on serial verification).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Raise risk from easy to normal</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Uses Go acceptance tests (<code>acceptance/narrow_test.go</code>) per <code>z-nile</code> policy without tripping <code>EasyNote</code>'s <code>.spec.luau</code> rule.</li>
+          <li>Matches <code>c0845</code> and <code>c0735</code>; keeps <code>approval: auto</code> and 0 default design-review rounds.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds a full Design section and <code>Simpler:</code> line rather than a 5-line Short note.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0895 · zn-contract 18216a74e472 · self-contained explainer · run zn explain c0895</footer>
+
+</div>
+</body>
+</html>
