@@ -14,12 +14,13 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/harness"
 	"znile/internal/host"
+	"znile/internal/scratch"
 	"znile/internal/setup"
 )
 
 const exitUsage = 2
 
-const initUsage = "usage: zn init [--models] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
+const initUsage = "usage: zn init [--models] [--scratch [--scratch-dir <path>] [--scratch-quota <size>]] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
 
 // walkthrough is what `zn init` with no address prints. It changes nothing.
 const walkthrough = `zn keeps its tickets, designs and reviews in a repository of its own that you own and name yourself, so the
@@ -53,6 +54,11 @@ func runInit(args []string, d deps) int {
 		o               host.InitOptions
 		addr            []string
 		modelsOnly      bool
+		scratchMode     bool
+		scratchDir      string
+		scratchQuota    string
+		hasScratchDir   bool
+		hasScratchQuota bool
 		hasGitignore    bool
 		trackHarness    bool
 		hasTrackHarness bool
@@ -66,6 +72,28 @@ func runInit(args []string, d deps) int {
 		switch {
 		case a == "--models":
 			modelsOnly = true
+		case a == "--scratch":
+			scratchMode = true
+		case a == "--scratch-dir":
+			if i+1 >= len(args) {
+				return usage("--scratch-dir needs a path")
+			}
+			i++
+			scratchDir = args[i]
+			hasScratchDir = true
+		case strings.HasPrefix(a, "--scratch-dir="):
+			scratchDir = strings.TrimPrefix(a, "--scratch-dir=")
+			hasScratchDir = true
+		case a == "--scratch-quota":
+			if i+1 >= len(args) {
+				return usage("--scratch-quota needs a size (e.g. 20g)")
+			}
+			i++
+			scratchQuota = args[i]
+			hasScratchQuota = true
+		case strings.HasPrefix(a, "--scratch-quota="):
+			scratchQuota = strings.TrimPrefix(a, "--scratch-quota=")
+			hasScratchQuota = true
 		case a == "--gitignore":
 			o.Gitignore = true
 			hasGitignore = true
@@ -99,6 +127,21 @@ func runInit(args []string, d deps) int {
 		default:
 			addr = append(addr, a)
 		}
+	}
+	if scratchMode && modelsOnly {
+		return usage("--scratch cannot be combined with --models")
+	}
+	if scratchMode && len(addr) > 0 {
+		return usage("--scratch does not take a tracker address")
+	}
+	if scratchMode && (hasGitignore || hasTrackHarness || o.Project != "" || o.Overrides.Fork != "" || o.Overrides.Upstream != "") {
+		return usage("--scratch cannot be combined with tracker or harness flags")
+	}
+	if !scratchMode && (hasScratchDir || hasScratchQuota) {
+		return usage("--scratch-dir and --scratch-quota require --scratch")
+	}
+	if scratchMode {
+		return runInitScratch(d, scratchDir, scratchQuota)
 	}
 	if modelsOnly && len(addr) > 0 {
 		return usage("--models does not take a tracker address")
@@ -176,22 +219,76 @@ func runInitInteractive(d deps, o host.InitOptions, modelsOnly, hasGitignore boo
 		liveDir = filepath.Join(cwd, ".cache", "live")
 	}
 	return setup.RunWizard(context.Background(), setup.WizardConfig{
-		Root:             cwd,
-		LiveDir:          liveDir,
-		ModelsOnly:       modelsOnly,
-		Project:          o.Project,
-		Gitignore:        o.Gitignore,
-		HasGitignoreFlag: hasGitignore,
-		TrackHarness:     trackHarness,
-		Overrides:        o.Overrides,
-		Lookup:           d.lookup,
-		LookPath:         func(name string) (string, error) { return lookPathInEnv(d.env, name) },
-		Runner:           envCLIRunner(d.env),
-		Stdin:            d.stdin,
-		Stdout:           d.stdout,
-		Stderr:           d.stderr,
-		XDGDataHome:      envLookup(d.env, "XDG_DATA_HOME"),
+		Root:                  cwd,
+		LiveDir:               liveDir,
+		ModelsOnly:            modelsOnly,
+		Project:               o.Project,
+		Gitignore:             o.Gitignore,
+		HasGitignoreFlag:      hasGitignore,
+		TrackHarness:          trackHarness,
+		Overrides:             o.Overrides,
+		Lookup:                d.lookup,
+		LookPath:              func(name string) (string, error) { return lookPathInEnv(d.env, name) },
+		Runner:                envCLIRunner(d.env),
+		Stdin:                 d.stdin,
+		Stdout:                d.stdout,
+		Stderr:                d.stderr,
+		XDGDataHome:           envLookup(d.env, "XDG_DATA_HOME"),
+		EnvLookup:             scratch.EnvSliceLookup(d.env),
+		ScratchProtectedRoots: scratchProtectedRoots(cwd, d.env),
 	})
+}
+
+func scratchProtectedRoots(cwd string, env []string) []string {
+	var protectedRoots []string
+	if cwd != "" {
+		protectedRoots = append(protectedRoots, cwd)
+		if common, err := scratchGitCommonDir(cwd, env); err == nil && common != "" {
+			protectedRoots = append(protectedRoots, common)
+			if mainRoot := strings.TrimSuffix(common, "/.git"); mainRoot != "" && mainRoot != common {
+				protectedRoots = append(protectedRoots, mainRoot)
+			}
+		}
+	}
+	return protectedRoots
+}
+
+func runInitScratch(d deps, scratchDir, scratchQuota string) int {
+	var protectedRoots []string
+	if cwd, err := d.cwd(); err == nil && cwd != "" {
+		protectedRoots = scratchProtectedRoots(cwd, d.env)
+	}
+	st, err := scratch.InitScratch(scratch.InitOptions{
+		Path:           scratchDir,
+		Quota:          scratchQuota,
+		ProtectedRoots: protectedRoots,
+		EnvLookup:      scratch.EnvSliceLookup(d.env),
+	})
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn init --scratch: %v\n", err)
+		return exitUsage
+	}
+	io.WriteString(d.stdout, scratch.FormatVolumeStatus(st))
+	if !st.Ready || len(st.PrivilegedCommands) > 0 {
+		return 1
+	}
+	return 0
+}
+
+func scratchGitCommonDir(cwd string, env []string) (string, error) {
+	gitBin, err := lookPathInEnv(env, "git")
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, gitBin, "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	cmd.Env = env
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 func envCLIRunner(env []string) setup.CLIRunner {

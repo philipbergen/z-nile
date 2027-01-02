@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:45	f0808: implement scratch volume init and machine-local config fallback	1743	36	build							tokens,wall,cpu,ai
+2027-01-01 09:14	static	0	0	test			282.558	33.452		282.558	tokens,ai
+2027-01-01 08:29	1 run	0	0	other			0.195	0.082			tokens,ai
+2027-01-01 09:16	f0808: update live-cli watch, test parallelism, and fencerules allowlist	11	0	build							tokens,wall,cpu,ai
+2027-01-01 09:21	static	0	0	test			203.820	13.530		203.820	tokens,ai
+2027-01-01 09:21	1 spec	0	0	test			19.160	6.427		19.160	tokens,ai
+2027-01-01 09:21	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 00:33	affected	0	0	test			606.229	21.985		606.229	tokens,ai
+2027-01-02 00:42	affected	0	0	test			483.713	20.731		483.713	tokens,ai
+2027-01-02 00:43	R0623: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 00:53	3 specs	0	0	test			294.031	7.134		294.031	tokens,ai
+2027-01-02 00:56	R0623: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 01:21	R0623: address final-review-001 F1-F5	668	69	code-review							tokens,wall,cpu,ai
+2027-01-02 01:22	R0623: final-refute-001, trace-001, and harvest	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:25	static	0	0	test			131.146	22.571		131.146	tokens,ai
+2027-01-02 01:25	1 spec	0	0	test			6.431	4.437		6.431	tokens,ai
+2027-01-02 01:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

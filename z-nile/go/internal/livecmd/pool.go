@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"znile/internal/live"
+	"znile/internal/scratch"
 	"znile/internal/testpool"
 	"znile/internal/where"
 	"znile/internal/wire"
@@ -355,8 +356,13 @@ func runPoolExec(args []string, opts Options) int {
 		checkout = cwd
 	}
 	env := opts.envList()
-	if scratchDir == "" {
-		scratchDir = envLookup(env, "ZN_SCRATCH_DIR")
+	if !o.visited["scratch-dir"] && scratchDir == "" {
+		resolved, _, rerr := scratch.ResolveDir(scratch.EnvSliceLookup(env))
+		if rerr != nil {
+			fmt.Fprintf(stderr, "znlive pool-exec: %v\n", rerr)
+			return ExitUsage
+		}
+		scratchDir = resolved
 	}
 	if kind == testpool.KindSpec && len(ceilings) == 0 {
 		ceilings = append(ceilings, checkout)

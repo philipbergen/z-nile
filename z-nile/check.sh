@@ -80,16 +80,17 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
       --plan) mode=plan; outer_plan=1 ;;
     esac
   done
-  if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
-    if [[ -f "$root/z-nile/lib/scratch.sh" ]]; then
-      source "$root/z-nile/lib/scratch.sh"
+  if [[ -f "$root/z-nile/lib/scratch.sh" ]]; then
+    source "$root/z-nile/lib/scratch.sh"
+    _zn_raw_scratch="$(zn_resolve_scratch_dir)" || exit 2
+    if [[ -n $_zn_raw_scratch ]]; then
       _zn_common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
       _zn_main=${_zn_common%/.git}
-      zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$root" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"} >/dev/null || exit 2
-    else
-      echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
-      exit 2
+      zn_validate_scratch_dir "$_zn_raw_scratch" "$root" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"} >/dev/null || exit 2
     fi
+  elif [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+    echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
+    exit 2
   fi
   export ZN_TOP="$root"
   # ZN_RUN_ROW is the one row the bounded run below writes for the gate (c0524: ./zn run resets ZN_MEASURE_* itself)
@@ -162,16 +163,18 @@ elif [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
   echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
   exit 2
 else
+  zn_resolve_scratch_dir() { return 0; }
   zn_stamp_no_index() { return 0; }
   zn_sweep_cache_fixtures() { return 0; }
   zn_sweep_tmpdir() { return 0; }
 fi
 scratch_phys=
-if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+_zn_raw_scratch=$(zn_resolve_scratch_dir) || exit 2
+if [[ -n $_zn_raw_scratch ]]; then
   _zn_here=$(pwd -P)
   _zn_common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
   _zn_main=${_zn_common%/.git}
-  scratch_phys=$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
+  scratch_phys=$(zn_validate_scratch_dir "$_zn_raw_scratch" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
 fi
 [[ -z $plan ]] || zn_plan_isolate "$(pwd -P)"
 

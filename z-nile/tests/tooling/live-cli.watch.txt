@@ -963,8 +963,10 @@ z-nile/go/internal/release/sums_test.go
 z-nile/go/internal/release/upgrade.go
 z-nile/go/internal/release/version.go
 z-nile/go/internal/reviewrounds/delta_only_test.go
+z-nile/go/internal/scratch/config.go
 z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/scratch/scratch_test.go
+z-nile/go/internal/scratch/volume.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go
 z-nile/go/internal/setup/rotation_test.go

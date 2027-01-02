@@ -247,7 +247,7 @@ const usage = `usage: zn <command> ...
   settings --gate <key>                         print one gate switch of origin/main's z-nile/settings.toml
   proof-cache <sub> ...                         the gate's proof receipts: what a passing run proved, and its check
   static-cache luau-targets|check|record ...    the static checks' change-keyed receipts
-  init [--models] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]
+  init [--models] [--scratch [--scratch-dir <path>] [--scratch-quota <size>]] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]
                                                 set a host repository up with a tracker of its own
   install [--skills-only]                       build zn from origin/main and install it onto PATH (~/.local/bin/zn, or /usr/local/bin/zn as root) and refresh user-level skills
   upgrade                                       replace the installed zn with the latest GitHub Release

@@ -8,11 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"znile/internal/gitx"
 	"znile/internal/host"
+	"znile/internal/scratch"
 	"znile/internal/setup"
 )
 
@@ -948,5 +950,128 @@ func TestWizardTrackHarnessPrompt(t *testing.T) {
 	excl, _ := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
 	if strings.Contains(string(excl), ".claude/settings.json") {
 		t.Fatalf("expected .claude/settings.json unexcluded, got:\n%s", excl)
+	}
+}
+
+func TestWizardScratchVolumePrompt(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS-only wizard scratch prompt")
+	}
+	noBin := func(string) (string, error) { return "", errors.New("not found") }
+	mkRepo := func(t *testing.T) string {
+		t.Helper()
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if outG, err := exec.Command("git", "-C", dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v %s", err, outG)
+		}
+		return dir
+	}
+
+	// 1. Accept ("y") invokes injected ScratchInit and prints status without failing exit code on privileged steps.
+	dir1 := mkRepo(t)
+	xdg1 := filepath.Join(dir1, "xdg")
+	var called int
+	var gotProtected []string
+	var out1, err1 bytes.Buffer
+	code := setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:                  dir1,
+		LiveDir:               filepath.Join(dir1, ".cache", "live"),
+		LookPath:              noBin,
+		Stdin:                 strings.NewReader("in-repo\n\nn\npreset\n\n\nn\ny\n"),
+		Stdout:                &out1,
+		Stderr:                &err1,
+		EnvLookup:             scratch.EnvSliceLookup([]string{"XDG_CONFIG_HOME=" + xdg1}),
+		ScratchProtectedRoots: []string{dir1, filepath.Join(dir1, ".git")},
+		ScratchInit: func(opts scratch.InitOptions) (scratch.VolumeStatus, error) {
+			called++
+			gotProtected = opts.ProtectedRoots
+			return scratch.VolumeStatus{
+				Platform:           "darwin",
+				Path:               scratch.DefaultScratchDir,
+				Quota:              scratch.DefaultQuota,
+				Exists:             false,
+				PrivilegedCommands: []string{"diskutil apfs addVolume disk3 APFS zn-scratch -quota 20g"},
+			}, nil
+		},
+	})
+	if code != 0 || called != 1 || len(gotProtected) != 2 {
+		t.Fatalf("accept: code=%d called=%d protected=%v out=%s err=%s", code, called, gotProtected, out1.String(), err1.String())
+	}
+	if !strings.Contains(out1.String(), "diskutil apfs addVolume disk3 APFS zn-scratch -quota 20g") {
+		t.Fatalf("accept output missing privileged command:\n%s", out1.String())
+	}
+
+	// 2. Decline ("n") skips ScratchInit.
+	dir2 := mkRepo(t)
+	xdg2 := filepath.Join(dir2, "xdg")
+	called = 0
+	var out2, err2 bytes.Buffer
+	code = setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:      dir2,
+		LiveDir:   filepath.Join(dir2, ".cache", "live"),
+		LookPath:  noBin,
+		Stdin:     strings.NewReader("in-repo\n\nn\npreset\n\n\nn\nn\n"),
+		Stdout:    &out2,
+		Stderr:    &err2,
+		EnvLookup: scratch.EnvSliceLookup([]string{"XDG_CONFIG_HOME=" + xdg2}),
+		ScratchInit: func(scratch.InitOptions) (scratch.VolumeStatus, error) {
+			called++
+			return scratch.VolumeStatus{}, nil
+		},
+	})
+	if code != 0 || called != 0 {
+		t.Fatalf("decline: code=%d called=%d out=%s err=%s", code, called, out2.String(), err2.String())
+	}
+
+	// 3. Already configured prints notice without prompting or calling ScratchInit.
+	dir3 := mkRepo(t)
+	xdg3 := filepath.Join(dir3, "xdg")
+	if _, err := scratch.WriteConfig(scratch.EnvSliceLookup([]string{"XDG_CONFIG_HOME=" + xdg3}), scratch.Config{Dir: "/Volumes/zn-scratch"}); err != nil {
+		t.Fatal(err)
+	}
+	called = 0
+	var out3, err3 bytes.Buffer
+	code = setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:      dir3,
+		LiveDir:   filepath.Join(dir3, ".cache", "live"),
+		LookPath:  noBin,
+		Stdin:     strings.NewReader("in-repo\n\nn\npreset\n\n\nn\n"),
+		Stdout:    &out3,
+		Stderr:    &err3,
+		EnvLookup: scratch.EnvSliceLookup([]string{"XDG_CONFIG_HOME=" + xdg3}),
+		ScratchInit: func(scratch.InitOptions) (scratch.VolumeStatus, error) {
+			called++
+			return scratch.VolumeStatus{}, nil
+		},
+	})
+	if code != 0 || called != 0 || !strings.Contains(out3.String(), "macOS APFS scratch volume configured: /Volumes/zn-scratch") {
+		t.Fatalf("already-configured: code=%d called=%d out=%s err=%s", code, called, out3.String(), err3.String())
+	}
+
+	// 4. --models skips scratch prompt entirely.
+	dir4 := mkRepo(t)
+	xdg4 := filepath.Join(dir4, "xdg")
+	called = 0
+	var out4, err4 bytes.Buffer
+	code = setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:       dir4,
+		LiveDir:    filepath.Join(dir4, ".cache", "live"),
+		ModelsOnly: true,
+		LookPath:   noBin,
+		Stdin:      strings.NewReader("preset\ny\n"),
+		Stdout:     &out4,
+		Stderr:     &err4,
+		EnvLookup:  scratch.EnvSliceLookup([]string{"XDG_CONFIG_HOME=" + xdg4}),
+		ScratchInit: func(scratch.InitOptions) (scratch.VolumeStatus, error) {
+			called++
+			return scratch.VolumeStatus{}, nil
+		},
+	})
+	if code != 0 || called != 0 || strings.Contains(out4.String(), "Configure macOS APFS scratch volume") {
+		t.Fatalf("models-only: code=%d called=%d out=%s err=%s", code, called, out4.String(), err4.String())
 	}
 }

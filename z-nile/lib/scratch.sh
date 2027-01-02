@@ -5,6 +5,163 @@
 _ZN_BACKUP_ATTR="com.apple.metadata:com_apple_backup_excludeItem"
 _ZN_BACKUP_HEX="62706c69737430305f1011636f6d2e6170706c652e6261636b75706408000000000000010100000000000000010000000000000000000000000000001c"
 
+# zn_resolve_scratch_dir: resolves effective scratch dir per R1-R5 (ZN_SCRATCH_DIR > config.toml > unset).
+# Prints the resolved path (or nothing when unset); exits 2 on malformed or symlinked config.
+zn_resolve_scratch_dir() {
+  if [[ -n ${ZN_SCRATCH_DIR+x} ]]; then
+    if [[ -n $ZN_SCRATCH_DIR ]]; then
+      printf '%s\n' "$ZN_SCRATCH_DIR"
+    fi
+    return 0
+  fi
+  if [[ -n ${PICKMAN_TEST_JAIL:-} || ${PICKMAN_FENCE_SPECS:-} == 1 ]]; then
+    return 0
+  fi
+  local cfg=""
+  if [[ -n ${XDG_CONFIG_HOME:-} ]]; then
+    cfg="${XDG_CONFIG_HOME%/}/zn/config.toml"
+  elif [[ -n ${HOME:-} ]]; then
+    cfg="${HOME%/}/.config/zn/config.toml"
+  else
+    return 0
+  fi
+  local cfg_dir="${cfg%/*}"
+  if [[ -L $cfg_dir ]]; then
+    echo "scratch config: $cfg_dir is a symlink; refusing" >&2
+    return 2
+  fi
+  if [[ -e $cfg_dir && ! -d $cfg_dir ]]; then
+    echo "scratch config: $cfg_dir is not a directory; refusing" >&2
+    return 2
+  fi
+  if [[ -L $cfg ]]; then
+    echo "scratch config: $cfg is a symlink; refusing" >&2
+    return 2
+  fi
+  if [[ ! -e $cfg ]]; then
+    return 0
+  fi
+  if [[ -d $cfg || ! -f $cfg ]]; then
+    echo "scratch config: $cfg is not a regular file; refusing" >&2
+    return 2
+  fi
+  perl -MFcntl=O_RDONLY,O_NOFOLLOW -e '
+    use strict; use warnings;
+    my ($path) = @ARGV;
+    sysopen(my $fh, $path, O_RDONLY|O_NOFOLLOW) or do {
+      print STDERR "scratch config: cannot open $path: $!\n";
+      exit 2;
+    };
+    my $in_scratch = 0;
+    my $seen_dir = 0;
+    my $dir_val = "";
+    my $line_no = 0;
+    while (my $raw = <$fh>) {
+      $line_no++;
+      $raw =~ s/\r?\n$//;
+      my $line = $raw;
+      $line =~ s/^\s+//;
+      $line =~ s/\s+$//;
+      next if $line eq "" || $line =~ /^#/;
+      if ($line =~ /^\[/) {
+        if ($line =~ /^\[\s*([^\]]+)\s*\](?:\s*(?:#.*))?$/) {
+          my $sec = $1;
+          $sec =~ s/^\s+//; $sec =~ s/\s+$//;
+          if ($sec ne "scratch") {
+            print STDERR "$path:$line_no: unknown section [$sec]\n";
+            exit 2;
+          }
+          $in_scratch = 1;
+          next;
+        }
+        print STDERR "$path:$line_no: malformed section header\n";
+        exit 2;
+      }
+      my $eq = index($line, "=");
+      if ($eq < 0) {
+        print STDERR "$path:$line_no: malformed line (expected key = value)\n";
+        exit 2;
+      }
+      if (!$in_scratch) {
+        print STDERR "$path:$line_no: key outside [scratch] section\n";
+        exit 2;
+      }
+      my $key = substr($line, 0, $eq);
+      $key =~ s/^\s+//; $key =~ s/\s+$//;
+      if ($key ne "dir") {
+        print STDERR "$path:$line_no: unknown key \"$key\" in [scratch]\n";
+        exit 2;
+      }
+      if ($seen_dir) {
+        print STDERR "$path:$line_no: duplicate key \"dir\" in [scratch]\n";
+        exit 2;
+      }
+      my $val_part = substr($line, $eq + 1);
+      $val_part =~ s/^\s+//; $val_part =~ s/\s+$//;
+      if ($val_part =~ /^"/) {
+        my $val = "";
+        my $closed = 0;
+        my $esc = 0;
+        my $end_idx = -1;
+        for (my $i = 1; $i < length($val_part); $i++) {
+          my $ch = substr($val_part, $i, 1);
+          if ($esc) {
+            if ($ch eq "n") { $val .= "\n"; }
+            elsif ($ch eq "t") { $val .= "\t"; }
+            elsif ($ch eq "r") { $val .= "\r"; }
+            elsif ($ch eq "\\" || $ch eq "\"") { $val .= $ch; }
+            else {
+              print STDERR "$path:$line_no: invalid escape \\$ch\n";
+              exit 2;
+            }
+            $esc = 0;
+          } elsif ($ch eq "\\") {
+            $esc = 1;
+          } elsif ($ch eq "\"") {
+            $closed = 1;
+            $end_idx = $i;
+            last;
+          } else {
+            $val .= $ch;
+          }
+        }
+        if (!$closed) {
+          print STDERR "$path:$line_no: unclosed double-quoted string\n";
+          exit 2;
+        }
+        my $rest = substr($val_part, $end_idx + 1);
+        $rest =~ s/^\s+//;
+        if ($rest ne "" && $rest !~ /^#/) {
+          print STDERR "$path:$line_no: unexpected trailing text after string value\n";
+          exit 2;
+        }
+        $seen_dir = 1;
+        $dir_val = $val;
+      } elsif ($val_part =~ /^\x27/) {
+        my $end_idx = index($val_part, "\x27", 1);
+        if ($end_idx < 0) {
+          print STDERR "$path:$line_no: unclosed single-quoted string\n";
+          exit 2;
+        }
+        my $rest = substr($val_part, $end_idx + 1);
+        $rest =~ s/^\s+//;
+        if ($rest ne "" && $rest !~ /^#/) {
+          print STDERR "$path:$line_no: unexpected trailing text after string value\n";
+          exit 2;
+        }
+        $seen_dir = 1;
+        $dir_val = substr($val_part, 1, $end_idx - 1);
+      } else {
+        print STDERR "$path:$line_no: dir value must be a quoted string\n";
+        exit 2;
+      }
+    }
+    close $fh;
+    print "$dir_val\n" if $dir_val ne "";
+  ' "$cfg" || return 2
+  return 0
+}
+
 # zn_stamp_no_index <dir>: symlink-safe .metadata_never_index + macOS backup-exclusion xattr.
 zn_stamp_no_index() {
   local raw=${1:-}

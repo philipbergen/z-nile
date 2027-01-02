@@ -1303,13 +1303,23 @@ function fence.preflightGuards(root: string)
 	runPreflightGuards(root, here, `{here}/.cache`)
 end
 
-local function resolveScratchBase(here: string): string
-	local raw = process.env.ZN_SCRATCH_DIR
-	if raw ~= nil and raw ~= "" then
-		if not scratch then
+local function resolveScratchBase(here: string): (string, string)
+	local raw: string? = nil
+	if scratch then
+		local resolvedDir, resolveErr = scratch.resolveScratchDir()
+		if resolveErr ~= nil then
+			stdio.ewrite(`tests/run: {resolveErr}\n`)
+			process.exit(2)
+		end
+		raw = resolvedDir
+	else
+		local envRaw = process.env.ZN_SCRATCH_DIR
+		if envRaw ~= nil and envRaw ~= "" then
 			stdio.ewrite("tests/run: ZN_SCRATCH_DIR is set but tests/lib/scratch.luau is missing; refusing\n")
 			process.exit(2)
 		end
+	end
+	if raw ~= nil and raw ~= "" then
 		local roots: { string } = { here, ROOT }
 		local top = git({ "rev-parse", "--show-toplevel" })
 		if top and top ~= "" then
@@ -1332,7 +1342,7 @@ local function resolveScratchBase(here: string): string
 			stdio.ewrite(`tests/run: cannot stamp {tmpDir}: {sErr or "unknown error"}\n`)
 			process.exit(2)
 		end
-		return tmpDir
+		return tmpDir, phys :: string
 	end
 	-- Default (c0194): <here>/.cache/.tmp, link-checked and stamped with .metadata_never_index.
 	local cache = `{here}/.cache`
@@ -1353,7 +1363,7 @@ local function resolveScratchBase(here: string): string
 	if not process.exec("test", { "-L", marker }).ok and not fs.isDir(marker) and not fs.isFile(marker) then
 		pcall(fs.writeFile, marker, "")
 	end
-	return tmpDir
+	return tmpDir, ""
 end
 
 -- Clears unowned pickman-run.* folders in tmpDir (c0194).
@@ -1473,7 +1483,7 @@ function fence.enter()
 		end
 		return
 	end
-	local tmpBase = resolveScratchBase(here)
+	local tmpBase, resolvedScratch = resolveScratchBase(here)
 	local cache = `{here}/.cache`
 	local cpuLimit, ceilings = runPreflightGuards(ROOT, here, cache)
 	local lanes = workerLanes()
@@ -1493,15 +1503,10 @@ function fence.enter()
 					pcall(fs.readFile, `{mainRoot}/z-nile/go/internal/testpool/profile.go`)
 				if not okProf or string.find(profText, "/.tmp", 1, true) == nil then
 					bin = nil
-				elseif (envMap.ZN_SCRATCH_DIR or "") ~= "" then
+				elseif resolvedScratch ~= "" then
 					local okTypes, typesText =
 						pcall(fs.readFile, `{mainRoot}/z-nile/go/internal/testpool/types.go`)
-					if
-						not fence.poolSupportsScratch(
-							envMap.ZN_SCRATCH_DIR,
-							if okTypes then typesText else nil
-						)
-					then
+					if not fence.poolSupportsScratch(resolvedScratch, if okTypes then typesText else nil) then
 						bin = nil
 					end
 				end
@@ -1536,7 +1541,7 @@ function fence.enter()
 			end
 			local luneVerRes = process.exec("lune", { "--version" })
 			local luneVer = if luneVerRes.ok then trim(luneVerRes.stdout) else ""
-			local pin = testpool.toolPin(ROOT, bin, luneVer, process.env.ZN_SCRATCH_DIR or "")
+			local pin = testpool.toolPin(ROOT, bin, luneVer, resolvedScratch)
 			local poolEnv = currentEnvTable()
 			fence.passPrebuiltZn(poolEnv)
 			poolEnv.PICKMAN_WORKER_LANES = lanes
@@ -1550,7 +1555,7 @@ function fence.enter()
 				cpuLimit = cpuLimit,
 				ceilings = ceilList,
 				realGitDirs = realGitDirs,
-				scratchDir = process.env.ZN_SCRATCH_DIR or "",
+				scratchDir = resolvedScratch,
 				statusDir = tmpBase,
 				command = cmd,
 				env = poolEnv,
@@ -1634,7 +1639,7 @@ function fence.enter()
 		ceilings,
 		tostring(cpuLimit),
 		fence.stepPath(process.env.PATH or ""),
-		fence.scratchBaseFor(process.env.ZN_SCRATCH_DIR, tmpBase),
+		fence.scratchBaseFor(resolvedScratch, tmpBase),
 	}
 	for _, a in process.args do
 		if a ~= "--" then

@@ -506,3 +506,30 @@ func TestInitTrackHarnessFlagAndUsage(t *testing.T) {
 		t.Fatalf("missing .claude/settings.json: %v", err)
 	}
 }
+
+func TestInitScratchFlagsAndUsage(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(initUsage, "--scratch") {
+		t.Fatal("initUsage must mention --scratch")
+	}
+	for _, args := range [][]string{
+		{"init", "--scratch", "--models"},
+		{"init", "--scratch", "https://example.invalid/t.git"},
+		{"init", "--scratch", "--gitignore"},
+		{"init", "--scratch", "--track-harness"},
+		{"init", "--scratch", "--project", "demo"},
+		{"init", "--scratch", "--fork", "origin"},
+		{"init", "--scratch", "--upstream", "upstream"},
+		{"init", "--scratch-dir", "/tmp/x"},
+		{"init", "--scratch-quota", "20g"},
+		{"init", "--scratch", "--scratch-dir"},
+		{"init", "--scratch", "--scratch-quota"},
+		{"init", "--scratch", "--scratch-quota", "0g"},
+	} {
+		f := newFake(t, true)
+		f.d.cwd = func() (string, error) { return resolved(t), nil }
+		if code := run(args, f.d); code != exitUsage {
+			t.Errorf("%v: exit %d, want %d (stderr=%q)", args, code, exitUsage, f.errOut.String())
+		}
+	}
+}
