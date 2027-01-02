@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 04:31	f0888: implement proofcache single-flight lease and wire callers	838	26	build							tokens,wall,cpu,ai
+2027-01-02 04:36	static	0	0	test			149.779	21.471		149.779	tokens,ai
+2027-01-02 04:36	1 spec	0	0	test			6.546	4.910		6.546	tokens,ai
+2027-01-02 04:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 04:38	affected	0	0	test			10.901	7.538		10.901	tokens,ai
+2027-01-02 04:38	R0628: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 04:44	1 run	0	0	other			30.008	3.283			tokens,ai
+2027-01-02 04:47	R0628: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 04:51	R0628: fix final-review-001 F1-F3	490	22	code-review							tokens,wall,cpu,ai
+2027-01-02 04:51	R0628: final-refute-001 and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 04:55	static	0	0	test			129.676	12.592		129.676	tokens,ai
+2027-01-02 04:55	1 spec	0	0	test			4.817	3.561		4.817	tokens,ai
+2027-01-02 04:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

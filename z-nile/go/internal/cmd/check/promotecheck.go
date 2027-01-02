@@ -161,21 +161,38 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		}
 		if inp, okIn := proofcache.ComputePromoteInput(ctx, e.RepoRoot, e.Environ, raft.ID, string(raft.Kind), raft.Dir, mDirs, mIDs); okIn {
 			if key, okK := proofcache.PromoteCheckKey(inp); okK {
-				if _, hit := proofcache.ReadReceipt(pDir, key, proofcache.KindPromoteCheck); hit {
-					tp := e.TermProfile()
-					if tp.Layout {
-						fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(fmt.Sprintf("proof-cache: hit promote-check %s (%s)", raft.ID, key[:12]))))
-						fmt.Fprintln(e.Stdout, tp.Bold(tp.Green("promote-check OK")))
-					} else {
-						fmt.Fprintf(e.Stdout, "proof-cache: hit promote-check %s (%s)\n", raft.ID, key[:12])
-						fmt.Fprintln(e.Stdout, "promote-check OK")
+				res, acqErr := proofcache.AcquireOrWait(ctx, pDir, key, proofcache.KindPromoteCheck, proofcache.LeaseOptions{
+					OnWait: func(owner proofcache.LeaseRecord) {
+						msg := fmt.Sprintf("proof-cache: waiting on in-flight promote-check %s (%s, pid %d)", raft.ID, key[:12], owner.PID)
+						if tp := e.TermProfile(); tp.Layout {
+							fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
+						} else {
+							fmt.Fprintln(e.Stdout, msg)
+						}
+					},
+				})
+				if acqErr == nil {
+					if res.Hit {
+						tp := e.TermProfile()
+						if tp.Layout {
+							fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(fmt.Sprintf("proof-cache: hit promote-check %s (%s)", raft.ID, key[:12]))))
+							fmt.Fprintln(e.Stdout, tp.Bold(tp.Green("promote-check OK")))
+						} else {
+							fmt.Fprintf(e.Stdout, "proof-cache: hit promote-check %s (%s)\n", raft.ID, key[:12])
+							fmt.Fprintln(e.Stdout, "promote-check OK")
+						}
+						return nil
 					}
-					return nil
-				}
-				if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
-					recKey = key
-					recHead = strings.TrimSpace(hOut)
-					recBlast = inp.BlastDigest
+					if res.Lease != nil {
+						defer res.Lease.Release()
+					}
+					if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
+						recKey = key
+						recHead = strings.TrimSpace(hOut)
+						recBlast = inp.BlastDigest
+					}
+				} else if ctx.Err() != nil {
+					return ctx.Err()
 				}
 			}
 		}
