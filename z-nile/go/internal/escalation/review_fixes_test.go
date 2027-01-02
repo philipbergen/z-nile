@@ -74,13 +74,16 @@ Review cap reached.
 - abort: stop
 `
 	stamped, err := Stamp(draft, Header{
-		Item:    "c0010",
-		Reason:  "review-exhausted",
-		From:    "preparing",
-		Actor:   "bot",
-		Session: "sess-1",
-		Open:    []string{"F1", "design-review-003 F2"},
-		When:    "2026-12-30T10:00:00Z",
+		Item:            "c0010",
+		Reason:          "review-exhausted",
+		From:            "preparing",
+		Stage:           "design",
+		Avoidable:       "not-avoidable",
+		AvoidableReason: "review cap reached",
+		Actor:           "bot",
+		Session:         "sess-1",
+		Open:            []string{"F1", "design-review-003 F2"},
+		When:            "2026-12-30T10:00:00Z",
 	})
 	if err != nil {
 		t.Fatalf("Stamp: %v", err)

@@ -253,7 +253,7 @@
     <section id="changes" class="card">
       <div class="sec-head">
         <h2>What changes where</h2>
-        <span class="sec-note">17 paths from ### Touched modules</span>
+        <span class="sec-note">18 paths from ### Touched modules</span>
       </div>
       <div class="mod-groups">
         <div class="mod-group">
@@ -265,11 +265,12 @@
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>Lessons, gates &amp; dispatcher</span><span class="cnt">7</span></div>
+          <div class="mod-group-head"><span>Lessons, gates &amp; dispatcher</span><span class="cnt">8</span></div>
           <ul class="mod-list">
             <li><code class="path">z-nile/go/internal/cmd/lessons/escapes.go</code><span class="desc">Add <code>question</code> to <code>escapeKinds</code>, emit <code>escape question &lt;n&gt;</code>, map stage to <code>Found</code>, reject invalid <code>n</code>.</span></li>
             <li><code class="path">z-nile/go/internal/cmd/lessons/lessons.go</code><span class="desc">Scan <code>escalation*.md</code> in <code>ItemAt</code> via <code>internal/escalation</code>; record <code>EscalationErr</code>.</span></li>
             <li><code class="path">z-nile/go/internal/cmd/deliveryutil/harvest.go</code><span class="desc">Fail closed when <code>item.EscalationErr</code> is non-empty so landing gates reject unreadable notes.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/audit/audit.go</code><span class="desc">Run <code>escalation.Check</code> on blocked items so stageless or incomplete notes fail <code>zn audit</code>.</span></li>
             <li><code class="path">z-nile/go/internal/dispatch/prompt.go</code><span class="desc">Instruct item steps to record stage/verdict/check-cost via <code>./zn block</code>; leave <code>z-ticket</code> on <code>questions.md</code>.</span></li>
             <li><code class="path">z-nile/go/internal/cmd/dispatch/exchange.go</code><span class="desc">Refuse non-capture item steps writing <code>questions.md</code> (move to <code>questions-refused-N.md</code>).</span></li>
             <li><code class="path">z-nile/go/internal/cmd/dispatch/run_test.go</code><span class="desc">Update editable test expecting <code>z-design</code> to stop via <code>questions.md</code>.</span></li>

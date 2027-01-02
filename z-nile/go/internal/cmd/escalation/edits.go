@@ -23,12 +23,17 @@ type Edits struct {
 
 // BlockArgs supplies the inputs to BlockEdits.
 type BlockArgs struct {
-	ID            string
-	Reason        string
-	StatusStamp   string
-	StampedNote   string
-	Refile        bool
-	ActiveMembers []string
+	ID              string
+	Reason          string
+	Stage           string
+	Avoidable       string
+	AvoidableReason string
+	CheckCost       bool
+	CheckCostSet    bool
+	StatusStamp     string
+	StampedNote     string
+	Refile          bool
+	ActiveMembers   []string
 }
 
 // ResolveArgs supplies the inputs to ResolveEdits.

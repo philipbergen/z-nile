@@ -12,3 +12,7 @@
 - design-review-002 F2 (erred z-design): one-off: ownership transfer for resolved amend-design/split raft notes inside ItemAt without skipping retired items globally
 - design-review-002 F3 (erred z-design, upstream zz-review): z-design/run-the-other-rafts-specs
 - design-review-002 F4 (erred z-design): one-off: aligned AC5/AC6 substring check to bare zn block to match Design §4 and c0830
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: track CheckCostSet in escalation.Parse and check explicit flag presence in block.go
+- review-001 F2 (erred zz-execute, upstream z-design): z-design/new-refusals-reach-every-caller
+- review-001 F3 (erred zz-execute, upstream z-design): z-design/skill-edits-meet-the-docs-pins
+- review-001 F4 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted

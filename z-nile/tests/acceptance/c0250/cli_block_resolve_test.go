@@ -134,7 +134,11 @@ func c0250StubDoc(id, typ, title, status, design, extraFront, extraBody string) 
 }
 
 func c0250DraftNote(question string, withHandoff bool) string {
-	s := "## Question\n" + question + "\n\n## What was tried\nTried fixing directly.\n\n## Open findings or error\nerror verbatim\n\n## Options\n- retry: retry now (recommended)\n- amend-design: revise design\n- approve: accept as is\n- split: split scope\n- abort: stop work\n"
+	hdr := "Stage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\n\n"
+	if withHandoff {
+		hdr = "Stage: implementation\n\n"
+	}
+	s := hdr + "## Question\n" + question + "\n\n## What was tried\nTried fixing directly.\n\n## Open findings or error\nerror verbatim\n\n## Options\n- retry: retry now (recommended)\n- amend-design: revise design\n- approve: accept as is\n- split: split scope\n- abort: stop work\n"
 	if withHandoff {
 		s += "\n" + handoff.Render(2, [4]string{"kept interface", "layer 2 open", "internal/a.go", "first attempt failed"})
 	}

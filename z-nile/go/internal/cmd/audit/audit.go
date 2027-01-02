@@ -547,7 +547,7 @@ func RunAuditTree(t Tree) []Problem {
 			rawNote, hasNote := t.ReadFile(noteRel)
 			if !hasNote {
 				add("error", "blocked-no-note", it.path, fmt.Sprintf("%s is blocked without %s: re-file with ./zn block %s <reason>", id, escalation.FileName, id))
-			} else if parsed, perr := escalation.Parse(string(rawNote)); perr != nil || parsed.Resolution != nil {
+			} else if parsed, perr := escalation.Parse(string(rawNote)); perr != nil || escalation.Check(parsed, kind == "raft") != nil {
 				add("error", "blocked-bad-note", it.path, fmt.Sprintf("%s is blocked without a readable unresolved %s: re-file with ./zn block %s <reason>", id, escalation.FileName, id))
 			}
 		} else if blkReason != "" {

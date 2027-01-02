@@ -14,10 +14,10 @@ func TestC0250DispatchCLIBehavior(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, map[string]string{
 		".trackers/z-nile/issues/c0010/c0010.md":      "---\nid: c0010\ntype: chore\ntitle: blocked item\nslug: blocked-item\nstatus: blocked-a-b-c\nblocked: design-gap\ndesign: draft\n---\n\n# c0010\n\n## Problem\nTest.\n",
-		".trackers/z-nile/issues/c0010/escalation.md": "# Escalation: c0010\nItem: c0010\nReason: design-gap\nFrom: preparing\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nWhich path?\n\n## What was tried\nTried A.\n\n## Open findings or error\nMissing B.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0010 retry --answer \"<your answer>\"\n",
+		".trackers/z-nile/issues/c0010/escalation.md": "# Escalation: c0010\nItem: c0010\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nWhich path?\n\n## What was tried\nTried A.\n\n## Open findings or error\nMissing B.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0010 retry --answer \"<your answer>\"\n",
 		".trackers/z-nile/issues/c0011/c0011.md":      "---\nid: c0011\ntype: chore\ntitle: will block\nslug: will-block\nstatus: preparing-a-b-c\ndesign: draft\n---\n\n# c0011\n\n## Problem\nTest.\n",
 		".trackers/z-nile/issues/c0012/c0012.md":      "---\nid: c0012\ntype: chore\ntitle: resolved carry\nslug: resolved-carry\nstatus: new-a-b-c\ndesign: draft\n---\n\n# c0012\n\n## Problem\nTest.\n",
-		".trackers/z-nile/issues/c0012/escalation.md": "# Escalation: c0012\nItem: c0012\nReason: design-gap\nFrom: preparing\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nUse X or Y?\n\n## What was tried\nTried X.\n\n## Open findings or error\nMissing Y.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0012 retry --answer \"<your answer>\"\n\n## Resolution\nDecision: retry\nAnswer: use X\nBy: human:Ada\nWhen: 2026-12-20 04:00\n",
+		".trackers/z-nile/issues/c0012/escalation.md": "# Escalation: c0012\nItem: c0012\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\nActor: human:Ada\nWhen: 2026-12-20 03:00\n\n## Question\nUse X or Y?\n\n## What was tried\nTried X.\n\n## Open findings or error\nMissing Y.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0012 retry --answer \"<your answer>\"\n\n## Resolution\nDecision: retry\nAnswer: use X\nBy: human:Ada\nWhen: 2026-12-20 04:00\n",
 	})
 
 	// Chain stops with exit 3 naming resolve.
@@ -41,7 +41,7 @@ func TestC0250DispatchCLIBehavior(t *testing.T) {
 		if filepath.Base(req.StateDir) == "c0011" {
 			r.push(map[string]string{
 				".trackers/z-nile/issues/c0011/c0011.md":      "---\nid: c0011\ntype: chore\ntitle: will block\nslug: will-block\nstatus: blocked-a-b-c\nblocked: design-gap\ndesign: draft\n---\n\n# c0011\n\n## Problem\nTest.\n",
-				".trackers/z-nile/issues/c0011/escalation.md": "# Escalation: c0011\nItem: c0011\nReason: design-gap\nFrom: preparing\nActor: agent:test\nWhen: 2026-12-20 03:00\n\n## Question\nBlocked question?\n\n## What was tried\nTried.\n\n## Open findings or error\nGap.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0011 retry --answer \"<your answer>\"\n",
+				".trackers/z-nile/issues/c0011/escalation.md": "# Escalation: c0011\nItem: c0011\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\nActor: agent:test\nWhen: 2026-12-20 03:00\n\n## Question\nBlocked question?\n\n## What was tried\nTried.\n\n## Open findings or error\nGap.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0011 retry --answer \"<your answer>\"\n",
 			})
 			qPath := filepath.Join(req.StateDir, "questions.md")
 			_ = os.WriteFile(qPath, []byte("## Q1\nStale question?\n"), 0o644)

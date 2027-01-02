@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/lessons"
+	"znile/internal/escalation"
 	"znile/internal/host"
 	"znile/internal/store"
 )
@@ -66,6 +67,9 @@ func harvestProblemForDirs(ids []string, dirs map[string]string) string {
 		}
 		if item.StopsErr != "" {
 			return fmt.Sprintf("%s/%s.md: %s", id, id, item.StopsErr)
+		}
+		if item.EscalationErr != "" {
+			return fmt.Sprintf("%s/%s: %s", id, escalation.FileName, item.EscalationErr)
 		}
 		items = append(items, item)
 	}

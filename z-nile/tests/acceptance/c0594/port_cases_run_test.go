@@ -441,13 +441,13 @@ git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin
 		{name: "dispatch/questions", run: func(f *fx) {
 			f.write(f.fake+"/mode", "script")
 			f.write(f.fake+"/script.sh", "printf '## Q1\nWhich?\n' > \"$ZN_DISPATCH_DIR/questions.md\"\n")
-			f.zn(one("dispatch", "z-design", "c0010", "--cli", "claude"))
-			state(f, "c0010")
-			f.zn(one("dispatch", "status", "c0010"))
-			f.write(f.main+"/.cache/dispatch/c0010/questions.md", "## Q1\nWhich?\nAnswer: the first.\n")
+			f.zn(one("dispatch", "new", "a small thing", "--cli", "claude"))
+			state(f, "new")
+			f.zn(one("dispatch", "status", "new"))
+			f.write(f.main+"/.cache/dispatch/new/questions.md", "## Q1\nWhich?\nAnswer: the first.\n")
 			f.write(f.fake+"/mode", "ok")
-			f.zn(one("dispatch", "retry", "c0010", "--cli", "claude"))
-			f.show(".cache/dispatch/c0010/questions.md", ".cache/dispatch/c0010/answered-1.md")
+			f.zn(one("dispatch", "retry", "new", "--cli", "claude"))
+			f.show(".cache/dispatch/new/questions.md", ".cache/dispatch/new/answered-1.md")
 		}},
 		{name: "dispatch/tripwire-main", run: func(f *fx) {
 			f.write(f.fake+"/mode", "script")

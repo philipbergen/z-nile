@@ -10,7 +10,7 @@ func c0250Doc(id, status, extraFront, problemExtra, bodyTail string) string {
 }
 
 func c0250ValidNote(item string) string {
-	return "# Escalation: " + item + "\nItem: " + item + "\nReason: design-gap\nFrom: preparing\nActor: human:Ada\nWhen: 2026-12-20 03:10\n\n## Question\nNeed choice.\n\n## What was tried\nChecked code.\n\n## Open findings or error\nMissing helper.\n\n## Options\n- retry: try again (recommended)\n\n## Resume\n./zn resolve " + item + " retry --answer \"<your answer>\"\n"
+	return "# Escalation: " + item + "\nItem: " + item + "\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: surfaced during design\nActor: human:Ada\nWhen: 2026-12-20 03:10\n\n## Question\nNeed choice.\n\n## What was tried\nChecked code.\n\n## Open findings or error\nMissing helper.\n\n## Options\n- retry: try again (recommended)\n\n## Resume\n./zn resolve " + item + " retry --answer \"<your answer>\"\n"
 }
 
 func TestC0250PublishEscalationAcceptsListedEdits(t *testing.T) {

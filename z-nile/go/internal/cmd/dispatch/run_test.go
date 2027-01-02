@@ -295,31 +295,29 @@ func TestReviewFiling(t *testing.T) {
 func TestQuestionsAndRetry(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	home := r.home("c0010")
+	home := r.home("new")
 	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
 		r.write(req.StateDir+"/questions.md", "## Q1\nWhich?\n")
 		return ended("ok", "done", 100)
 	}
-	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 3, "needs the user: answer "+home+"/questions.md, then zn dispatch retry c0010")
-	r.expect(r.run("c0010", "--cli", "claude"), 3) // the chain takes no other step either
+	r.expect(r.run("new", "capture question", "--cli", "claude"), 3, "needs the user: answer "+home+"/questions.md, then zn dispatch retry new")
 	if len(r.drove) != 1 {
 		t.Errorf("%d starts", len(r.drove))
 	}
 	r.write(home+"/answered-1.md", "an earlier answer")
 	r.write(home+"/questions.md", "## Q1\nWhich?\nAnswer: this.\n")
-	r.drive = nil
-	st := r.state("c0010")
-	st.Mode = modeStep
-	if err := save(st); err != nil {
-		t.Fatal(err)
+	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+		return ended("ok", "done", 100)
 	}
-	r.expect(r.run("retry", "c0010", "--cli", "claude"), 0, "z-design c0010 on claude")
+	r.expect(r.run("retry", "new", "--cli", "claude"), 1, "z-ticket ended failed")
 	if r.read(home+"/answered-2.md") != "## Q1\nWhich?\nAnswer: this.\n" || r.read(home+"/answered-1.md") != "an earlier answer" || r.read(home+"/questions.md") != "" {
 		t.Error("the answer was not kept beside the earlier one")
 	}
 
 	// a finding no person ruled on stops the chain too
-	st = r.state("c0010")
+	r.drive = nil
+	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 0, "z-design c0010 on claude")
+	st := r.state("c0010")
 	st.Outcome = ""
 	if err := save(st); err != nil {
 		t.Fatal(err)
@@ -470,9 +468,12 @@ func TestDispatchNewAdopt(t *testing.T) {
 				})
 				return ended(dispatch.OutcomeOK, "captured c0030", 50)
 			case 2:
-				// Chain continues onto z-design for c0030; stop it with questions.md so the run exits cleanly.
-				r.write(r.home("c0030")+"/questions.md", "## Q1\nDone?\n")
-				return ended(dispatch.OutcomeOK, "asked", 25)
+				// Chain continues onto z-design for c0030; stop it with a blocked escalation so the run exits cleanly.
+				r.push(map[string]string{
+					items + "c0030/c0030.md":      strings.Replace(issueDoc("c0030", "blocked-quiet-lucky-otter", "", "draft"), "design: draft", "blocked: design-gap\ndesign: draft", 1),
+					items + "c0030/escalation.md": "# Escalation: c0030\nItem: c0030\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: api\nActor: agent:test\nWhen: 2026-12-27 10:00\n\n## Question\nDone?\n\n## What was tried\nChecked.\n\n## Open findings or error\nGap.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0030 retry --answer \"<your answer>\"\n",
+				})
+				return ended(dispatch.OutcomeOK, "blocked", 25)
 			case 3:
 				r.push(map[string]string{
 					items + "c0031/c0031.md": issueDoc("c0031", "new-quiet-lucky-otter", "", "draft"),
@@ -480,11 +481,14 @@ func TestDispatchNewAdopt(t *testing.T) {
 				})
 				return ended(dispatch.OutcomeOK, "captured c0031", 40)
 			default:
-				r.write(r.home("c0031")+"/questions.md", "## Q1\nSecond?\n")
-				return ended(dispatch.OutcomeOK, "asked", 20)
+				r.push(map[string]string{
+					items + "c0031/c0031.md":      strings.Replace(issueDoc("c0031", "blocked-quiet-lucky-otter", "", "draft"), "design: draft", "blocked: design-gap\ndesign: draft", 1),
+					items + "c0031/escalation.md": "# Escalation: c0031\nItem: c0031\nReason: design-gap\nFrom: preparing\nStage: design\nAvoidable: not-avoidable\nAvoidable reason: api\nActor: agent:test\nWhen: 2026-12-27 10:00\n\n## Question\nSecond?\n\n## What was tried\nChecked.\n\n## Open findings or error\nGap.\n\n## Options\n- retry: retry (recommended)\n\n## Resume\n./zn resolve c0031 retry --answer \"<your answer>\"\n",
+				})
+				return ended(dispatch.OutcomeOK, "blocked", 20)
 			}
 		}
-		r.expect(r.run("new", "first feature", "--cli", "claude"), 3, "questions.md")
+		r.expect(r.run("new", "first feature", "--cli", "claude"), 3, "blocked")
 		if st := r.state("c0030"); st.ID != "c0030" || st.Outcome != dispatch.OutcomeOK {
 			t.Errorf("c0030 state = %+v", st)
 		}
@@ -492,7 +496,7 @@ func TestDispatchNewAdopt(t *testing.T) {
 			t.Errorf("new/state.json left running: %+v", newSt)
 		}
 		// A second `dispatch new` immediately afterwards must not fail as `lost`.
-		r.expect(r.run("new", "second feature", "--cli", "claude"), 3, "questions.md")
+		r.expect(r.run("new", "second feature", "--cli", "claude"), 3, "blocked")
 		if st := r.state("c0031"); st.ID != "c0031" || st.Outcome != dispatch.OutcomeOK {
 			t.Errorf("c0031 state = %+v", st)
 		}
