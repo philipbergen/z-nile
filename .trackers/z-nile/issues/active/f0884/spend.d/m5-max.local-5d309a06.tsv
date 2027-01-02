@@ -30,3 +30,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 08:34	1 spec	0	0	test			5.274	4.248		5.274	tokens,ai
 2027-01-02 08:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2027-01-02 08:34	R0637: final-refute-002 and trace-001 for 600d21315e	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:35	R0637: update trace-002 for 600d21315e	0	0	code-review							tokens,wall,cpu,ai
