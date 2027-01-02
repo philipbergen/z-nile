@@ -10,3 +10,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 06:11	review-001	0	0	code-review	369039	gemini-4-carbon-medium	744.698	41.185	744.698		
 2027-01-02 06:11	c0083: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
 2027-01-02 06:12	R0634: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 06:12	R0634: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
