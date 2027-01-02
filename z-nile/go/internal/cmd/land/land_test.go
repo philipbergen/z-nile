@@ -480,8 +480,52 @@ func TestLandNotPushed(t *testing.T) {
 	s.want(code, 1, out, "the push failed (origin/main did not move): denied")
 	clean(1)
 	code, out = s.run(nil, func(string) (bool, string) { s.mainMoves(); return false, "late" })
-	s.want(code, 1, out, "lost the race to main 3 times: run publish again")
-	clean(4)
+	s.want(code, 1, out, "lost the race to main 10 times: run publish again (last push: late)")
+	clean(11)
+}
+
+func TestLandAlreadyLandedAndSilentPush(t *testing.T) {
+	t.Parallel()
+	t.Run("silent_push_already_on_origin", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		code, out := s.run(nil, func(sha string) (bool, string) {
+			s.git(s.tree, "push", "-q", "origin", sha+":refs/heads/main")
+			return false, "connection reset"
+		})
+		s.want(code, 0, out, "the push reported a failure; origin/main holds the commit", "remove this worktree")
+		if s.plans != 1 || s.restores != 0 || s.buffers != 1 || s.marks != 1 || s.kicks != 1 {
+			t.Errorf("plans %d, restores %d, buffers %d, marks %d, kicks %d", s.plans, s.restores, s.buffers, s.marks, s.kicks)
+		}
+	})
+	t.Run("broker_no_answer_stops_immediately", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		tries := 0
+		code, out := s.run(nil, func(string) (bool, string) {
+			tries++
+			s.mainMoves()
+			return false, "no answer from the dispatcher's publish broker in 10m0s"
+		})
+		s.want(code, 1, out, "no answer from the dispatcher's publish broker", "run publish again")
+		if tries != 1 || s.restores != 1 {
+			t.Errorf("tries %d, restores %d", tries, s.restores)
+		}
+	})
+	t.Run("already_landed_after_sync", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.write(s.doc(s.race), doc("title: old", "title: new\nslug: one"))
+		s.git(s.race, "commit", "-qam", "tracker: landed elsewhere")
+		s.git(s.race, "push", "-q", "origin", "main")
+		s.git(s.tree, "fetch", "-q", "origin", "main")
+		s.git(s.tree, "merge", "-q", "--no-edit", "origin/main")
+		code, out := s.run([]string{"PICKMAN_LAND_GATE=echo GATE_RAN"}, nil)
+		s.want(code, 0, out, "already landed on main: origin/main", "remove this worktree")
+		if strings.Contains(out, "GATE_RAN") {
+			t.Errorf("gate ran on already-landed branch:\n%s", out)
+		}
+	})
 }
 
 // The scope is checked again on the main that won the race: the ticket was closed there meanwhile.

@@ -145,3 +145,249 @@ func TestStagedDoneSkipsPullMainUnderDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestStagedLandRaceAndNoAnswer(t *testing.T) {
+	t.Parallel()
+
+	t.Run("broker_no_answer_stops_immediately", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		ctx := context.Background()
+		_, stageDir, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage: %v", err)
+		}
+		s.write(stageDir+"/"+root+"/issues/c0001/c0001.md", doc("title: old", "title: staged\nslug: one"))
+		tries := 0
+		var out bytes.Buffer
+		code := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &out,
+			Stderr:   &out,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend: noopSpend{},
+			BrokerPush: func(context.Context, string, string, string) (bool, string) {
+				tries++
+				s.mainMoves()
+				return false, "no answer from the dispatcher's publish broker in 10m0s"
+			},
+			WatchKick: func(context.Context, guardutil.Env) error { return nil },
+		})
+		if code != 1 || !strings.Contains(out.String(), "no answer from the dispatcher's publish broker") {
+			t.Fatalf("staged broker no-answer: code=%d out=%q", code, out.String())
+		}
+		if tries != 1 {
+			t.Fatalf("staged broker no-answer tried %d times, want 1", tries)
+		}
+	})
+
+	t.Run("code_move_regates_staged_capture", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		ctx := context.Background()
+		_, stageDir, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage: %v", err)
+		}
+		s.write(stageDir+"/"+root+"/issues/c0001/c0001.md", doc("title: old", "title: staged-regate\nslug: one"))
+		gates := 0
+		tries := 0
+		var out bytes.Buffer
+		code := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &out,
+			Stderr:   &out,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend: noopSpend{},
+			GateRunner: func(context.Context, guardutil.Env, string) (bool, int) {
+				gates++
+				return true, 0
+			},
+			BrokerPush: func(_ context.Context, _, _, sha string) (bool, string) {
+				tries++
+				if tries == 1 {
+					s.write(s.race+"/non-tracker.txt", "code\n")
+					s.git(s.race, "add", "-A")
+					s.git(s.race, "commit", "-qm", "code move")
+					s.git(s.race, "push", "-q", "origin", "main")
+					return false, "rejected"
+				}
+				s.git(s.main, "push", "-q", "origin", sha+":refs/heads/main")
+				return true, ""
+			},
+			WatchKick: func(context.Context, guardutil.Env) error { return nil },
+		})
+		if code != 0 || !strings.Contains(out.String(), "main moved by more than tracker state:") || !strings.Contains(out.String(), "running the gate again") {
+			t.Fatalf("staged code race: code=%d out=%q", code, out.String())
+		}
+		if gates != 2 || tries != 2 {
+			t.Fatalf("staged code race: gates=%d tries=%d, want 2, 2", gates, tries)
+		}
+	})
+
+	t.Run("already_landed_on_rerun_and_empty_stage_still_refused", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		ctx := context.Background()
+
+		// 1. Unedited empty stage still fails with nothing to publish.
+		_, _, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage empty: %v", err)
+		}
+		var emptyOut bytes.Buffer
+		emptyCode := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &emptyOut,
+			Stderr:   &emptyOut,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend:      noopSpend{},
+			GateRunner: func(context.Context, guardutil.Env, string) (bool, int) { return true, 0 },
+			WatchKick:  func(context.Context, guardutil.Env) error { return nil },
+		})
+		if emptyCode != 1 || !strings.Contains(emptyOut.String(), "nothing to publish") {
+			t.Fatalf("empty stage: code=%d out=%q", emptyCode, emptyOut.String())
+		}
+		if err := plumbing.DropStage(ctx, s.main, s.env, "c0001"); err != nil {
+			t.Fatalf("DropStage empty: %v", err)
+		}
+
+		// 2. Edited stage whose identical change landed on origin/main exits 0, runs 0 gates, and drops the stage.
+		_, stageDir, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage edited: %v", err)
+		}
+		edited := doc("title: old", "title: already-landed\nslug: one")
+		s.write(stageDir+"/"+root+"/issues/c0001/c0001.md", edited)
+		s.write(s.doc(s.race), edited)
+		s.git(s.race, "commit", "-qam", "already landed")
+		s.git(s.race, "push", "-q", "origin", "main")
+		gates := 0
+		var out bytes.Buffer
+		code := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &out,
+			Stderr:   &out,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend: noopSpend{},
+			GateRunner: func(context.Context, guardutil.Env, string) (bool, int) {
+				gates++
+				return true, 0
+			},
+			WatchKick: func(context.Context, guardutil.Env) error { return nil },
+		})
+		if code != 0 || !strings.Contains(out.String(), "already landed on main:") {
+			t.Fatalf("already landed stage: code=%d out=%q", code, out.String())
+		}
+		if gates != 0 {
+			t.Fatalf("already landed stage ran %d gates, want 0", gates)
+		}
+		if _, err := os.Stat(stageDir); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected stage dir %s to be removed, stat err = %v", stageDir, err)
+		}
+	})
+
+	t.Run("silent_push_preserves_spend_buffer", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		ctx := context.Background()
+		_, stageDir, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage: %v", err)
+		}
+		s.write(stageDir+"/"+root+"/issues/c0001/c0001.md", doc("title: old", "title: silent-push\nslug: one"))
+		wroteBuf := 0
+		restored := 0
+		spend := recordingSpend{
+			onWrite:   func() { wroteBuf++ },
+			onRestore: func() { restored++ },
+		}
+		var out bytes.Buffer
+		code := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &out,
+			Stderr:   &out,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend:      spend,
+			GateRunner: func(context.Context, guardutil.Env, string) (bool, int) { return true, 0 },
+			BrokerPush: func(_ context.Context, _, _, sha string) (bool, string) {
+				s.git(s.main, "push", "-q", "origin", sha+":refs/heads/main")
+				return false, "connection reset after push"
+			},
+			WatchKick: func(context.Context, guardutil.Env) error { return nil },
+		})
+		if code != 0 || !strings.Contains(out.String(), "merged ") {
+			t.Fatalf("silent push staged: code=%d out=%q", code, out.String())
+		}
+		if wroteBuf != 1 || restored != 0 {
+			t.Fatalf("silent push spend: wroteBuf=%d restored=%d, want 1, 0", wroteBuf, restored)
+		}
+	})
+
+	t.Run("ten_tracker_only_races_give_up_with_last_push", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		ctx := context.Background()
+		_, stageDir, err := plumbing.OpenStage(ctx, s.main, s.env, plumbing.KindCapture, "c0001")
+		if err != nil {
+			t.Fatalf("OpenStage: %v", err)
+		}
+		s.write(stageDir+"/"+root+"/issues/c0001/c0001.md", doc("title: old", "title: ten-races\nslug: one"))
+		gates := 0
+		tries := 0
+		var out bytes.Buffer
+		code := RunWithOptions(ctx, guardutil.Env{
+			RepoRoot: s.main,
+			Environ:  s.env,
+			Stdout:   &out,
+			Stderr:   &out,
+		}, []string{"--capture", "c0001"}, Options{
+			Spend: noopSpend{},
+			GateRunner: func(context.Context, guardutil.Env, string) (bool, int) {
+				gates++
+				return true, 0
+			},
+			BrokerPush: func(context.Context, string, string, string) (bool, string) {
+				tries++
+				s.mainMoves()
+				return false, "late"
+			},
+			WatchKick: func(context.Context, guardutil.Env) error { return nil },
+		})
+		if code != 1 || !strings.Contains(out.String(), "lost the race to main 10 times: run publish again (last push: late)") {
+			t.Fatalf("ten races staged: code=%d out=%q", code, out.String())
+		}
+		if gates != 1 || tries != 10 {
+			t.Fatalf("ten races staged: gates=%d tries=%d, want 1, 10", gates, tries)
+		}
+	})
+}
+
+type recordingSpend struct {
+	onWrite   func()
+	onRestore func()
+}
+
+func (r recordingSpend) PrepareCapture(context.Context, guardutil.Env, string, map[string]string, []string) (*PlannedSpend, error) {
+	return &PlannedSpend{
+		WriteBuffer: func() error {
+			if r.onWrite != nil {
+				r.onWrite()
+			}
+			return nil
+		},
+		Restore: func() error {
+			if r.onRestore != nil {
+				r.onRestore()
+			}
+			return nil
+		},
+	}, nil
+}
+
+func (recordingSpend) MarkCapture(context.Context, guardutil.Env, []string) {}

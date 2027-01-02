@@ -45,6 +45,7 @@ const ExitCPULimit = proc.ExitCPULimit
 
 // ParsedArgs holds validated options and command arguments parsed for zn run.
 type ParsedArgs struct {
+	Help       bool
 	TimeSec    int
 	CPUSec     int
 	ReportPath string
@@ -79,6 +80,9 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 		i++
 		if o == "--" {
 			break
+		}
+		if o == "-h" || o == "--help" {
+			return ParsedArgs{Help: true}, nil
 		}
 		if o == "--report" {
 			if i >= len(args) || args[i] == "" {
@@ -489,6 +493,10 @@ func Run(ctx context.Context, args []string, opts Options) int {
 	if err != nil {
 		_, _ = io.WriteString(stderr, FormatUsage(err.Error()))
 		return ExitUsage
+	}
+	if parsed.Help {
+		_, _ = fmt.Fprintf(stdout, "usage: zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..%d, default %d)\n", MaxTime, DefaultTime)
+		return 0
 	}
 
 	var env []string

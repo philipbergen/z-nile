@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:36	c0258: unified -h/--help and cheap publish retry	932	71	build							tokens,wall,cpu,ai
+2027-01-01 07:44	static	0	0	test			414.358	19.819		414.358	tokens,ai
+2027-01-01 07:51	static	0	0	test			333.373	18.022		333.373	tokens,ai
+2027-01-01 07:51	static	0	0	test			5.922	13.121		5.922	tokens,ai
+2027-01-01 08:05	static	0	0	test			797.972	18.712		797.972	tokens,ai
+2027-01-01 08:15	static	0	0	test			589.784	18.532		589.784	tokens,ai
+2027-01-01 08:51	static	0	0	test			1853.523	20.144		1853.523	tokens,ai
+2027-01-01 09:09	static	0	0	test			1043.860	18.730		1043.860	tokens,ai
+2027-01-01 09:17	static	0	0	test			452.633	18.039		452.633	tokens,ai
+2027-01-01 09:17	1 spec	0	0	test			6.747	4.480		6.747	tokens,ai
+2027-01-01 09:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 00:36	affected	0	0	test			759.349	22.255		759.349	tokens,ai
+2027-01-02 00:46	affected	0	0	test			548.281	20.311		548.281	tokens,ai
+2027-01-02 01:02	review-001	0	0	code-review	332604	gemini-4-carbon-medium	769.135	123.479	769.135		
+2027-01-02 01:02	c0258: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 01:07	c0258: fix WantsHelp non-default bools, release/hook help, and staged already-landed	287	12	code-review							tokens,wall,cpu,ai
+2027-01-02 01:13	static	0	0	test			257.438	32.092		257.438	tokens,ai
+2027-01-02 01:14	1 spec	0	0	test			11.405	4.919		11.405	tokens,ai
+2027-01-02 01:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 01:14	c0258: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:20	affected	0	0	test			312.734	24.010		312.734	tokens,ai
+2027-01-02 01:21	R0625: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 01:38	16 runs	0	0	other			307.773	446.026			tokens,ai
+2027-01-02 01:40	R0625: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 01:45	c0258: scope WantsHelpFor --open to guess, fix template/flush and approve owner help	49	5	code-review							tokens,wall,cpu,ai
+2027-01-02 01:47	static	0	0	test			64.593	18.418		64.593	tokens,ai
+2027-01-02 01:51	static	0	0	test			229.190	13.737		229.190	tokens,ai
+2027-01-02 01:51	1 spec	0	0	test			4.506	2.961		4.506	tokens,ai
+2027-01-02 01:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 01:52	R0625: final-refute-001 and updated trace-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 02:00	review-002	0	0	code-review	284804	gemini-4-carbon-medium	456.889	21.884	456.889		
+2027-01-02 01:59	5 runs	0	0	other			3.703	3.313			tokens,ai
+2027-01-02 02:00	c0258: review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 02:05	3 runs	0	0	other			3.831	22.446			tokens,ai
+2027-01-02 02:07	R0625: final-review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 02:11	affected	0	0	test			146.800	18.049		146.800	tokens,ai
+2027-01-02 02:13	affected	0	0	test			146.444	30.942		146.444	tokens,ai
+2027-01-02 02:14	R0625: bind c0258	1254	74	deliver	49953640	gemini-helium-high					wall,cpu,ai

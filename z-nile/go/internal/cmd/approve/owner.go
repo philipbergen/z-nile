@@ -216,6 +216,10 @@ func (c *command) refreshFactsAfterOwner(mainRoot string) {
 
 // ownerApply implements `zn approve --owner-apply <id> --hash <hash> [--run <run>]`.
 func (c *command) ownerApply(args []string) (int, error) {
+	if slices.Contains(args, "-h") || slices.Contains(args, "--help") {
+		c.say(usageHelp)
+		return 0, nil
+	}
 	pos, opts := cli.ParseFlags(args, map[string]bool{
 		"--owner-apply": true,
 		"--hash":        true,
@@ -427,6 +431,10 @@ type answerCandidate struct {
 
 // ownerAnswer implements `zn approve --owner-answer <id> --hash <hash> [--source dispatch|tracker]`.
 func (c *command) ownerAnswer(args []string) (int, error) {
+	if slices.Contains(args, "-h") || slices.Contains(args, "--help") {
+		c.say(usageHelp)
+		return 0, nil
+	}
 	pos, opts := cli.ParseFlags(args, map[string]bool{
 		"--owner-answer": true,
 		"--hash":         true,

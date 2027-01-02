@@ -182,6 +182,7 @@ z-nile/go/internal/cmd/cli/env.go
 z-nile/go/internal/cmd/cli/flags.go
 z-nile/go/internal/cmd/cli/status.go
 z-nile/go/internal/cmd/cli/status_test.go
+z-nile/go/internal/cmd/cli/usage.go
 z-nile/go/internal/cmd/closecmd/closecmd.go
 z-nile/go/internal/cmd/closecmd/closecmd_test.go
 z-nile/go/internal/cmd/commit/commit.go
@@ -352,6 +353,7 @@ z-nile/go/internal/cmd/idutil/keeprecords.go
 z-nile/go/internal/cmd/kzone/kzone.go
 z-nile/go/internal/cmd/land/land.go
 z-nile/go/internal/cmd/land/land_test.go
+z-nile/go/internal/cmd/land/race.go
 z-nile/go/internal/cmd/land/scope.go
 z-nile/go/internal/cmd/land/staged.go
 z-nile/go/internal/cmd/land/staged_test.go

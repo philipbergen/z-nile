@@ -32,9 +32,13 @@ func (e exitCodeError) Error() string { return e.msg }
 
 // Run executes `zn release <R-id> [--force]` or `zn release <id> --owner-release` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	if cli.WantsHelp(args) {
+		fmt.Fprintln(e.Stdout, "usage: zn release <R-id> [--force]")
+		return 0
+	}
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
-	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	var err error
 	if len(opts["--owner-release"]) > 0 {

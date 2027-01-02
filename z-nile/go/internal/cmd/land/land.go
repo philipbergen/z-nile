@@ -22,6 +22,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/trackerstate"
 	td "znile/internal/tributarydesc"
 	"znile/internal/workprofile"
 )
@@ -30,7 +31,6 @@ const (
 	branchPrefix   = "capture-"
 	staticGate     = "z-nile/check.sh --static"
 	defaultSubject = "tracker: capture"
-	pushTries      = 3
 )
 
 var (
@@ -207,10 +207,22 @@ func (l *lander) run() error {
 	if err != nil {
 		return err
 	}
-	if err := l.take(base); err != nil {
+	own, err := l.ownCommitPaths(base)
+	if err != nil {
 		return err
 	}
+	already, err := l.take(base, own)
+	if err != nil {
+		return err
+	}
+	if already {
+		return l.alreadyLanded(base, branch)
+	}
 	overridden, err := l.gate()
+	if err != nil {
+		return err
+	}
+	capturePaths, err := l.diffPaths(base, "HEAD")
 	if err != nil {
 		return err
 	}
@@ -222,40 +234,107 @@ func (l *lander) run() error {
 			return err
 		}
 	}
-	sha, err := l.push(base)
-	if err != nil {
-		return err
-	}
-	return l.landed(sha, branch, overridden)
+	return l.push(base, base, own, capturePaths, branch, overridden)
 }
 
 func (l *lander) mainCommit() (string, error) {
 	return l.git("rev-parse", "--verify", "origin/main^{commit}")
 }
 
+func (l *lander) ownCommitPaths(base string) (int, error) {
+	out, err := l.git("log", "--no-merges", "--format=", "--name-only", base+"..HEAD")
+	if err != nil {
+		return 0, err
+	}
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(out, "\n") {
+		if p := strings.TrimSpace(line); p != "" {
+			seen[p] = true
+		}
+	}
+	return len(seen), nil
+}
+
+func (l *lander) diffPaths(from, to string) ([]string, error) {
+	out, err := l.git("diff", "--name-only", from, to)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, line := range strings.Split(out, "\n") {
+		if p := strings.TrimSpace(line); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
+}
+
+func (l *lander) isAncestor(ancestor, descendant string) bool {
+	_, _, ok := stateutil.TryGit(l.ctx, l.env, "merge-base", "--is-ancestor", ancestor, descendant)
+	return ok
+}
+
+func (l *lander) checkTrackerOnly(from, to string) string {
+	gitFn := func(args ...string) (string, bool) {
+		out, _, ok := stateutil.TryGit(l.ctx, l.env, args...)
+		return out, ok
+	}
+	rootsAt := func(ref string) ([]string, bool) {
+		reg, err := projects.AtEnv(l.ctx, l.env.RepoRoot, l.env.Environ, ref)
+		if err != nil {
+			return nil, false
+		}
+		return reg.Roots(), true
+	}
+	return trackerstate.CheckEach(gitFn, from, to, rootsAt, trackerstate.Options{Sequestered: true}, nil)
+}
+
+func (l *lander) alreadyLanded(base, branch string) error {
+	if _, err := l.git("reset", "--hard", "--quiet", base); err != nil {
+		return stateutil.CLIFailf("already landed on main at %s, but this worktree could not be reset to it: %s", base, err)
+	}
+	mainRoot, err := cli.MainRoot(l.ctx, l.env.RepoRoot, l.env.Environ)
+	if err != nil {
+		return stateutil.CLIFailf("already landed on main at %s, but the main checkout could not be found: %s", base, err)
+	}
+	root := path.Clean(l.root)
+	_, err = fmt.Fprintf(l.env.Stdout, "already landed on main: origin/main %s holds every change of this branch; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s\n",
+		base, mainRoot, root, mainRoot, branch)
+	return err
+}
+
 // take merges base, the commit of main this land builds on, and checks that the branch may land on it.
-func (l *lander) take(base string) error {
+func (l *lander) take(base string, own int) (bool, error) {
 	if ok, why, aborted := stateutil.MergeRef(l.ctx, l.env.RepoRoot, l.env.Environ, base); !ok {
 		how := "nothing was aborted"
 		if aborted {
 			how = "merge aborted"
 		}
-		return stateutil.CLIFailf("merging origin/main failed (%s): %s\nthen run publish again", how, why)
+		return false, stateutil.CLIFailf("merging origin/main failed (%s): %s\nthen run publish again", how, why)
 	}
 	if err := stateutil.RefuseStale(l.ctx, l.env.RepoRoot, l.env.Environ, true); err != nil {
-		return err
-	}
-	reg, err := projects.AtEnv(l.ctx, l.env.RepoRoot, l.env.Environ, base)
-	if err != nil {
-		return stateutil.CLIFailf("cannot read the project roots at %s: %s", base, err)
-	}
-	reworks := &reworkReader{lander: l, reg: reg, known: make(map[string]*stateutil.ReworkState)}
-	if err := l.approvedDrift(base, reworks); err != nil {
-		return err
+		return false, err
 	}
 	diff, err := l.git("diff", "--name-status", "--no-renames", base, "HEAD")
 	if err != nil {
-		return err
+		return false, err
+	}
+	left := 0
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.TrimSpace(line) != "" {
+			left++
+		}
+	}
+	if ClassifyStart(own, left) == StartAlready {
+		return true, nil
+	}
+	reg, err := projects.AtEnv(l.ctx, l.env.RepoRoot, l.env.Environ, base)
+	if err != nil {
+		return false, stateutil.CLIFailf("cannot read the project roots at %s: %s", base, err)
+	}
+	reworks := &reworkReader{lander: l, reg: reg, known: make(map[string]*stateutil.ReworkState)}
+	if err := l.approvedDrift(base, reworks); err != nil {
+		return false, err
 	}
 	show := func(rev, path string) (string, bool) {
 		text, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+path)
@@ -304,7 +383,7 @@ func (l *lander) take(base string) error {
 		subject := l.message
 		if subject == "" {
 			if subject, err = l.branchSubject(base); err != nil {
-				return err
+				return false, err
 			}
 		}
 		subject, _, _ = strings.Cut(subject, "\n")
@@ -317,12 +396,12 @@ func (l *lander) take(base string) error {
 		}
 	}
 	if reworks.err != nil {
-		return reworks.err
+		return false, reworks.err
 	}
 	if refused != "" {
-		return stateutil.CLIFail(refused)
+		return false, stateutil.CLIFail(refused)
 	}
-	return nil
+	return false, nil
 }
 
 // reworkReader remembers the rework state of each backlog issue at the base. err is the first state it could not read, which refuses the
@@ -501,44 +580,105 @@ func (l *lander) tree() (string, error) {
 	return l.git("write-tree")
 }
 
-// push puts one commit on top of main, never by force. When main moved meanwhile it merges it, checks the scope again and tries once
-// more, without another gate. Whatever ends it, the spend it wrote is taken back unless it landed.
-func (l *lander) push(parent string) (sha string, err error) {
+// push puts one commit on top of main, never by force. When main moved meanwhile it checks whether the commit already
+// landed, stops on broker timeout, merges main, and reruns the gate only when main moved by more than disjoint tracker
+// state. Whatever ends it, the spend it wrote is taken back unless it landed.
+func (l *lander) push(parent, gated string, own int, capturePaths []string, branch string, overridden bool) (err error) {
 	defer func() {
 		if err != nil {
 			l.restoreSpend()
 		}
 	}()
-	for range pushTries {
+	for attempt := 1; attempt <= PushTries; attempt++ {
 		l.planSpend()
 		tree, err := l.tree()
 		if err != nil {
-			return "", err
+			return err
 		}
 		sha, err := l.git("commit-tree", tree, "-p", parent, "-m", l.message)
 		if err != nil {
-			return "", err
+			return err
 		}
 		pushed, words := l.pushOne(sha)
-		if pushed {
-			return sha, nil
+		var (
+			answered   = true
+			moved      bool
+			contains   bool
+			now        = parent
+			trackerWhy string
+			touched    []string
+		)
+		if !pushed {
+			answered = !strings.HasPrefix(words, publish.BrokerNoAnswer)
+			// a fetch that fails leaves main where it was, and then the push's own words are the reason
+			_, _, _ = stateutil.TryGit(l.ctx, l.env, "fetch", "--quiet", "origin", "main")
+			now, err = l.mainCommit()
+			if err != nil {
+				return err
+			}
+			moved = now != parent
+			contains = moved && l.isAncestor(sha, now)
+			if answered && moved && !contains && attempt < PushTries {
+				trackerWhy = l.checkTrackerOnly(gated, now)
+				changedPaths, derr := l.diffPaths(gated, now)
+				if derr != nil && trackerWhy == "" {
+					trackerWhy = fmt.Sprintf("could not diff %s..%s: %s", gated, now, derr)
+				}
+				ownPaths := slices.Clone(capturePaths)
+				if l.planned != nil {
+					ownPaths = append(ownPaths, l.planned.Paths...)
+				}
+				touched = Touched(ownPaths, changedPaths)
+			}
 		}
-		// a fetch that fails leaves main where it was, and then the push's own words are the reason
-		_, _, _ = stateutil.TryGit(l.ctx, l.env, "fetch", "--quiet", "origin", "main")
-		now, err := l.mainCommit()
-		if err != nil {
-			return "", err
+		step, why := Next(Facts{
+			Attempt:    attempt,
+			Max:        PushTries,
+			Pushed:     pushed,
+			Answered:   answered,
+			Moved:      moved,
+			Contains:   contains,
+			TrackerWhy: trackerWhy,
+			Touched:    touched,
+		})
+		switch step {
+		case StepLanded:
+			return l.landed(sha, branch, overridden, !pushed)
+		case StepNoAnswer:
+			l.restoreSpend()
+			return stateutil.CLIFailf("%s: run publish again (its start check finds a push that landed late)", words)
+		case StepUnmoved:
+			l.restoreSpend()
+			return stateutil.CLIFailf("the push failed (origin/main did not move): %s", words)
+		case StepGiveUp:
+			l.restoreSpend()
+			return stateutil.CLIFailf("lost the race to main %d times: run publish again (last push: %s)", PushTries, words)
+		case StepAgain, StepRegate:
+			l.restoreSpend() // before the merge, which needs a clean tree
+			already, err := l.take(now, own)
+			if err != nil {
+				return err
+			}
+			if already {
+				return l.alreadyLanded(now, branch)
+			}
+			if step == StepRegate {
+				if _, err := fmt.Fprintf(l.env.Stdout, "%s: running the gate again\n", why); err != nil {
+					return err
+				}
+				overridden, err = l.gate()
+				if err != nil {
+					return err
+				}
+				gated = now
+				if capturePaths, err = l.diffPaths(now, "HEAD"); err != nil {
+					return err
+				}
+			}
+			parent = now
 		}
-		if now == parent {
-			return "", stateutil.CLIFailf("the push failed (origin/main did not move): %s", words)
-		}
-		l.restoreSpend() // before the merge, which needs a clean tree
-		if err := l.take(now); err != nil {
-			return "", err
-		}
-		parent = now
 	}
-	return "", stateutil.CLIFailf("lost the race to main %d times: run publish again", pushTries)
+	return stateutil.CLIFailf("lost the race to main %d times: run publish again", PushTries)
 }
 
 // pushOne pushes sha to main, or asks the dispatcher to: the credential of a dispatched step cannot push there.
@@ -559,7 +699,7 @@ func (l *lander) pushOne(sha string) (bool, string) {
 }
 
 // landed finishes a land that is on main: the worktree stands on the landed commit, and the watch net starts.
-func (l *lander) landed(sha, branch string, overridden bool) error {
+func (l *lander) landed(sha, branch string, overridden, silentPush bool) error {
 	if l.planned != nil {
 		if err := l.planned.WriteBuffer(); err != nil {
 			l.warn("spend: the published rows are still in the buffer (%s)", err)
@@ -579,9 +719,13 @@ func (l *lander) landed(sha, branch string, overridden bool) error {
 	if overridden {
 		suffix = " (gate overridden)"
 	}
+	headline := fmt.Sprintf("merged %s on main", sha)
+	if silentPush {
+		headline = fmt.Sprintf("merged %s on main (the push reported a failure; origin/main holds the commit)", sha)
+	}
 	root := path.Clean(l.root)
-	if _, err := fmt.Fprintf(l.env.Stdout, "merged %s on main; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s%s\n",
-		sha, mainRoot, root, mainRoot, branch, suffix); err != nil {
+	if _, err := fmt.Fprintf(l.env.Stdout, "%s; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s%s\n",
+		headline, mainRoot, root, mainRoot, branch, suffix); err != nil {
 		return err
 	}
 	if err := l.opts.WatchKick(l.ctx, l.env); err != nil {

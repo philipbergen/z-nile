@@ -17,6 +17,9 @@ import (
 	"znile/internal/projects"
 )
 
+// BrokerNoAnswer is the prefix returned when the dispatcher's publish broker does not answer before its timeout.
+const BrokerNoAnswer = "no answer from the dispatcher's publish broker"
+
 // Options configures origin/main CAS publishing and optional broker routing.
 type Options struct {
 	Remote        string
@@ -184,7 +187,7 @@ func BrokerPushRequest(ctx context.Context, dir string, req BrokerRequest, timeo
 		case <-ctx.Done():
 			return BrokerResult{}, ctx.Err()
 		case <-deadline.C:
-			return BrokerResult{Message: fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout)}, nil
+			return BrokerResult{Message: fmt.Sprintf("%s in %v", BrokerNoAnswer, timeout)}, nil
 		case <-ticker.C:
 		}
 	}

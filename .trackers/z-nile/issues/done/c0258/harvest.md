@@ -18,3 +18,5 @@
 - design-review-002 F2 (erred z-design): one-off: selfHelpCommands omitted outcome whose custom --help output is pinned by f0706/outcome_cmd_test.go
 - design-review-002 F3 (erred z-design): one-off: early-dispatched commands in switch args[0] were missed by a post-switch help check and approve's --help check lives in walk.go not approve.go
 - design-review-002 F4 (erred z-design): one-off: staged.go state transitions (gatedSHA, stagePaths, contains before restoreSpend) were underspecified
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: delegating `WantsHelp` to `ParseFlags(prefix, nil)` treated command-specific boolean and `--key=val` flags as consuming the next token, and `release`/`hook` lacked subcommand/argument help checks
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: `stagedLanding.land()` omitted `ClassifyStart` already-landed detection and `staged_test.go` missed silent-push spend and 10-try give-up subtests
