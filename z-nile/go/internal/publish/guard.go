@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"znile/internal/approvalrules"
+	"znile/internal/escalation"
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/questions"
@@ -79,6 +80,8 @@ type GuardOptions struct {
 	ValidateApprovalRules func(path, root, existing string, hasExisting bool, content string) error
 	// ValidateConsent validates a write to .trackers/z-nile/model-consent.md (fails closed when nil).
 	ValidateConsent func(path, existing string, hasExisting bool, content string) error
+	// Escalation enables c0250's role-based escalation.md, document, coherence review, and emptied-raft publish rules.
+	Escalation bool
 }
 
 var (
@@ -137,6 +140,8 @@ func ItemPath(p string) (id, rel, root string, ok bool) {
 		stripped = strings.TrimPrefix(rest, "active/")
 	} else if strings.HasPrefix(rest, "done/") {
 		stripped = strings.TrimPrefix(rest, "done/")
+	} else if kind == "rafts" && strings.HasPrefix(rest, "retired/") {
+		stripped = strings.TrimPrefix(rest, "retired/")
 	}
 	idSlash := strings.IndexByte(stripped, '/')
 	if idSlash <= 0 || idSlash == len(stripped)-1 {
@@ -599,6 +604,11 @@ func ValidateChanges(
 		counter = CounterFile
 	}
 
+	var escCtx escalationContext
+	if opts.Escalation {
+		escCtx = buildEscalationContext(changes, onOrigin, read)
+	}
+
 	targets := make(map[string]bool, len(changes))
 	froms := make(map[string]bool)
 	dirs := make(map[string]string)
@@ -637,8 +647,22 @@ func ValidateChanges(
 		if src == dst {
 			return fmt.Errorf("%s -> %s: a move changes the directory", c.From, c.Path)
 		}
+		if strings.Contains(src+"/", "/retired/") || strings.Contains(dst+"/", "/retired/") {
+			if !opts.Escalation || strings.Contains(src+"/", "/retired/") {
+				return fmt.Errorf("%s -> %s: published moves never touch retired/", c.From, c.Path)
+			}
+			if verr := validateEscalationRaftMove(fid, dst, changes, onOrigin, escCtx); verr != nil {
+				return fmt.Errorf("%s -> %s: %w", c.From, c.Path, verr)
+			}
+		}
 		if strings.Contains(src+"/", "/done/") || strings.Contains(dst+"/", "/done/") {
-			if opts.AllowDoneRaft == nil || !opts.AllowDoneRaft(src, dst) {
+			if opts.AllowDoneRaft != nil && opts.AllowDoneRaft(src, dst) {
+				// allowed by caller
+			} else if opts.Escalation && !strings.Contains(src+"/", "/done/") {
+				if verr := validateEscalationRaftMove(fid, dst, changes, onOrigin, escCtx); verr != nil {
+					return fmt.Errorf("%s -> %s: %w", c.From, c.Path, verr)
+				}
+			} else {
 				return fmt.Errorf("%s -> %s: published moves never touch done/", c.From, c.Path)
 			}
 		}
@@ -679,21 +703,47 @@ func ValidateChanges(
 				if strings.Contains(c.Content, "\r") {
 					return fmt.Errorf("%s: carriage returns are not allowed in a published change", c.Path)
 				}
-				stopOK := strings.Contains(c.From, "/active/") && !strings.Contains(c.Path, "/active/") && !strings.Contains(c.Path, "/done/") && validStopRaftEdit(id, old, c.Content)
-				if merr := ValidateMovedEdit(id, old, c.Content); merr != nil && !stopOK {
-					if opts.ValidateMovedDoc != nil {
-						handled, verr := opts.ValidateMovedDoc(c, old, changes, onOrigin, read)
-						if verr != nil {
-							return fmt.Errorf("%s: %w", c.Path, verr)
-						}
-						if !handled {
+				if opts.Escalation {
+					if verr := validateEscalationDocEdit(id, old, c.Content, escCtx); verr != nil {
+						return fmt.Errorf("%s: %w", c.Path, verr)
+					}
+				} else {
+					stopOK := strings.Contains(c.From, "/active/") && !strings.Contains(c.Path, "/active/") && !strings.Contains(c.Path, "/done/") && validStopRaftEdit(id, old, c.Content)
+					if merr := ValidateMovedEdit(id, old, c.Content); merr != nil && !stopOK {
+						if opts.ValidateMovedDoc != nil {
+							handled, verr := opts.ValidateMovedDoc(c, old, changes, onOrigin, read)
+							if verr != nil {
+								return fmt.Errorf("%s: %w", c.Path, verr)
+							}
+							if !handled {
+								return fmt.Errorf("%s: %w", c.Path, merr)
+							}
+						} else {
 							return fmt.Errorf("%s: %w", c.Path, merr)
 						}
-					} else {
-						return fmt.Errorf("%s: %w", c.Path, merr)
 					}
 				}
 				want = c.Content
+			case escalation.FileName:
+				if opts.Escalation {
+					if verr := validateEscalationNote(c, id, rel, old, true, escCtx, read); verr != nil {
+						return verr
+					}
+					want = c.Content
+				}
+			case "provenance.md":
+				if opts.Escalation {
+					if opts.ValidateProvenance == nil {
+						return fmt.Errorf("%s: provenance validator is required", c.Path)
+					}
+					if strings.Contains(c.Content, "\r") {
+						return fmt.Errorf("%s: carriage returns are not allowed in a published change", c.Path)
+					}
+					if verr := opts.ValidateProvenance(c.Path, id, old, true, c.Content, false); verr != nil {
+						return verr
+					}
+					want = c.Content
+				}
 			case "check.sh":
 				if strings.Contains(c.Content, "\r") {
 					return fmt.Errorf("%s: carriage returns are not allowed in a published change", c.Path)
@@ -744,8 +794,11 @@ func ValidateChanges(
 		if c.From != "" || !strings.HasSuffix(c.Path, "/rework.md") {
 			continue
 		}
-		if !Allowed(c.Path, roots, counter) {
+		if !allowedForPublish(c.Path, roots, counter, opts) {
 			return fmt.Errorf("%s is not a tracker item file under a project root of origin/main", c.Path)
+		}
+		if strings.Contains(c.Path, "/retired/") && !opts.Escalation {
+			return fmt.Errorf("%s: published writes never touch retired/", c.Path)
 		}
 		if src := inMovedSource(c.Path); src != "" {
 			return fmt.Errorf("%s is inside %s, which this publish moves away", c.Path, src)
@@ -807,8 +860,11 @@ func ValidateChanges(
 			}
 			continue
 		}
-		if !Allowed(c.Path, roots, counter) {
+		if !allowedForPublish(c.Path, roots, counter, opts) {
 			return fmt.Errorf("%s is not a tracker item file under a project root of origin/main", c.Path)
+		}
+		if strings.Contains(c.Path, "/retired/") && !opts.Escalation {
+			return fmt.Errorf("%s: published writes never touch retired/", c.Path)
 		}
 		if src := inMovedSource(c.Path); src != "" {
 			return fmt.Errorf("%s is inside %s, which this publish moves away", c.Path, src)
@@ -874,10 +930,10 @@ func ValidateChanges(
 				return fmt.Errorf("%s: not an item's provenance.md", c.Path)
 			}
 			docPath := itemDir(c.Path, prel) + "/" + pid + ".md"
-			if _, hasDoc := onOrigin[docPath]; !hasDoc {
+			if _, hasDoc := onOrigin[docPath]; !hasDoc && !targets[docPath] {
 				return fmt.Errorf("%s: no %s.md beside it on origin/main", c.Path, pid)
 			}
-			if strings.Contains(c.Path, "/done/") {
+			if strings.Contains(c.Path, "/done/") && !opts.Escalation {
 				return fmt.Errorf("%s: a done item's record is written in a pull request, never published", c.Path)
 			}
 			if opts.ValidateProvenance == nil {
@@ -888,6 +944,22 @@ func ValidateChanges(
 				return fmt.Errorf("%s: %w", c.Path, err)
 			}
 			continue
+		}
+		if opts.Escalation {
+			if eid, erel, _, ok := ItemPath(c.Path); ok {
+				if erel == escalation.FileName || isEscalationArchive(erel) {
+					if err := validateEscalationNote(c, eid, erel, existing, hasExisting, escCtx, read); err != nil {
+						return err
+					}
+					continue
+				}
+				if isDesignReviewFile(erel) {
+					if err := validateEscalationReview(c, eid, existing, hasExisting, escCtx); err != nil {
+						return err
+					}
+					continue
+				}
+			}
 		}
 		if strings.HasSuffix(c.Path, "/approval.md") {
 			aid, arel, _, ok := ItemPath(c.Path)
@@ -973,6 +1045,12 @@ func ValidateChanges(
 					if handled, err = opts.ValidateDocEdit(c.Path, pid, existing, c.Content); err != nil {
 						return fmt.Errorf("%s: %w", c.Path, err)
 					}
+				}
+				if !handled && opts.Escalation {
+					if err := validateEscalationDocEdit(pid, existing, c.Content, escCtx); err != nil {
+						return fmt.Errorf("%s: %w", c.Path, err)
+					}
+					handled = true
 				}
 				if !handled {
 					if err := ValidateExistingEdit(pid, existing, c.Content); err != nil {

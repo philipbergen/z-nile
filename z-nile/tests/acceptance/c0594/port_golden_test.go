@@ -1273,12 +1273,16 @@ const (
 	portQuestionsMask = "<QUESTIONS> "
 )
 
-// portQuestionsMust are what the span must still say: where the questions go, c0528's 2 to 3 alternatives with a
-// recommendation, and the stop.
-var portQuestionsMust = []string{"/questions.md`", "2 to 3 concrete alternatives", "recommendation", ", and stop."}
+// portQuestionsMust are what the capture span must still say: where the questions go, c0528's 2 to 3 alternatives with a
+// recommendation, and the stop. Item steps (c0250) direct to escalation.md + ./zn block instead of questions.md.
+var (
+	portQuestionsMust     = []string{"/questions.md`", "2 to 3 concrete alternatives", "recommendation", ", and stop."}
+	portQuestionsItemMust = []string{"escalation.md", "./zn block", ", and stop."}
+	portCaptureCases      = map[string]bool{"dispatch/new": true, "dispatch/new-in-a-project": true}
+)
 
-// portQuestions replaces the questions.md span of a record of portQuestionsCases with portQuestionsMask, and returns
-// any other case's record as it is.
+// portQuestions replaces the questions.md / escalation.md span of a record of portQuestionsCases with portQuestionsMask,
+// and returns any other case's record as it is.
 func portQuestions(name, got string) (string, error) {
 	if !portQuestionsCases[name] {
 		return got, nil
@@ -1296,7 +1300,11 @@ func portQuestions(name, got string) (string, error) {
 	if strings.Contains(span, "\n") {
 		return "", fmt.Errorf("%s: the questions.md span runs over more than one line:\n%s", name, span)
 	}
-	for _, must := range portQuestionsMust {
+	mustList := portQuestionsItemMust
+	if portCaptureCases[name] {
+		mustList = portQuestionsMust
+	}
+	for _, must := range mustList {
 		if !strings.Contains(span, must) {
 			return "", fmt.Errorf("%s: the questions.md span no longer says %q:\n%s", name, must, span)
 		}

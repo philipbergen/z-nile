@@ -46,92 +46,96 @@ type Spend struct {
 
 // Raft is a raft as the board shows it.
 type Raft struct {
-	ID         string      `json:"id"`
-	Kind       string      `json:"kind"` // "raft"
-	Type       string      `json:"type"`
-	Label      string      `json:"label"` // its members' one type, "mix", or its own type
-	Title      string      `json:"title"`
-	State      string      `json:"state"` // backlog, active or done, from the directory
-	Design     string      `json:"design"`
-	Status     string      `json:"status"` // done, active, ready, reviewed or draft
-	Stage      string      `json:"stage"`  // the effective status
-	Single     bool        `json:"single"`
-	Pseudo     bool        `json:"pseudo"`
-	Issues     []string    `json:"issues"`
-	DependsOn  []string    `json:"dependsOn"`
-	Dependents []string    `json:"dependents"`
-	BlockedBy  []string    `json:"blockedBy"` // unfinished dependencies: rafts and issues in no raft
-	TopLevel   bool        `json:"topLevel"`
-	WaitsOn    []string    `json:"waitsOn"`
-	Band       *int        `json:"band"` // steps from workable; nil for a done raft
-	Unblocks   int         `json:"unblocks"`
-	Command    string      `json:"command,omitempty"`
-	Body       string      `json:"body"`
-	Project    string      `json:"project"`
-	Tributary  string      `json:"tributary"`
-	InFlight   bool        `json:"inFlight"`
-	Themes     []string    `json:"themes"`
-	Questions  bool        `json:"questions"` // its folder holds questions.md
-	Claimed    bool        `json:"claimed"`   // a stored `preparing-...` stamp
-	Asks       bool        `json:"asks"`      // it or a member holds questions.md
-	Holders    []string    `json:"holders"`
-	ClaimedAt  string      `json:"claimedAt,omitempty"`
-	ActiveAt   *float64    `json:"activeAt"`
-	Work       bool        `json:"work"`     // an open raft that has members
-	Launched   bool        `json:"launched"` // a branch of it exists, local or on origin
-	Branch     string      `json:"branch,omitempty"`
-	Worktree   string      `json:"worktree,omitempty"`
-	DoneAt     *float64    `json:"doneAt"`
-	DoneFrom   string      `json:"doneFrom,omitempty"` // "history" or "spend"
-	Rounds     Rounds      `json:"rounds"`
-	Dispatch   *Dispatch   `json:"dispatch"`
-	Provenance []ProvEntry `json:"provenance,omitempty"`
+	ID              string      `json:"id"`
+	Kind            string      `json:"kind"` // "raft"
+	Type            string      `json:"type"`
+	Label           string      `json:"label"` // its members' one type, "mix", or its own type
+	Title           string      `json:"title"`
+	State           string      `json:"state"` // backlog, active or done, from the directory
+	Design          string      `json:"design"`
+	Status          string      `json:"status"` // done, active, ready, reviewed or draft
+	Stage           string      `json:"stage"`  // the effective status
+	Blocked         string      `json:"blocked,omitempty"`
+	BlockedQuestion string      `json:"blockedQuestion,omitempty"`
+	Single          bool        `json:"single"`
+	Pseudo          bool        `json:"pseudo"`
+	Issues          []string    `json:"issues"`
+	DependsOn       []string    `json:"dependsOn"`
+	Dependents      []string    `json:"dependents"`
+	BlockedBy       []string    `json:"blockedBy"` // unfinished dependencies: rafts and issues in no raft
+	TopLevel        bool        `json:"topLevel"`
+	WaitsOn         []string    `json:"waitsOn"`
+	Band            *int        `json:"band"` // steps from workable; nil for a done raft
+	Unblocks        int         `json:"unblocks"`
+	Command         string      `json:"command,omitempty"`
+	Body            string      `json:"body"`
+	Project         string      `json:"project"`
+	Tributary       string      `json:"tributary"`
+	InFlight        bool        `json:"inFlight"`
+	Themes          []string    `json:"themes"`
+	Questions       bool        `json:"questions"` // its folder holds questions.md
+	Claimed         bool        `json:"claimed"`   // a stored `preparing-...` stamp
+	Asks            bool        `json:"asks"`      // it or a member holds questions.md
+	Holders         []string    `json:"holders"`
+	ClaimedAt       string      `json:"claimedAt,omitempty"`
+	ActiveAt        *float64    `json:"activeAt"`
+	Work            bool        `json:"work"`     // an open raft that has members
+	Launched        bool        `json:"launched"` // a branch of it exists, local or on origin
+	Branch          string      `json:"branch,omitempty"`
+	Worktree        string      `json:"worktree,omitempty"`
+	DoneAt          *float64    `json:"doneAt"`
+	DoneFrom        string      `json:"doneFrom,omitempty"` // "history" or "spend"
+	Rounds          Rounds      `json:"rounds"`
+	Dispatch        *Dispatch   `json:"dispatch"`
+	Provenance      []ProvEntry `json:"provenance,omitempty"`
 }
 
 // Issue is an issue as the board shows it. A member takes its raft's tributary; OwnLine keeps its own.
 type Issue struct {
-	ID         string      `json:"id"`
-	Kind       string      `json:"kind"` // "issue"
-	Type       string      `json:"type"`
-	Label      string      `json:"label"`
-	Title      string      `json:"title"`
-	State      string      `json:"state"`
-	Design     string      `json:"design"`
-	Idea       string      `json:"-"`
-	Status     string      `json:"status"`
-	Stage      string      `json:"stage"`
-	Raft       string      `json:"raft,omitempty"` // left out when it names none, or one that does not exist
-	DependsOn  []string    `json:"dependsOn"`
-	Dependents []string    `json:"dependents"` // the rafts that depend on an issue in no raft
-	WaitsOn    []string    `json:"waitsOn"`
-	Band       *int        `json:"band"`
-	Unblocks   int         `json:"unblocks"`
-	Tributary  string      `json:"tributary"`
-	InFlight   bool        `json:"inFlight"`
-	Themes     []string    `json:"themes"`
-	Questions  bool        `json:"questions"`
-	Claimed    bool        `json:"claimed"`
-	Asks       bool        `json:"asks"`
-	Holders    []string    `json:"holders"`
-	ClaimedAt  string      `json:"claimedAt,omitempty"`
-	OwnLine    string      `json:"ownLine"`
-	Work       bool        `json:"work"` // an open issue in no raft
-	Emergent   bool        `json:"emergent"`
-	Waiting    bool        `json:"waiting,omitempty"`
-	Found      string      `json:"found,omitempty"`
-	Command    string      `json:"command,omitempty"`
-	Body       string      `json:"body"`
-	Project    string      `json:"project"`
-	Column     string      `json:"column"`
-	DoneAt     *float64    `json:"doneAt"`
-	DoneFrom   string      `json:"doneFrom,omitempty"`
-	Risk       string      `json:"risk,omitempty"`
-	Assignees  []string    `json:"assignees,omitempty"`
-	Since      *float64    `json:"since,omitempty"`
-	Age        *float64    `json:"age"`
-	Spend      Spend       `json:"spend"`
-	Dispatch   *Dispatch   `json:"dispatch"`
-	Provenance []ProvEntry `json:"provenance,omitempty"`
+	ID              string      `json:"id"`
+	Kind            string      `json:"kind"` // "issue"
+	Type            string      `json:"type"`
+	Label           string      `json:"label"`
+	Title           string      `json:"title"`
+	State           string      `json:"state"`
+	Design          string      `json:"design"`
+	Idea            string      `json:"-"`
+	Status          string      `json:"status"`
+	Stage           string      `json:"stage"`
+	Blocked         string      `json:"blocked,omitempty"`
+	BlockedQuestion string      `json:"blockedQuestion,omitempty"`
+	Raft            string      `json:"raft,omitempty"` // left out when it names none, or one that does not exist
+	DependsOn       []string    `json:"dependsOn"`
+	Dependents      []string    `json:"dependents"` // the rafts that depend on an issue in no raft
+	WaitsOn         []string    `json:"waitsOn"`
+	Band            *int        `json:"band"`
+	Unblocks        int         `json:"unblocks"`
+	Tributary       string      `json:"tributary"`
+	InFlight        bool        `json:"inFlight"`
+	Themes          []string    `json:"themes"`
+	Questions       bool        `json:"questions"`
+	Claimed         bool        `json:"claimed"`
+	Asks            bool        `json:"asks"`
+	Holders         []string    `json:"holders"`
+	ClaimedAt       string      `json:"claimedAt,omitempty"`
+	OwnLine         string      `json:"ownLine"`
+	Work            bool        `json:"work"` // an open issue in no raft
+	Emergent        bool        `json:"emergent"`
+	Waiting         bool        `json:"waiting,omitempty"`
+	Found           string      `json:"found,omitempty"`
+	Command         string      `json:"command,omitempty"`
+	Body            string      `json:"body"`
+	Project         string      `json:"project"`
+	Column          string      `json:"column"`
+	DoneAt          *float64    `json:"doneAt"`
+	DoneFrom        string      `json:"doneFrom,omitempty"`
+	Risk            string      `json:"risk,omitempty"`
+	Assignees       []string    `json:"assignees,omitempty"`
+	Since           *float64    `json:"since,omitempty"`
+	Age             *float64    `json:"age"`
+	Spend           Spend       `json:"spend"`
+	Dispatch        *Dispatch   `json:"dispatch"`
+	Provenance      []ProvEntry `json:"provenance,omitempty"`
 }
 
 // Project is a registered project.

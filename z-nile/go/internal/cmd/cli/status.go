@@ -44,6 +44,7 @@ var (
 		"active":    true,
 		"done":      true,
 		"closed":    true,
+		"blocked":   true,
 	}
 	plainStatusRe   = regexp.MustCompile(`^([A-Za-z]+)$`)
 	stampedStatusRe = regexp.MustCompile(`^([A-Za-z]+)-[A-Za-z]+-[A-Za-z]+-[A-Za-z]+$`)

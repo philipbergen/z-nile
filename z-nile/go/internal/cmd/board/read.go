@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/escalation"
 	"znile/internal/projects"
 	"znile/internal/questions"
 	"znile/internal/statebus"
@@ -29,19 +30,20 @@ import (
 
 // rawItem is one item folder as it was read.
 type rawItem struct {
-	id             string
-	state          string // backlog, active or done, from the directory
-	project        string
-	front          map[string]string
-	rawDoc         string
-	body           string
-	dir            string          // relative to the checkout
-	asks           bool            // it holds questions.md
-	ideaReview     string          // text of idea-review-001.md when read
-	hasIdeaReview  bool            // true when idea-review-001.md exists
-	spend          []spendutil.Row // of its spend.md + spend.d + bus filtered by life
-	committedSpend []spendutil.Row // of its spend.md + spend.d alone (unfiltered)
-	noSpend        bool            // its spend.md does not parse
+	id              string
+	state           string // backlog, active or done, from the directory
+	project         string
+	front           map[string]string
+	rawDoc          string
+	body            string
+	dir             string          // relative to the checkout
+	asks            bool            // it holds questions.md
+	blockedQuestion string          // first 200 runes of escalation.md's Question
+	ideaReview      string          // text of idea-review-001.md when read
+	hasIdeaReview   bool            // true when idea-review-001.md exists
+	spend           []spendutil.Row // of its spend.md + spend.d + bus filtered by life
+	committedSpend  []spendutil.Row // of its spend.md + spend.d alone (unfiltered)
+	noSpend         bool            // its spend.md does not parse
 }
 
 // retiredRaft is a raft folded into another, its keeper.
@@ -129,13 +131,26 @@ func (r *reader) item(dir, id string) (rawItem, bool, error) {
 		return rawItem{}, false, err
 	}
 	rawText := string(raw)
+	fm := cli.LenientFront(rawText)
+	bq := ""
+	notePath := dir + "/" + escalation.FileName
+	if guardutil.IsFile(r.abs(notePath)) {
+		if nRaw, nerr := os.ReadFile(r.abs(notePath)); nerr == nil {
+			if note, perr := escalation.Parse(string(nRaw)); perr == nil {
+				bq = escalation.CardQuestion(note)
+			} else if st, ok := cli.ParseStatus(fm["status"]); ok && st == "blocked" {
+				r.problem("%s: %s", notePath, perr)
+			}
+		}
+	}
 	return rawItem{
-		id:     id,
-		front:  cli.LenientFront(rawText),
-		rawDoc: rawText,
-		body:   bodyOf(rawText),
-		dir:    dir,
-		asks:   questions.HasUnansweredFile(r.abs(dir + "/questions.md")),
+		id:              id,
+		front:           fm,
+		rawDoc:          rawText,
+		body:            bodyOf(rawText),
+		dir:             dir,
+		asks:            questions.HasUnansweredFile(r.abs(dir + "/questions.md")),
+		blockedQuestion: bq,
 	}, true, nil
 }
 

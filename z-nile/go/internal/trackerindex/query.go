@@ -89,6 +89,10 @@ func QueryList(s *Snapshot, q ListQuery) (ListResult, error) {
 	}
 	sort.Slice(order, func(i, j int) bool {
 		a, b := &s.AllDirs[order[i]], &s.AllDirs[order[j]]
+		ab, bb := a.EffectiveStatus == "blocked", b.EffectiveStatus == "blocked"
+		if ab != bb {
+			return ab
+		}
 		if a.ID == b.ID {
 			return a.Dir < b.Dir
 		}
@@ -234,7 +238,13 @@ func QueryStatus(s *Snapshot, id string) (StatusResult, error) {
 		}
 		docs = append(docs, it)
 	}
-	sort.Slice(docs, func(i, j int) bool { return docs[i].Doc < docs[j].Doc })
+	sort.Slice(docs, func(i, j int) bool {
+		ab, bb := docs[i].EffectiveStatus == "blocked", docs[j].EffectiveStatus == "blocked"
+		if ab != bb {
+			return ab
+		}
+		return docs[i].Doc < docs[j].Doc
+	})
 
 	lines := make([]string, 0, len(docs))
 	for _, it := range docs {
@@ -443,6 +453,13 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 					landed(onID)
 				}
 			}
+			blockedReason := ""
+			if it.EffectiveStatus == "blocked" {
+				blockedReason = it.Blocked
+				if blockedReason == "" {
+					blockedReason = "blocked"
+				}
+			}
 			rafts = append(rafts, WorkRaftSummary{
 				ID:              it.ID,
 				Slug:            it.Slug,
@@ -459,6 +476,7 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 				RoundsProblem:   roundsProb,
 				OrderErr:        orderErr,
 				Status:          it.EffectiveStatus,
+				Blocked:         blockedReason,
 				Stamp:           it.StatusStamp,
 				Single:          it.Single,
 				Light:           it.Light,

@@ -163,6 +163,7 @@ type IndexedItem struct {
 	MainStatus          string
 	MainStatusRaw       string
 	EffectiveStatus     string
+	Blocked             string
 	StatusStamp         string
 	CloseReason         string
 	ApprovalHash        string
@@ -445,6 +446,7 @@ type WorkItemSummary struct {
 	Cohort          string   `json:"cohort,omitempty"`
 	Touched         []string `json:"touched,omitempty"`
 	Status          string   `json:"status,omitempty"`
+	Blocked         string   `json:"blocked,omitempty"`
 	Stamp           string   `json:"stamp,omitempty"`
 	Closed          bool     `json:"closed,omitempty"`
 	DependsOn       []string `json:"depends_on,omitempty"`
@@ -487,6 +489,7 @@ type WorkRaftSummary struct {
 	RoundsProblem   string   `json:"rounds_problem,omitempty"`
 	OrderErr        string   `json:"order_err,omitempty"`
 	Status          string   `json:"status,omitempty"`
+	Blocked         string   `json:"blocked,omitempty"`
 	Stamp           string   `json:"stamp,omitempty"`
 	Single          bool     `json:"single,omitempty"`
 	Light           bool     `json:"light,omitempty"`

@@ -97,6 +97,7 @@ type PushIntent struct {
 type State struct {
 	Answering  string            `json:"answering,omitempty"` // SHA-256 of questions.md while recording its answer
 	CLI        string            `json:"cli,omitempty"`
+	Carried    string            `json:"carried,omitempty"` // SHA-256 of resolved escalation.md carried into exchange
 	Detail     string            `json:"detail,omitempty"`
 	Dir        string            `json:"dir"`               // the folder this state lives in
 	Follows    string            `json:"follows,omitempty"` // the raft an issue's chain went on to

@@ -81,6 +81,9 @@ func TestF0504QuestionsInstructionNamesChoicePrompts(t *testing.T) {
 		}
 		got := Prompt(in)
 		marker := in.StateDir + "/questions.md"
+		if tc.step != "z-ticket" {
+			marker = "escalation.md"
+		}
 		idx := strings.Index(got, marker)
 		if idx < 0 {
 			t.Fatalf("Prompt(%s %s) missing %q", tc.step, tc.mode, marker)

@@ -264,8 +264,16 @@ func EnsureStage(ctx context.Context, mainRoot string, env []string, kind Kind, 
 	if fresh == meta.BaseSHA {
 		return meta, dir, nil
 	}
+	if reconciled, did, rerr := reconcileEscalationStage(ctx, mainRoot, env, meta, dir, fresh); rerr != nil {
+		return StageMeta{}, "", rerr
+	} else if did {
+		meta = reconciled
+	}
 	if err := writeLuaurc(ctx, mainRoot, env, fresh, meta.Root, dir); err != nil {
 		return StageMeta{}, "", err
+	}
+	if fresh == meta.BaseSHA {
+		return meta, dir, nil
 	}
 	stageSHA, err := packCommit(ctx, mainRoot, env, dir, meta, "zn: stage check", "", "", false)
 	if err != nil {

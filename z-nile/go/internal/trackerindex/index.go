@@ -1142,6 +1142,7 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		MainStatus:      mainStatus,
 		MainStatusRaw:   fm["status"],
 		EffectiveStatus: mainStatus,
+		Blocked:         strings.TrimSpace(fm["blocked"]),
 		StatusStamp:     fm["status"],
 		CloseReason:     strings.TrimSpace(fm["wont_do"]),
 		Issues:          frontmatter.IDList(fm["issues"]),

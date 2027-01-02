@@ -11,8 +11,11 @@ import (
 	"znile/internal/cmd/spendutil"
 )
 
-// boardColumns are the six columns, left to right.
-var boardColumns = []string{"ticket", "design", "raft", "ready", "run", "done"}
+// boardColumns are the seven columns, left to right.
+var boardColumns = []string{"blocked", "ticket", "design", "raft", "ready", "run", "done"}
+
+// Columns returns a copy of the board's columns in left-to-right order.
+func Columns() []string { return slices.Clone(boardColumns) }
 
 // doneWindows are the choices of the done column's window in seconds, from an hour to 30 days; doneWindow is the default, a day.
 var doneWindows = []int{3600, 3 * 3600, 6 * 3600, 12 * 3600, daySeconds, 2 * daySeconds, 3 * daySeconds, 7 * daySeconds, 14 * daySeconds, 30 * daySeconds}
@@ -72,6 +75,8 @@ type Weekly struct {
 // ColumnOf returns the column of an issue whose effective status is stage; launched is whether its raft has a branch.
 func ColumnOf(stage string, launched bool) (string, error) {
 	switch stage {
+	case "blocked":
+		return "blocked", nil
 	case "done":
 		return "done", nil
 	case "active":
@@ -86,7 +91,7 @@ func ColumnOf(stage string, launched bool) (string, error) {
 	case "new":
 		return "ticket", nil
 	}
-	return "", fmt.Errorf("%s is not an effective status (new, preparing, prepared, active, done)", stage)
+	return "", fmt.Errorf("%s is not an effective status (blocked, new, preparing, prepared, active, done)", stage)
 }
 
 // BandsOf groups the cards of one column: one band per raft in id order, then the cards in no raft; ids sorted.

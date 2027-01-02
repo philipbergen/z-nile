@@ -109,11 +109,11 @@ func TestEveryNativeCommandClassified(t *testing.T) {
 		"idea": true, "land": true, "migrate": true, "new": true, "outcome": true, "publish": true,
 		"pdi": true, "plan": true, "provenance": true, "ready": true,
 		"rebalance-tributaries": true, "recombine": true, "record": true, "reject": true, "release": true,
-		"remap": true, "renumber": true, "restack": true, "rework": true, "rule": true, "salvage": true,
+		"remap": true, "renumber": true, "resolve": true, "restack": true, "rework": true, "rule": true, "rulings": true, "salvage": true,
 		"skills": true, "spend": true, "stack": true, "stage": true, "start": true,
 		"stop": true, "sync": true, "tributary-describe": true, "unfold": true, "watch-bootstrap": true,
 		"watch-kick": true, "watch-net": true, "watch-trace": true, "work": true,
-		"worktree": true, "worktree-prune": true,
+		"worktree": true, "worktree-prune": true, "block": true,
 	}
 	for _, name := range nativeGoCommands {
 		if preRunLocal[name] {

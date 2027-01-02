@@ -1,0 +1,34 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 06:20	c0250: implement blocked state, escalation.md, block/resolve/rulings	3062	273	build							tokens,wall,cpu,ai
+2027-01-02 06:25	static	0	0	test			175.350	31.535		175.350	tokens,ai
+2027-01-02 06:27	c0250: fix preflight static checks (cache-paths, approvals allowlist, gostatus count, board golden)	13	7	build							tokens,wall,cpu,ai
+2027-01-02 06:32	static	0	0	test			169.999	12.698		169.999	tokens,ai
+2027-01-02 06:32	1 spec	0	0	test			3.611	2.725		3.611	tokens,ai
+2027-01-02 06:32	1 spec	0	0	test			12.799	2.675		12.799	tokens,ai
+2027-01-02 06:33	c0250: update prompt char counts in overridden c0523 ready-stop-start spec	4	4	build							tokens,wall,cpu,ai
+2027-01-02 06:39	static	0	0	test			115.708	12.541		115.708	tokens,ai
+2027-01-02 06:42	static	0	0	test			168.092	13.526		168.092	tokens,ai
+2027-01-02 06:42	1 spec	0	0	test			4.040	3.104		4.040	tokens,ai
+2027-01-02 06:42	1 spec	0	0	test			13.822	2.660		13.822	tokens,ai
+2027-01-02 06:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 06:47	affected	0	0	test			191.517	28.627		191.517	tokens,ai
+2027-01-02 07:00	7 specs	0	0	test			58.335	6.349		58.335	tokens,ai
+2027-01-02 07:09	review-001	0	0	code-review	811114	gemini-4-carbon-medium	1576.592	986.135	1576.592		
+2027-01-02 07:09	c0250: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 07:21	c0250: fix review-001 findings F1-F7	1030	128	code-review							tokens,wall,cpu,ai
+2027-01-02 07:22	c0250: harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 07:36	static	0	0	test			616.086	41.740		616.086	tokens,ai
+2027-01-02 07:48	static	0	0	test			665.323	18.054		665.323	tokens,ai
+2027-01-02 07:58	static	0	0	test			590.082	11.468		590.082	tokens,ai
+2027-01-02 07:58	1 spec	0	0	test			12.489	6.722		12.489	tokens,ai
+2027-01-02 07:59	1 spec	0	0	test			54.417	5.308		54.417	tokens,ai
+2027-01-02 07:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 08:00	c0250: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:24	affected	0	0	test			460.182	72.225		460.182	tokens,ai
+2027-01-02 08:27	review-002	0	0	code-review	431056	gemini-4-carbon-medium	1327.419	103.911	1327.419		
+2027-01-02 08:27	c0250: review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 08:30	c0250: fix review-002 findings F1-F3	492	14	code-review							tokens,wall,cpu,ai
+2027-01-02 08:39	static	0	0	test			229.392	18.951		229.392	tokens,ai
+2027-01-02 08:39	1 spec	0	0	test			4.048	2.766		4.048	tokens,ai
+2027-01-02 08:39	1 spec	0	0	test			15.536	2.699		15.536	tokens,ai
+2027-01-02 08:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

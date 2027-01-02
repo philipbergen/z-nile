@@ -78,6 +78,10 @@ const usage = `usage: zn <command> ... (zn <command> -h prints that command's en
   tributary-describe [--project <name>] [--tributary <name>] [--refresh] [--force] [--quiet] [--cli <name>] [--json]
                                                 generate, cache, and print didactic descriptions for tributaries
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
+  block <id> <reason> [--layer <issue>]         block a preparing or active item on origin/main with its escalation note
+  resolve <id> <decision> [--answer <text>|--answer-file <path>] [--said <text>] [--title <text>] [--rule <Fn>=<ruling>]...
+                                                resolve a blocked item on origin/main (amend-design|approve|split|retry|abort)
+  rulings <id>                                  apply recorded ## Resolution rulings from the escalation note to ## Open to the human
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, merged by the branch's pull request)
   sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)

@@ -6,13 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
+	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/escalation"
 	"znile/internal/fsx"
+	"znile/internal/store"
 )
 
 const exchangeDirName = "exchange"
@@ -468,4 +472,129 @@ func (d *dispatcher) handleStepQuestions(st *State, step, displayID string, push
 	}
 	d.say("stop: needs the user: answer %s/questions.md, then zn dispatch retry %s", st.Dir, displayID)
 	return dispatch.ExitUser, true, nil
+}
+
+func (d *dispatcher) readOriginEscalation(id string) (string, escalation.Note, bool) {
+	o := d.itemOnMain(id)
+	if o == nil {
+		return "", escalation.Note{}, false
+	}
+	notePath := path.Dir(o.path) + "/" + escalation.FileName
+	raw, _, ok := d.gitRaw(d.root, "show", "origin/main:"+notePath)
+	if !ok {
+		return "", escalation.Note{}, false
+	}
+	note, err := escalation.Parse(raw)
+	if err != nil || note.Resolution == nil {
+		return "", escalation.Note{}, false
+	}
+	return raw, note, true
+}
+
+func (d *dispatcher) hasUncarriedResolution(st *State, id string) bool {
+	raw, note, ok := d.readOriginEscalation(id)
+	if !ok || note.Resolution.Decision == "abort" {
+		return false
+	}
+	return st.Carried != sha256String(raw)
+}
+
+func (d *dispatcher) resolvedDecision(id string) string {
+	_, note, ok := d.readOriginEscalation(id)
+	if !ok || note.Resolution == nil {
+		return ""
+	}
+	return note.Resolution.Decision
+}
+
+func (d *dispatcher) filterRuledOpen(id string, open []string) []string {
+	if len(open) == 0 || id == "" {
+		return open
+	}
+	_, note, ok := d.readOriginEscalation(id)
+	if !ok || note.Resolution == nil || note.Resolution.Decision == "abort" {
+		return open
+	}
+	ruled := escalation.Rulings(note)
+	if len(ruled) == 0 {
+		return open
+	}
+	out := make([]string, 0, len(open))
+	for _, oid := range open {
+		if _, has := ruled[oid]; has {
+			continue
+		}
+		out = append(out, oid)
+	}
+	return out
+}
+
+func (d *dispatcher) cleanupAfterBlock(st *State, id string, o *onMain) string {
+	if store.IsRaftID(id) && o != nil {
+		// Remove stale prompt.md and claim file in mainRoot outside the step's write-jail.
+		dir := path.Dir(o.path)
+		activeDir := dir
+		if !strings.Contains(dir, "/rafts/active/") {
+			activeDir = strings.Replace(dir, "/rafts/", "/rafts/active/", 1)
+		}
+		_ = os.Remove(filepath.Join(d.main, filepath.FromSlash(activeDir), "prompt.md"))
+		stateutil.RemoveClaim(d.main, id)
+	}
+	d.zn(d.main, "sync")
+	if pathExists(filepath.Join(st.Dir, questionsFile)) {
+		if dst, err := setAsideQuestions(st.Dir, "questions-refused"); err == nil && dst != "" {
+			return filepath.Base(dst)
+		}
+	}
+	return ""
+}
+
+func (d *dispatcher) carryResolution(st *State, id string) error {
+	if o := d.itemOnMain(id); o != nil && o.status == "blocked" {
+		return nil
+	}
+	raw, note, ok := d.readOriginEscalation(id)
+	if !ok || note.Resolution.Decision == "abort" {
+		return nil
+	}
+	digest := sha256String(raw)
+	if st.Carried == digest {
+		return nil
+	}
+	if pathExists(filepath.Join(st.Dir, questionsFile)) {
+		if _, err := setAsideQuestions(st.Dir, "questions-superseded"); err != nil {
+			return err
+		}
+		entries, _, rerr := d.exchangeRead(st)
+		if rerr == nil && len(entries) > 0 && entries[len(entries)-1].Kind == "question" {
+			if _, err := d.exchangeAdd(st, "answer", escalation.Superseded, ""); err != nil {
+				return err
+			}
+		}
+	}
+	q := escalation.Question(note)
+	if q == "" {
+		q = "Escalation resolved (" + note.Resolution.Decision + ")"
+	}
+	ans := escalation.AnswerText(*note.Resolution)
+	if ans == "" {
+		ans = "Decision: " + note.Resolution.Decision
+	} else {
+		ans = fmt.Sprintf("Decision: %s\n%s", note.Resolution.Decision, ans)
+	}
+	stepName := st.Step
+	if stepName == "" {
+		stepName = "resolve"
+	}
+	if _, err := d.exchangeAdd(st, "question", q, stepName); err != nil {
+		return err
+	}
+	if _, err := d.exchangeAdd(st, "answer", ans, ""); err != nil {
+		return err
+	}
+	if st.Outcome == dispatch.OutcomeOK {
+		st.Outcome = ""
+	}
+	st.Carried = digest
+	return save(st)
 }

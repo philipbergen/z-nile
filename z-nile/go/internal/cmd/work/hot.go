@@ -411,6 +411,9 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			lightWhy = "it is not active"
 		}
 		block := fmt.Sprintf("%s is %s in %s on origin/main: only a prepared raft is readied", rf.ID, rf.Status, r.byID[rf.ID].dir)
+		if rf.Status == "blocked" {
+			block = fmt.Sprintf("%s is blocked: ./zn resolve %s <decision> first", rf.ID, rf.ID)
+		}
 		rh := sum.ReadyHolders[rf.ID]
 		ons := rh.Ons
 		if len(ons) == 0 && rh.On != "" {
@@ -433,6 +436,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Title:         cmp.Or(rf.Title, rf.ID),
 			Where:         rf.Where,
 			Status:        rf.Status,
+			Blocked:       rf.Blocked,
 			Root:          rf.Root,
 			Stamp:         rf.Stamp,
 			Kind:          rf.Type,
