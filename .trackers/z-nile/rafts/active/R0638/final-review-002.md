@@ -34,7 +34,7 @@ No new findings. Nothing in the changed lines is a defect, and no defect appears
 - **Lessons**: `zn lessons etag gzip cache snapshot` returned `(none)`. The harvest entries for F1/F2 are both marked `one-off`, which holds: each is a build slip specific to this code.
 - **Ruling line, Bounded commands, Overrides, Avoid list, Taste**: the fix changes none of these: no `shipped:` or ruling line, no unbounded process, `Overrides: none`, and no Avoid or `taste.md` conflict. **Mutants**: suspended (`[gate] mutants = "suspended"` on origin/main).
 - **Code simplification**: the `TrackerTreeSHA` comparison at `index.go:2810` is always true and could be dropped. It is a harmless guard in case the key construction changes later, so it is not raised (low, delta-only rule).
-- **Level**: f0885 is `normal`, and round 1 audited its design. No raise is needed.
+- **Risk level**: f0885 is `normal`, and round 1 audited its design. No raise is needed.
 
 Acceptance audit: pass — `acceptance/watch.txt` is a new watch map `zn finish` wrote (one source path per line, no spec content); `acceptance/f0885_test.go` and `check.sh` are unchanged from origin/main.
 

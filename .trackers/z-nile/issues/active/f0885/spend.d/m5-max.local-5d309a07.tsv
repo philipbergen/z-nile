@@ -23,3 +23,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 08:33	R0638: update trace-001 commit sha	0	0	code-review							tokens,wall,cpu,ai
 2027-01-02 08:39	1 run	0	0	other			2.554	4.699			tokens,ai
 2027-01-02 08:41	R0638: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2027-01-02 08:42	R0638: fix Level bullet label in final-review-002.md	0	0	code-review							tokens,wall,cpu,ai
