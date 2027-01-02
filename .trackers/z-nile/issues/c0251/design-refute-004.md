@@ -1,0 +1,4 @@
+# Design Refute 004: c0251
+
+- F1: fixed: updated `acceptance/dispatch_pool_test.go` (for both `r` and `r2`) to install catalog-aware fake `agy` and `grok` scripts that answer `models` in the formats `guardutil.ParseCatalog` expects (`gemini-4-neon-high\tNH` and `  - grok-4.7`), and updated Design §5 (`internal/cmd/dispatch/cmd.go`) Rule 12 to specify that `--frontier` validation runs in `run()` right after `cli.ParseFlags` (before `cli.MainRoot`); consequences: none.
+- F2: fixed: updated `c0251.md` `## Prompt failure` to match `promptBulletRe` for `max (3)` at `design-review-004.md`, updated `harvest.md` max-round note to `(3)` citing `z-design/checks-run-as-done-runs-them` (plus harvesting `design-review-004` F1 and F2), updated `guesses.md` `G3` to reflect settling at `design-review-004.md` (round 3 of 3 in the reopen epoch), and recomputed + stamped `explainer.html`'s `zn-contract` hash as the very last step so `zn explain c0251` prints `ok`; consequences: none.

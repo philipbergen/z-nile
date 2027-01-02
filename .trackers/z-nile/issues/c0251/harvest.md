@@ -14,3 +14,18 @@
 - design-review-001 F11: zz-arch/round-numbers-compare-within-a-folder
 - design-review-001 F12: one-off: document accuracy (Touched modules against Overrides, Affected specs, numbering), fixed in the revision
 - note the second prototype round found seeded rows equal to the stand-in default, a stale mutation output folder, and multi-value calls in t.expect (prep, 2026-11-15): zz-test/pin-call-site-arguments, zz-test/mutants-run-the-final-spec, zz-test/specs-type-check-without-the-code
+- design-review-002 F1 (erred zz-test, upstream z-design): z-design/checks-run-as-done-runs-them
+- design-review-002 F2 (erred z-design): zz-arch/records-cover-what-was-reviewed
+- design-review-002 F3 (erred zz-test, upstream z-design): zz-test/kill-mutants-where-the-value-is-built
+- design-review-002 F4 (erred z-design): zz-arch/parsers-refuse-ambiguity
+- design-review-002 F5 (erred z-design): z-design/results-land-on-every-path
+- design-review-002 F6 (erred z-design): z-design/every-state-a-placed-command-meets
+- design-review-002 F7 (erred z-design): z-design/skill-edits-meet-the-docs-pins
+- design-review-002 F8 (erred z-design): z-design/prep-choices-marked-and-checked
+- design-review-002 F9 (erred z-design): zz-arch/parsers-refuse-ambiguity
+- design-review-002 F10 (erred z-design): one-off: omitted three affected specs and three consumer callers in the design summary
+- design-review-003 F1 (erred zz-test, upstream z-design): z-design/checks-run-as-done-runs-them
+- design-review-003 F2 (erred zz-test, upstream z-design): z-design/checks-run-as-done-runs-them
+- note max design rounds (3), design prompt unclear (erred z-design): z-design/checks-run-as-done-runs-them
+- design-review-004 F1 (erred zz-review, upstream z-design): z-design/checks-run-as-done-runs-them
+- design-review-004 F2 (erred z-design): z-design/prep-choices-marked-and-checked
