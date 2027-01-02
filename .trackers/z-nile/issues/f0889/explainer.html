@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="fbb7a8e7c47c9ab1e032ad99880afc2a1c1a9ee245b840cbca6fb89f2f8bd3bd">
+<title>f0889: Fanout dual lane</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "-";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0889</span>
+      <span class="pill ok">feature · normal</span>
+      <span class="pill teal">pipeline · z-nile</span>
+      <span class="pill">depends_on c0893</span>
+    </div>
+    <h1>f0889: Fanout dual lane</h1>
+    <p class="lead">Split <code>zn work fanout</code> into two independent concurrency lanes: an <code>ai</code> lane (default 6) for specification and review work, and a fail-closed <code>local</code> lane (default 2) for code execution and local tests.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, <code>zn work fanout</code> shares one concurrency cap (4) across both network-bound AI tasks (<code>idea</code>, <code>design</code>, <code>final-review</code>, <code>raft</code>) and CPU-heavy local build/test tasks (<code>code</code> and mechanical actions). Splitting them into two lanes lets up to 6 AI/network tasks run in parallel while capping local CPU/test work at 2, with independent <code>--ai-concurrency</code> and <code>--local-concurrency</code> flags and a standalone <code>--concurrency</code> cross-lane ceiling.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Specification and review keep moving at up to 6 concurrent tasks without letting local Go tests thrash the host, and <code>--dry-run</code> / <code>--json</code> report every task's lane and effective caps.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No dynamic CPU/load throttling, no more than two lanes, no changes to <code>zn dispatch</code> sub-step internals, and all path-overlap, approval, and model-capability guards stay identical.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">single shared pool</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="30" width="145" height="50" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="92" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">AI / Network</text>
+          <text x="92" y="69" text-anchor="middle" font-size="10" fill="var(--text-2)">idea, design, review</text>
+          <rect x="20" y="100" width="145" height="50" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="92" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Local CPU / Test</text>
+          <text x="92" y="139" text-anchor="middle" font-size="10" fill="var(--text-2)">code, restack, done</text>
+          <line x1="165" y1="55" x2="236" y2="85" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="165" y1="125" x2="236" y2="95" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="234,84 246,90 234,96" fill="var(--accent)"/>
+          <rect x="250" y="42" width="190" height="96" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="345" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Single cap = 4</text>
+          <text x="345" y="98" text-anchor="middle" font-size="11" fill="var(--text-2)">High cap thrashes CPU;</text>
+          <text x="345" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">low cap stalls AI work</text>
+        </svg>
+      </div>
+      <p class="caption">One shared semaphore forces a trade-off between host CPU load and AI/network throughput.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">6 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Fanout planner &amp; runner</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/fanout.go</code>
+              <span class="desc">Add <code>LaneOf</code>, <code>ResolveFanoutCaps</code>, <code>FanoutTask.Lane</code>, per-lane caps (<code>ai=6</code>, <code>local=2</code>), dual-lane admission in <code>PlanFanout</code>, and lane/cap formatting in <code>FormatFanoutPlan</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/fanout_run.go</code>
+              <span class="desc">Replace single semaphore in <code>RunFanoutLoop</code> with <code>aiSem</code>, <code>localSem</code>, and optional <code>totalSem</code> (acquired in <code>totalSem -&gt; laneSem</code> order).</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/cmd.go</code>
+              <span class="desc">Add <code>--ai-concurrency</code> and <code>--local-concurrency</code> flags, positive-integer checks, mutual exclusion with <code>--concurrency</code>, and updated usage text.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/fanout_test.go</code>
+              <span class="desc">Update default-cap assertions and add unit tests for <code>LaneOf</code>, <code>ResolveFanoutCaps</code>, dual-lane planning, semaphore bounds, and flag validation.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Skill documentation</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/skills/z-work/SKILL.md</code>
+              <span class="desc">Document <code>--ai-concurrency</code>, <code>--local-concurrency</code>, standalone <code>--concurrency</code>, and the <code>ai</code> / <code>local</code> lanes.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/work/z-work.md</code>
+              <span class="desc">Keep embedded skill copy byte-for-byte identical to <code>z-nile/skills/z-work/SKILL.md</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">dual independent lanes</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="24" width="180" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="110" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">ai lane (default 6)</text>
+          <text x="110" y="66" text-anchor="middle" font-size="10" fill="var(--text-2)">idea, design, final-review, raft</text>
+          <rect x="20" y="98" width="180" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="110" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">local lane (default 2)</text>
+          <text x="110" y="140" text-anchor="middle" font-size="10" fill="var(--text-2)">code, mechanical, unknown</text>
+          <line x1="200" y1="53" x2="262" y2="85" stroke="var(--ok-fg)" stroke-width="2"/>
+          <line x1="200" y1="127" x2="262" y2="95" stroke="var(--teal-fg)" stroke-width="2"/>
+          <polygon points="260,84 272,90 260,96" fill="var(--accent)"/>
+          <rect x="276" y="38" width="164" height="104" rx="10" fill="var(--surface-2)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="358" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Optional total cap</text>
+          <text x="358" y="88" text-anchor="middle" font-size="10" fill="var(--text-2)">--concurrency &lt;n&gt;</text>
+          <text x="358" y="106" text-anchor="middle" font-size="10" fill="var(--text-2)">(mutually exclusive</text>
+          <text x="358" y="120" text-anchor="middle" font-size="10" fill="var(--text-2)">with lane flags)</text>
+        </svg>
+      </div>
+      <p class="caption">Independent lane semaphores keep AI tasks flowing while bounding local CPU/test load, with an optional cross-lane ceiling.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Narrow promoted f0727 test via prerequisite chore c0893 (G1)</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Preserves f0889's captured Solution (standalone <code>--concurrency</code> still enforces <code>local=2</code>) without editing a promoted acceptance spec during feature execution.</li>
+          <li>Keeps <code>main</code> green before f0889 lands while retaining disjoint-raft concurrency coverage.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires chore <code>c0893</code> to land before <code>f0889</code> can be readied.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Omit max_concurrency when unset &amp; order semaphores totalSem -&gt; laneSem</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>JSON and text output clearly distinguish whether a standalone <code>--concurrency</code> total ceiling is active.</li>
+          <li>Fixed DAG acquisition order (<code>totalSem -&gt; laneSem</code>) prevents any semaphore deadlock.</li>
+        </ul>
+        <ul class="cons">
+          <li>Existing unit tests in <code>fanout_test.go</code> that asserted default <code>MaxConcurrency == 4</code> must be updated to assert <code>AIConcurrency == 6</code> and <code>LocalConcurrency == 2</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0889 · self-contained explainer · run zn explain f0889</footer>
+
+</div>
+</body>
+</html>
