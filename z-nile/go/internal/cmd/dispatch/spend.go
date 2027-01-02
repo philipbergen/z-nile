@@ -199,11 +199,20 @@ func (d *dispatcher) recordWithNotes(st *State, id, phase string, attempts []Att
 	if strings.HasPrefix(id, "R") {
 		members = d.membersOf(id, cwd)
 	}
-	for _, a := range attempts {
+	noteAt := func(i int, a Attempt) string {
+		if reviewer && a.Outcome != dispatch.OutcomeOK {
+			return fmt.Sprintf("dispatch zz-review (%s)", a.Outcome)
+		}
+		if i < len(attemptNotes) && attemptNotes[i] != "" {
+			return attemptNotes[i]
+		}
+		return note
+	}
+	for i, a := range attempts {
 		if a.Tokens <= 0 {
 			continue
 		}
-		row := Row{ID: id, Phase: phase, Tokens: a.Tokens, Model: a.Model, Note: note, Wall: a.Wall, CPU: a.CPU, Members: members}
+		row := Row{ID: id, Phase: phase, Tokens: a.Tokens, Model: a.Model, Note: noteAt(i, a), Wall: a.Wall, CPU: a.CPU, Members: members}
 		if reviewer {
 			row.Minutes = a.Minutes
 		}
@@ -249,7 +258,10 @@ func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note strin
 		return
 	}
 	d.say(`record: zn commit -m "%s: %s" --phase code-review --model %s`, id, note, winningModel)
-	noteAt := func(i int) string {
+	noteAt := func(i int, a Attempt) string {
+		if a.Outcome != dispatch.OutcomeOK {
+			return fmt.Sprintf("dispatch zz-review (%s)", a.Outcome)
+		}
 		if i < len(attemptNotes) && attemptNotes[i] != "" {
 			return attemptNotes[i]
 		}
@@ -259,14 +271,14 @@ func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note strin
 		if a.Tokens <= 0 || a.Model == "" {
 			continue
 		}
-		row := Row{ID: id, Phase: "code-review", Tokens: a.Tokens, Model: a.Model, Note: noteAt(i), Wall: a.Wall, CPU: a.CPU}
+		row := Row{ID: id, Phase: "code-review", Tokens: a.Tokens, Model: a.Model, Note: noteAt(i, a), Wall: a.Wall, CPU: a.CPU}
 		if err := d.buffer(cwd, row); err != nil {
 			d.warn("dispatch: the final review's row could not be buffered in %s: %v", cwd, err)
 		}
 	}
 	if okIdx >= 0 && attempts[okIdx].Tokens == 0 {
 		a := attempts[okIdx]
-		row := Row{ID: id, Phase: "code-review", Tokens: 0, Model: a.Model, Note: noteAt(okIdx), Wall: a.Wall, CPU: a.CPU}
+		row := Row{ID: id, Phase: "code-review", Tokens: 0, Model: a.Model, Note: noteAt(okIdx, a), Wall: a.Wall, CPU: a.CPU}
 		if err := d.buffer(cwd, row); err != nil {
 			d.warn("dispatch: the final review's row could not be buffered in %s: %v", cwd, err)
 		}

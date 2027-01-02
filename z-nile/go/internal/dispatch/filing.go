@@ -35,6 +35,7 @@ type FilingInput struct {
 	Grouped    string            // raft mode: the raft document's grouped: value
 	Step       *RoundStep        // a design or final review; nil keeps one round
 	OnMain     []int             // final mode: round numbers already present on origin/main
+	Frontier   bool              // final mode: allow filing one extra round past a settled review for [review] frontier
 	Current    bool              // code mode: whether the newest review is current for the layer's finish commit/patch
 	Unanswered string            // code mode: non-empty when the newest review is not yet settled
 }
@@ -132,6 +133,9 @@ func PlanFiling(in FilingInput) Filing {
 			}
 		}
 		if in.Step != nil {
+			if in.Frontier && in.Step.Kind == "settled" {
+				return Filing{Number: best + 1}
+			}
 			f := stepFiling(in.Dir, in.Prefix, *in.Step)
 			if f.Refusal != "" {
 				return f
@@ -142,6 +146,9 @@ func PlanFiling(in FilingInput) Filing {
 			return f
 		}
 		return Filing{Number: best + 1}
+	}
+	if in.Mode == "final" && in.Frontier && in.Step != nil && in.Step.Kind == "settled" {
+		return Filing{Number: last + 1}
 	}
 	if in.Mode != "raft" && in.Step != nil {
 		return stepFiling(in.Dir, in.Prefix, *in.Step)

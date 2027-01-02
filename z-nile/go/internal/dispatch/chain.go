@@ -24,6 +24,8 @@ const (
 	ExitTripwire = 5
 	// ExitPaused is the exit code when origin/main received an unverified external commit (worktree preserved).
 	ExitPaused = 6
+	// ExitQuota is the exit code when a frontier review waits because every frontier CLI is out of quota.
+	ExitQuota = 7
 )
 
 const (

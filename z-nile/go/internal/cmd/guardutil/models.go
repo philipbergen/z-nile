@@ -114,17 +114,20 @@ type TalkConfig struct {
 
 // ModelsLayer holds one parsed .models.toml file's tables.
 type ModelsLayer struct {
-	Path          string
-	Settings      map[string]any
-	Workers       map[string]int
-	Roles         map[string]map[string]any
-	Fallbacks     map[string]map[string]any
-	Rounds        map[string]int
-	CLIs          map[string]map[string]any
-	Activities    map[string]map[string]any
-	HasActivities bool
-	Catalog       map[string][]Setting
-	Talk          map[string]string
+	Path              string
+	Settings          map[string]any
+	Workers           map[string]int
+	Roles             map[string]map[string]any
+	Fallbacks         map[string]map[string]any
+	Rounds            map[string]int
+	CLIs              map[string]map[string]any
+	Activities        map[string]map[string]any
+	HasActivities     bool
+	Catalog           map[string][]Setting
+	Talk              map[string]string
+	Families          map[string][]string
+	ReviewFrontier    []string
+	HasReviewFrontier bool
 }
 
 // CliDef holds one merged [clis.<cli>] configuration.
@@ -254,6 +257,8 @@ var (
 		"rounds":     true,
 		"workers":    true,
 		"talk":       true,
+		"families":   true,
+		"review":     true,
 	}
 	allowedTalkTerminals = []string{"Terminal", "iTerm"}
 )
@@ -490,7 +495,7 @@ func ParseRounds(text, path string) (map[string]int, error) {
 			return nil, fmt.Errorf("%s: order is gone; a role names its cli, then its fallbacks", path)
 		}
 		if !allowedModelsTables[key] {
-			return nil, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds and talk; skill tables are gone)", path, key)
+			return nil, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds, families, review and talk; skill tables are gone)", path, key)
 		}
 		if key != "rounds" {
 			continue
@@ -1021,6 +1026,19 @@ func Parse(text, path string) (ModelsLayer, error) {
 				return ModelsLayer{}, err
 			}
 			layer.Talk = talkTbl
+		case "families":
+			fams, err := parseFamiliesTable(path, value)
+			if err != nil {
+				return ModelsLayer{}, err
+			}
+			layer.Families = fams
+		case "review":
+			frontier, hasFrontier, err := parseReviewTable(path, value)
+			if err != nil {
+				return ModelsLayer{}, err
+			}
+			layer.ReviewFrontier = frontier
+			layer.HasReviewFrontier = hasFrontier
 		case "rounds":
 			leaves, err := parseRoundsTable(value, path)
 			if err != nil {
@@ -1187,7 +1205,7 @@ func Parse(text, path string) (ModelsLayer, error) {
 				}
 			}
 		default:
-			return ModelsLayer{}, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds and talk; skill tables are gone)", path, key)
+			return ModelsLayer{}, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch, rounds, families, review and talk; skill tables are gone)", path, key)
 		}
 	}
 	return layer, nil
@@ -1400,17 +1418,17 @@ func levelOf(cliName string, def *CliDef, catalog map[string][]Setting, setting 
 // specFor resolves setting on cliName for activity on turn: an alias's level starts at PickIndex (0, strict preference
 // order, c0801), and a review steps past the entries of authors' models.
 func specFor(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
-	return specForPrefer(cliName, def, catalog, setting, maxTokens, review, activity, turn, authors, "")
+	return specForPrefer(cliName, def, catalog, setting, maxTokens, review, activity, turn, authors, "", nil)
 }
 
-func specForPrefer(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string, prefer string) (*Spec, string) {
+func specForPrefer(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string, prefer string, families map[string][]string) (*Spec, string) {
 	if setting.Alias != "" {
 		d := levelOf(cliName, def, catalog, setting, review)
 		if d == nil || def == nil {
 			return nil, fmt.Sprintf("%s does not define %s", cliName, setting.Alias)
 		}
 		all := PreferOrder(EntriesOf(*d), prefer)
-		i := pickEntry(all, activity, turn, review, authors)
+		i := pickEntry(all, activity, turn, review, authors, families)
 		e := all[i]
 		return &Spec{
 			CLI:        cliName,
@@ -2137,7 +2155,8 @@ func resolveAtConsentPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, act
 		if d, ok := cfg.CLIs[cliName]; ok {
 			defPtr = &d
 		}
-		spec, why = specForPrefer(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer)
+		families := FamiliesOf(layers)
+		spec, why = specForPrefer(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer, families)
 		if spec == nil && setting.Alias != "" && act != "final-review" && SessionReadCLIs[cliName] && len(consent) > 0 {
 			gaps, gerr := ComputeGaps(layers, cliName)
 			if gerr != nil {
@@ -2155,7 +2174,7 @@ func resolveAtConsentPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, act
 				if row == nil || row.Answer != "yes" || !slices.Equal(row.StandIn, gap.StandInIDs) {
 					continue
 				}
-				standSpec, standWhy := specForPrefer(cliName, defPtr, cfg.Catalog, Setting{Alias: gap.StandInAlias}, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer)
+				standSpec, standWhy := specForPrefer(cliName, defPtr, cfg.Catalog, Setting{Alias: gap.StandInAlias}, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer, families)
 				if standSpec != nil {
 					standSpec.Substituted = true
 					standSpec.SubstitutedFrom = setting.Alias
@@ -2175,11 +2194,12 @@ func resolveAtConsentPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, act
 	if !cfg.Legacy && !SessionReadCLIs[cliName] && (spec.Rank >= aliasRank["ultra"] || spec.Alias == "ultra") {
 		return nil, fmt.Sprintf("%s has no verified session-file reader and is blocked from ultra", cliName), nil
 	}
+	families := FamiliesOf(layers)
 	for _, author := range authors {
 		if author == "" {
 			continue
 		}
-		same := SameModel(spec.Model, author)
+		same := SameFamily(SpecID(*spec), author, families) || SameModel(spec.Model, author)
 		if same && !spec.SameAsAuthor {
 			cp := *spec
 			cp.SameAsAuthor = true
@@ -2290,40 +2310,12 @@ func ResolveReview(layers []ModelsLayer, cliName, activity, level string, author
 
 // PickReviewer is the review selection rule over a pool of CLIs (c0251, c0325), built only on ResolveReview.
 func PickReviewer(layers []ModelsLayer, pool []string, activity, level string, authors []string, usable func(cli string) bool) (*Spec, []string, error) {
-	var (
-		reasons  []string
-		fallback *Spec
-	)
-	for _, cliName := range pool {
-		if usable != nil && !usable(cliName) {
-			reasons = append(reasons, fmt.Sprintf("%s: not usable", cliName))
-			continue
-		}
-		sp, why, err := ResolveReview(layers, cliName, activity, level, authors, "")
-		if err != nil {
-			return nil, nil, err
-		}
-		if sp == nil {
-			if why == "" {
-				why = "cannot deliver " + activity
-			}
-			reasons = append(reasons, fmt.Sprintf("%s: %s", cliName, why))
-			continue
-		}
-		if !sp.SameAsAuthor {
-			return sp, reasons, nil
-		}
-		if fallback == nil {
-			fallback = sp
-		}
+	pick, reasons, err := PickReviewerWithPriors(layers, pool, activity, level, authors, nil, usable)
+	if err != nil || pick == nil {
+		return nil, reasons, err
 	}
-	if fallback != nil {
-		return fallback, reasons, nil
-	}
-	if len(reasons) == 0 {
-		reasons = append(reasons, "no CLI in pool")
-	}
-	return nil, reasons, nil
+	sp := pick.Spec
+	return &sp, reasons, nil
 }
 
 // ResolveActivityAlias resolves alias on cliName for activity: the review table first when activity is a review.
@@ -2632,12 +2624,21 @@ func FallbackSpecs(layers []ModelsLayer, primaryCLI, activity, level string, aut
 
 // FallbackSpecsAt is FallbackSpecs for turn under strict preference order (c0801).
 func FallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, authors []string, turn int) ([]Spec, error) {
+	return fallbackSpecsAt(layers, primaryCLI, activity, level, authors, turn, false)
+}
+
+// FallbackSpecsFrontier returns ordered sibling CLI candidates for --frontier, ignoring settings.Fallthrough == false while honoring explicit fallbacks lists.
+func FallbackSpecsFrontier(layers []ModelsLayer, primaryCLI, activity, level string, authors []string, turn int) ([]Spec, error) {
+	return fallbackSpecsAt(layers, primaryCLI, activity, level, authors, turn, true)
+}
+
+func fallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, authors []string, turn int, ignoreFallthrough bool) ([]Spec, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return nil, err
 	}
 	settings := SettingsOf(layers)
-	if !settings.Fallthrough {
+	if !settings.Fallthrough && !ignoreFallthrough {
 		return []Spec{}, nil
 	}
 	lvl, prob := checkedLevel(level)

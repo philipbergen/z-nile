@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 05:54	6 specs	0	0	test			10.265	5.133		10.265	tokens,ai
+2027-01-02 05:55	2 runs	0	0	other			14.233	0.212			tokens,ai
+2027-01-02 05:57	c0251: cross-model review pool with fallback and frontier floor	953	72	build							tokens,wall,cpu,ai
+2027-01-02 06:01	static	0	0	test			158.804	32.362		158.804	tokens,ai
+2027-01-02 06:01	c0251: update dispatch usage golden for --frontier	1	1	build							tokens,wall,cpu,ai
+2027-01-02 06:05	static	0	0	test			191.787	12.484		191.787	tokens,ai
+2027-01-02 06:05	1 spec	0	0	test			4.502	3.213		4.502	tokens,ai
+2027-01-02 06:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 06:14	affected	0	0	test			183.833	27.438		183.833	tokens,ai
+2027-01-02 06:16	9 specs	0	0	test			15.312	2.742		15.312	tokens,ai
+2027-01-02 06:27	review-001	0	0	code-review	497360	gemini-4-carbon-medium	1278.284	68.901	1278.284		
+2027-01-02 06:28	c0251: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2027-01-02 06:31	1 run	0	0	other			65.400	0.148			tokens,ai
+2027-01-02 06:32	c0251: fix review-001 F1-F4	460	87	code-review							tokens,wall,cpu,ai
+2027-01-02 06:32	c0251: harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 06:35	static	0	0	test			131.996	22.055		131.996	tokens,ai
+2027-01-02 06:35	1 spec	0	0	test			9.154	7.322		9.154	tokens,ai
+2027-01-02 06:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

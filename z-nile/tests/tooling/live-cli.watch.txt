@@ -308,6 +308,8 @@ z-nile/go/internal/cmd/guardutil/answers.go
 z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/f0420_test.go
+z-nile/go/internal/cmd/guardutil/families.go
+z-nile/go/internal/cmd/guardutil/frontier.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
 z-nile/go/internal/cmd/guardutil/humanterm.go
 z-nile/go/internal/cmd/guardutil/ids.go
@@ -323,6 +325,7 @@ z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/cmd/guardutil/pickreviewer_test.go
 z-nile/go/internal/cmd/guardutil/prefer.go
 z-nile/go/internal/cmd/guardutil/provenance.go
+z-nile/go/internal/cmd/guardutil/reviewpool.go
 z-nile/go/internal/cmd/guardutil/rotation.go
 z-nile/go/internal/cmd/guardutil/rotation_test.go
 z-nile/go/internal/cmd/guardutil/sendback.go

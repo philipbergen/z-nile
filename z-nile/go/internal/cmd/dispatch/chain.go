@@ -307,7 +307,7 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 // run reads it and holds.
 func (d *dispatcher) mergeGate(st *State, id string, action dispatch.Action, pr dispatch.PR) (int, error) {
 	if action.Gate == dispatch.GateRun {
-		return d.landRun(id, action, pr)
+		return d.landRunWithState(st, id, action, pr)
 	}
 	ok, err := d.merge(st, action.PR, action.Head)
 	if err != nil {

@@ -29,3 +29,7 @@
 - note max design rounds (3), design prompt unclear (erred z-design): z-design/checks-run-as-done-runs-them
 - design-review-004 F1 (erred zz-review, upstream z-design): z-design/checks-run-as-done-runs-them
 - design-review-004 F2 (erred z-design): z-design/prep-choices-marked-and-checked
+- review-001 F1 (erred zz-execute, upstream z-design): z-design/results-land-on-every-path
+- review-001 F2 (erred zz-execute, upstream z-design): z-design/every-state-a-placed-command-meets
+- review-001 F3 (erred zz-arch, upstream z-design): zz-test/measure-hand-written-readers-on-the-corpus
+- review-001 F4 (erred zz-arch, upstream z-design): one-off: align ResolveReview/pickEntry/ReviewRecNoteFor and unmapped self-reviews with [families]
