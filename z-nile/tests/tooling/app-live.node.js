@@ -1126,5 +1126,87 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     }
   }
 
+  // f0872: pure R.shell edge cases (g-chord expiry/cancellation, contenteditable="false", whitespace-only ids)
+  {
+    const shell = h.box.LiveApp.make({ esc: h.box.esc, mono: h.box.mono, ic: h.box.ic, WSTATE: h.box.WSTATE, fmtDur: h.box.fmtDur, ptTime: h.box.ptTime, pl: h.box.pl, now: () => NOW_MS }).shell;
+    const gStart = shell.handleKey({ pendingGAt: 0 }, { key: "g" }, 1000);
+    check("f0872: g sets pendingGAt", gStart.consumed === true && gStart.navigateTo === null && gStart.state.pendingGAt === 1000);
+    const atBoundary = shell.handleKey(gStart.state, { key: "i" }, 2000);
+    check("f0872: g+i at exactly 1000ms navigates to inbox", atBoundary.consumed === true && atBoundary.navigateTo === "inbox" && atBoundary.state.pendingGAt === 0);
+    const expired = shell.handleKey(gStart.state, { key: "i" }, 2001);
+    check("f0872: g+i at 1001ms expires without navigating", expired.consumed === false && expired.navigateTo === null && expired.state.pendingGAt === 0);
+    const cancelled = shell.handleKey(gStart.state, { key: "x" }, 1200);
+    check("f0872: g+x cancels pending chord", cancelled.consumed === false && cancelled.navigateTo === null && cancelled.state.pendingGAt === 0);
+    const afterCancel = shell.handleKey(cancelled.state, { key: "i" }, 1300);
+    check("f0872: i after cancelled g does not navigate", afterCancel.consumed === false && afterCancel.navigateTo === null);
+    const ceFalse = { tagName: "DIV", isContentEditable: false, getAttribute: k => (k === "contenteditable" ? "false" : null), closest: () => ({ getAttribute: () => "false" }) };
+    check("f0872: isEditableTarget false for contenteditable=false", shell.isEditableTarget(ceFalse) === false);
+    const ceTrue = { tagName: "DIV", isContentEditable: false, getAttribute: () => null, closest: () => ({ getAttribute: () => "true" }) };
+    check("f0872: isEditableTarget true for ancestor contenteditable=true", shell.isEditableTarget(ceTrue) === true);
+    check("f0872: inboxBadgeCount ignores whitespace-only ids", shell.inboxBadgeCount({
+      state: "ok",
+      facts: {
+        themes: [{ rafts: [{ tickets: [{ id: "   " }, { id: "" }] }] }],
+        questions: [{ id: "\t\n" }],
+      },
+    }) === 0);
+  }
+
+  // f0872: top-bar plan-scoped actions from non-plan views switch cleanly to plan, and Escape does not clobber #/inbox
+  {
+    const hSh = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/inbox", live: true, now: NOW_MS, facts: sampleFacts() }));
+    await hSh.flush();
+    hSh.run("renderView();");
+    await hSh.flush();
+    const stateSnap = () => ({
+      hash: hSh.box.location.hash,
+      activeView: hSh.elOf("#pg-body .shell-views").getAttribute("data-active-view"),
+      currentTab: (hSh.elOf('#top nav.shell-nav [aria-current="page"]') || { getAttribute: () => "" }).getAttribute("data-shell-view"),
+      planHidden: hSh.elOf('[data-shell-panel="plan"]').hidden,
+    });
+    const s0 = stateSnap();
+    check("f0872: starts on inbox", s0.hash === "#/inbox" && s0.activeView === "inbox" && s0.currentTab === "inbox" && s0.planHidden === true, JSON.stringify(s0));
+
+    hSh.click('#top [data-gv-act="open-setup"]');
+    await hSh.flush();
+    const sSetup = stateSnap();
+    check("f0872: open-setup from inbox switches to plan with consistent hash/tab/panel",
+      sSetup.hash === "#/plan" && sSetup.activeView === "plan" && sSetup.currentTab === "plan" && sSetup.planHidden === false, JSON.stringify(sSetup));
+    check("f0872: open-setup from inbox opens setup drawer",
+      !!(hSh.elOf('[data-drawer="setup"]') && hSh.elOf('[data-drawer="setup"]').getAttribute("data-open") === "true"));
+
+    // Go back to inbox while stats pane is open, then press Escape: must stay on #/inbox
+    hSh.click('#top [data-gv-act="toggle-stats"]');
+    await hSh.flush();
+    hSh.go("#/inbox");
+    await hSh.flush();
+    hSh.fire("keydown", hSh.doc, { key: "Escape" });
+    await hSh.flush();
+    const sEsc = stateSnap();
+    check("f0872: Escape on inbox keeps hash/tab/panel on inbox",
+      sEsc.hash === "#/inbox" && sEsc.activeView === "inbox" && sEsc.currentTab === "inbox" && sEsc.planHidden === true, JSON.stringify(sEsc));
+
+    // Clicking toggle-stats from inbox switches to plan and opens stats pane; clicking again toggles it closed on plan
+    hSh.click('#top [data-gv-act="toggle-stats"]');
+    await hSh.flush();
+    const sSt1 = stateSnap();
+    check("f0872: toggle-stats from inbox switches to plan",
+      sSt1.hash === "#/plan" && sSt1.activeView === "plan" && sSt1.currentTab === "plan" && sSt1.planHidden === false, JSON.stringify(sSt1));
+    hSh.click('#top [data-gv-act="toggle-stats"]');
+    await hSh.flush();
+    const sSt2 = stateSnap();
+    check("f0872: second toggle-stats stays consistently on plan",
+      sSt2.hash === "#/plan" && sSt2.activeView === "plan" && sSt2.currentTab === "plan" && sSt2.planHidden === false, JSON.stringify(sSt2));
+
+    // Clicking focus-running from inbox switches to plan
+    hSh.go("#/inbox");
+    await hSh.flush();
+    hSh.click('#top [data-gv-act="focus-running"]');
+    await hSh.flush();
+    const sRun = stateSnap();
+    check("f0872: focus-running from inbox switches to plan",
+      sRun.hash === "#/plan" && sRun.activeView === "plan" && sRun.currentTab === "plan" && sRun.planHidden === false, JSON.stringify(sRun));
+  }
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

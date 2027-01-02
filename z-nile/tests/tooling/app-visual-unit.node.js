@@ -269,6 +269,19 @@ run("evaluateSnapshot: clean passes and all 5 defect classes fail", () => {
   const sOvTol = cleanSnap();
   sOvTol.overlayPaths[0].d = "M248,180 L382,162 L394,180";
   assert.deepStrictEqual(V.evaluateSnapshot(sOvTol), []);
+
+  // Non-plan shell view (planVisible: false): skips plan-only geometry checks, still checks console/overflow
+  const sNonPlan = cleanSnap();
+  sNonPlan.planVisible = false;
+  sNonPlan.river = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  sNonPlan.overlayPaths[0].d = "bad";
+  assert.deepStrictEqual(V.evaluateSnapshot(sNonPlan), []);
+
+  const sNonPlanOverflow = cleanSnap();
+  sNonPlanOverflow.planVisible = false;
+  sNonPlanOverflow.river = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  sNonPlanOverflow.doc.scrollWidth = 1500;
+  assert.ok(V.evaluateSnapshot(sNonPlanOverflow).some(l => l.startsWith("FAIL viewport-occlusion:")));
 });
 
 if (!process.exitCode) console.log("ok");
