@@ -28,3 +28,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 01:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2027-01-02 01:33	R0621: final-refute-002, harvest, and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
 2027-01-02 01:35	R0621: record G2 guess, prompt-failure note, and updated explainer	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 01:40	affected	0	0	test			254.584	20.762		254.584	tokens,ai
+2027-01-02 01:45	affected	0	0	test			308.623	18.792		308.623	tokens,ai
+2027-01-02 01:51	affected	0	0	test			168.087	35.242		168.087	tokens,ai
+2027-01-02 04:01	affected	0	0	test			193.984	37.685		193.984	tokens,ai
+2027-01-02 04:02	R0621: update trace-001 commit sha	0	0	deliver							tokens,wall,cpu,ai
