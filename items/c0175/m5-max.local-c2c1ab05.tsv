@@ -2,3 +2,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 07:14	design-review-002	0	0	design-review	355352	gemini-4-neon-high	437.720	31.729	437.720		
 2027-01-02 07:27	design-review-003	0	0	design-review	210058	claude-opus-5-5-high	562.658	83.253	562.658		
 2027-01-02 07:31	dispatch z-design	0	0	prep	454313	gemini-4-neon-medium	2005.605	248.532	2005.605		
+2027-01-02 07:35	dispatch z-design	0	0	prep	119200	gemini-4-neon-medium	218.694	55.594	218.694		
