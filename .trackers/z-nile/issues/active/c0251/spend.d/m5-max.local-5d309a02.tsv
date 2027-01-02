@@ -19,3 +19,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 06:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2027-01-02 06:36	c0251: refute-001	0	0	code-review							tokens,wall,cpu,ai
 2027-01-02 06:37	R0633: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 06:47	affected	0	0	test			246.016	20.921		246.016	tokens,ai
+2027-01-02 06:47	affected	0	0	test			6.279	5.827		6.279	tokens,ai
+2027-01-02 06:49	R0633: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
