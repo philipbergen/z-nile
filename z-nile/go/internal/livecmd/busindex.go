@@ -5,21 +5,26 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"znile/internal/gitx"
 	"znile/internal/live"
+	"znile/internal/proc"
 	"znile/internal/statebus"
 	"znile/internal/trackerindex"
 	"znile/internal/web"
 )
 
 const (
-	defaultBusSync   = 5 * time.Second
-	busSyncOpTimeout = 10 * time.Second
+	defaultBusSync      = 5 * time.Second
+	busSyncOpTimeout    = 10 * time.Second
+	statsRefreshTimeout = 30 * time.Second
 )
 
 // webIndexAdapter adapts *trackerindex.Index to web.IndexProvider without coupling internal/web to trackerindex.
@@ -149,9 +154,14 @@ type busSyncer struct {
 	lostAfter     time.Duration
 	remoteSyncOff bool
 	stderr        io.Writer
+	stateDir      string
+	named         bool
+	refreshStats  func(ctx context.Context, repoRoot string, env []string) error
 
 	syncMu                sync.Mutex
 	lastCompactionMainSHA string
+	statsMu               sync.Mutex
+	lastStatsRefKey       string
 	mu                    sync.Mutex
 	dirtyGen              map[statebus.Channel]int64
 	syncedGen             map[statebus.Channel]int64
@@ -325,7 +335,6 @@ func (b *busSyncer) writeLocalLiveState(ctx context.Context, writeClaims, writeH
 
 func (b *busSyncer) syncNow(ctx context.Context, requested string, fromLoop bool) (synced []string, errs map[string]string) {
 	b.syncMu.Lock()
-	defer b.syncMu.Unlock()
 
 	sctx, cancel := context.WithTimeout(ctx, busSyncOpTimeout)
 	defer cancel()
@@ -335,6 +344,7 @@ func (b *busSyncer) syncNow(ctx context.Context, requested string, fromLoop bool
 	if requested != "" {
 		ch := statebus.Channel(requested)
 		if !statebus.ValidChannel(ch) {
+			b.syncMu.Unlock()
 			return nil, map[string]string{requested: fmt.Sprintf("unknown statebus channel %q", requested)}
 		}
 		channels = []statebus.Channel{ch}
@@ -349,6 +359,7 @@ func (b *busSyncer) syncNow(ctx context.Context, requested string, fromLoop bool
 		}
 		b.mu.Unlock()
 		if len(channels) == 0 {
+			b.syncMu.Unlock()
 			return nil, nil
 		}
 	} else {
@@ -430,7 +441,133 @@ func (b *busSyncer) syncNow(ctx context.Context, requested string, fromLoop bool
 		b.idx.Invalidate()
 	}
 	b.applyOriginCompactionLocked(sctx)
+	b.syncMu.Unlock()
+	b.maybeRefreshStats(ctx)
 	return synced, errs
+}
+
+func withEnvVar(env []string, key, val string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	replaced := false
+	for _, kv := range env {
+		if strings.HasPrefix(kv, prefix) {
+			out = append(out, prefix+val)
+			replaced = true
+			continue
+		}
+		out = append(out, kv)
+	}
+	if !replaced {
+		out = append(out, prefix+val)
+	}
+	return out
+}
+
+func readHeadFast(gitDir, commonDir string) string {
+	if gitDir == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if err != nil {
+		return ""
+	}
+	val := strings.TrimSpace(string(raw))
+	if target, ok := strings.CutPrefix(val, "ref:"); ok {
+		target = strings.TrimSpace(target)
+		if sha, ok := trackerindex.ReadRefFast(commonDir, target); ok {
+			return sha
+		}
+		return ""
+	}
+	return val
+}
+
+func (b *busSyncer) refreshStatsViaZn(ctx context.Context, repoRoot string, env []string) error {
+	znBin, ok := resolveZnBin(repoRoot, lookupEnvList(env, "PATH"), env, b.named)
+	if !ok {
+		return fmt.Errorf("zn binary not found for stats refresh")
+	}
+	cmd := exec.CommandContext(ctx, znBin, "stats", "--refresh")
+	cmd.Dir = repoRoot
+	cleanEnv := make([]string, 0, len(env)+2)
+	for _, kv := range env {
+		name, _, ok := strings.Cut(kv, "=")
+		if ok && (name == "ZN_CWD" || name == "ZN_TOP" || name == "ZN_SHIM_TOP" || name == "ZN_LAUNCHER_TOP" || name == "ZN_ROOT" || name == "ZN_LIVE_ROOT") {
+			continue
+		}
+		cleanEnv = append(cleanEnv, kv)
+	}
+	cmd.Env = withEnvVar(cleanEnv, "ZN_LIVE", "off")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process != nil {
+			_ = proc.KillGroup(cmd.Process.Pid, 500*time.Millisecond)
+		}
+		return nil
+	}
+	cmd.WaitDelay = 500 * time.Millisecond
+	if out, err := cmd.CombinedOutput(); err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg != "" {
+			return fmt.Errorf("%v: %s", err, msg)
+		}
+		return err
+	}
+	if b.core != nil {
+		b.core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "stats"})
+	}
+	if b.idx != nil {
+		b.idx.Invalidate()
+	}
+	return nil
+}
+
+func (b *busSyncer) maybeRefreshStats(ctx context.Context) {
+	if b.bus == nil || b.bus.RepoRoot == "" {
+		return
+	}
+	if b.refreshStats == nil && b.stateDir == "" {
+		return
+	}
+	gitDir, commonDir, _ := trackerindex.ResolveGitDirs(b.bus.RepoRoot, os.Getenv("GIT_CEILING_DIRECTORIES"))
+	if commonDir == "" {
+		return
+	}
+	mainSHA, ok := trackerindex.ReadRefFast(commonDir, "refs/remotes/"+b.remoteName()+"/main")
+	if !ok || mainSHA == "" {
+		return
+	}
+	headSHA := readHeadFast(gitDir, commonDir)
+	refKey := mainSHA + ":" + headSHA
+
+	b.statsMu.Lock()
+	defer b.statsMu.Unlock()
+	if refKey == b.lastStatsRefKey {
+		return
+	}
+	env := b.bus.Env
+	if len(env) == 0 {
+		env = os.Environ()
+	}
+	if b.stateDir != "" {
+		env = withEnvVar(env, "ZN_LIVE_DIR", b.stateDir)
+	}
+	rctx, cancel := context.WithTimeout(ctx, statsRefreshTimeout)
+	defer cancel()
+	var err error
+	if b.refreshStats != nil {
+		err = b.refreshStats(rctx, b.bus.RepoRoot, env)
+	} else {
+		err = b.refreshStatsViaZn(rctx, b.bus.RepoRoot, env)
+	}
+	if err != nil {
+		if b.stderr != nil {
+			fmt.Fprintf(b.stderr, "znlive stats refresh: %v\n", err)
+		}
+		return
+	}
+	b.lastStatsRefKey = refKey
 }
 
 func (b *busSyncer) applyOriginCompactionLocked(ctx context.Context) {
@@ -592,6 +729,7 @@ func (b *busSyncer) runLoop(ctx context.Context, syncEvery time.Duration) {
 				logErrs(errs)
 			} else {
 				b.fetchRemoteIdle(ctx)
+				b.maybeRefreshStats(ctx)
 			}
 		}
 	}

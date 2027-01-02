@@ -658,6 +658,7 @@ z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
 z-nile/go/internal/dispatch/report.go
 z-nile/go/internal/dispatch/steps.go
+z-nile/go/internal/dispatch/times.go
 z-nile/go/internal/dispatch/writejail.go
 z-nile/go/internal/dispatch/writejail_test.go
 z-nile/go/internal/dream/artifact.go
@@ -1014,6 +1015,7 @@ z-nile/go/internal/statebus/validate.go
 z-nile/go/internal/statebus/validate_test.go
 z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/staticcache/staticcache_test.go
+z-nile/go/internal/stats/bottlenecks.go
 z-nile/go/internal/stats/query.go
 z-nile/go/internal/stats/stats_test.go
 z-nile/go/internal/stats/types.go

@@ -30,6 +30,7 @@ type Options struct {
 	StdoutTTY     *bool
 	Env           []string
 	Stdin         io.Reader
+	RefreshStats  func(ctx context.Context, repoRoot string, env []string) error
 }
 
 func (o Options) isStdinTTY() bool {

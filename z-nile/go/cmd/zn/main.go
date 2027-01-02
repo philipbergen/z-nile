@@ -30,6 +30,7 @@ import (
 	cmdreap "znile/internal/cmd/reap"
 	"znile/internal/cmd/replacefile"
 	cmdrun "znile/internal/cmd/run"
+	cmdstats "znile/internal/cmd/stats"
 	cmdsync "znile/internal/cmd/sync"
 	cmdtalk "znile/internal/cmd/talk"
 	cmdtmp "znile/internal/cmd/tmp"
@@ -927,6 +928,13 @@ func liveOpts(d deps, appRoot string) livecmd.Options {
 		Stdout:      d.stdout,
 		Stderr:      d.stderr,
 		Env:         d.env,
+		RefreshStats: func(ctx context.Context, repoRoot string, env []string) error {
+			_, err := cmdstats.RefreshFacts(ctx, guardutil.Env{
+				RepoRoot: repoRoot,
+				Environ:  env,
+			})
+			return err
+		},
 	}
 	if d.stdinIsTTY != nil {
 		v := d.stdinIsTTY()
