@@ -15,3 +15,11 @@
 - Pros: No top-level command churn (cmd/zn, gostatus_test); single source of truth for external test inputs via goaffected; works identically across direct sandbox-exec and testpool KindSignal.
 - Cons: Adds one go list -json call (~4.5s across z-nile/go) when go_test_cache=on is active.
 - Ref: none
+
+## D3 | implementation | 2027-01-02 | Preserve trailing tab in acceptance parsePlan for empty keys
+- Trigger: guess
+- Choice: Replace strings.TrimSpace(out) with strings.TrimRight(out, "\r\n") in acceptance/testcache_test.go parsePlan
+- Alternatives: Keep strings.TrimSpace (impossible to satisfy len(parts)==4 when last row has empty key); emit sentinel key (violates AC2 empty-key assertion)
+- Pros: Unblocks AC2 fail-closed empty-key checks without changing any AC invariant
+- Cons: Modifies one line of sequestered acceptance/testcache_test.go, requiring final-review Acceptance audit
+- Ref: G1

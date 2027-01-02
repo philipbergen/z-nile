@@ -1,0 +1,7 @@
+z-nile/check.sh
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/cmd/gocache/gocache.go
+z-nile/go/internal/cmd/gocache/gocache_test.go
+z-nile/go/internal/gocache/testcache.go
+z-nile/go/internal/gocache/testcache_test.go
+z-nile/tests/lib/cachepaths.luau

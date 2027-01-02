@@ -312,7 +312,7 @@ type planRow struct {
 func parsePlan(t *testing.T, out string) map[string]planRow {
 	t.Helper()
 	rows := map[string]planRow{}
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(out, "\r\n"), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
