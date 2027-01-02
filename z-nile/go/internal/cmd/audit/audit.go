@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/escalation"
 	"znile/internal/gitx"
 	"znile/internal/outcomes"
 	"znile/internal/projects"
@@ -533,6 +534,24 @@ func RunAuditTree(t Tree) []Problem {
 		}
 		if (isClosed || carries) && (kind == "raft" || whereState(it.path) != "backlog") {
 			add("error", "closed-not-backlog", it.path, fmt.Sprintf("%s is closed outside the backlog: only a backlog issue is closed; restore its document by pull request", id))
+		}
+		effSt := cli.EffectiveStatus(it.fm, whereState(it.path))
+		blkReason := strings.TrimSpace(it.fm["blocked"])
+		if effSt == "blocked" {
+			if blkReason == "" {
+				add("error", "blocked-no-reason", it.path, fmt.Sprintf("%s is blocked without a blocked: reason: re-file with ./zn block %s <reason>", id, id))
+			} else if !escalation.IsReason(blkReason) {
+				add("error", "blocked-bad-reason", it.path, fmt.Sprintf("%s has unknown blocked: reason %q: resolve with ./zn resolve %s <decision>", id, blkReason, id))
+			}
+			noteRel := it.path + "/" + escalation.FileName
+			rawNote, hasNote := t.ReadFile(noteRel)
+			if !hasNote {
+				add("error", "blocked-no-note", it.path, fmt.Sprintf("%s is blocked without %s: re-file with ./zn block %s <reason>", id, escalation.FileName, id))
+			} else if parsed, perr := escalation.Parse(string(rawNote)); perr != nil || parsed.Resolution != nil {
+				add("error", "blocked-bad-note", it.path, fmt.Sprintf("%s is blocked without a readable unresolved %s: re-file with ./zn block %s <reason>", id, escalation.FileName, id))
+			}
+		} else if blkReason != "" {
+			add("error", "blocked-stale-reason", it.path, fmt.Sprintf("%s carries blocked: %s while %s: clear it with ./zn resolve %s <decision>", id, blkReason, effSt, id))
 		}
 	}
 

@@ -18,7 +18,7 @@ const (
 
 var (
 	statusWordRe    = regexp.MustCompile(`^([a-z]+)(?:-[a-z0-9-]+)?$`)
-	knownStatuses   = map[string]bool{"new": true, "preparing": true, "prepared": true, "active": true, "done": true, "closed": true}
+	knownStatuses   = map[string]bool{"new": true, "preparing": true, "prepared": true, "active": true, "done": true, "closed": true, "blocked": true}
 	tributaryNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	idTokenRe       = regexp.MustCompile(`[fdcR][0-9]{4}`)
 	reviewFileRe    = regexp.MustCompile(`^(.*review.*-\d{3})\.md$`)
@@ -49,8 +49,8 @@ func effectiveMainStatus(fm map[string]string, where string) string {
 		return "retired"
 	}
 	if base, ok := parseStatusBase(fm["status"]); ok {
-		if base == "closed" {
-			return "closed"
+		if base == "closed" || base == "blocked" {
+			return base
 		}
 		if base == "preparing" || base == "prepared" || base == "new" {
 			return base

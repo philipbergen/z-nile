@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
+	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
 )
@@ -124,7 +125,26 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return stateutil.CLIFailf("fold: %s is not on origin/main", raftID)
 	}
 	rf := cli.LenientFront(rt)
+	// Refuse issues listed in any blocked raft on origin/main.
+	blockedMembers := make(map[string]string)
+	for _, p := range listed {
+		rid, rel, _, ok := publish.ItemPath(p)
+		if !ok || !store.IsRaftID(rid) || rel != rid+".md" {
+			continue
+		}
+		if rtxt, _, rcode, rgerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p); rgerr == nil && rcode == 0 {
+			rfm := cli.LenientFront(rtxt)
+			if base, ok := cli.ParseStatus(rfm["status"]); ok && base == "blocked" {
+				for _, mid := range frontmatter.IDList(rfm["issues"]) {
+					blockedMembers[mid] = rid
+				}
+			}
+		}
+	}
 	for _, id := range ids {
+		if br := blockedMembers[id]; br != "" {
+			return stateutil.CLIFailf("fold: %s is listed in blocked raft %s on origin/main", id, br)
+		}
 		p := stateutil.DocPath(listed, id)
 		if p == "" {
 			return stateutil.CLIFailf("fold: %s is not on origin/main", id)

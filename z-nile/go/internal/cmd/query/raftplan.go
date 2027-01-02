@@ -202,6 +202,7 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		})
 	}
 
+	blockedRaftMembers := make(map[string]string)
 	clusterRafts := make([]ClusterRaft, 0, len(rawRafts))
 	for _, rf := range rawRafts {
 		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(rf.Doc)))
@@ -216,14 +217,33 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 				rType = t
 			}
 		}
+		members := frontmatter.IDList(fm["issues"])
+		if st == "blocked" {
+			for _, mid := range members {
+				blockedRaftMembers[mid] = rf.ID
+			}
+		}
 		clusterRafts = append(clusterRafts, ClusterRaft{
 			ID:      rf.ID,
 			Root:    rf.Root,
 			Type:    rType,
 			Status:  st,
 			Single:  fm["single"] == "true",
-			Members: frontmatter.IDList(fm["issues"]),
+			Members: members,
 		})
+	}
+	if len(blockedRaftMembers) > 0 {
+		filtered := make([]ClusterIssue, 0, len(clusterIssues))
+		for _, ci := range clusterIssues {
+			if br := blockedRaftMembers[ci.ID]; br != "" {
+				if ci.Status == "prepared" && ci.DesignReady && ci.Raft == "" && preparedRaftless > 0 {
+					preparedRaftless--
+				}
+				continue
+			}
+			filtered = append(filtered, ci)
+		}
+		clusterIssues = filtered
 	}
 
 	var closureIDs map[string]bool

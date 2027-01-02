@@ -278,6 +278,9 @@ z-nile/go/internal/cmd/dream/dream.go
 z-nile/go/internal/cmd/dream/eval.go
 z-nile/go/internal/cmd/dream/schedule.go
 z-nile/go/internal/cmd/dream/schedule_test.go
+z-nile/go/internal/cmd/escalation/block.go
+z-nile/go/internal/cmd/escalation/edits.go
+z-nile/go/internal/cmd/escalation/resolve.go
 z-nile/go/internal/cmd/eval/eval.go
 z-nile/go/internal/cmd/eval/eval_test.go
 z-nile/go/internal/cmd/eval/modes.go
@@ -667,6 +670,7 @@ z-nile/go/internal/dream/dream_test.go
 z-nile/go/internal/dream/lessons.go
 z-nile/go/internal/dream/model.go
 z-nile/go/internal/dream/taste.go
+z-nile/go/internal/escalation/escalation.go
 z-nile/go/internal/eval/ablate.go
 z-nile/go/internal/eval/ablate_test.go
 z-nile/go/internal/eval/calibrate.go
@@ -836,6 +840,7 @@ z-nile/go/internal/outcomes/outcomes.go
 z-nile/go/internal/outcomes/outcomes_test.go
 z-nile/go/internal/pdi/pdi.go
 z-nile/go/internal/pdi/pdi_test.go
+z-nile/go/internal/plumbing/escalation.go
 z-nile/go/internal/plumbing/meta.go
 z-nile/go/internal/plumbing/pack.go
 z-nile/go/internal/plumbing/stage.go
@@ -956,6 +961,7 @@ z-nile/go/internal/proofcache/stages_test.go
 z-nile/go/internal/proofcache/tree_test.go
 z-nile/go/internal/publish/broker_test.go
 z-nile/go/internal/publish/counter_test.go
+z-nile/go/internal/publish/escalation.go
 z-nile/go/internal/publish/guard.go
 z-nile/go/internal/publish/plan_test.go
 z-nile/go/internal/publish/publish.go

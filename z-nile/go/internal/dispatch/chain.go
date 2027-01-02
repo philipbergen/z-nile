@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"znile/internal/escalation"
 )
 
 // MaxActions is the most actions one chain takes before it stops.
@@ -127,6 +129,9 @@ type Facts struct {
 	Kind          string // issue, raft or none
 	Where         string // backlog, active, done or none
 	Status        string // its effective status on origin/main
+	Blocked       string // blocked reason on origin/main (or blocking raft's reason)
+	BlockedBy     string // blocking raft ID when an issue waits on a blocked raft
+	ResolvedBy    string // raft ID whose resolved escalation note applies to this issue
 	Design        string
 	Raft          string
 	OwnClaim      bool   // the preparing claim is the one this checkout's dispatcher made
@@ -266,6 +271,12 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 	if id == "" {
 		id = "new"
 	}
+	if f.Blocked != "" {
+		if f.BlockedBy != "" {
+			return stop(ExitUser, "%s waits on %s, which is blocked (%s): ./zn resolve %s <decision>", id, f.BlockedBy, f.Blocked, f.BlockedBy), true
+		}
+		return stop(ExitUser, "%s is blocked (%s): ./zn resolve %s <decision>", id, f.Blocked, id), true
+	}
 	if f.Questions {
 		return stop(ExitUser, "needs the user: answer questions.md, then zn dispatch retry %s", id), true
 	}
@@ -394,4 +405,31 @@ func nextRaft(f Facts) Action {
 // ranCode says whether the chain's last step is z-run (the skill z-code) ended ok or awaiting human approve/land.
 func ranCode(f Facts) bool {
 	return f.Last != nil && f.Last.Step == "z-run" && (f.Last.Outcome == OutcomeOK || IsAwaitingOutcome(f.Last.Outcome))
+}
+
+// BlockCommand formats the exact ./zn block invocation for an issue or an active raft layer.
+func BlockCommand(id, raft, reason string) string {
+	if raft != "" {
+		return fmt.Sprintf("./zn block %s %s --layer %s", raft, reason, id)
+	}
+	return fmt.Sprintf("./zn block %s %s", id, reason)
+}
+
+// NestedStop returns the escalation instruction for a nested step that cannot ask the user directly.
+func NestedStop(id, raft string) string {
+	if raft != "" {
+		return fmt.Sprintf("only the step that started it can ask: write %s in %s's folder and run ./zn block %s <reason> --layer %s", escalation.FileName, raft, raft, id)
+	}
+	return fmt.Sprintf("only the step that started it can ask: write %s in %s's folder and run ./zn block %s <reason>", escalation.FileName, id, id)
+}
+
+// ResumeStep returns the step name that resumes work on f after a block is resolved.
+func ResumeStep(f Facts) string {
+	if f.Kind == "raft" {
+		return "z-run"
+	}
+	if f.BlockedBy != "" || f.ResolvedBy != "" {
+		return "z-raft"
+	}
+	return "z-design"
 }

@@ -23,9 +23,9 @@ func TestF0627RaftStepPromptCarriesTheHandoff(t *testing.T) {
 	if i, j := strings.Index(p, handoff.ReadFirst), strings.Index(p, "Work only in"); i < 0 || j < 0 || i > j {
 		t.Errorf("the read-first sentence is not before the working rules:\n%s", p)
 	}
-	// the questions.md instruction is still there, unchanged by this ticket
-	if !strings.Contains(p, "/w/.cache/dispatch/R0040/questions.md") {
-		t.Errorf("the z-run prompt lost its questions.md instruction:\n%s", p)
+	// c0250: z-run directs item steps to escalation.md + ./zn block (keeping f0627 handoff sentences intact)
+	if !strings.Contains(p, "escalation.md") || !strings.Contains(p, "./zn block") {
+		t.Errorf("the z-run prompt lost its escalation.md / ./zn block instruction:\n%s", p)
 	}
 }
 

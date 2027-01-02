@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/dispatch"
+	"znile/internal/escalation"
 	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/tributaryplan"
@@ -365,6 +366,13 @@ func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
 	if r.BudgetWhy != "" {
 		return act(Decision{Raft: r.ID, Action: "none", Why: r.BudgetWhy})
 	}
+	if r.Blocked != "" || r.Status == "blocked" {
+		reason := r.Blocked
+		if reason == "" {
+			reason = "blocked"
+		}
+		return owedOne(raftPath(r)+"/"+escalation.FileName, fmt.Sprintf("resolve with ./zn resolve %s <decision>", r.ID), fmt.Sprintf("%s is blocked (%s): a human resolves it with ./zn resolve", r.ID, reason))
+	}
 	if r.Questions {
 		a := owedOne(raftPath(r)+"/questions.md", "answer each question in it", r.ID+" needs a human (questions.md)")
 		a.Questions = true
@@ -458,6 +466,9 @@ func issueAnswer(i IssueFact, in *Input, waits []string, closure map[string]bool
 	}
 	if closed := closedDeps(i, all); len(closed) > 0 {
 		return owedBy(closed, i.ID+" depends on a closed ticket")
+	}
+	if i.Status == "blocked" {
+		return owedOne(treeRoot(i.Root)+"issues/"+i.ID+"/"+escalation.FileName, fmt.Sprintf("resolve with ./zn resolve %s <decision>", i.ID), fmt.Sprintf("%s is blocked: a human resolves it with ./zn resolve", i.ID))
 	}
 	if i.Questions {
 		a := owedOne(treeRoot(i.Root)+"issues/"+i.ID+"/questions.md", "answer each question in it", i.ID+" needs a human (questions.md)")

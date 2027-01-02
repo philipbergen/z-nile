@@ -698,6 +698,9 @@ func rcDisagree(r ReadyRaft) string {
 
 // ReadyCheckReason returns the first reason ./zn ready refuses r (or "") and whether the check was complete.
 func ReadyCheckReason(r ReadyRaft) (string, bool) {
+	if r.Status == "blocked" {
+		return fmt.Sprintf("%s is blocked: ./zn resolve %s <decision> first", r.ID, r.ID), true
+	}
 	if !(r.Where == "backlog" && r.Status == "prepared") {
 		return fmt.Sprintf("%s is %s in %s on origin/main: only a prepared raft is readied", r.ID, r.Status, r.Dir), true
 	}

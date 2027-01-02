@@ -9,6 +9,7 @@ import (
 	"znile/internal/cmd/cli"
 	cmdcommit "znile/internal/cmd/commit"
 	cmddone "znile/internal/cmd/done"
+	cmdescalation "znile/internal/cmd/escalation"
 	cmdfinish "znile/internal/cmd/finish"
 	cmdfocus "znile/internal/cmd/focus"
 	"znile/internal/cmd/guardutil"
@@ -23,7 +24,8 @@ import (
 func isWaveCCmd(name string) bool {
 	switch name {
 	case "worktree", "worktree-prune", "focus", "check", "promote-check",
-		"ready", "stop", "start", "commit", "finish", "restack", "salvage", "done":
+		"ready", "stop", "start", "commit", "finish", "restack", "salvage", "done",
+		"block", "resolve", "rulings":
 		return true
 	}
 	return false
@@ -61,6 +63,12 @@ func runWaveCCmd(ctx context.Context, name string, args []string, env guardutil.
 		return cmdsalvage.Run(ctx, env, args)
 	case "done":
 		return cmddone.Run(ctx, env, args)
+	case "block":
+		return cmdescalation.RunBlock(ctx, env, args)
+	case "resolve":
+		return cmdescalation.RunResolve(ctx, env, args)
+	case "rulings":
+		return cmdescalation.RunRulings(ctx, env, args)
 	}
 	return 1
 }

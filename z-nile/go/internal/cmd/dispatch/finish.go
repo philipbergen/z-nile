@@ -78,7 +78,7 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 	if raftDoc == "" {
 		return false, nil, nil
 	}
-	if open := query.OpenPending(raftDoc); len(open) > 0 {
+	if open := d.filterRuledOpen(id, query.OpenPending(raftDoc)); len(open) > 0 {
 		return false, open, nil
 	}
 	prof, perr := workprofile.FromEnv(d.ctx, d.main, d.env.Environ)

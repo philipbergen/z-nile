@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -61,7 +62,36 @@ func locate(d deps) (*host.Tracker, error) {
 	if err != nil {
 		return nil, nil
 	}
-	return host.Locate(cwd)
+	tr, err := host.Locate(cwd)
+	if err != nil && escapedTempDir(cwd, err.Error()) {
+		return nil, nil
+	}
+	return tr, err
+}
+
+// escapedTempDir reports whether host.Locate's fallback walked above os.TempDir() when cwd is inside os.TempDir()
+// (for example when a jailed check sets TMPDIR under the outer repository's .cache/).
+func escapedTempDir(cwd, msg string) bool {
+	if !strings.Contains(msg, "git cannot say which repository") {
+		return false
+	}
+	tmp := os.TempDir()
+	if realTmp, err := filepath.EvalSymlinks(tmp); err == nil {
+		tmp = realTmp
+	}
+	realCwd := cwd
+	if r, err := filepath.EvalSymlinks(cwd); err == nil {
+		realCwd = r
+	}
+	if realCwd != tmp && !strings.HasPrefix(realCwd, tmp+string(filepath.Separator)) {
+		return false
+	}
+	for p := filepath.Dir(tmp); p != filepath.Dir(p); p = filepath.Dir(p) {
+		if strings.Contains(msg, " and "+p+" holds a .trackers") {
+			return true
+		}
+	}
+	return false
 }
 
 // projectFor picks the project of the folder zn runs in: the project whose folder in the tracker worktree holds it

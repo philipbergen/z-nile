@@ -91,12 +91,13 @@ type Setting struct {
 
 // Settings holds merged [dispatch] settings across a .models.toml walk.
 type Settings struct {
-	AutoMerge    []string
-	StallSeconds int
-	ToolSeconds  int
-	Fallthrough  bool
-	Fallbacks    []string
-	FallbacksSet bool
+	AutoMerge     []string
+	StallSeconds  int
+	ToolSeconds   int
+	QuotaCapHours int
+	Fallthrough   bool
+	Fallbacks     []string
+	FallbacksSet  bool
 }
 
 // WorkersConfig holds the merged [workers] settings from .models.toml.
@@ -984,6 +985,12 @@ func Parse(text, path string) (ModelsLayer, error) {
 					} else {
 						layer.Settings["toolSeconds"] = n
 					}
+				case "quota_cap_hours":
+					n, ok := countVal(v)
+					if !ok {
+						return ModelsLayer{}, fmt.Errorf("%s: dispatch.quota_cap_hours is a whole number of hours, at least 1", path)
+					}
+					layer.Settings["quotaCapHours"] = n
 				case "fallthrough":
 					b, ok := v.(bool)
 					if !ok {
@@ -997,7 +1004,7 @@ func Parse(text, path string) (ModelsLayer, error) {
 					}
 					layer.Settings["fallbacks"] = fbs
 				default:
-					return ModelsLayer{}, fmt.Errorf("%s: dispatch.%s is not a setting (auto_merge, stall_seconds, tool_seconds, fallthrough, fallbacks)", path, k)
+					return ModelsLayer{}, fmt.Errorf("%s: dispatch.%s is not a setting (auto_merge, stall_seconds, tool_seconds, quota_cap_hours, fallthrough, fallbacks)", path, k)
 				}
 			}
 		case "workers":
@@ -1286,6 +1293,9 @@ func SettingsOf(layers []ModelsLayer) Settings {
 		}
 		if v, ok := l.Settings["toolSeconds"].(int); ok {
 			s.ToolSeconds = v
+		}
+		if v, ok := l.Settings["quotaCapHours"].(int); ok {
+			s.QuotaCapHours = v
 		}
 		if v, ok := l.Settings["fallthrough"].(bool); ok {
 			s.Fallthrough = v

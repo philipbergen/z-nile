@@ -463,6 +463,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if stateutil.ClosedDoc(curDoc) {
 			return nil, fmt.Errorf("%s is closed (won't do) on origin/main: cannot rework a closed issue", id)
 		}
+		if cli.EffectiveStatus(cli.LenientFront(curDoc), string(stNow)) == "blocked" {
+			return nil, fmt.Errorf("%s is blocked on origin/main: resolve it first with ./zn resolve %s <decision>", id, id)
+		}
 		if stage == "code" && stNow != store.StateActive {
 			return nil, fmt.Errorf("%s is %s on origin/main: code rework requires an active issue", id, stNow)
 		}

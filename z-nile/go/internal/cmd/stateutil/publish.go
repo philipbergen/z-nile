@@ -104,9 +104,13 @@ var (
 		"new>preparing":      true,
 		"preparing>prepared": true,
 		"preparing>new":      true,
+		"preparing>blocked":  true,
 		"prepared>active":    true,
 		"prepared>preparing": true,
 		"active>prepared":    true,
+		"active>blocked":     true,
+		"blocked>new":        true,
+		"blocked>prepared":   true,
 	}
 	raiseLevelRank = map[string]int{
 		"easy":   0,

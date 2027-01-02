@@ -77,3 +77,13 @@
 - design-review-009 F1 (erred z-design): z-design/spec-design-correspondence
 - design-review-009 F2 (erred z-design): z-design/mutant-ids-match-the-runner
 - design-review-010 F1 (erred z-design): one-off: a comment displaced by a helper inserted in a scratch prototype
+- review-001 F1 (erred zz-execute, upstream z-design): z-design/trace-every-way-code-runs
+- review-001 F2 (erred zz-execute): one-off: carryResolution ran after d.facts and missed clearing OutcomeOK and filtering ruled OpenHuman IDs
+- review-001 F3 (erred zz-execute, upstream z-design): one-off: hot trackerindex and CollectHot paths missed blocked ordering and Blocked field parity with cold CLI readers
+- review-001 F4 (erred zz-execute, upstream z-design): one-off: golden-board__out.txt update was omitted from Overrides: while three untouched dispatch goldens remained listed
+- review-001 F5 (erred zz-execute, upstream z-design): one-off: multi-line Answer:, Round 2+ qualified Open: IDs, unfolded raft: key, and split stub edge cases
+- review-001 F6 (erred zz-execute, upstream z-design): z-design/new-refusals-reach-every-caller
+- review-001 F7 (erred zz-execute): one-off: runBlock PR fallback, stophelper prompt.md path check, and Touched modules list
+- review-002 F1 (erred zz-execute, upstream z-design): z-design/trace-every-way-code-runs
+- review-002 F2 (erred zz-execute): one-off: runRulings raft<->layer cross-lookup and Facts.ResolvedBy draft-raft ID wiring
+- review-002 F3 (erred zz-execute): one-off: moved provenance.md validation when emptying a raft in publish/guard.go

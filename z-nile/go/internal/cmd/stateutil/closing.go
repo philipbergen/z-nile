@@ -56,6 +56,9 @@ func CloseRefusal(f CloseFacts, how string) string {
 	if f.Status == "closed" {
 		return fmt.Sprintf("%s is already closed", id)
 	}
+	if f.Status == "blocked" {
+		return fmt.Sprintf("%s is blocked: resolve it first (./zn resolve %s abort), then close it", id, id)
+	}
 	if f.Status == "preparing" {
 		return fmt.Sprintf("%s is being prepared (preparing on %s): its holder gives it back first (zn status %s new)", id, how, id)
 	}

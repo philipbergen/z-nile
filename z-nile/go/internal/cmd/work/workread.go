@@ -871,7 +871,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	}
 	effStatus, effStamp := r.effectiveStatusFor(front, a.state, a.path, id)
 	fact := RaftFact{
-		ID: id, Slug: front["slug"], Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Root: a.root(),
+		ID: id, Slug: front["slug"], Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Blocked: front["blocked"], Root: a.root(),
 		Stamp: effStamp, Kind: front["type"], Tributary: front["tributary"], Single: front["single"] == "true", DesignReady: front["design"] == "ready", DepsMet: true,
 	}
 	listed := frontmatter.IDList(front["issues"])

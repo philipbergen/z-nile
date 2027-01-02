@@ -19,15 +19,25 @@ const (
 	c0633Mask = "<QUESTIONS> "
 	c0633From = "When a decision still needs the user"
 	c0633To   = "A review that leaves a refutation"
-	// c0633Span is c0528's questions.md sentence as c0524 ports it, with its trailing space.
+	// c0633Span is c0528's questions.md sentence for capture cases, with its trailing space.
 	c0633Span = "When a decision still needs the user (a scope change, a missing credential), write " +
 		"`<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what " +
 		"each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for " +
 		"non-credential, non-tripwire blocks), and stop. "
+	// c0633ItemSpan is c0250's escalation.md + ./zn block sentence for item cases, with its trailing space.
+	c0633ItemSpan = "When a decision still needs the user (a scope change, a missing credential, a design gap, review rounds exhausted, or a repeated red gate), write " +
+		"`escalation.md` in the item's folder and run `./zn block c0010 <reason>`, and stop. "
 	// c0633F0504 is the sentence f0504 adds after the questions.md sentence; c0633F0627 stands for a read-first one.
 	c0633F0504 = "Word each question and option as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says. "
 	c0633F0627 = "Read `handoff.md` in the raft's folder first, if there is one. "
 )
+
+func c0633SpanFor(name string) string {
+	if name == "dispatch/new" || name == "dispatch/new-in-a-project" {
+		return c0633Span
+	}
+	return c0633ItemSpan
+}
 
 // c0633Golden reads a golden of this package's testdata/port.
 func c0633Golden(t *testing.T, name string) string {
@@ -51,7 +61,7 @@ func c0633Record(t *testing.T, golden, span string) string {
 func TestC0633MasksTheSpan(t *testing.T) {
 	for _, name := range c0633Five {
 		golden := c0633Golden(t, name)
-		got, err := portQuestions(name, c0633Record(t, golden, c0633Span))
+		got, err := portQuestions(name, c0633Record(t, golden, c0633SpanFor(name)))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -64,7 +74,8 @@ func TestC0633MasksTheSpan(t *testing.T) {
 func TestC0633SentenceInsideKeepsTheGolden(t *testing.T) {
 	for _, name := range c0633Five {
 		golden := c0633Golden(t, name)
-		for _, span := range []string{c0633Span + c0633F0504, c0633Span + c0633F0627, c0633Span + c0633F0504 + c0633F0627} {
+		base := c0633SpanFor(name)
+		for _, span := range []string{base + c0633F0504, base + c0633F0627, base + c0633F0504 + c0633F0627} {
 			got, err := portQuestions(name, c0633Record(t, golden, span))
 			if err != nil {
 				t.Fatalf("%s: a sentence added inside the span: %v", name, err)
@@ -79,7 +90,7 @@ func TestC0633SentenceInsideKeepsTheGolden(t *testing.T) {
 func TestC0633ChangeOutsideFails(t *testing.T) {
 	for _, name := range c0633Five {
 		golden := c0633Golden(t, name)
-		rec := c0633Record(t, golden, c0633Span)
+		rec := c0633Record(t, golden, c0633SpanFor(name))
 		at := strings.Index(rec, c0633From)
 		end := strings.Index(rec, c0633To)
 		nl := strings.Index(rec[end:], "\n") + end
@@ -107,7 +118,7 @@ func TestC0633ChangeOutsideFails(t *testing.T) {
 
 func TestC0633MissingAnchorFails(t *testing.T) {
 	for _, name := range c0633Five {
-		rec := c0633Record(t, c0633Golden(t, name), c0633Span)
+		rec := c0633Record(t, c0633Golden(t, name), c0633SpanFor(name))
 		broken := map[string]string{
 			"no start":            strings.Replace(rec, c0633From, "When a decision needs the user", 1),
 			"no end":              strings.Replace(rec, c0633To, "A review that leaves a rebuttal", 1),

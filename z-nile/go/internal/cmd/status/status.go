@@ -102,7 +102,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return showStatus(ctx, e, id, fresh)
 	}
 	if _, ok := cli.ParseStatus(to); !ok {
-		return stateutil.CLIFailf("unknown status %s (new, preparing, prepared, active, done)", to)
+		return stateutil.CLIFailf("unknown status %s (new, preparing, prepared, active, done, blocked)", to)
+	}
+	if to == "blocked" {
+		return stateutil.CLIFailf("only ./zn block blocks an item: ./zn block %s <reason>", id)
 	}
 	if to == "closed" {
 		return stateutil.CLIFailf(`only zn close closes an issue: zn close %s --reason "<why>"`, id)
@@ -186,13 +189,26 @@ func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
 		return stateutil.EngineErr(bterr)
 	}
 	if !p.Layout {
+		var blockedLines, otherLines []string
 		for _, d := range docs {
 			shown := texts["origin/main:"+d.path]
 			fm := cli.LenientFront(shown)
 			st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(d.path)), blobs[d.path], busRecs, d.id)
-			if st != "closed" {
-				fmt.Fprintf(e.Stdout, "%s %s %s\n", d.id, st, fm["title"])
+			if st == "closed" {
+				continue
 			}
+			line := fmt.Sprintf("%s %s %s\n", d.id, st, fm["title"])
+			if st == "blocked" {
+				blockedLines = append(blockedLines, line)
+			} else {
+				otherLines = append(otherLines, line)
+			}
+		}
+		for _, line := range blockedLines {
+			fmt.Fprint(e.Stdout, line)
+		}
+		for _, line := range otherLines {
+			fmt.Fprint(e.Stdout, line)
 		}
 		return nil
 	}
@@ -253,16 +269,18 @@ func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
 	sort.Strings(projOrder)
 	stateRank := func(s string) int {
 		switch s {
-		case "active":
+		case "blocked":
 			return 0
-		case "preparing":
+		case "active":
 			return 1
-		case "prepared":
+		case "preparing":
 			return 2
-		case "new":
+		case "prepared":
 			return 3
-		default:
+		case "new":
 			return 4
+		default:
+			return 5
 		}
 	}
 	cols := []termstyle.Column{
@@ -310,8 +328,8 @@ func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
 		fmt.Fprintln(e.Stdout, p.Dim("no open items"))
 		return nil
 	}
-	parts := make([]string, 0, 4)
-	for _, st := range []string{"active", "preparing", "prepared", "new"} {
+	parts := make([]string, 0, 5)
+	for _, st := range []string{"blocked", "active", "preparing", "prepared", "new"} {
 		if n := stateCounts[st]; n > 0 {
 			parts = append(parts, p.StateStyleText(st, fmt.Sprintf("%s %d", st, n)))
 		}
@@ -538,6 +556,9 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			cur, tStamp, overlaid := stateutil.EffectiveStatusOverlayFor(tf, string(tWhere), tBlob, curBus, t)
 			if cur == "closed" {
 				return nil, fmt.Errorf("%s is closed (won't do): nothing moves a closed issue", t)
+			}
+			if cur == "blocked" {
+				return nil, fmt.Errorf("%s is blocked: use ./zn resolve %s <decision>", t, t)
 			}
 			tDir := tp[:len(tp)-len(t)-4]
 

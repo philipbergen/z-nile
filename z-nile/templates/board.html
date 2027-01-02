@@ -47,6 +47,8 @@ a.jump { color: #2563eb; cursor: pointer; font-family: ui-monospace, monospace; 
 .s-prepared { background: #22c55e33; }
 .s-preparing { background: #f59e0b33; }
 .s-new { background: #d1d5db33; }
+.s-blocked { color: var(--kz-refuse); background: var(--kz-refuse-bg); }
+.card-blocked { display: block; font-size: 11px; color: var(--kz-refuse); margin-top: 2px; }
 .md pre, .md code { background: var(--code); border-radius: 4px; }
 .md pre { padding: 8px 12px; overflow-x: auto; }
 .md code { padding: 0 4px; }
@@ -116,7 +118,7 @@ a.chip { text-decoration: none; }
 .chip { display: inline-block; font-family: ui-monospace, monospace; font-size: 11px; color: var(--mut); border: 1px solid var(--line); border-radius: 9px; padding: 0 6px; margin: 0 3px 2px 0; }
 #board-controls { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; color: var(--mut); flex-wrap: wrap; }
 #board-controls select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
-#columns { display: grid; grid-template-columns: repeat(6, minmax(9em, 1fr)); gap: 8px; }
+#columns { display: grid; grid-template-columns: repeat(7, minmax(9em, 1fr)); gap: 8px; }
 .col h3 { margin: 0 0 6px; }
 .band { background: var(--band); border: 1px solid var(--line); border-radius: 8px; padding: 4px; margin-bottom: 6px; }
 .band .raft { font-size: 11px; color: var(--mut); padding: 0 4px 2px; }
@@ -168,8 +170,8 @@ table.prov td.mut { color: var(--mut); }
   var VIEWS = ["flow", "board", "rafts", "issues"];
   var GROUPS = ["ready", "not", "done"];
   var GROUP_LABEL = { ready: "Ready", not: "Not ready", done: "Landed" };
-  var COLUMNS = ["ticket", "design", "raft", "ready", "run", "done"];
-  var COLUMN_LABEL = { ticket: "Idea", design: "Design", raft: "Bundle", ready: "Ready", run: "Code", done: "Landed" };
+  var COLUMNS = ["blocked", "ticket", "design", "raft", "ready", "run", "done"];
+  var COLUMN_LABEL = { blocked: "Blocked", ticket: "Idea", design: "Design", raft: "Bundle", ready: "Ready", run: "Code", done: "Landed" };
   var search = $("search"), list = $("list"), pane = $("pane");
   var boardEl = $("board"), flowEl = $("flow"), projectsEl = $("projects"), columnsEl = $("columns"), chartsEl = $("charts"), problemsEl = $("problems");
   var windowEl = $("window"), rangeEl = $("range"), asOfEl = $("as-of");
@@ -264,8 +266,9 @@ table.prov td.mut { color: var(--mut); }
 
   function card(id, n) {
     var i = issueById[id];
+    var blk = i.blocked ? '<span class="card-blocked">' + esc(i.blocked) + (i.blockedQuestion ? ": " + esc(i.blockedQuestion) : "") + "</span>" : "";
     return '<button type="button" class="card' + (n === sel ? " sel" : "") + '" data-id="' + esc(id) + '"><span class="id">' + esc(id) +
-      '</span> <span class="type t-' + esc(i.label) + '">' + esc(i.label) + "</span><br>" + esc(i.title) + "</button>";
+      '</span> <span class="type t-' + esc(i.label) + '">' + esc(i.label) + "</span><br>" + esc(i.title) + blk + "</button>";
   }
   function problemsHtml() {
     var all = model.problems || [];

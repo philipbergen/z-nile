@@ -95,7 +95,7 @@ func TestPortedWorkerLiveBeat(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
 	liveDir := resolved(t)
-	sockDir, err := os.MkdirTemp("", "znbeat-*")
+	sockDir, err := os.MkdirTemp("", "b*")
 	if err != nil {
 		t.Fatal(err)
 	}

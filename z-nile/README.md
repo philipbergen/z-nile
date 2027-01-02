@@ -152,20 +152,20 @@ Once per raft, on the finished stack, a final review checks that each ticket's d
 - Off course means a redo: back to z-design when the design missed the idea, a rebuilt layer when the implementation missed the design, and then the review again. A second off-course verdict blocks the ticket. *designed* (c0262)
 
 ### Escalation to the human
-A worker never guesses past a wall; it escalates formally. *designed* (c0250)
+A worker never guesses past a wall; it escalates formally. *exists* (c0250)
 - **State.** The item goes to status `blocked` on `origin/main`, so every host and the board see it, with a `blocked:` reason from a closed list:
 
   | reason | meaning |
   |---|---|
-  | `review-exhausted` | N review rounds, findings still open |
+  | `review-exhausted` | no further review round may run and findings remain open |
   | `design-gap` | the work needs a tool, library, dependency or scope the design did not cover |
   | `needs-decision` | an ambiguity only the human can settle |
-  | `red-gate` | N fix attempts and the gate is still red |
-  | `quota` | every CLI failed on quota |
+  | `red-gate` | repeated fix attempts and the gate is still red |
+  | `quota` | every CLI stayed out of quota past `quota_cap_hours` in `.models.toml` |
   | `tripwire` | a guard fired (foreign refs, unvetted push to `main`) |
 
 - **The note.** `escalation.md` in the item's folder, merged with the state: reason, what was tried, the open findings or error verbatim, the options with a recommendation, and the exact resume commands. It is in git, not `.cache`, so it works across hosts and replaces c0117's local `questions.md`.
-- **The worker moves on.** A block on any ticket of a raft marks the raft blocked. The green layers below the blocked one land now, with one full gate on the top green one. The worker parks the branch and PR, releases its claim, clears its context and takes the next unblocked raft that does not depend on the blocked one.
+- **The worker moves on.** A block on any ticket of a raft marks the raft blocked. The green layers below the blocked one land now, with one full gate on the top green one. The worker parks the branch and PR, releases its claim, clears its context and takes the next raft that does not depend on the blocked one.
 - **You resolve.** The board lists blocked items first with the reason and the question. `./zn resolve <id> <decision>`, where the decision is `amend-design` (back to z-design with the note as input), `approve` (for example accept the new dependency, recorded in the design), `split` (carve out an issue), `retry` (more rounds or attempts) or `abort` (z-stop). The decision is committed to the item, with who made it, and the raft resumes at the blocked layer.
 - Nothing else stops a worker.
 
@@ -202,7 +202,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | `agy`, `kimi` and `deepseek` as CLIs | c0175 | captured |
 | a raft delivered as a stacked PR set, one layer per issue, each finished before the next | c0248 | exists |
 | `rank`, `./zn rank`, `./zn next`, lost first | c0249 | captured |
-| `blocked`, `escalation.md`, `./zn resolve` | c0250 | designed |
+| `blocked`, `escalation.md`, `./zn resolve` | c0250 | exists |
 | cross-model review pool, same-family fallback | c0251 | exists |
 | the dispatcher lands a green stack | c0252 | captured |
 | `./zn work` pull loop (the interactive session worker exists; the headless loop does not) | c0253 | captured |

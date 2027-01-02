@@ -54,9 +54,21 @@ func MainCheckoutGuards(ctx context.Context, env guardutil.Env, name string) err
 		return CLIFailf("the main checkout is on %s, not main", branch)
 	}
 	dirtyOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "status", "--porcelain")
-	dirty := strings.TrimSpace(dirtyOut)
-	if dirty != "" {
-		return CLIFailf("the main checkout is not clean: %s", dirty)
+	var dirtyLines []string
+	for _, line := range strings.Split(dirtyOut, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "?? ") {
+			cand := strings.TrimSpace(strings.TrimPrefix(line, "?? "))
+			if id, rel, _, ok := publish.ItemPath(cand); ok && store.IsRaftID(id) && rel == "prompt.md" && strings.Contains(cand, "/rafts/active/") {
+				continue
+			}
+		}
+		dirtyLines = append(dirtyLines, line)
+	}
+	if len(dirtyLines) > 0 {
+		return CLIFailf("the main checkout is not clean: %s", strings.Join(dirtyLines, "\n"))
 	}
 	return nil
 }

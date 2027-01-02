@@ -576,8 +576,20 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 	}
 
+	isBlockedDoc := func(d *scannedDoc) bool {
+		if !d.exists {
+			return false
+		}
+		base, ok := cli.ParseStatus(d.fields[5])
+		return ok && base == "blocked"
+	}
 	sort.Slice(order, func(i, j int) bool {
-		a, b := docs[order[i]].item, docs[order[j]].item
+		da, db := &docs[order[i]], &docs[order[j]]
+		ba, bb := isBlockedDoc(da), isBlockedDoc(db)
+		if ba != bb {
+			return ba
+		}
+		a, b := da.item, db.item
 		if a.ID == b.ID {
 			return a.Path < b.Path
 		}

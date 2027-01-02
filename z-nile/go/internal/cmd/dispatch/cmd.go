@@ -91,6 +91,7 @@ type options struct {
 	forIssue       string   // a raft step: the issue whose worktree it works in
 	before         []string // a capture: the issues main had before it
 	answer         string
+	answerFile     string
 	answerSet      bool
 	forgetExchange bool
 }
@@ -177,6 +178,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 		return 0, stateutil.CLIFail("pass either --answer or --answer-file, not both")
 	}
 	ansText := ""
+	ansFilePath := ""
 	if ansRaw {
 		ansText = ansValues[0]
 		if why := dispatch.AnswerRefusal(ansText); why != "" {
@@ -191,17 +193,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 			}
 			p = filepath.Join(base, p)
 		}
-		if isLink(p) || !isRegularFile(p) {
-			return 0, stateutil.CLIFailf("--answer-file %s is not a regular file (missing, symlink, or directory)", p)
-		}
-		raw, rerr := os.ReadFile(p)
-		if rerr != nil {
-			return 0, stateutil.CLIFailf("cannot read --answer-file %s: %v", p, rerr)
-		}
-		ansText = string(raw)
-		if why := dispatch.AnswerRefusal(ansText); why != "" {
-			return 0, stateutil.CLIFailf("%s (%s)", why, p)
-		}
+		ansFilePath = p
 	}
 	return d.command(pos, options{
 		dryRun:         dry,
@@ -212,6 +204,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 		frontier:       frontier,
 		through:        first("--through"),
 		answer:         ansText,
+		answerFile:     ansFilePath,
 		answerSet:      ansRaw || ansFile,
 		forgetExchange: forget,
 	})
@@ -488,6 +481,32 @@ func (d *dispatcher) retry(id string, opts options) (int, error) {
 	if err := d.flush(st); err != nil {
 		return 0, err
 	}
+	if id != "new" {
+		if o := d.itemOnMain(id); o != nil && o.status == "blocked" {
+			reason := o.front["blocked"]
+			if reason == "" {
+				reason = "blocked"
+			}
+			return 0, stateutil.CLIFailf("%s is blocked (%s): ./zn resolve %s <decision> first", id, reason, id)
+		}
+		if opts.answerSet && d.hasUncarriedResolution(st, id) {
+			return 0, stateutil.CLIFailf("%s already has a resolved escalation note; run zn dispatch retry %s without --answer/--answer-file", id, id)
+		}
+	}
+	if opts.answerFile != "" {
+		p := opts.answerFile
+		if isLink(p) || !isRegularFile(p) {
+			return 0, stateutil.CLIFailf("--answer-file %s is not a regular file (missing, symlink, or directory)", p)
+		}
+		raw, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return 0, stateutil.CLIFailf("cannot read --answer-file %s: %v", p, rerr)
+		}
+		opts.answer = string(raw)
+		if why := dispatch.AnswerRefusal(opts.answer); why != "" {
+			return 0, stateutil.CLIFailf("%s (%s)", why, p)
+		}
+	}
 	var qText string
 	if qExists {
 		raw, rerr := os.ReadFile(qPath)
@@ -653,6 +672,19 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		if displayID == "" {
 			displayID = "new"
 		}
+		if id != "" && !nested {
+			if o := d.itemOnMain(id); o != nil && o.status == "blocked" {
+				reason := o.front["blocked"]
+				if reason == "" {
+					reason = "blocked"
+				}
+				d.say("stop: %s is blocked (%s): ./zn resolve %s <decision>", id, reason, id)
+				return dispatch.ExitUser, nil
+			}
+			if cerr := d.carryResolution(st, id); cerr != nil {
+				return 0, cerr
+			}
+		}
 		if given == nil && !nested && pathExists(filepath.Join(st.Dir, questionsFile)) {
 			d.say("stop: a question waits for an answer: zn dispatch retry %s --answer \"<text>\"", displayID)
 			return dispatch.ExitUser, nil
@@ -668,6 +700,21 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		}
 		if err != nil {
 			return 0, err
+		}
+		if id != "" && !nested {
+			if o := d.itemOnMain(id); o != nil && o.status == "blocked" {
+				refused := d.cleanupAfterBlock(st, id, o)
+				reason := o.front["blocked"]
+				if reason == "" {
+					reason = "blocked"
+				}
+				if refused != "" {
+					d.say("stop: %s is blocked (%s; set aside %s): ./zn resolve %s <decision>", id, reason, refused, id)
+				} else {
+					d.say("stop: %s is blocked (%s): ./zn resolve %s <decision>", id, reason, id)
+				}
+				return dispatch.ExitUser, nil
+			}
 		}
 		if code, handled, qerr := d.handleStepQuestions(st, step, displayID, pushesBefore, nested); qerr != nil {
 			return 0, qerr

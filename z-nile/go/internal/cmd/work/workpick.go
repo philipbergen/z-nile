@@ -191,11 +191,11 @@ func reworkDraftDecision(i IssueFact, all []IssueFact) Decision {
 
 // raftReworkMember returns the first member of a backlog raft that has an open idea or design rework, or nil.
 func raftReworkMember(r RaftFact, all []IssueFact) *IssueFact {
-	if r.Where != "backlog" || r.Questions || r.Status == "preparing" {
+	if r.Where != "backlog" || r.Questions || r.Status == "preparing" || r.Status == "blocked" || r.Blocked != "" {
 		return nil
 	}
 	for _, id := range r.Issues {
-		if m := issueOf(all, id); m != nil && m.ReworkOpen != nil {
+		if m := issueOf(all, id); m != nil && m.Status != "blocked" && m.ReworkOpen != nil {
 			return m
 		}
 	}
@@ -245,7 +245,7 @@ func Fixable(r RaftFact, all []IssueFact) bool {
 // issuePick returns the action of a backlog issue in no raft, or why it is not picked; both are "" for one that is not this function's
 // and for one that is a pick of the other tier. Tier 1 asks for nothing unmet.
 func issuePick(i IssueFact, issues []IssueFact, tier int, free bool, rafts []RaftFact) (action, why string) {
-	if i.Raft != "" || i.Added || i.Status == "closed" || i.Status == "active" {
+	if i.Raft != "" || i.Added || i.Status == "closed" || i.Status == "active" || i.Status == "blocked" {
 		return "", ""
 	}
 	if i.BudgetWhy != "" {

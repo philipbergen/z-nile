@@ -241,8 +241,9 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") ||
 			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") ||
 			strings.HasSuffix(slash, "/internal/cmd/dream/eval.go") ||
-			strings.HasSuffix(slash, "/internal/cmd/talk/harness.go") {
-			// read-only CLI query/model-table/dream/talk parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
+			strings.HasSuffix(slash, "/internal/cmd/talk/harness.go") ||
+			strings.HasSuffix(slash, "/internal/escalation/escalation.go") {
+			// read-only CLI query/model-table/dream/talk parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve", or escalation's pure resolve-decision vocabulary ("approve" decision in escalation.md, never writes approval.md)
 			return nil
 		}
 		if strings.Contains(slash, "/internal/cmd/approve/") || strings.HasSuffix(slash, "/internal/boundcmd/boundcmd.go") {

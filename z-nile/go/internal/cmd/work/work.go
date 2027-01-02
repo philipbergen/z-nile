@@ -49,6 +49,7 @@ type RaftFact struct {
 	Title          string
 	Where          string // backlog, active, done
 	Status         string
+	Blocked        string
 	DesignReady    bool
 	DepsMet        bool
 	Questions      bool
@@ -333,6 +334,9 @@ func issueOf(issues []IssueFact, id string) *IssueFact {
 
 // Claimable says whether an unnamed session may take this raft.
 func Claimable(r RaftFact) bool {
+	if r.Blocked != "" || r.Status == "blocked" {
+		return false
+	}
 	if r.BudgetWhy != "" {
 		return false
 	}
@@ -419,6 +423,13 @@ func oneReason(r RaftFact, all []IssueFact, in *Input) string {
 	}
 	if Claimable(r) || r.Where == "done" {
 		return ""
+	}
+	if r.Blocked != "" || r.Status == "blocked" {
+		reason := r.Blocked
+		if reason == "" {
+			reason = "blocked"
+		}
+		return fmt.Sprintf("is blocked (%s): a human resolves it with ./zn resolve", reason)
 	}
 	if r.Where == "backlog" && raftReworkMember(r, all) != nil {
 		for _, tier := range []int{1, 2} {
@@ -544,6 +555,13 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 	const fresh = "Stop. Tell the person to start a fresh session (or /clear) and run z-work again."
 	if r.Where == "done" {
 		return of(r, "end", r.ID+" landed. "+fresh, "", nil)
+	}
+	if r.Blocked != "" || r.Status == "blocked" {
+		reason := r.Blocked
+		if reason == "" {
+			reason = "blocked"
+		}
+		return of(r, "end", fmt.Sprintf("%s is blocked (%s): a human resolves it with ./zn resolve %s <decision>. %s", r.ID, reason, r.ID, fresh), "", nil)
 	}
 	if r.Questions && r.Where == "backlog" {
 		return of(r, "end", r.ID+" was released and needs a human (questions.md). "+fresh, "", nil)

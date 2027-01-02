@@ -136,6 +136,24 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 		return f, nil
 	}
 	f.Kind, f.Where, f.Status, f.Design, f.Raft, f.Folder = "issue", o.state, o.status, o.front["design"], o.front["raft"], path.Dir(o.path)
+	if o.status == "blocked" {
+		f.Blocked = o.front["blocked"]
+		if f.Blocked == "" {
+			f.Blocked = "blocked"
+		}
+	} else if f.Kind == "issue" && f.Raft != "" {
+		if ro := d.itemOnMain(f.Raft); ro != nil {
+			if ro.status == "blocked" {
+				f.Blocked = ro.front["blocked"]
+				if f.Blocked == "" {
+					f.Blocked = "blocked"
+				}
+				f.BlockedBy = f.Raft
+			} else if d.resolvedDecision(f.Raft) != "" {
+				f.ResolvedBy = f.Raft
+			}
+		}
+	}
 	f.Idea = o.front["idea"]
 	if store.IsRaftID(id) {
 		f.Kind = "raft"
@@ -154,7 +172,7 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 	}
 	if text != "" {
 		if raw, err := os.ReadFile(filepath.Join(text, filepath.FromSlash(o.path))); err == nil {
-			f.OpenHuman = query.OpenPending(string(raw))
+			f.OpenHuman = d.filterRuledOpen(id, query.OpenPending(string(raw)))
 		}
 	}
 	f.StagedGate, f.StagedID = d.stagedGate(f, o.path)
@@ -228,6 +246,11 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 	st.Mode = modeChain
 	description := opts.description
 	for range dispatch.MaxActions {
+		if id != "" && !opts.dryRun {
+			if cerr := d.carryResolution(st, id); cerr != nil {
+				return 0, cerr
+			}
+		}
 		f, err := d.facts(st, id, description)
 		if err != nil {
 			return 0, err
@@ -277,6 +300,11 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 				return 0, err
 			}
 		} else {
+			if id != "" {
+				if cerr := d.carryResolution(st, id); cerr != nil {
+					return 0, cerr
+				}
+			}
 			stepOpts := opts
 			stepOpts.forIssue = id
 			capture := action.Step == "z-ticket"
@@ -287,6 +315,21 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 			outcome, err := d.modelStep(st, action.Step, action.Target, stepOpts)
 			if err != nil {
 				return 0, err
+			}
+			if id != "" {
+				if o := d.itemOnMain(id); o != nil && o.status == "blocked" {
+					refused := d.cleanupAfterBlock(st, id, o)
+					reason := o.front["blocked"]
+					if reason == "" {
+						reason = "blocked"
+					}
+					if refused != "" {
+						d.say("stop: %s is blocked (%s; set aside %s): ./zn resolve %s <decision>", id, reason, refused, id)
+					} else {
+						d.say("stop: %s is blocked (%s): ./zn resolve %s <decision>", id, reason, id)
+					}
+					return dispatch.ExitUser, nil
+				}
 			}
 			if code, handled, qerr := d.handleStepQuestions(st, action.Step, id, pushesBefore, false); qerr != nil {
 				return 0, qerr
