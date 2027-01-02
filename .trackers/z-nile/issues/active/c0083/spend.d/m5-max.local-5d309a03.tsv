@@ -11,3 +11,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2027-01-02 06:11	c0083: review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
 2027-01-02 06:12	R0634: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2027-01-02 06:12	R0634: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 06:13	c0083: update explainer for G7	0	0	deliver							tokens,wall,cpu,ai

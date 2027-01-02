@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="e29633343851b2afe97e4c55968c59b34c6200ccc0fcf7523b0a9e114b5b4496">
+<meta name="zn-contract" content="c425450ccf02481e548bca13d5bd44d54ab055edb9a006a01c3d63992db0236e">
 <title>c0083: Split harness and game specs into two suites</title>
 <style>
   :root {
@@ -206,7 +206,7 @@
       <span class="pill accent">c0083</span>
       <span class="pill ok">chore · risky</span>
       <span class="pill teal">tributary: gate</span>
-      <span class="pill">contract e29633343851</span>
+      <span class="pill">contract c425450ccf02</span>
     </div>
     <h1>c0083: Split harness and game specs into two suites</h1>
     <p class="lead">Add first-class <code>harness</code> and <code>game</code> suite selection to <code>zn affected</code> and <code>z-nile/check.sh</code> in Go, enforce suite boundaries in <code>zn watch-check</code>, and keep Merging's clean-clone full gate intact.</p>
@@ -379,10 +379,21 @@
           <li><code>z-nile/check.sh</code> tracks two project lists (<code>wanted</code> for static stages, <code>spec_wanted</code> for specs).</li>
         </ul>
       </div>
+      <div class="choice">
+        <h3>Disable ZN_SCRATCH_DIR in acceptance/suites_test.go fixture env (G7)</h3>
+        <div class="tag-row">Build adaptation</div>
+        <ul class="pros">
+          <li>Minimal 2-line adaptation in <code>cleanFixtureEnv</code> so <code>check.sh --plan</code> inside <code>t.TempDir()</code> does not collide with host <code>config.toml</code> scratch dir (<code>/Volumes/zn-scratch/tmp</code>).</li>
+          <li>Preserves every AC1&ndash;AC7 invariant and <code>Overrides: none</code>; audited in <code>review-001.md</code> (<code>Acceptance audit: c0083 pass</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Touches an existing regular file under <code>acceptance/</code>, requiring owner approval of G7 before final review.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">c0083 · zn-contract e29633343851 · self-contained explainer · run zn explain c0083</footer>
+  <footer class="foot">c0083 · zn-contract c425450ccf02 · self-contained explainer · run zn explain c0083</footer>
 
 </div>
 </body>
