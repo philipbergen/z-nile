@@ -466,6 +466,19 @@ svg.gv-edges[data-has-focus="true"] path.gv-edge[data-highlight="down"]{stroke:v
 @media (max-width:1024px){
   .gv-shell,.gv-shell[data-actions-open="true"],.gv-shell[data-actions-open="false"]{grid-template-columns:minmax(0,1fr);overflow:auto}
 }
+/* Five-view shell (f0872): gold-e tokens only, zero literal colors, zero purple names, zero opacity/filter dimming */
+.gv-filters[hidden]{display:none}
+.shell-nav{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.shell-tab{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.shell-tab:hover{border-color:var(--accent);background:var(--surface)}
+.shell-tab[data-active="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.shell-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;padding:0 5px;border-radius:999px;border:1px solid var(--risky);background:var(--risky-bg);color:var(--risky);font-family:var(--mono);font-size:11px;font-weight:700}
+.shell-badge[hidden]{display:none}
+.shell-views{flex:1;min-height:0;display:flex;flex-direction:column;min-width:0}
+.shell-panel{flex:1;min-height:0;display:flex;flex-direction:column;min-width:0}
+.shell-panel[hidden]{display:none}
+.shell-slot-placeholder{margin:18px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);display:grid;gap:6px;max-width:640px}
+.shell-slot-placeholder h2{font-size:18px}
 </style>
 </head>
 <body>
@@ -698,11 +711,48 @@ let st = { view: "plan", route: { view: "plan", kind: null, id: null, x: null },
 const clk = { paused: false, speed: 1 };
 const narrowNow = () => ({ chat: window.matchMedia("(max-width:1180px)").matches, queue: window.matchMedia("(max-width:880px)").matches });
 const settle = () => MOCK.set({ paused: clk.paused, speed: clk.speed, narrow: narrowNow() });
+const SHELL_VIEWS = [
+  { id: "plan", label: "Grand Plan", hash: "#/plan", hasBadge: false },
+  { id: "inbox", label: "Inbox", hash: "#/inbox", hasBadge: true },
+  { id: "outbox", label: "Outbox", hash: "#/outbox", hasBadge: true },
+  { id: "stats", label: "Stats", hash: "#/stats", hasBadge: false },
+  { id: "reports", label: "Progress Report", hash: "#/reports", hasBadge: false },
+];
+function shellViewOf(r) {
+  const v = r && r.view;
+  return SHELL_VIEWS.some(x => x.id === v) ? v : "plan";
+}
+function renderShellNavHtml(activeView) {
+  const active = shellViewOf({ view: activeView });
+  return '<nav class="shell-nav" aria-label="Primary views">' + SHELL_VIEWS.map(v => {
+    const on = v.id === active;
+    const badge = v.hasBadge ? ' <span class="shell-badge" data-shell-badge="' + v.id + '" hidden></span>' : "";
+    return '<a class="shell-tab" href="' + v.hash + '" data-shell-view="' + v.id + '" data-active="' + (on ? "true" : "false") + '"' + (on ? ' aria-current="page"' : "") + ">" + esc(v.label) + badge + "</a>";
+  }).join("") + "</nav>";
+}
+function syncShellView(viewName) {
+  const active = shellViewOf({ view: viewName });
+  const wrap = $("#pg-body .shell-views");
+  if (wrap) {
+    wrap.setAttribute("data-active-view", active);
+    for (const panel of $$("[data-shell-panel]", wrap)) {
+      panel.hidden = panel.getAttribute("data-shell-panel") !== active;
+    }
+  }
+  for (const tab of $$("#top nav.shell-nav [data-shell-view]")) {
+    const on = tab.getAttribute("data-shell-view") === active;
+    tab.setAttribute("data-active", on ? "true" : "false");
+    if (on) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  const filters = $("#gv-filters");
+  if (filters) filters.hidden = active !== "plan";
+}
 function parseRoute() {
   const parts = (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
   const a = parts[0] || "plan";
   if (a === "god") return { view: "plan", kind: null, id: null, x: null, canonical: "#/plan" };
-  if (a === "plan" || a === "stats") return { view: "plan", kind: a === "stats" ? "stats" : null, id: null, x: null };
+  if (SHELL_VIEWS.some(x => x.id === a)) return { view: a, kind: null, id: null, x: null };
   if (a === "setup" || a === "settings") return { view: "setup", kind: null, id: null, x: null };
   if (a === "coverage") return { view: "coverage", kind: null, id: null, x: null };
   if (a === "approvals" || a === "ticket" || a === "raft" || a === "project" || a === "tributary") return { view: "plan", kind: a, id: parts[1] || null, x: null };
@@ -748,11 +798,13 @@ function renderRail() {
 }
 function renderTop() {
   const light = document.documentElement.dataset.theme !== "dark";
-  $("#top").innerHTML = '<div class="top-sp"></div>' +
+  $("#top").innerHTML = renderShellNavHtml(shellViewOf(st.route)) +
+    '<div class="top-sp"></div>' +
     '<button type="button" class="btn ghost sm" data-gv-act="open-idea" data-k="gv-idea">+ Idea</button>' +
-    '<button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats">Stats</button>' +
+    '<button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats">Stats pane</button>' +
     '<button type="button" class="btn ghost sm" data-gv-act="open-setup" data-k="gv-setup">Setup</button>' +
     '<button type="button" class="btn ghost sm" data-gv-act="open-coverage" data-k="gv-coverage">Coverage <span class="cov-n"></span></button>' +
+    '<button type="button" class="btn ghost sm" data-gv-act="refresh-plan" data-k="shell-refresh" aria-label="Refresh data">Refresh</button>' +
     '<button type="button" class="live" data-gv-act="focus-running" data-k="live"><span class="live-dot" aria-hidden="true"></span><span class="lbl">' + esc(liveText()[0]) + '</span><span class="lbl2" aria-hidden="true">' + esc(liveText()[1]) + "</span></button>" +
     '<button type="button" class="icon-btn" data-act="theme" data-k="theme" aria-label="Switch to ' + (light ? "dark" : "light") + ' theme">' + ic(light ? "moon" : "sun") + "</button>" +
     '<div class="ctl"><button type="button" class="btn ghost sm" data-act="menu" data-k="menu" aria-haspopup="true" aria-expanded="' + st.menu + '">' + ic("sliders") + '<span class="lbl">Mockup controls</span></button>' +
@@ -769,7 +821,12 @@ function renderView() {
 function renderWorkers() { renderView(); }
 function render() { withFocus(renderTop); withFocus(renderView); }
 function applyRoute() {
-  const r = parseRoute(); normalizeCanonicalHash(r); st.route = r; st.view = r.view; st.menu = false; closeModal(true); $("#view").innerHTML = ""; render();
+  const r = parseRoute(); normalizeCanonicalHash(r); st.route = r; st.view = r.view; st.menu = false; closeModal(true);
+  if ($("#pg-body .shell-views") && surfaceOf(r) === "plan") {
+    syncShellView(r.view);
+    return;
+  }
+  $("#view").innerHTML = ""; render();
 }
 function setMenu(on, back) { st.menu = on; withFocus(renderTop); if (on) { const f = $(".ctl-menu button"); if (f) f.focus(); } else if (back) { const m = byK("menu"); if (m) m.focus(); } }
 const marksOf = id => $$('[data-mock-of="' + id + '"]').filter(el => !el.closest("#modal") && !el.classList.contains("toast"));

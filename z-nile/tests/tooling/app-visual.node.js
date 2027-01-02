@@ -273,59 +273,61 @@ function evaluateSnapshot(snap) {
   if (vp.width > 0 && doc.scrollWidth > vp.width + 1) {
     push("FAIL viewport-occlusion: horizontal overflow scrollWidth=" + doc.scrollWidth + " > innerWidth=" + vp.width);
   }
-  for (const [label, rect] of [[".gv-river", snap.river], [".gp-grid", snap.grid]]) {
-    if (rect && rect.width > 0 && rect.height > 0 && vp.width > 0) {
-      if (rect.left < -2 || rect.right > vp.width + 2) {
-        push(
-          "FAIL viewport-occlusion: " + label + " horizontal bounds [" +
-          Math.round(rect.left) + ", " + Math.round(rect.right) + "] exceed viewport [0, " + vp.width + "]"
-        );
+  if (snap.planVisible !== false) {
+    for (const [label, rect] of [[".gv-river", snap.river], [".gp-grid", snap.grid]]) {
+      if (rect && rect.width > 0 && rect.height > 0 && vp.width > 0) {
+        if (rect.left < -2 || rect.right > vp.width + 2) {
+          push(
+            "FAIL viewport-occlusion: " + label + " horizontal bounds [" +
+            Math.round(rect.left) + ", " + Math.round(rect.right) + "] exceed viewport [0, " + vp.width + "]"
+          );
+        }
       }
     }
-  }
 
-  if (snap.river && snap.river.height < 240) {
-    push("FAIL river-height: .gv-river height " + Math.round(snap.river.height) + "px < 240px");
-  }
+    if (snap.river && snap.river.height < 240) {
+      push("FAIL river-height: .gv-river height " + Math.round(snap.river.height) + "px < 240px");
+    }
 
-  const sp = snap.sidepane;
-  if (
-    sp && sp.open && sp.rect && snap.grid &&
-    sp.rect.width > 0 && sp.rect.height > 0 &&
-    snap.grid.width > 0 && snap.grid.height > 0
-  ) {
-    const sr = sp.rect, gr = snap.grid;
-    if (sr.left < gr.right - 1 && sr.right > gr.left + 1 && sr.top < gr.bottom - 1 && sr.bottom > gr.top + 1) {
-      push("FAIL sidepane-overlap: fixed .gv-sidepane overlaps .gp-grid");
+    const sp = snap.sidepane;
+    if (
+      sp && sp.open && sp.rect && snap.grid &&
+      sp.rect.width > 0 && sp.rect.height > 0 &&
+      snap.grid.width > 0 && snap.grid.height > 0
+    ) {
+      const sr = sp.rect, gr = snap.grid;
+      if (sr.left < gr.right - 1 && sr.right > gr.left + 1 && sr.top < gr.bottom - 1 && sr.bottom > gr.top + 1) {
+        push("FAIL sidepane-overlap: fixed .gv-sidepane overlaps .gp-grid");
+      }
     }
-  }
 
-  const tol = 6;
-  const inRect = (pt, r) =>
-    pt.x >= r.left - tol && pt.x <= r.right + tol && pt.y >= r.top - tol && pt.y <= r.bottom + tol;
+    const tol = 6;
+    const inRect = (pt, r) =>
+      pt.x >= r.left - tol && pt.x <= r.right + tol && pt.y >= r.top - tol && pt.y <= r.bottom + tol;
 
-  for (const p of snap.overlayPaths || []) {
-    const actId = p.actId || "?";
-    const trib = p.trib || "?";
-    const pts = parseOverlayEndpoints(p.d);
-    if (!pts) {
-      push("FAIL overlay-dangling: path for " + actId + " has unparseable d");
-      continue;
-    }
-    const tr = p.targetRect;
-    const rv = snap.river;
-    const offScreen =
-      !tr ||
-      (rv && (tr.bottom <= rv.top || tr.top >= rv.bottom || tr.right <= rv.left || tr.left >= rv.right));
-    if (offScreen) {
-      push("FAIL overlay-dangling: path for " + actId + " targets off-screen or missing tributary " + trib);
-      continue;
-    }
-    if (!inRect(pts.end, tr)) {
-      push("FAIL overlay-dangling: path for " + actId + " end lies outside target " + trib + " rect");
-    }
-    if (p.sourceRect && !inRect(pts.start, p.sourceRect)) {
-      push("FAIL overlay-dangling: path for " + actId + " start lies outside source card " + actId + " rect");
+    for (const p of snap.overlayPaths || []) {
+      const actId = p.actId || "?";
+      const trib = p.trib || "?";
+      const pts = parseOverlayEndpoints(p.d);
+      if (!pts) {
+        push("FAIL overlay-dangling: path for " + actId + " has unparseable d");
+        continue;
+      }
+      const tr = p.targetRect;
+      const rv = snap.river;
+      const offScreen =
+        !tr ||
+        (rv && (tr.bottom <= rv.top || tr.top >= rv.bottom || tr.right <= rv.left || tr.left >= rv.right));
+      if (offScreen) {
+        push("FAIL overlay-dangling: path for " + actId + " targets off-screen or missing tributary " + trib);
+        continue;
+      }
+      if (!inRect(pts.end, tr)) {
+        push("FAIL overlay-dangling: path for " + actId + " end lies outside target " + trib + " rect");
+      }
+      if (p.sourceRect && !inRect(pts.start, p.sourceRect)) {
+        push("FAIL overlay-dangling: path for " + actId + " start lies outside source card " + actId + " rect");
+      }
     }
   }
 
@@ -573,6 +575,8 @@ const SNAPSHOT_EXPR = `(() => {
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
   };
+  const planPanelEl = document.querySelector('[data-shell-panel="plan"]');
+  const planVisible = !planPanelEl || (!planPanelEl.hidden && getComputedStyle(planPanelEl).display !== "none");
   const riverEl = document.querySelector(".gv-river");
   const gridEl = document.querySelector(".gp-grid");
   const spEl = document.querySelector(".gv-sidepane");
@@ -586,6 +590,7 @@ const SNAPSHOT_EXPR = `(() => {
     return { d, actId, trib, sourceRect: rectOf(srcEl), targetRect: rectOf(tgtEl) };
   });
   return {
+    planVisible,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     doc: {
       scrollWidth: Math.max(document.documentElement.scrollWidth || 0, document.body ? document.body.scrollWidth || 0 : 0),

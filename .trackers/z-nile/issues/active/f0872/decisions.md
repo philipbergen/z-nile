@@ -15,3 +15,19 @@
 - Pros: Meets the captured headless Chromium <100ms requirement with zero npm dependencies and standard-library Go only, running in <1s
 - Cons: Requires local Chrome/Chromium binary (configurable via F0872_CHROME_BIN)
 - Ref: none
+
+## D3 | implementation | 2027-01-02 | Plan-scoped top-bar buttons switch to Grand Plan before acting
+- Trigger: guess
+- Choice: Switch to Grand Plan (#/plan) via ensurePlanView() before opening Setup, Coverage, Stats pane, or filtering running items
+- Alternatives: Hide plan-only buttons on non-plan views or mutate hidden Grand Plan state silently
+- Pros: Keeps the top bar persistent across all 5 views (AC1) and gives immediate visible feedback without URL/panel desync
+- Cons: Clicking Setup or Stats pane from Inbox navigates back to Grand Plan
+- Ref: G2
+
+## D4 | implementation | 2027-01-02 | Stats view owns #/stats; rename pane button and deduplicate Refresh
+- Trigger: guess
+- Choice: Stats view owns #/stats (superseding f0630 R20); rename pane button to Stats pane; drop duplicate river-control Refresh button
+- Alternatives: Keep both Refresh buttons and duplicate Stats labels
+- Pros: Removes dead kind===stats code and eliminates ambiguous duplicate labels while keeping f0578/f0580/f0630 suites green
+- Cons: Direct #/stats deep-links open the Stats view rather than the on-screen pane
+- Ref: G3

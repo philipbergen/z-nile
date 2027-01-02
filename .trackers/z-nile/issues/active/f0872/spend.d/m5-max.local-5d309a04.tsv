@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 07:25	2 runs	0	0	other			3.564	2.321			tokens,ai
+2027-01-02 07:25	f0872: implement five-view shell	251	15	build							tokens,wall,cpu,ai
+2027-01-02 07:29	static	0	0	test			111.044	66.437		111.044	tokens,ai
+2027-01-02 07:35	static	0	0	test			243.871	27.330		243.871	tokens,ai
+2027-01-02 07:36	static	0	0	test			46.175	26.007		46.175	tokens,ai
+2027-01-02 07:36	1 spec	0	0	test			5.911	4.620		5.911	tokens,ai
+2027-01-02 07:30	1 run	0	0	other			97.365	0.149			tokens,ai
+2027-01-02 07:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 07:40	affected	0	0	test			159.498	27.551		159.498	tokens,ai
+2027-01-02 07:46	affected	0	0	test			366.809	27.782		366.809	tokens,ai
+2027-01-02 07:48	affected	0	0	test			68.666	39.641		68.666	tokens,ai
+2027-01-02 07:49	R0635: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 07:55	affected	0	0	test			11.662	8.842		11.662	tokens,ai
+2027-01-02 07:58	4 runs	0	0	other			34.791	21.621			tokens,ai
+2027-01-02 08:03	R0635: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2027-01-02 08:09	3 runs	0	0	other			76.013	5.065			tokens,ai
+2027-01-02 08:12	R0635: fix final-review-001 F2-F7	187	66	code-review							tokens,wall,cpu,ai
+2027-01-02 08:12	R0635: switch shell tab synchronously on click	11	0	code-review							tokens,wall,cpu,ai
+2027-01-02 08:14	static	0	0	test			24.380	23.648		24.380	tokens,ai
+2027-01-02 08:15	1 spec	0	0	test			44.932	6.105		44.932	tokens,ai
+2027-01-02 08:15	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -115,7 +115,7 @@ function registryFails(reg, root) {
 /* ---- from file://, what the shell draws around the view: #pg-h is empty for a block's surface (its mark holds the head) and the
    registry title for one without; the top bar holds only its chrome and slots of marks; the dialog, overlays and toasts only marks */
 const cls = n => " " + (n.attrs.class || "") + " ";
-const TOP = n => (n.tag === "div" && /^ (brand|ctl|top-sp) $/.test(cls(n))) || (n.tag === "button" && (cls(n) === " live " || n.attrs["data-act"] === "theme" || n.attrs["data-gv-act"] !== undefined)) || n.attrs["data-slot"] !== undefined;
+const TOP = n => (n.tag === "div" && /^ (brand|ctl|top-sp) $/.test(cls(n))) || (n.tag === "nav" && cls(n) === " shell-nav ") || (n.tag === "button" && (cls(n) === " live " || n.attrs["data-act"] === "theme" || n.attrs["data-gv-act"] !== undefined)) || n.attrs["data-slot"] !== undefined;
 const markOrLine = n => n.attrs["data-mock-of"] !== undefined || n.attrs["data-not-live"] !== undefined;
 function chromeFails(p, reg, blockIds, r) {
   const out = [], row = reg.find(x => x.id === r.id) || { title: r.id };

@@ -3506,7 +3506,6 @@
               '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-in" data-k="gv-z-in" aria-label="Zoom in">+</button>' +
               '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-fit" data-k="gv-z-fit" aria-label="Fit graph to width">Fit</button>' +
             "</div>" +
-            '<button type="button" class="gv-ctl-btn" data-gv-act="refresh-plan" data-k="gv-refresh" aria-label="Refresh data">Refresh</button>' +
             '<div data-slot="plan.run-controls"></div>' +
           "</div>" +
           '<div data-slot="plan.bundling"></div>' +
@@ -4794,7 +4793,112 @@
     }
     const stats = { MEASURES: ST_MEASURES, DIVIDE_BY: ST_DIVIDE, SLICES: ST_SLICES, TIME_BUCKETS: ST_BUCKETS, RANGES: ST_RANGES, query: stQuery, chartSvg: stChartSvg, view: stView };
 
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, plan, talk, stats };
+    /* f0872: pure five-view shell routing, badge count, keyboard navigation, and placeholder rendering */
+    const SHELL_VIEWS = Object.freeze([
+      Object.freeze({ id: "plan", label: "Grand Plan", hash: "#/plan", key: "1", chord: "p", hasBadge: false }),
+      Object.freeze({ id: "inbox", label: "Inbox", hash: "#/inbox", key: "2", chord: "i", hasBadge: true }),
+      Object.freeze({ id: "outbox", label: "Outbox", hash: "#/outbox", key: "3", chord: "o", hasBadge: true }),
+      Object.freeze({ id: "stats", label: "Stats", hash: "#/stats", key: "4", chord: "s", hasBadge: false }),
+      Object.freeze({ id: "reports", label: "Progress Report", hash: "#/reports", key: "5", chord: "r", hasBadge: false }),
+    ]);
+    const SHELL_SLOT_OWNERS = Object.freeze({ inbox: "f0873", outbox: "f0874", stats: "f0875", reports: "f0876" });
+    function shellViewForRoute(route) {
+      const v = route && typeof route.view === "string" ? route.view : "";
+      return SHELL_VIEWS.some(x => x.id === v) ? v : "plan";
+    }
+    function shellInboxBadgeCount(apResp) {
+      if (!apResp || apResp.state !== "ok" || !apResp.facts || typeof apResp.facts !== "object") return 0;
+      const ids = new Set();
+      const facts = apResp.facts;
+      if (Array.isArray(facts.themes)) {
+        for (const th of facts.themes) {
+          if (!th || !Array.isArray(th.rafts)) continue;
+          for (const rf of th.rafts) {
+            if (!rf || !Array.isArray(rf.tickets)) continue;
+            for (const tk of rf.tickets) {
+              if (tk && typeof tk.id === "string" && tk.id.trim()) ids.add(tk.id.trim());
+            }
+          }
+        }
+      }
+      if (Array.isArray(facts.questions)) {
+        for (const q of facts.questions) {
+          if (q && typeof q.id === "string" && q.id.trim()) ids.add(q.id.trim());
+        }
+      }
+      return ids.size;
+    }
+    function shellIsEditableTarget(target) {
+      if (!target || typeof target !== "object") return false;
+      const tag = target.tagName ? String(target.tagName).toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (target.isContentEditable === true) return true;
+      if (typeof target.getAttribute === "function") {
+        const ce = target.getAttribute("contenteditable");
+        if (ce !== null && String(ce).toLowerCase() !== "false") return true;
+      }
+      if (typeof target.closest === "function") {
+        const host = target.closest("[contenteditable]");
+        if (host) {
+          const ce = typeof host.getAttribute === "function" ? host.getAttribute("contenteditable") : "";
+          if (String(ce || "").toLowerCase() !== "false") return true;
+        }
+      }
+      return false;
+    }
+    function shellHandleKey(state, ev, nowMs) {
+      const prev = state && typeof state.pendingGAt === "number" ? state.pendingGAt : 0;
+      if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey || shellIsEditableTarget(ev.target)) {
+        return { state: { pendingGAt: prev }, navigateTo: null, consumed: false };
+      }
+      const key = typeof ev.key === "string" ? ev.key : "";
+      const now = typeof nowMs === "number" && Number.isFinite(nowMs) ? nowMs : 0;
+      if (prev > 0 && now - prev <= 1000) {
+        const chordMatch = SHELL_VIEWS.find(v => v.chord === key);
+        if (chordMatch) {
+          return { state: { pendingGAt: 0 }, navigateTo: chordMatch.id, consumed: true };
+        }
+      }
+      if (key === "g") {
+        return { state: { pendingGAt: now }, navigateTo: null, consumed: true };
+      }
+      const digitMatch = SHELL_VIEWS.find(v => v.key === key);
+      if (digitMatch) {
+        return { state: { pendingGAt: 0 }, navigateTo: digitMatch.id, consumed: true };
+      }
+      return { state: { pendingGAt: 0 }, navigateTo: null, consumed: false };
+    }
+    function shellRenderNavHtml(activeView, inboxCount) {
+      const active = shellViewForRoute({ view: activeView });
+      const count = typeof inboxCount === "number" && Number.isFinite(inboxCount) && inboxCount > 0 ? Math.floor(inboxCount) : 0;
+      return '<nav class="shell-nav" aria-label="Primary views">' + SHELL_VIEWS.map(v => {
+        const on = v.id === active;
+        let badge = "";
+        if (v.id === "inbox") {
+          badge = ' <span class="shell-badge" data-shell-badge="inbox"' + (count > 0 ? "" : " hidden") + ">" + (count > 0 ? esc(String(count)) : "") + "</span>";
+        } else if (v.id === "outbox") {
+          badge = ' <span class="shell-badge" data-shell-badge="outbox" hidden></span>';
+        }
+        return '<a class="shell-tab" href="' + v.hash + '" data-shell-view="' + v.id + '" data-active="' + (on ? "true" : "false") + '"' + (on ? ' aria-current="page"' : "") + ">" + esc(v.label) + badge + "</a>";
+      }).join("") + "</nav>";
+    }
+    function shellRenderSlotPlaceholder(viewId) {
+      const desc = SHELL_VIEWS.find(v => v.id === viewId);
+      const title = desc ? desc.label : String(viewId || "");
+      const owner = SHELL_SLOT_OWNERS[viewId] || "";
+      return '<div class="shell-slot-placeholder"><h2>' + esc(title) + '</h2><p class="muted">' + esc(title) + " view is not mounted yet" + (owner ? " (" + esc(owner) + ")" : "") + ".</p></div>";
+    }
+    const shell = {
+      VIEWS: SHELL_VIEWS,
+      viewForRoute: shellViewForRoute,
+      inboxBadgeCount: shellInboxBadgeCount,
+      isEditableTarget: shellIsEditableTarget,
+      handleKey: shellHandleKey,
+      renderNavHtml: shellRenderNavHtml,
+      renderSlotPlaceholder: shellRenderSlotPlaceholder,
+    };
+
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage, plan, talk, stats, shell };
   }
 
   /* f0588: the colour pairs of the Approvals list, as data: the css is made from them and a test checks each pair in both themes
@@ -5279,8 +5383,10 @@
       const origRenderTop = g.renderTop;
       g.renderTop = function () {
         origRenderTop();
-        if (LIVE.on && isPlanPage() && (st.view === "plan" || st.view === "setup" || st.view === "coverage")) {
-          paintPlanTop(planModel());
+        if (LIVE.on) {
+          const nav = typeof doc.querySelector === "function" ? doc.querySelector("#top nav.shell-nav") : null;
+          if (nav) nav.outerHTML = R.shell.renderNavHtml(R.shell.viewForRoute(st.route), R.shell.inboxBadgeCount(AP.resp));
+          if (isPlanPage()) paintPlanTop(planModel());
         }
         updateKzone();
       };
@@ -5605,7 +5711,7 @@
     }
     function clearDrawerRoute() {
       const r = st.route || {};
-      if (st.view !== "plan" || r.kind) {
+      if (st.view === "setup" || st.view === "coverage" || r.kind) {
         if (g.history && typeof g.history.replaceState === "function") {
           try { g.history.replaceState(null, "", "#/plan"); } catch (e) {}
         }
@@ -5613,6 +5719,21 @@
         st.view = "plan";
         GV.appliedRouteKey = "#/plan";
       }
+    }
+    function ensurePlanView() {
+      if (R.shell.viewForRoute(st.route) === "plan") return false;
+      st.route = { view: "plan", kind: null, id: null, x: null };
+      st.view = "plan";
+      GV.appliedRouteKey = "#/plan";
+      if (g.location.hash !== "#/plan") {
+        if (g.history && typeof g.history.replaceState === "function") {
+          try { g.history.replaceState(null, "", "#/plan"); } catch (e) { g.location.hash = "#/plan"; }
+        } else {
+          g.location.hash = "#/plan";
+        }
+      }
+      switchShellView("plan");
+      return true;
     }
     function planModel() {
       const hasElk = typeof g.ELK === "function";
@@ -6169,17 +6290,56 @@
         el.innerHTML = renderStatsSlot(model);
       }
     }
+    let shellKeyState = { pendingGAt: 0 };
+    function switchShellView(viewName) {
+      const active = R.shell.viewForRoute({ view: viewName });
+      if (typeof g.syncShellView === "function") {
+        g.syncShellView(active);
+        return;
+      }
+      const wrap = typeof doc.querySelector === "function" ? doc.querySelector("#pg-body .shell-views") : null;
+      if (wrap) {
+        wrap.setAttribute("data-active-view", active);
+        const panels = typeof wrap.querySelectorAll === "function" ? wrap.querySelectorAll("[data-shell-panel]") : [];
+        for (const panel of panels) {
+          panel.hidden = panel.getAttribute("data-shell-panel") !== active;
+        }
+      }
+      const tabs = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll("#top nav.shell-nav [data-shell-view]") : [];
+      for (const tab of tabs) {
+        const on = tab.getAttribute("data-shell-view") === active;
+        tab.setAttribute("data-active", on ? "true" : "false");
+        if (on) tab.setAttribute("aria-current", "page");
+        else tab.removeAttribute("aria-current");
+      }
+      const filters = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
+      if (filters) filters.hidden = active !== "plan";
+    }
+    function updateShellBadges() {
+      const inboxEl = typeof doc.querySelector === "function" ? doc.querySelector('#top [data-shell-badge="inbox"]') : null;
+      if (inboxEl) {
+        const n = R.shell.inboxBadgeCount(AP.resp);
+        inboxEl.textContent = n > 0 ? String(n) : "";
+        inboxEl.hidden = n <= 0;
+      }
+    }
     function paintPlanTop(model) {
       const top = $("#top");
       if (!top) return;
       const html = R.plan.renderTopFilters(model, { filtersOpen: GV.filtersOpen });
+      const active = R.shell.viewForRoute(st.route);
       const existing = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
       if (existing) {
         if (existing.outerHTML !== html) withFocus(() => { existing.outerHTML = html; });
+        const cur = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
+        if (cur) cur.hidden = active !== "plan";
         return;
       }
-      const sp = typeof top.querySelector === "function" ? top.querySelector(".top-sp") : null;
-      if (sp) withFocus(() => { sp.outerHTML = html; });
+      if (typeof top.insertAdjacentHTML === "function") {
+        withFocus(() => { top.insertAdjacentHTML("beforeend", html); });
+        const cur = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
+        if (cur) cur.hidden = active !== "plan";
+      }
     }
     function paintPlanDrawers() {
       const qs = s => (typeof doc.querySelector === "function" ? doc.querySelector(s) : null);
@@ -6453,6 +6613,8 @@
         paintRunControlsSlot();
         paintSidepaneRunSlot();
         paintPlanTalkSlots();
+        switchShellView(R.shell.viewForRoute(st.route));
+        updateShellBadges();
         return;
       }
       withFocus(() => {
@@ -6493,7 +6655,13 @@
           talkErr: OWN.talkErr,
           talkMsg: OWN.talkMsg,
         });
-        $("#pg-body").innerHTML = fill(shellHtml, st.route);
+        const activeView = R.shell.viewForRoute(st.route);
+        $("#pg-body").innerHTML = '<div class="shell-views" data-active-view="' + esc(activeView) + '">' +
+          '<section class="shell-panel" data-shell-panel="plan" data-view-slot="plan"' + (activeView !== "plan" ? " hidden" : "") + ">" + fill(shellHtml, st.route) + "</section>" +
+          R.shell.VIEWS.filter(v => v.id !== "plan").map(v =>
+            '<section class="shell-panel" data-shell-panel="' + v.id + '" data-view-slot="' + v.id + '"' + (activeView !== v.id ? " hidden" : "") + ">" + R.shell.renderSlotPlaceholder(v.id) + "</section>"
+          ).join("") +
+          "</div>";
       });
       syncStatsSlot(model);
       if (qs(".gv-sidepane")) paintPlanDrawers();
@@ -6502,6 +6670,8 @@
       updateActionsOverlay();
       paintRunControlsSlot();
       paintSidepaneRunSlot();
+      switchShellView(R.shell.viewForRoute(st.route));
+      updateShellBadges();
     }
     function applyPlanRoute() {
       if (typeof normalizeCanonicalHash === "function" && st.route && st.route.canonical) normalizeCanonicalHash(st.route);
@@ -6515,8 +6685,6 @@
         if (GV.projects.indexOf(r.id) < 0) GV.projects.push(r.id);
       } else if (r.kind === "tributary" && r.id) {
         if (GV.tributaries.indexOf(r.id) < 0) GV.tributaries.push(r.id);
-      } else if (r.kind === "stats") {
-        GV.statsOpen = true;
       }
       if (r.view === "setup") GV.setupOpen = true;
       else if (r.view === "coverage") GV.coverageOpen = true;
@@ -6706,6 +6874,7 @@
         if (changed) repaint();
         updateNotifications();
         updateBadge();
+        updateShellBadges();
         if (AP.again) { AP.again = false; refreshApprovalsFacts(); }
       });
     }
@@ -7604,12 +7773,13 @@
       g.parseRoute = function () {
         const parts = String((g.location.hash || "").replace(/^#\/?/, "")).split("/").filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
         const first = parts[0] || "";
-        if (first === "" || first === "plan") return { view: "plan", kind: null, id: null };
-        if (first === "stats") return { view: "plan", kind: "stats", id: null };
-        if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null };
-        if (first === "coverage") return { view: "coverage", kind: null, id: null };
+        if (first === "") return { view: "plan", kind: null, id: null, x: null };
+        if (first === "god") return { view: "plan", kind: null, id: null, x: null, canonical: "#/plan" };
+        if (R.shell.VIEWS.some(v => v.id === first)) return { view: first, kind: null, id: null, x: null };
+        if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null, x: null };
+        if (first === "coverage") return { view: "coverage", kind: null, id: null, x: null };
         if (first === "ticket" || first === "raft" || first === "approvals" || first === "project" || first === "tributary") {
-          return { view: "plan", kind: first, id: parts[1] || null };
+          return { view: "plan", kind: first, id: parts[1] || null, x: null };
         }
         return origParse();
       };
@@ -7623,6 +7793,17 @@
     const sbBox = x => { const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
     doc.addEventListener("click", e => {
       if (!LIVE.on || !e.target || !e.target.closest) return;
+      const navTab = e.target.closest("#top nav.shell-nav a[data-shell-view]");
+      if (navTab && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && (!e.button || e.button === 0) && typeof doc.querySelector === "function" && doc.querySelector("#pg-body .shell-views")) {
+        const view = R.shell.viewForRoute({ view: navTab.getAttribute("data-shell-view") || "" });
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        const targetHash = "#/" + view;
+        st.route = { view, kind: null, id: null, x: null };
+        st.view = view;
+        if (g.location.hash !== targetHash) g.location.hash = targetHash;
+        switchShellView(view);
+        return;
+      }
       const ban = e.target.closest("[data-banners]");
       if (ban) {
         if (typeof g.Notification === "function" && typeof g.Notification.requestPermission === "function") {
@@ -7784,6 +7965,7 @@
             markItemsStale();
             if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
             _itemRouteUnsupported = false;
+            refresh();
             refreshThemes();
             refreshUnits();
             refreshApprovalsFacts();
@@ -7802,7 +7984,8 @@
             return;
           }
           if (act === "toggle-stats") {
-            GV.statsOpen = !GV.statsOpen;
+            const switched = ensurePlanView();
+            GV.statsOpen = switched ? true : !GV.statsOpen;
             if (!GV.statsOpen) clearDrawerRoute();
             paintPlanDrawers();
             if (GV.statsOpen) {
@@ -7812,16 +7995,18 @@
             return;
           }
           if (act === "open-setup") {
+            const switched = ensurePlanView();
             clearDrawerRoute();
-            GV.setupOpen = !GV.setupOpen; GV.coverageOpen = false;
+            GV.setupOpen = switched ? true : !GV.setupOpen; GV.coverageOpen = false;
             if (GV.setupOpen && ownerToken && !SU.data && !SU.err) refreshSetup();
             paintPlanDrawers();
             return;
           }
           if (act === "close-setup") { GV.setupOpen = false; clearDrawerRoute(); paintPlanDrawers(); return; }
           if (act === "open-coverage") {
+            const switched = ensurePlanView();
             clearDrawerRoute();
-            GV.coverageOpen = !GV.coverageOpen; GV.setupOpen = false;
+            GV.coverageOpen = switched ? true : !GV.coverageOpen; GV.setupOpen = false;
             paintPlanDrawers();
             return;
           }
@@ -7851,6 +8036,7 @@
           }
           if (act === "close-coverage") { GV.coverageOpen = false; clearDrawerRoute(); paintPlanDrawers(); return; }
           if (act === "focus-running") {
+            ensurePlanView();
             const onlyActive = GV.states.length === 1 && GV.states[0] === "active";
             GV.states = onlyActive ? ["done", "active", "blocked", "future"] : ["active"];
             paintPlan(true);
@@ -8650,6 +8836,21 @@
         if (GV.sidepaneOpen) { resetSidepane(); clearDrawerRoute(); paintPlan(true); e.preventDefault(); return; }
         return;
       }
+      if (isPlanPage() && typeof doc.querySelector === "function" && doc.querySelector("#pg-body .shell-views")) {
+        const res = R.shell.handleKey(shellKeyState, e, Date.now());
+        shellKeyState = res.state;
+        if (res.consumed) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (res.navigateTo) {
+            const targetHash = "#/" + res.navigateTo;
+            st.route = { view: res.navigateTo, kind: null, id: null, x: null };
+            st.view = res.navigateTo;
+            if (g.location.hash !== targetHash) g.location.hash = targetHash;
+            switchShellView(res.navigateTo);
+          }
+          return;
+        }
+      }
       if (isPlanPage() && ownerToken && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const tg = e.target;
         const tag = tg && tg.tagName ? String(tg.tagName).toUpperCase() : "";
@@ -8721,7 +8922,17 @@
     }
     g.addEventListener("hashchange", () => {
       if (captureTokenFromHash() && st.view !== "setup") applyRoute();
-      if (isPlanPage()) { applyPlanRoute(); paintPlan(true); }
+      if (isPlanPage()) {
+        const r = st.route || (typeof g.parseRoute === "function" ? g.parseRoute() : { view: "plan", kind: null });
+        const hasShell = !!(typeof doc.querySelector === "function" && doc.querySelector("#pg-body .shell-views"));
+        const isTopShellView = !r.kind && R.shell.VIEWS.some(v => v.id === r.view);
+        if (hasShell && isTopShellView) {
+          switchShellView(r.view);
+        } else {
+          applyPlanRoute();
+          paintPlan(true);
+        }
+      }
       const v = $("#view"), key = hashKey();
       if (LIVE.on && v && Object.prototype.hasOwnProperty.call(scrolls, key)) v.scrollTop = scrolls[key];
     });
