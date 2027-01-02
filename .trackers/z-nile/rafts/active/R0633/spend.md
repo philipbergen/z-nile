@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0251 | chore |  | 9444 | 1434 | 2.0 | 2523920 |
 
-**Total:** +9444 / -1434 lines, 2.0 agent-minutes, 2523920 tokens over 86 records
-<!-- totals: added=9444 removed=1434 minutes=2.0 records=86 tokens=2523920 -->
+**Total:** +9444 / -1434 lines, 2.0 agent-minutes, 2523920 tokens over 87 records
+<!-- totals: added=9444 removed=1434 minutes=2.0 records=87 tokens=2523920 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -14,3 +14,4 @@
 | design-review | 0 | 0 | 0.0 | 1085514 |
 | build | 954 | 73 | 0.0 | 0 |
 | code-review | 460 | 87 | 0.0 | 497360 |
+| deliver | 0 | 0 | 0.0 | 0 |
