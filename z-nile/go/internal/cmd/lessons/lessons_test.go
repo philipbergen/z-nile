@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -742,5 +743,65 @@ func TestLoadRuledShortCircuitAndTieBreak(t *testing.T) {
 	matched := MatchRuled(all2, sources2, "cache", 2)
 	if len(matched) != 2 || matched[0].ID != "zz-test/beta" {
 		t.Fatalf("MatchRuled tie-break = %+v; want zz-test/beta first", matched)
+	}
+}
+
+func TestRunApprovalFlagsAndStageLookup(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeLessonFile(t, filepath.Join(dir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/SKILL.md"), "---\nname: zz-test\n---\n")
+
+	run := func(pos []string, flags map[string][]string, extraEnv []string) (int, string, string) {
+		var out, errBuf bytes.Buffer
+		rc := Run(context.Background(), pos, flags, query.Options{
+			Dir:    dir,
+			Env:    extraEnv,
+			Stdout: &out,
+			Stderr: &errBuf,
+		})
+		return rc, out.String(), errBuf.String()
+	}
+
+	// Mutual exclusion and bad --limit exit 2 naming --approval.
+	for _, tc := range []struct {
+		name  string
+		flags map[string][]string
+	}{
+		{"with-check", map[string][]string{"--approval": {"true"}, "--check": {"true"}}},
+		{"with-tag", map[string][]string{"--approval": {"true"}, "--tag": {"x"}}},
+		{"limit-without-approval", map[string][]string{"--limit": {"3"}}},
+		{"limit-zero", map[string][]string{"--approval": {"true"}, "--limit": {"0"}}},
+		{"limit-nonint", map[string][]string{"--approval": {"true"}, "--limit": {"abc"}}},
+	} {
+		rc, _, errOut := run(nil, tc.flags, nil)
+		if rc != 2 || !strings.Contains(errOut, "--approval") {
+			t.Errorf("%s: got rc=%d stderr=%q, want rc=2 naming --approval", tc.name, rc, errOut)
+		}
+	}
+
+	// Missing issue ID exits 1 naming the ID.
+	rc, _, errOut := run([]string{"f0999"}, map[string][]string{"--approval": {"true"}}, nil)
+	if rc != 1 || !strings.Contains(errOut, "f0999") {
+		t.Fatalf("missing issue ID: got rc=%d stderr=%q, want rc=1 naming f0999", rc, errOut)
+	}
+
+	// Stage-first target lookup via ZN_STAGE_DIR finds staged issue even when absent from worktree.
+	realGit := os.Getenv("ZN_REAL_GIT")
+	if realGit == "" {
+		realGit = "git"
+	}
+	initCmd := exec.Command(realGit, "init", "-q", "-b", "main")
+	initCmd.Dir = dir
+	if out, err := initCmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	stageDir := t.TempDir()
+	writeLessonFile(t, filepath.Join(stageDir, ".zn-stage.json"),
+		`{"version":1,"kind":"prep","id":"f0888","base_sha":"`+strings.Repeat("a", 40)+`","root":".trackers/z-nile","item_dir":".trackers/z-nile/issues/f0888","stage_ref":"refs/zn/stage/f0888","created_at":"2026-12-20T00:00:00Z"}`+"\n")
+	writeLessonFile(t, filepath.Join(stageDir, ".trackers/z-nile/issues/f0888/f0888.md"), "---\nid: f0888\ntype: feature\nrisk: normal\ntributary: pipeline\n---\n")
+	rc, out, errOut := run([]string{"f0888"}, map[string][]string{"--approval": {"true"}}, []string{"ZN_STAGE_DIR=" + stageDir})
+	if rc != 0 || !strings.Contains(out, "(none)") {
+		t.Fatalf("stage-first lookup: got rc=%d stdout=%q stderr=%q, want rc=0 and (none)", rc, out, errOut)
 	}
 }

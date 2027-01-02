@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2027-01-01): acceptance/approvallessons_test.go reworkEntry emitted 64-hex rejected hash for stage=code, which trackerfmt.ParseRework rejects because code rework requires patch <40-hex> Chose: Minimal fixture adaptation in acceptance/approvallessons_test.go reworkEntry to format stage=code rejected as patch <40-hex> while keeping every assertion and trackerfmt.ParseRework untouched Why: Preserves single canonical parser trackerfmt.ParseRework (zz-arch rule 5) and all AC1-AC5 assertions without weakening malformed-rework validation

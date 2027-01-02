@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="0e017dabcf2062416ebb8e4967298ad50007a635db080515bd24223edb943c84">
+<meta name="zn-contract" content="588afd24742dea9ecc37c05ec4f55f722fc74b4eb47291f77965c6e46a599b3d">
 <title>f0767: Approval lessons consumer</title>
 <style>
   :root {
@@ -136,6 +136,15 @@
     </ul>
     <ul class="cons">
       <li>Walkthrough readers infer absence of the section means zero matching historical patterns.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4 (G1 / D4): Minimal fixture adaptation for <code>stage=code</code> rework in acceptance test</h3>
+    <ul class="pros">
+      <li>Updates <code>reworkEntry</code> in <code>acceptance/approvallessons_test.go</code> to emit <code>patch &lt;40-hex&gt;</code> for <code>stage == "code"</code>, keeping single canonical parser <code>trackerfmt.ParseRework</code> and all AC1–AC5 assertions intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires final reviewer <code>Acceptance audit:</code> confirmation and owner review of <code>G1</code>.</li>
     </ul>
   </div>
 </section>

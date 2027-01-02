@@ -83,6 +83,9 @@ z-nile/go/go.mod
 z-nile/go/internal/added/added.go
 z-nile/go/internal/agentenv/agentenv.go
 z-nile/go/internal/agentenv/agentenv_test.go
+z-nile/go/internal/approvallessons/history.go
+z-nile/go/internal/approvallessons/load.go
+z-nile/go/internal/approvallessons/match.go
 z-nile/go/internal/approvalrules/classify.go
 z-nile/go/internal/approvalrules/propose.go
 z-nile/go/internal/approvalrules/rules.go
@@ -361,6 +364,7 @@ z-nile/go/internal/cmd/land/staged_test.go
 z-nile/go/internal/cmd/land/watchkick.go
 z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
+z-nile/go/internal/cmd/lessons/approval.go
 z-nile/go/internal/cmd/lessons/escapes.go
 z-nile/go/internal/cmd/lessons/lessons.go
 z-nile/go/internal/cmd/lessons/relevance.go

@@ -270,7 +270,11 @@ func provApprovedRow(id, when, actor string, ch byte) string {
 
 func reworkEntry(n int, stage, when, owner, lesson, ask string, ch byte) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# rework\n\n## W%d (%s, %s)\n- guess: none\n- rejected: %s\n- owner: %s\n", n, stage, when, hex64(ch), owner)
+	rejected := hex64(ch)
+	if stage == "code" {
+		rejected = "patch " + rejected[:40]
+	}
+	fmt.Fprintf(&b, "# rework\n\n## W%d (%s, %s)\n- guess: none\n- rejected: %s\n- owner: %s\n", n, stage, when, rejected, owner)
 	if lesson != "" && ask != "" {
 		fmt.Fprintf(&b, "- lesson: %s\n- ask: %s\n", lesson, ask)
 	}

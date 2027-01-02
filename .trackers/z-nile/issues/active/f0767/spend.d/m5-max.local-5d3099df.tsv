@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-01 07:44	f0767: implement approval lessons consumer	1337	13	build							tokens,wall,cpu,ai
+2027-01-01 07:51	static	0	0	test			328.930	19.896		328.930	tokens,ai
+2027-01-01 08:05	static	0	0	test			802.721	15.793		802.721	tokens,ai
+2027-01-01 08:14	static	0	0	test			557.436	13.044		557.436	tokens,ai
+2027-01-01 08:24	static	0	0	test			570.043	17.354		570.043	tokens,ai
+2027-01-01 08:43	static	0	0	test			1006.830	19.380		1006.830	tokens,ai
+2027-01-01 09:09	static	0	0	test			1484.902	16.114		1484.902	tokens,ai
+2027-01-01 09:18	static	0	0	test			484.644	14.958		484.644	tokens,ai
+2027-01-01 09:18	1 spec	0	0	test			22.527	6.724		22.527	tokens,ai
+2027-01-01 09:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 00:45	affected	0	0	test			1318.459	19.408		1318.459	tokens,ai
+2027-01-02 00:57	affected	0	0	test			410.484	30.557		410.484	tokens,ai
+2027-01-02 00:57	R0621: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 00:58	R0621: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 00:59	R0621: update f0767 explainer for G1 contract hash	0	0	deliver							tokens,wall,cpu,ai
+2027-01-02 01:08	R0621: final-review-001 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 01:13	R0621: fix final-review-001 F1-F4	177	62	code-review							tokens,wall,cpu,ai
+2027-01-02 01:14	R0621: final-refute-001, harvest, and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:19	static	0	0	test			221.402	15.283		221.402	tokens,ai
+2027-01-02 01:19	1 spec	0	0	test			20.664	5.843		20.664	tokens,ai
+2027-01-02 01:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2027-01-02 01:21	R0621: update trace-001 and final-refute-001 for finish commit 5db5849a96	0	0	code-review							tokens,wall,cpu,ai
+2027-01-02 01:26	R0621: final-review-002 (same-model: reviewed on gemini-4-neon-medium's model, which wrote the text)	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2027-01-02 01:29	R0621: fix final-review-002 F1 (non-draft working ticket test)	33	6	code-review							tokens,wall,cpu,ai
+2027-01-02 01:32	static	0	0	test			139.880	13.366		139.880	tokens,ai
+2027-01-02 01:32	1 spec	0	0	test			10.517	5.326		10.517	tokens,ai
+2027-01-02 01:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
