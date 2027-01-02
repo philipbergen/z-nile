@@ -15,3 +15,11 @@
 - Pros: Matches 2026-12-28 owner ruling (G1 Option A), keeps watch-map gap detection at merge, and avoids running game specs on root/hook edits.
 - Cons: check.sh tracks two project lists (wanted for static stages, spec_wanted for specs) under --full --suite changed.
 - Ref: G1, G3, G4, G6
+
+## D3 | implementation | 2027-01-02 | Disable ZN_SCRATCH_DIR in acceptance/suites_test.go fixture env
+- Trigger: guess
+- Choice: Strip inherited ZN_SCRATCH_DIR and set ZN_SCRATCH_DIR= in cleanFixtureEnv (G7)
+- Alternatives: Leave suites_test.go untouched and fail on hosts with config.toml scratch dir, or change check.sh scratch validation
+- Pros: Minimal 2-line environment adaptation preserving every AC invariant and check.sh scratch safety
+- Cons: Modifies an existing regular file under acceptance/, requiring final-review Acceptance audit
+- Ref: G7

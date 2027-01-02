@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The repo gate (c0114: z-nile's), one per project (c0120). See z-nile/skills/zz-test/SKILL.md.
-#   z-nile/check.sh [--project <name>]... [--affected [--base REF] | --full | --slow | --static]
-#   z-nile/check.sh [--project <name>]... --plan   # print what each stage reads, run nothing, write nothing
+#   z-nile/check.sh [--project <name>]... [--suite harness|game|all|changed] [--affected [--base REF] | --full | --slow | --static]
+#   z-nile/check.sh [--project <name>]... [--suite harness|game|all|changed] --plan   # print what each stage reads, run nothing, write nothing
 # --affected selects specs from the change and runs every one (the slow tier excluded).
 # --full runs every fast-tier spec. --slow runs only z-nile's measured slow tier
 # (z-nile alone unless --project names another set). --static runs no specs.
@@ -142,6 +142,8 @@ mode=affected
 plan=
 base_args=()
 wanted=()
+saw_project=
+suite=
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --full) mode=full ;;
@@ -149,12 +151,36 @@ while [[ $# -gt 0 ]]; do
     --slow) mode=slow ;;
     --plan) plan=1 ;;
     --affected) mode=affected ;;
-    --base) base_args=(--base "$2"); shift ;;
-    --project) wanted+=("$2"); shift ;;
+    --base)
+      [[ $# -ge 2 ]] || { echo "check.sh: --base requires a value" >&2; exit 2; }
+      base_args=(--base "$2"); shift ;;
+    --project)
+      [[ $# -ge 2 ]] || { echo "check.sh: --project requires a value" >&2; exit 2; }
+      saw_project=1; wanted+=("$2"); shift ;;
+    --suite)
+      [[ $# -ge 2 ]] || { echo "check.sh: --suite requires a value" >&2; exit 2; }
+      suite=$2; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
   shift
 done
+if [[ -n $suite ]]; then
+  case "$suite" in
+    harness|game|all|changed) ;;
+    *) echo "check.sh: unknown --suite $suite (want harness, game, all, or changed)" >&2; exit 2 ;;
+  esac
+  if [[ -n $saw_project ]]; then
+    echo "check.sh: --suite cannot be combined with --project" >&2
+    exit 2
+  fi
+  if [[ $mode == slow ]]; then
+    echo "check.sh: --suite cannot be combined with --slow" >&2
+    exit 2
+  fi
+  if [[ $suite == all ]]; then
+    suite=
+  fi
+fi
 if [[ $mode == slow && ${#wanted[@]} -eq 0 ]]; then wanted=(z-nile); fi
 
 if [[ -f z-nile/lib/scratch.sh ]]; then
@@ -199,9 +225,49 @@ if [[ ${#wanted[@]} -gt 0 ]]; then
   done
 fi
 narrow= # set: an empty wanted list means no project, not every project
+spec_narrow= # set: an empty spec_wanted list means no project's specs run
+spec_wanted=()
+if [[ $suite == harness || $suite == game ]]; then
+  suite_out=$(./zn affected --suite "$suite") || {
+    echo "check.sh: could not read projects for --suite $suite" >&2
+    exit 1
+  }
+  narrow=1
+  spec_narrow=1
+  wanted=()
+  spec_wanted=()
+  while IFS= read -r line; do
+    [[ -n $line ]] && wanted+=("$line") && spec_wanted+=("$line")
+  done < <(printf '%s\n' "$suite_out")
+elif [[ $suite == changed && $mode == full ]]; then
+  suite_out=$(./zn affected --suite changed ${base_args[@]+"${base_args[@]}"}) || {
+    echo "check.sh: could not read changed suites" >&2
+    exit 1
+  }
+  spec_narrow=1
+  spec_wanted=()
+  while IFS= read -r line; do
+    [[ -n $line ]] && spec_wanted+=("$line")
+  done < <(printf '%s\n' "$suite_out")
+  static_out=$(./zn affected --static ${base_args[@]+"${base_args[@]}"}) || {
+    echo "check.sh: could not read which projects changed" >&2
+    exit 1
+  }
+  if [[ "$static_out" != ALL ]]; then
+    narrow=1
+    wanted=()
+    while IFS= read -r line; do
+      [[ -n $line ]] && wanted+=("$line")
+    done < <(printf '%s\n' "$static_out")
+    for sw in ${spec_wanted[@]+"${spec_wanted[@]}"}; do
+      found=
+      for w in ${wanted[@]+"${wanted[@]}"}; do [[ $w == "$sw" ]] && found=1; done
+      [[ -n $found ]] || wanted+=("$sw")
+    done
+  fi
 # An affected or static run with no --project keeps the projects whose files changed. A path that forces every
 # project (zn, scripts/, the root configs) keeps them all. --full and an explicit --project are not narrowed.
-if [[ $mode == affected || $mode == static ]] && [[ ${#wanted[@]} -eq 0 ]]; then
+elif [[ $mode == affected || $mode == static ]] && [[ ${#wanted[@]} -eq 0 ]]; then
   static_out=$(./zn affected --static ${base_args[@]+"${base_args[@]}"}) || {
     echo "check.sh: could not read which projects changed" >&2
     exit 1
@@ -220,6 +286,20 @@ picked() { # picked <name>: is the project in this run?
   local w
   for w in "${wanted[@]}"; do [[ $w == "$1" ]] && return 0; done
   return 1
+}
+spec_picked() { # spec_picked <name>: is the project in this run's spec stage?
+  [[ -n $spec_narrow && ${#spec_wanted[@]} -eq 0 ]] && return 1
+  [[ ${#spec_wanted[@]} -eq 0 ]] && return 0
+  local w
+  for w in "${spec_wanted[@]}"; do [[ $w == "$1" ]] && return 0; done
+  return 1
+}
+znile_suite_check() {
+  if [[ $mode == full ]]; then
+    [[ -z $spec_narrow ]] || spec_picked z-nile
+  else
+    picked z-nile
+  fi
 }
 
 [[ -n $plan ]] || ./zn reap --auto || true
@@ -376,7 +456,7 @@ source z-nile/lib/fence.sh
 # leave, refuses (code review 004 F3, 005 F3). The set is fence.sh's (pickman_fence_all, code review 005 F2).
 pickman_fence_all "$(pwd -P)" refusals || exit 1
 # Nothing changed, so nothing is checked. The fence above still ran: a symlinked .cache refuses even a no-op plan.
-if [[ -n $narrow && ${#wanted[@]} -eq 0 ]]; then
+if [[ -n $narrow && ${#wanted[@]} -eq 0 ]] && [[ -z $spec_narrow || ${#spec_wanted[@]} -eq 0 ]]; then
   echo "no project changed"
   [[ -n $plan ]] && exit 0
   printf '\nGATE PASSED (%s)\n' "$mode"
@@ -412,7 +492,9 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
     rm -f "$go_sel_err"
   fi
   if [[ $mode == full ]]; then
-    go_checks=1
+    if [[ -z $spec_narrow ]] || spec_picked z-nile; then
+      go_checks=1
+    fi
   elif [[ -n $go_sel_ok ]]; then
     if [[ -n $go_sel ]]; then
       go_checks=1
@@ -450,12 +532,12 @@ for i in "${!names[@]}"; do
 done
 picked_csv=$(IFS=,; printf '%s' "${picked_names[*]-}")
 proof_cache_active() {
-  [[ -n $in_git_repo && -x ./zn && $mode == affected && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
+  [[ -n $in_git_repo && -x ./zn && $mode == affected && -z $spec_narrow && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
 }
 proof_cache_query() {
   local gc=0 ap=0
   [[ -n ${go_checks:-} ]] && gc=1
-  if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then ap=1; fi
+  if znile_suite_check && app_page_wanted; then ap=1; fi
   ./zn proof-cache check-gate --projects "$picked_csv" \
     ${base_args[@]+"${base_args[@]}"} --defs "$defs" --go-checks "$gc" --app-page "$ap" 2>/dev/null || echo SKIP
 }
@@ -492,12 +574,12 @@ if [[ -n $plan ]]; then
       printf 'build: %s\n' "$f"
     fi
   done
-  { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
-  { [[ $mode == full ]] || picked z-nile; } && [[ -f z-nile/lesson-areas.md ]] && printf 'lessons: stale sources (%s)\n' z-nile/lesson-areas.md
+  znile_suite_check && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
+  znile_suite_check && [[ -f z-nile/lesson-areas.md ]] && printf 'lessons: stale sources (%s)\n' z-nile/lesson-areas.md
   [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && printf 'hooks: reference-transaction in the git directory (./zn hooks --check)\n'
-  { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
-  { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
-  { [[ $mode == full ]] || picked z-nile; } && app_visual_wanted && printf 'app visual (browser): %s\n' z-nile/app
+  znile_suite_check && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
+  znile_suite_check && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
+  znile_suite_check && app_visual_wanted && printf 'app visual (browser): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
@@ -507,7 +589,11 @@ if [[ -n $plan ]]; then
   [[ -n $go_build ]] && printf 'go build: znlive\n'
   [[ -n $go_build && -d z-nile/go/cmd/zn ]] && printf 'go build: zn\n'
   for i in "${!names[@]}"; do
-    picked "${names[$i]}" || continue
+    if [[ -n $spec_narrow ]]; then
+      spec_picked "${names[$i]}" || continue
+    else
+      picked "${names[$i]}" || continue
+    fi
     [[ -d $(prefix "${homes[$i]}")tests ]] && printf 'specs: %s, from %s\n' "${names[$i]}" "${homes[$i]}"
   done
   if [[ -n $scratch_phys ]]; then
@@ -733,21 +819,21 @@ for e in ${run_places[@]+"${run_places[@]}"}; do
 done
 # the skill links (c0115): one committed relative link in .claude/skills per skill folder. A full run checks them;
 # an affected or static run checks them when z-nile's files changed (a game-only change does not).
-if [[ -d z-nile/skills ]] && { [[ $mode == full ]] || picked z-nile; }; then
+if [[ -d z-nile/skills ]] && znile_suite_check; then
   par_start "skills (./zn skills --check)" ./zn skills --check
 fi
-if [[ -f z-nile/lesson-areas.md ]] && { [[ $mode == full ]] || picked z-nile; }; then
+if [[ -f z-nile/lesson-areas.md ]] && znile_suite_check; then
   par_start "lessons: stale sources" ./zn lessons --stale
 fi
 # the repository hook (c0189): refuses a commit under a fixture identity; a missing one is fixed by ./zn hooks
 [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && par_start "hooks (./zn hooks --check)" ./zn hooks --check
-if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
+if [[ -d .agents ]] && znile_suite_check; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi
-if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
+if znile_suite_check && app_page_wanted; then
   par_start "app page (node)" app_page
 fi
-if { [[ $mode == full ]] || picked z-nile; } && app_visual_wanted; then
+if znile_suite_check && app_visual_wanted; then
   par_start "app visual (browser)" app_visual
 fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
@@ -828,7 +914,9 @@ run_specs() { # run_specs <home> [spec paths relative to the home]
   fi
 }
 for i in "${!names[@]}"; do
-  if [[ $mode != affected ]]; then
+  if [[ -n $spec_narrow ]]; then
+    spec_picked "${names[$i]}" || continue
+  elif [[ $mode != affected ]]; then
     picked "${names[$i]}" || continue
   fi
   n=${names[$i]} h=${homes[$i]}
@@ -855,7 +943,9 @@ for i in "${!names[@]}"; do
 done
 
 for i in "${!names[@]}"; do
-  if [[ $mode != affected ]]; then
+  if [[ -n $spec_narrow ]]; then
+    spec_picked "${names[$i]}" || continue
+  elif [[ $mode != affected ]]; then
     picked "${names[$i]}" || continue
   fi
   c="$(prefix "${homes[$i]}").cache"

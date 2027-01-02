@@ -1,0 +1,7 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2027-01-02 05:53	affected	0	0	test			176.590	20.683		176.590	tokens,ai
+2027-01-02 05:49	3 runs	0	0	other			8.487	54.421			tokens,ai
+2027-01-02 05:54	c0083: split harness and game suites	514	30	build							tokens,wall,cpu,ai
+2027-01-02 05:57	static	0	0	test			176.894	11.042		176.894	tokens,ai
+2027-01-02 05:57	1 spec	0	0	test			4.303	3.002		4.303	tokens,ai
+2027-01-02 05:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

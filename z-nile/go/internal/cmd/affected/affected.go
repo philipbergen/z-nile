@@ -20,10 +20,10 @@ import (
 
 // options are the parsed command line; files are the changed paths named on it.
 type options struct {
-	base, only  string
-	touches     []string
-	static, own bool
-	files       []string
+	base, only, suite string
+	touches           []string
+	static, own       bool
+	files             []string
 }
 
 func hasGoFlag(args []string) bool {
@@ -33,7 +33,7 @@ func hasGoFlag(args []string) bool {
 			return false
 		}
 		switch a {
-		case "--base", "--touches", "--project", "--go-dir", "--go-prefix", "--repo-root":
+		case "--base", "--touches", "--project", "--suite", "--go-dir", "--go-prefix", "--repo-root":
 			i++
 		case "--go", "-go":
 			return true
@@ -86,7 +86,7 @@ func parse(args []string) (options, error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch a {
-		case "--base", "--touches", "--project":
+		case "--base", "--touches", "--project", "--suite":
 			i++
 			if i >= len(args) {
 				return o, fmt.Errorf("%s requires a value", a)
@@ -96,6 +96,13 @@ func parse(args []string) (options, error) {
 				o.base = args[i]
 			case "--project":
 				o.only = args[i]
+			case "--suite":
+				switch args[i] {
+				case "harness", "game", "all", "changed":
+					o.suite = args[i]
+				default:
+					return o, fmt.Errorf("unknown --suite %q (want harness, game, all, or changed)", args[i])
+				}
 			default:
 				o.touches = append(o.touches, args[i])
 			}
@@ -130,6 +137,37 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	reg, err := projects.Load(e.RepoRoot)
 	if err != nil {
 		return fail("%v", err)
+	}
+	if o.suite != "" {
+		regNames := make([]string, 0, len(reg.Projects))
+		for _, p := range reg.Projects {
+			regNames = append(regNames, p.Name)
+		}
+		if o.suite != "changed" {
+			selected, err := watchmap.SuiteProjects(regNames, o.suite)
+			if err != nil {
+				return fail("%v", err)
+			}
+			for _, name := range selected {
+				fmt.Fprintln(e.Stdout, name)
+			}
+			return 0
+		}
+		changed := o.files
+		if len(changed) == 0 {
+			changed = watchmap.ChangedFiles(ctx, e.RepoRoot, e.Environ, o.base)
+		}
+		suites := watchmap.ChangedSuites(watchmap.BuildRules(reg, nil), changed)
+		want := map[watchmap.Suite]bool{}
+		for _, s := range suites {
+			want[s] = true
+		}
+		for _, name := range regNames {
+			if want[watchmap.SuiteOf(name)] {
+				fmt.Fprintln(e.Stdout, name)
+			}
+		}
+		return 0
 	}
 	prefix := ""
 	if o.only != "" {
