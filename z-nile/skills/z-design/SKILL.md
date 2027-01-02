@@ -29,6 +29,8 @@ Any new dependency edge goes in the project's architecture map (`pickman/archite
 
 **Taste** (f0531). Read the repository's `taste.md` (at the checkout's top: the owner's enduring Always and Never rules, loved and hated examples and The bar) before drafting, and name it in the brief of every subagent of this design (the designer of step 3, the reviewer of step 5). Follow every line of it that bears on the issue. A design that must go against a line quotes that line where it decides: in guess mode in a guess (`zn guess <id> --step design`, its Why quoting the line), otherwise in a question to the owner. A design never edits `taste.md`: only the owner moves a candidate into it, by hand (z-nile/README.md, Owner taste).
 
+**Approval & rejection history** (f0767). Before drafting, run `zn lessons --approval <id>` (and `zn lessons --approval <words>` for related areas) to surface prior owner approval and rejection patterns from `origin/main` for similar tickets, and address any recurring objections in the Design.
+
 **Mockups** (f0423). Any ticket that changes what a person sees gets a self-contained clickable HTML mockup at `<issue-dir>/mockup/index.html` with made-up data before it is built, using the `philip-bergen.com` palette/fonts (`z-nile/app/index.html` tokens) and zero purple. A ticket with nothing visible needs none.
 
 ## 3. Design each issue in detail

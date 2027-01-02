@@ -23,3 +23,11 @@
 - Pros: Preserves legacy c0594 golden brief.md and f0639 zero-history briefs byte-for-byte; zero noise on tickets with no history
 - Cons: Walkthrough readers infer absence means zero matching patterns
 - Ref: none
+
+## D4 | implementation | 2027-01-01 | Minimal fixture adaptation for stage=code rework in acceptance test
+- Trigger: guess
+- Choice: Adapt reworkEntry in acceptance/approvallessons_test.go to format stage=code rejected as patch <40-hex>
+- Alternatives: Bypass trackerfmt.ParseRework with a custom lenient parser; or block the raft
+- Pros: Preserves single canonical parser trackerfmt.ParseRework and every AC1-AC5 assertion
+- Cons: Requires final reviewer Acceptance audit line and owner review of G1
+- Ref: G1

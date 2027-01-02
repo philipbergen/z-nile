@@ -1,0 +1,5 @@
+raft: R0621
+main: 01d72264520957fa74385cf39fcf47cdf2ba2697
+tree: 2558af5f5e0c5eaeffb61b82bf0d908fd1994884fbc76dbfe16fbae99e448a4b
+gate: affected
+when: 2027-01-02T04:07:02Z

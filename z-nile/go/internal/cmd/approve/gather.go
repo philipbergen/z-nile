@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/approvallessons"
 	"znile/internal/approvalrules"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -484,15 +485,17 @@ func (u *unitLayers) layerOf(id string) string {
 // gatherer reads one scope of the checkout.
 type gatherer struct {
 	*reader
-	tracker      *store.Tracker
-	spend        SpendTotalsReader
-	anyPlace     bool // do not refuse a checkout whose copy is not the one an approval records
-	templates    map[string]bool
-	units        map[string]*unitLayers
-	ruledLoaded  bool
-	ruledAll     []lessons.Lesson
-	ruledSources map[string][]string
-	out          gathered
+	tracker         *store.Tracker
+	spend           SpendTotalsReader
+	anyPlace        bool // do not refuse a checkout whose copy is not the one an approval records
+	templates       map[string]bool
+	units           map[string]*unitLayers
+	ruledLoaded     bool
+	ruledAll        []lessons.Lesson
+	ruledSources    map[string][]string
+	approvalLoaded  bool
+	approvalHistory []approvallessons.TicketHistory
+	out             gathered
 }
 
 func newGatherer(ctx context.Context, env guardutil.Env, spend SpendTotalsReader) (*gatherer, error) {
@@ -1180,6 +1183,30 @@ func (g *gatherer) add(t ticket, s *standing) (string, error) {
 		fact.Branch = entry.Layer
 	}
 	fact.Tributary = livefacts.ThemeOf(raftTributary, t.front["tributary"])
+	if s.verdict.State == "waits" {
+		if !g.approvalLoaded {
+			g.approvalLoaded = true
+			recs, warns, aerr := approvallessons.LoadFromOrigin(g.ctx, g.env.RepoRoot, g.env.Environ, g.tracker.Registry)
+			for _, w := range warns {
+				if g.env.Stderr != nil {
+					fmt.Fprintf(g.env.Stderr, "warning: %s\n", w)
+				}
+			}
+			if aerr != nil {
+				if g.env.Stderr != nil {
+					fmt.Fprintf(g.env.Stderr, "warning: approval lessons: %v\n", aerr)
+				}
+			} else {
+				g.approvalHistory = recs
+			}
+		}
+		if len(g.approvalHistory) > 0 {
+			target := approvallessons.TargetFromDoc(id, doc)
+			target.Tributary = livefacts.ThemeOf(raftTributary, target.Tributary)
+			patterns := approvallessons.Match(target, g.approvalHistory, approvallessons.MatchOptions{Limit: approvallessons.DefaultLimit})
+			entry.ApprovalLessons = approvallessons.BriefLines(patterns)
+		}
+	}
 	if fact.Lines, err = g.tributaryLines(t); err != nil {
 		return "", err
 	}

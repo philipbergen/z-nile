@@ -217,7 +217,8 @@ type Split struct {
 }
 
 const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
-	"       zn lessons --tags | --check | --graduate | --stats | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
+	"       zn lessons --tags | --check | --graduate | --stats | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]\n" +
+	"       zn lessons --approval [<issue-id>|<word>...] [--limit <n>]"
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)
@@ -2128,6 +2129,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		"--uncovered": true, "--escapes": true, "--unattributed": true, "--check-review": true,
 		"--for": true, "--diff": true, "--paths": true, "--mode": true,
 		"--stale": true, "--rounds": true,
+		"--approval": true, "--limit": true,
 	}
 	optCount := 0
 	for _, k := range guardutil.SortedKeys(flagOpts) {
@@ -2140,6 +2142,17 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			}
 		}
 		optCount++
+	}
+	if len(flagOpts["--limit"]) > 0 && len(flagOpts["--approval"]) == 0 {
+		return usage("--limit requires --approval")
+	}
+	if len(flagOpts["--approval"]) > 0 {
+		for k := range flagOpts {
+			if k != "--approval" && k != "--limit" {
+				return usage("--approval takes no other option except --limit")
+			}
+		}
+		return runApproval(ctx, pos, flagOpts, opts, dir, stdout, stderr)
 	}
 	modes := 0
 	for _, k := range []string{"--tags", "--check", "--graduate", "--stats", "--uncovered", "--escapes", "--unattributed", "--check-review", "--stale", "--rounds"} {

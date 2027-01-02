@@ -2292,3 +2292,150 @@ func TestListSubtreeAndFolderAtSameOIDDifferentPaths(t *testing.T) {
 		t.Fatalf("folderAt(HEAD, c0010) mismatch: %+v", fHead)
 	}
 }
+
+func TestRenderBriefApprovalLessonsOmitAndRender(t *testing.T) {
+	t.Parallel()
+	base := BriefEntry{
+		ID:       "f0767",
+		Title:    "Approval lessons consumer",
+		Unit:     "f0767",
+		State:    "waits",
+		Why:      "not approved",
+		Stage:    "designed",
+		Doc:      ".trackers/z-nile/issues/f0767/f0767.md",
+		Place:    "origin/main",
+		Rev:      "abc1234",
+		Hash:     strings.Repeat("a", 64),
+		Problem:  "Problem.",
+		Solution: "Solution.",
+	}
+	emptyBrief := RenderBrief("20261220T000000Z-1234", "f0767", []BriefEntry{base}, nil, 0)
+	if strings.Contains(emptyBrief, "approval & rejection lessons") {
+		t.Fatalf("expected empty ApprovalLessons to be omitted, got:\n%s", emptyBrief)
+	}
+
+	withLessons := base
+	withLessons.ApprovalLessons = []string{"[rejection] feature/pipeline (design): 1 rejection(s) — f0122: keep usage text compatible"}
+	filledBrief := RenderBrief("20261220T000000Z-1234", "f0767", []BriefEntry{withLessons}, nil, 0)
+	if !strings.Contains(filledBrief, "- approval & rejection lessons:\n  - [rejection] feature/pipeline (design): 1 rejection(s) — f0122: keep usage text compatible\n") {
+		t.Fatalf("expected approval & rejection lessons section in brief, got:\n%s", filledBrief)
+	}
+}
+
+func TestGatherApprovalLessonsWaitsOnlyAndUsesDocFrontmatter(t *testing.T) {
+	t.Parallel()
+
+	// (a) A non-draft working-only queue (design: ready + open design rework) reaches g.add
+	// without calling LoadFromOrigin, emitting malformed-history warnings, or populating ApprovalLessons.
+	sWorking := newSite(t)
+	sWorking.issue("c0001", "rework-open", "A.")
+	trW, err := store.OpenTracker(sWorking.root)
+	if err != nil {
+		t.Fatalf("OpenTracker: %v", err)
+	}
+	itemW, err := trW.Find("c0001")
+	if err != nil {
+		t.Fatalf("Find c0001: %v", err)
+	}
+	parts, _, err := query.CollectContract(sWorking.root, trW.Registry, *itemW)
+	if err != nil {
+		t.Fatalf("CollectContract c0001: %v", err)
+	}
+	c0001Hash := query.HashContract(parts)
+	sWorking.write(issueDir("c0001")+"/rework.md",
+		"# rework\n\n## W1 (idea, 2026-12-20T00:00:00Z)\n- guess: none\n- rejected: "+c0001Hash+"\n- owner: open rework\n")
+	sWorking.write(".trackers/z-nile/issues/done/f0900/f0900.md", "---\nid: f0900\ntype: feature\ntitle: Bad rework\nslug: bad-rework\nrisk: normal\ntributary: pipeline\n---\n")
+	sWorking.write(".trackers/z-nile/issues/done/f0900/rework.md", "# rework\n\n## W1 (bad-header\n")
+	sWorking.push()
+
+	var errW bytes.Buffer
+	envW := guardutil.Env{RepoRoot: sWorking.root, Environ: sWorking.env, Stdout: &bytes.Buffer{}, Stderr: &errW}
+	gw, err := newGatherer(context.Background(), envW, nil)
+	if err != nil {
+		t.Fatalf("newGatherer working failed: %v", err)
+	}
+	outW, err := gw.gather("", "")
+	if err != nil {
+		t.Fatalf("gather working failed: %v (stderr: %s)", err, errW.String())
+	}
+	if outW.waits != 0 || outW.working != 1 || len(outW.entries) != 1 {
+		t.Fatalf("expected 0 waits, 1 working, 1 entry; got waits=%d working=%d entries=%d", outW.waits, outW.working, len(outW.entries))
+	}
+	if outW.entries[0].State != "working" || len(outW.entries[0].ApprovalLessons) != 0 {
+		t.Fatalf("expected working entry with zero ApprovalLessons, got state=%q lessons=%v", outW.entries[0].State, outW.entries[0].ApprovalLessons)
+	}
+	if strings.Contains(errW.String(), "warning:") {
+		t.Fatalf("working-only queue must not run LoadFromOrigin or warn on stderr, got:\n%s", errW.String())
+	}
+
+	// (b) A waiting prep-worktree ticket whose origin/main stub omits risk: matches via doc's risk: normal (+1) + path (+3) = 4.
+	sPrep := newSite(t)
+	sPrep.write(".trackers/z-nile/issues/done/f0101/f0101.md",
+		"---\nid: f0101\ntype: feature\ntitle: Prior\nslug: prior\nrisk: normal\ntributary: other\n---\n## Design\n### Touched modules\n- `z-nile/go/internal/approvallessons/match.go`\n\n## Acceptance criteria\n")
+	sPrep.write(".trackers/z-nile/issues/done/f0101/rework.md",
+		"# rework\n\n## W1 (design, 2026-12-20T00:00:00Z)\n- guess: none\n- rejected: "+strings.Repeat("a", 64)+"\n- owner: keep doc frontmatter fresh\n")
+	// origin/main stub has type: chore, empty risk, empty tributary, design: draft.
+	sPrep.write(".trackers/z-nile/issues/c0002/c0002.md",
+		"---\nid: c0002\ntype: chore\ntitle: Prep ticket\nslug: prep-ticket\ndesign: draft\n---\n## Problem\nP.\n## Solution\nS.\n")
+	sPrep.push()
+
+	// Create prep worktree where doc sets risk: normal, design: ready, approval: pre-code, and overlapping Touched modules.
+	wt := filepath.Join(sPrep.root, ".worktree", "prep-prep-ticket")
+	gittest.Run(t, sPrep.root, sPrep.env, "worktree", "add", "-q", "-b", "prep-prep-ticket", wt, "origin/main")
+	prepDoc := "---\nid: c0002\ntype: chore\ntitle: Prep ticket\nslug: prep-ticket\nrisk: normal\ndesign: ready\napproval: pre-code\n---\n## Problem\nP.\n## Solution\nS.\n## Design\n### Touched modules\n- `z-nile/go/internal/approvallessons/match.go`\n## Acceptance criteria\n### Checked\n- AC1: ok\n"
+	if err := os.WriteFile(filepath.Join(wt, ".trackers/z-nile/issues/c0002/c0002.md"), []byte(prepDoc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".trackers/z-nile/issues/c0002/check.sh"), []byte("#!/usr/bin/env bash\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestExplainer(t, wt, filepath.Join(wt, ".trackers/z-nile/issues/c0002"), "c0002")
+	gittest.Run(t, wt, sPrep.env, "add", "-A")
+	gittest.Run(t, wt, sPrep.env, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "prep c0002")
+
+	var errP bytes.Buffer
+	envP := guardutil.Env{RepoRoot: sPrep.root, Environ: sPrep.env, Stdout: &bytes.Buffer{}, Stderr: &errP}
+	gp, err := newGatherer(context.Background(), envP, nil)
+	if err != nil {
+		t.Fatalf("newGatherer prep failed: %v", err)
+	}
+	gp.anyPlace = true
+	outP, err := gp.gather("", "")
+	if err != nil {
+		t.Fatalf("gather prep failed: %v (stderr: %s)", err, errP.String())
+	}
+	briefP := RenderBrief("20261220T000000Z-1234", "", outP.entries, nil, 0)
+	if !strings.Contains(briefP, "- approval & rejection lessons:") || !strings.Contains(briefP, "keep doc frontmatter fresh") {
+		t.Fatalf("expected prep-worktree doc frontmatter (risk: normal) to surface f0101 lesson in brief.md, got:\n%s", briefP)
+	}
+
+	// (c) Raft tributary fallback: when an issue doc omits tributary:, target inherits raftTributary (type +2, tributary +2 = 4).
+	sRaft := newSite(t)
+	sRaft.write(".trackers/z-nile/issues/done/f0201/f0201.md",
+		"---\nid: f0201\ntype: feature\ntitle: Prior raft\nslug: prior-raft\nrisk: easy\ntributary: pipeline\n---\n")
+	sRaft.write(".trackers/z-nile/issues/done/f0201/rework.md",
+		"# rework\n\n## W1 (design, 2026-12-20T00:00:00Z)\n- guess: none\n- rejected: "+strings.Repeat("b", 64)+"\n- owner: inherit raft tributary\n")
+	sRaft.write(".trackers/z-nile/rafts/R0010/R0010.md",
+		"---\nid: R0010\ntype: feature\ntitle: Raft\nslug: raft\nissues: [f0202]\ntributary: pipeline\ndesign: ready\n---\n# R0010\n## Order & dependencies\nf0202\n")
+	sRaft.write(".trackers/z-nile/issues/f0202/f0202.md",
+		"---\nid: f0202\ntype: feature\ntitle: Member\nslug: member\nraft: R0010\nrisk: normal\ndesign: ready\napproval: pre-code\n---\n## Problem\nP.\n## Solution\nS.\n## Acceptance criteria\n### Checked\n- AC1: ok\n")
+	sRaft.write(".trackers/z-nile/issues/f0202/check.sh", "#!/usr/bin/env bash\nexit 0\n")
+	writeTestExplainer(t, sRaft.root, filepath.Join(sRaft.root, ".trackers/z-nile/issues/f0202"), "f0202")
+	sRaft.push()
+
+	var errR bytes.Buffer
+	envR := guardutil.Env{RepoRoot: sRaft.root, Environ: sRaft.env, Stdout: &bytes.Buffer{}, Stderr: &errR}
+	gr, err := newGatherer(context.Background(), envR, nil)
+	if err != nil {
+		t.Fatalf("newGatherer raft failed: %v", err)
+	}
+	gr.anyPlace = true
+	outR, err := gr.gather("", "")
+	if err != nil {
+		t.Fatalf("gather raft failed: %v (stderr: %s)", err, errR.String())
+	}
+	raftBrief := RenderBrief("20261220T000000Z-1234", "", outR.entries, nil, 0)
+	if !strings.Contains(raftBrief, "- approval & rejection lessons:") || !strings.Contains(raftBrief, "inherit raft tributary") {
+		t.Fatalf("expected raft tributary fallback to surface f0201 lesson in brief.md, got:\n%s", raftBrief)
+	}
+}

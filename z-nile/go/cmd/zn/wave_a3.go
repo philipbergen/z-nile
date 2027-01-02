@@ -71,7 +71,7 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 	if name == "model" {
 		valued = map[string]bool{"--can": false}
 	} else if name == "lessons" {
-		valued = map[string]bool{"--diff": false, "--stale": false, "--stats": false}
+		valued = map[string]bool{"--diff": false, "--stale": false, "--stats": false, "--approval": false, "--limit": true}
 	}
 	pos, flagOpts := cli.ParseFlags(args, valued)
 	if name == "model" && len(flagOpts["--consent"]) > 0 {

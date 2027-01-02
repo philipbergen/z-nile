@@ -414,6 +414,7 @@ type BriefEntry struct {
 	Layer                 string   // the layer branch when built
 	PR                    string
 	Rework                []string
+	ApprovalLessons       []string
 }
 
 func briefList(b *strings.Builder, label string, items []string) {
@@ -499,6 +500,9 @@ func RenderBriefWithDigest(run, scope string, entries []BriefEntry, notes []stri
 		}
 		if len(e.Rework) > 0 {
 			briefList(&b, "rework history", e.Rework)
+		}
+		if len(e.ApprovalLessons) > 0 {
+			briefList(&b, "approval & rejection lessons", e.ApprovalLessons)
 		}
 	}
 	fmt.Fprintf(&b, "\n## Still being worked (%d)\n", len(working)+drafts)
